@@ -130,11 +130,11 @@ Route tests in `daemon/tests/server/v02/handlers.rs` check the API contract only
 
 `scripts/covgate.sh` runs rusttools' `lint-imports covgate`. Each directory under `daemon/src` with measured files is a module, gated on its own files only. Its minimum is its `.covgate` value, or 80% without one, and a `.covgate` more than 1pp below coverage also fails. `scripts/update-covgates.sh` raises `.covgate` files to current coverage. When adding or modifying code, verify coverage still passes.
 
-`./scripts/coverage.sh` runs tests and generates HTML.
+`RUST_LOG=off cargo llvm-cov --html --package miru-daemon` runs tests and writes an HTML report to `target/llvm-cov/html`.
 
 ## Linting
 
-Use `scripts/update-deps.sh` to refresh `Cargo.lock` before linting. Then run `scripts/lint.sh` for a full local lint pass. It runs: the custom import linter, `cargo fmt`, unused dependency checks (machete, diet), security audit, and clippy.
+Run `cargo update` to refresh `Cargo.lock` before linting. Then run `scripts/lint.sh` for a full local lint pass. It runs: the custom import linter, `cargo fmt`, unused dependency checks (machete, diet), security audit, and clippy.
 
 In CI, the Lint workflow runs:
 - The custom linter checks imports in `daemon/src/` and `daemon/tests/`, function length, and field-by-field assertions (4+ `assert_eq!` on fields of the same variable in a test function). Assertion checks cover all of `daemon/src/` and `daemon/tests/`. Production functions and closures are limited to 50 non-blank, non-comment body lines (test code exempt); suppress with `// lint:allow(funclen)` on the `fn` line or the line immediately above. Suppress assert findings with `// lint:allow(field-by-field-assert)` inside the test body.
