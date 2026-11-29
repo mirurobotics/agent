@@ -2,10 +2,9 @@
 set -e
 REPO_ROOT=$(git rev-parse --show-toplevel)
 
-export CRATE_DIR="$REPO_ROOT"
-export SRC_DIR="daemon/src"
-export CARGO_PKG="--package miru-daemon"
-export CARGO_FEATURES=""
-export RUST_LOG_OVERRIDE="off"
+cargo install --quiet --locked --git https://github.com/mirurobotics/rusttools --rev 6fd1732c3718e677969bf47250abe80636d27a0b lint-imports
 
-exec "$REPO_ROOT/scripts/lib/covgate.sh"
+export RUST_LOG="off"
+cd "$REPO_ROOT/daemon"
+# shellcheck disable=SC2086
+exec lint-imports covgate --tightness-tolerance 1.0 -- $CARGO_TEST_ARGS
