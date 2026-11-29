@@ -221,10 +221,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: target/rusttools-covgate
-          key: rusttools-covgate-${{ runner.os }}-${{ hashFiles('scripts/lib/install-covgate.sh') }}
-
-      - name: Install rusttools covgate
-        run: REPO_ROOT="$PWD" sh scripts/lib/install-covgate.sh
+          key: rusttools-covgate-${{ runner.os }}-${{ hashFiles('scripts/covgate.sh') }}
 
       # Credentials for the real-GCS and real-S3 upload tests. Fork and
       # Dependabot PRs get no OIDC token, so these steps and those tests skip
