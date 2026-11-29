@@ -73,7 +73,7 @@ The script runs rusttools' `lint-imports covgate`, which runs the tests with `ca
 ./scripts/lint.sh
 ```
 
-Runs: `cargo update` (updates `Cargo.lock`), the custom import linter, `cargo fmt`, unused dependency checks (machete, diet), security audit, and clippy with `-D warnings`.
+Run `cargo update` first to refresh `Cargo.lock`. Runs: the custom import linter, `cargo fmt`, unused dependency checks (machete, diet), security audit, and clippy with `-D warnings`.
 
 ## CI/CD
 
