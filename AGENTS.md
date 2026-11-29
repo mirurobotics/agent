@@ -154,7 +154,7 @@ In CI, the Lint workflow runs:
 1. Create `daemon/src/<module>/mod.rs` (and `errors.rs` if needed).
 2. Add `pub mod <module>;` to `daemon/src/lib.rs`.
 3. Add public-behavior tests under `daemon/tests/<module>/mod.rs` and declare the module in `daemon/tests/mod.rs`; place tests needing private access in a local `#[cfg(test)]` module.
-4. Run `scripts/update-covgates.sh` to write the new module's `.covgate` from its measured coverage, or leave it out to use the 80% default.
+4. Leave out `.covgate` to use the 80% default, or set it to the module's coverage from the CI covgate output.
 
 ### Adding or changing an API endpoint
 
