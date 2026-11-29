@@ -34,7 +34,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for a deeper explanation of how things fi
 
 - Rust stable (see `rust-version` in `Cargo.toml` for current MSRV)
 - Optional for linting: cargo-machete, cargo-diet, cargo-audit
-- Optional for coverage: cargo-llvm-cov, jq
+- Optional for coverage: cargo-llvm-cov
 
 ## Building
 
