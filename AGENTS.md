@@ -128,7 +128,7 @@ Route tests in `daemon/tests/server/v02/handlers.rs` check the API contract only
 
 ### Coverage gates
 
-Each module has a `.covgate` file with a minimum coverage percentage. Run `scripts/covgate.sh` to enforce. When adding or modifying code, verify coverage still passes.
+`scripts/covgate.sh` runs rusttools' `lint-imports covgate`. Each directory under `daemon/src` with measured files is a module, gated on its own files only. Its minimum is its `.covgate` value, or 80% without one, and a `.covgate` more than 1pp below coverage also fails. `scripts/update-covgates.sh` raises `.covgate` files to current coverage. When adding or modifying code, verify coverage still passes.
 
 `./scripts/coverage.sh` runs tests and generates HTML.
 
@@ -154,7 +154,7 @@ In CI, the Lint workflow runs:
 1. Create `daemon/src/<module>/mod.rs` (and `errors.rs` if needed).
 2. Add `pub mod <module>;` to `daemon/src/lib.rs`.
 3. Add public-behavior tests under `daemon/tests/<module>/mod.rs` and declare the module in `daemon/tests/mod.rs`; place tests needing private access in a local `#[cfg(test)]` module.
-4. Add a `.covgate` file in the new module directory with the minimum coverage threshold.
+4. Leave out `.covgate` to use the 80% default, or set it to the module's coverage from the CI covgate output.
 
 ### Adding or changing an API endpoint
 
