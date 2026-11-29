@@ -128,7 +128,7 @@ Route tests in `daemon/tests/server/v02/handlers.rs` check the API contract only
 
 ### Coverage gates
 
-`scripts/covgate.sh` runs rusttools' `lint-imports covgate`. Each directory under `daemon/src` with measured files is a module, gated on its own files only. Its minimum is its `.covgate` value, or 80% without one, and a `.covgate` more than 1pp below coverage also fails. `scripts/update-covgates.sh` raises `.covgate` files to current coverage. When adding or modifying code, verify coverage still passes.
+`scripts/covgate.sh` runs rusttools' `lint-imports covgate`. Each directory under `daemon/src` with measured files is a module, gated on its own files only. Its minimum is its `.covgate` value, or 80% without one, and a `.covgate` more than 1pp below coverage also fails. `scripts/covgate.sh --update` raises `.covgate` files to current coverage. When adding or modifying code, verify coverage still passes.
 
 `RUST_LOG=off cargo llvm-cov --html --package miru-daemon` runs tests and writes an HTML report to `target/llvm-cov/html`.
 
