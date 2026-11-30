@@ -7,24 +7,29 @@ codegen_dir=$this_dir/codegen
 
 cd "$this_dir"
 
-regen() {
-    local spec=$1 codegen_name=$2 crate=$3
-    local codegen_models_dir=$codegen_dir/$codegen_name/src/models
-    local target_models_dir=$git_repo_root_dir/libs/$crate/src/models
-
-    rm -rf "${codegen_dir:?}/$codegen_name"
+generate() {
+    local spec=$1 crate=$2
+    rm -rf "${codegen_dir:?}/$crate"
     npx --yes @openapitools/openapi-generator-cli generate \
         -i "$spec" \
         -g rust \
         -t templates/rust \
-        -o "codegen/$codegen_name" \
+        -o "$codegen_dir/$crate" \
         --additional-properties=packageName="$crate"
-
-    mkdir -p "$target_models_dir"
-    rm -rf "${target_models_dir:?}"/*
-    cp -r "$codegen_models_dir"/* "$target_models_dir"
 }
 
-regen specs/backend/v06.yaml backend backend-api
-regen specs/device/v02.yaml device-v02 device-api-v02
-regen specs/device/v03.yaml device-v03 device-api-v03
+copy_models() {
+    local crate=$1
+    local target_models_dir=$git_repo_root_dir/libs/$crate/src/models
+    mkdir -p "$target_models_dir"
+    rm -rf "${target_models_dir:?}"/*
+    cp -r "$codegen_dir/$crate/src/models"/* "$target_models_dir"
+}
+
+generate specs/backend/v06.yaml backend-api
+generate specs/device/v02.yaml device-api-v02
+generate specs/device/v03.yaml device-api-v03
+
+copy_models backend-api
+copy_models device-api-v02
+copy_models device-api-v03

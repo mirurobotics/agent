@@ -172,8 +172,8 @@ fn test_reload_level_changes_filter() {
 
 // `test_reload_level_no_op_when_env_filter_locked` lives in
 // `daemon/tests/logs_init_locked.rs` because it calls `logs::init`, which
-// installs a process-global subscriber and depends on the `RUST_LOG=off`
-// environment that `RUST_LOG=off cargo test` sets.
+// installs a process-global subscriber, and it sets `RUST_LOG=off` itself
+// before doing so.
 
 // ========================= LogsErr ============================== //
 
