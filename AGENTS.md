@@ -81,13 +81,12 @@ Call the backend the control plane in code, comments, logs and docs, not "Miru":
 
 AI agents: don't run the commands in this section or in Linting locally. Push the branch and let CI run them, then fix failures from the CI logs. They are documented here for humans and so you know what CI checks. One-off checks outside the regular suite, such as benchmarks or spikes, may run locally.
 
-Ordinary Cargo tests and the logging-suppressed wrapper are supported:
+Ordinary Cargo tests are supported, with or without logging suppressed:
 
 ```bash
 cargo test
 cargo test --package miru-daemon
-./scripts/test.sh
-# Wrapper runs: RUST_LOG=off cargo test --package miru-daemon
+RUST_LOG=off cargo test --package miru-daemon
 ```
 
 No custom feature or preconfigured `RUST_LOG` is required. Cargo discovers the
@@ -145,7 +144,7 @@ In CI, the Lint workflow runs:
 
 ## Generated code
 
-`libs/backend-api/` and each `libs/device-api-vNN/` crate are auto-generated from OpenAPI specs. Do not edit by hand. Regenerate via `make -C api` or `api/regen.sh`. Clippy warnings in generated code are expected and unrelated to agent source quality.
+`libs/backend-api/` and each `libs/device-api-vNN/` crate are auto-generated from OpenAPI specs. Do not edit by hand. Regenerate via `api/regen.sh`. Clippy warnings in generated code are expected and unrelated to agent source quality.
 
 ## Common tasks
 
