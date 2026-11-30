@@ -223,6 +223,9 @@ jobs:
           path: target/rusttools-covgate
           key: rusttools-covgate-${{ runner.os }}-${{ hashFiles('scripts/covgate.sh') }}
 
+      - name: Install rusttools covgate
+        run: ./scripts/covgate.sh --install
+
       # Credentials for the real-GCS and real-S3 upload tests. Fork and
       # Dependabot PRs get no OIDC token, so these steps and those tests skip
       # there. Merge queue runs always authenticate: the PR is approved by then.

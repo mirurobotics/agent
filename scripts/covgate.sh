@@ -10,9 +10,17 @@ cargo install --quiet --locked --git https://github.com/mirurobotics/rusttools -
 
 export RUST_LOG="off"
 cd "$REPO_ROOT/daemon"
-if [ "$1" = "--update" ]; then
+case "$1" in
+"") ;;
+--install) exit 0 ;;
+--update)
     # shellcheck disable=SC2086
     exec "$COVGATE_ROOT/bin/lint-imports" covratchet -- $CARGO_TEST_ARGS
-fi
+    ;;
+*)
+    echo "usage: $0 [--install | --update]" >&2
+    exit 2
+    ;;
+esac
 # shellcheck disable=SC2086
 exec "$COVGATE_ROOT/bin/lint-imports" covgate --tightness-tolerance 1.0 -- $CARGO_TEST_ARGS
