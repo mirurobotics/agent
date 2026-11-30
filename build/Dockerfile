@@ -7,12 +7,11 @@
 #
 # Targets:
 #   check     - Validate the GoReleaser config
-#   build     - Full build with artifacts embedded
-#   artifacts - Just the build outputs (for --output)
+#   build     - Release build; run it through build/release.sh
+#   artifacts - Just the release build outputs (for --output)
 #
-# Examples:
+# Example:
 #   docker build -f build/Dockerfile --target check .
-#   docker build -f build/Dockerfile --target artifacts --output type=local,dest=./dist .
 
 FROM ghcr.io/mirurobotics/daemon-builder:c085e52@sha256:fed217f99d9865afe5577c0756437c87b57abc71283e8f074ee832529ac3c4a6 AS source
 
