@@ -26,10 +26,15 @@ copy_models() {
     cp -r "$codegen_dir/$crate/src/models"/* "$target_models_dir"
 }
 
-generate specs/backend/v06.yaml backend-api
-generate specs/device/v02.yaml device-api-v02
-generate specs/device/v03.yaml device-api-v03
+specs=(
+    "specs/backend/v06.yaml backend-api"
+    "specs/device/v02.yaml device-api-v02"
+    "specs/device/v03.yaml device-api-v03"
+)
 
-copy_models backend-api
-copy_models device-api-v02
-copy_models device-api-v03
+for spec in "${specs[@]}"; do
+    generate "${spec% *}" "${spec#* }"
+done
+for spec in "${specs[@]}"; do
+    copy_models "${spec#* }"
+done
