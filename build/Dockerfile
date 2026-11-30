@@ -30,15 +30,13 @@ RUN cd build && goreleaser check
 FROM source AS build
 
 # Uses Docker secrets to avoid embedding keys in image layers
-# GORELEASER_ARGS defaults to snapshot for local builds; release.sh overrides it
 ARG GORELEASER_PREVIOUS_TAG
-ARG GORELEASER_ARGS="--snapshot"
 RUN --mount=type=secret,id=GORELEASER_KEY \
     --mount=type=secret,id=GITHUB_TOKEN \
     export GORELEASER_KEY="$(cat /run/secrets/GORELEASER_KEY 2>/dev/null || true)" && \
     export GITHUB_TOKEN="$(cat /run/secrets/GITHUB_TOKEN 2>/dev/null || true)" && \
     export GORELEASER_PREVIOUS_TAG="${GORELEASER_PREVIOUS_TAG}" && \
-    cd build && goreleaser release ${GORELEASER_ARGS} --clean
+    cd build && goreleaser release --clean
 
 # =============================================================================
 # Stage: artifacts - Just the build outputs

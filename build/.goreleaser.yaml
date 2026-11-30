@@ -4,9 +4,6 @@
 version: 2
 pro: true
 
-snapshot:
-  version_template: "{{ incpatch .Version }}-next"
-
 builds:
   - id: "daemon"
     builder: rust
