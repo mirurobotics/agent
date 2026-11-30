@@ -24,8 +24,6 @@ builds:
     # and signs this binary on a Windows runner. It must build with cargo
     # auditable too, or the Windows SBOM lists no dependencies.
     builder: prebuilt
-    # Snapshot builds have no Windows binary to package.
-    skip: "{{ .IsSnapshot }}"
     goos:
       - windows
     goarch:
