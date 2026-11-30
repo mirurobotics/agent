@@ -48,11 +48,11 @@ cargo build -p miru-daemon --release  # release
 ```bash
 cargo test
 cargo test --package miru-daemon
-./scripts/test.sh
+RUST_LOG=off cargo test --package miru-daemon
 ```
 
-Ordinary Cargo tests require no custom features or logging environment. The
-wrapper runs `RUST_LOG=off cargo test --package miru-daemon` to suppress log output.
+Ordinary Cargo tests require no custom features or logging environment.
+`RUST_LOG=off` suppresses log output.
 
 The main suite in `daemon/tests/mod.rs` is an external integration target that
 exercises the ordinary library's public APIs; cases needing private access live

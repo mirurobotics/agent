@@ -271,7 +271,7 @@ workflows additionally run the package and installer lifecycle on a separate
 release-profile `miru-agent.exe` that `windows-agent-build` compiles on a faster
 Blacksmith runner; the release workflow builds and signs its own, and is the
 only place GoReleaser packages `agent_Windows_x86_64.zip`, its SBOM and the PDB.
-Local snapshot builds (`build/build.sh`) skip the Windows build, since they have
+Local snapshot builds skip the Windows build, since they have
 no signed executable to import. Superseded pull-request CI runs are cancelled.
 
 From an elevated 64-bit Windows PowerShell 5.1 session, run the native package
