@@ -13,18 +13,14 @@ LINT_FIX="${LINT_FIX:-1}"
 echo "Custom Linter"
 echo "-------------"
 cargo install --quiet --locked --git https://github.com/mirurobotics/rusttools --rev b0534239fff834429fda35f6db13a6ef64dacc2a lint-imports
-ASSERT_ARGS="--assert-paths $REPO_ROOT/daemon/tests $REPO_ROOT/daemon/src"
-for lint_path in "$REPO_ROOT/daemon/src" "$REPO_ROOT/daemon/tests"; do
-    if [ "$LINT_FIX" = "1" ]; then
-        # shellcheck disable=SC2086
-        lint-imports --path "$lint_path" --fix --config "$REPO_ROOT/.lint-imports.toml" $ASSERT_ARGS
-    else
-        # shellcheck disable=SC2086
-        lint-imports --path "$lint_path" --config "$REPO_ROOT/.lint-imports.toml" $ASSERT_ARGS
-    fi
-    # Only run assert check on the first iteration to avoid duplicate reports.
-    ASSERT_ARGS=""
-done
+FIX=""
+if [ "$LINT_FIX" = "1" ]; then
+    FIX="--fix"
+fi
+# shellcheck disable=SC2086
+lint-imports --path "$REPO_ROOT/daemon/src" $FIX --config "$REPO_ROOT/.lint-imports.toml" --assert-paths "$REPO_ROOT/daemon/tests" "$REPO_ROOT/daemon/src"
+# shellcheck disable=SC2086
+lint-imports --path "$REPO_ROOT/daemon/tests" $FIX --config "$REPO_ROOT/.lint-imports.toml"
 echo ""
 
 echo "Cargo fmt"
