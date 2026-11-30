@@ -65,7 +65,7 @@ for target layout, fixture rules, and `#[serial]` conventions.
 ./scripts/covgate.sh
 ```
 
-The script runs rusttools' `lint-imports covgate`, which runs the tests with `cargo-llvm-cov`. Each directory under `daemon/src` with measured files is a module, gated on its own files only. It fails a module below its `.covgate` minimum (80% without one) or more than 1pp above it. `./scripts/update-covgates.sh` raises `.covgate` files to current coverage.
+The script runs rusttools' `lint-imports covgate`, which runs the tests with `cargo-llvm-cov`. Each directory under `daemon/src` with measured files is a module, gated on its own files only. It fails a module below its `.covgate` minimum (80% without one) or more than 1pp above it. `./scripts/covgate.sh --update` raises `.covgate` files to current coverage.
 
 ## Linting
 
@@ -73,7 +73,7 @@ The script runs rusttools' `lint-imports covgate`, which runs the tests with `ca
 ./scripts/lint.sh
 ```
 
-Runs: `cargo update` (updates `Cargo.lock`), the custom import linter, `cargo fmt`, unused dependency checks (machete, diet), security audit, and clippy with `-D warnings`.
+Run `cargo update` first to refresh `Cargo.lock`. Runs: the custom import linter, `cargo fmt`, unused dependency checks (machete, diet), security audit, and clippy with `-D warnings`.
 
 ## CI/CD
 
