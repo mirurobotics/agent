@@ -14,7 +14,7 @@ For detailed documentation and usage instructions, please visit the [official do
 
 ```text
 agent/
-├── agent/                  # Main binary (miru-agent)
+├── daemon/                 # Main binary (miru-agent)
 │   ├── src/                #   Application source
 │   ├── tests/              #   Integration tests (mirrors src/ structure)
 │   └── build.rs            #   Build script (embeds git hash, validates version)
@@ -22,7 +22,8 @@ agent/
 ├── build/                  # Docker, GoReleaser, release scripts
 ├── libs/                   # Generated libraries (do not edit)
 │   ├── backend-api/        #   Backend API client
-│   └── device-api/         #   Device API server
+│   ├── device-api-v02/     #   Device API v0.2 server
+│   └── device-api-v03/     #   Device API v0.3 server
 ├── scripts/                # Dev tooling (test, lint, coverage, etc.)
 └── testdata/               # Test fixtures
 ```
@@ -33,29 +34,29 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for a deeper explanation of how things fi
 
 - Rust stable (see `rust-version` in `Cargo.toml` for current MSRV)
 - Optional for linting: cargo-machete, cargo-diet, cargo-audit
-- Optional for coverage: cargo-llvm-cov, jq
+- Optional for coverage: cargo-llvm-cov
 
 ## Building
 
 ```bash
-cargo build -p miru-agent            # debug
-cargo build -p miru-agent --release  # release
+cargo build -p miru-daemon            # debug
+cargo build -p miru-daemon --release  # release
 ```
 
 ## Testing
 
 ```bash
 cargo test
-cargo test --package miru-agent
-./scripts/test.sh
+cargo test --package miru-daemon
+RUST_LOG=off cargo test --package miru-daemon
 ```
 
-Ordinary Cargo tests require no custom features or logging environment. The
-wrapper runs `RUST_LOG=off cargo test --package miru-agent` to suppress log output.
+Ordinary Cargo tests require no custom features or logging environment.
+`RUST_LOG=off` suppresses log output.
 
-The main suite in `agent/tests/mod.rs` is an external integration target that
+The main suite in `daemon/tests/mod.rs` is an external integration target that
 exercises the ordinary library's public APIs; cases needing private access live
-in inline `#[cfg(test)]` modules under `agent/src/`. See `AGENTS.md` § Testing
+in inline `#[cfg(test)]` modules under `daemon/src/`. See `AGENTS.md` § Testing
 for target layout, fixture rules, and `#[serial]` conventions.
 
 ### Coverage gates
@@ -64,7 +65,7 @@ for target layout, fixture rules, and `#[serial]` conventions.
 ./scripts/covgate.sh
 ```
 
-Each module has a `.covgate` file setting its minimum coverage threshold. The script runs tests with `cargo-llvm-cov` and checks each module's coverage against its gate.
+The script runs rusttools' `lint-imports covgate`, which runs the tests with `cargo-llvm-cov`. Each directory under `daemon/src` with measured files is a module, gated on its own files only. It fails a module below its `.covgate` minimum (80% without one) or more than 1pp above it. `./scripts/covgate.sh --update` raises `.covgate` files to current coverage.
 
 ## Linting
 
@@ -72,7 +73,7 @@ Each module has a `.covgate` file setting its minimum coverage threshold. The sc
 ./scripts/lint.sh
 ```
 
-Runs: `cargo update` (updates `Cargo.lock`), the custom import linter, `cargo fmt`, unused dependency checks (machete, diet), security audit, and clippy with `-D warnings`.
+Run `cargo update` first to refresh `Cargo.lock`. Runs: the custom import linter, `cargo fmt`, unused dependency checks (machete, diet), security audit, and clippy with `-D warnings`.
 
 ## CI/CD
 
@@ -84,7 +85,7 @@ The **Release** workflow (`release.yml`) triggers on git tags, runs CI, then bui
 
 ## Releasing
 
-Releases are tag-triggered. GoReleaser cross-compiles for x86_64 and aarch64 Linux and produces `.deb` packages. The build script (`agent/build.rs`) validates that the git tag matches the version in `Cargo.toml`.
+Releases are tag-triggered. GoReleaser cross-compiles for x86_64 and aarch64 Linux and produces `.deb` packages. The build script (`daemon/build.rs`) validates that the git tag matches the version in `Cargo.toml`.
 
 ## Further reading
 

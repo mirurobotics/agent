@@ -30,18 +30,10 @@ zig*/
 build/prebuilt/
 
 .vscode/
-.venv/
-venv/
 .env/
-
-# python
-.mypy_cache/
 
 # api
 **/codegen/
-
-# coverage reports
-target/coverage/
 
 # windows MSI packaging test output
 build/windows/artifacts/
