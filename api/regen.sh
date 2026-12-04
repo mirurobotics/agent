@@ -5,20 +5,36 @@ git_repo_root_dir=$(git rev-parse --show-toplevel)
 this_dir=$git_repo_root_dir/api
 codegen_dir=$this_dir/codegen
 
-# generate the models
 cd "$this_dir"
-make gen
 
-# replace a crate's models with the generated ones
-copy_models() {
-    local codegen_models_dir=$codegen_dir/$1/src/models
-    local target_models_dir=$git_repo_root_dir/libs/$2/src/models
-
-    mkdir -p "$target_models_dir"
-    rm -rf "${target_models_dir:?}"/*
-    cp -r "$codegen_models_dir"/* "$target_models_dir"
+generate() {
+    local spec=$1 crate=$2
+    rm -rf "${codegen_dir:?}/$crate"
+    npx --yes @openapitools/openapi-generator-cli generate \
+        -i "$spec" \
+        -g rust \
+        -t templates/rust \
+        -o "$codegen_dir/$crate" \
+        --additional-properties=packageName="$crate"
 }
 
-copy_models backend backend-api
-copy_models device-v02 device-api-v02
-copy_models device-v03 device-api-v03
+copy_models() {
+    local crate=$1
+    local target_models_dir=$git_repo_root_dir/libs/$crate/src/models
+    mkdir -p "$target_models_dir"
+    rm -rf "${target_models_dir:?}"/*
+    cp -r "$codegen_dir/$crate/src/models"/* "$target_models_dir"
+}
+
+specs=(
+    "specs/backend/v06.yaml backend-api"
+    "specs/device/v02.yaml device-api-v02"
+    "specs/device/v03.yaml device-api-v03"
+)
+
+for spec in "${specs[@]}"; do
+    generate "${spec% *}" "${spec#* }"
+done
+for spec in "${specs[@]}"; do
+    copy_models "${spec#* }"
+done

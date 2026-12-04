@@ -81,13 +81,12 @@ Call the backend the control plane in code, comments, logs and docs, not "Miru":
 
 AI agents: don't run the commands in this section or in Linting locally. Push the branch and let CI run them, then fix failures from the CI logs. They are documented here for humans and so you know what CI checks. One-off checks outside the regular suite, such as benchmarks or spikes, may run locally.
 
-Ordinary Cargo tests and the logging-suppressed wrapper are supported:
+Ordinary Cargo tests are supported, with or without logging suppressed:
 
 ```bash
 cargo test
 cargo test --package miru-daemon
-./scripts/test.sh
-# Wrapper runs: RUST_LOG=off cargo test --package miru-daemon
+RUST_LOG=off cargo test --package miru-daemon
 ```
 
 No custom feature or preconfigured `RUST_LOG` is required. Cargo discovers the
@@ -128,13 +127,13 @@ Route tests in `daemon/tests/server/v02/handlers.rs` check the API contract only
 
 ### Coverage gates
 
-Each module has a `.covgate` file with a minimum coverage percentage. Run `scripts/covgate.sh` to enforce. When adding or modifying code, verify coverage still passes.
+`scripts/covgate.sh` runs rusttools' `lint-imports covgate`. Each directory under `daemon/src` with measured files is a module, gated on its own files only. Its minimum is its `.covgate` value, or 80% without one, and a `.covgate` more than 1pp below coverage also fails. `scripts/covgate.sh --update` raises `.covgate` files to current coverage. When adding or modifying code, verify coverage still passes.
 
-`./scripts/coverage.sh` runs tests and generates HTML.
+`RUST_LOG=off cargo llvm-cov --html --package miru-daemon` runs tests and writes an HTML report to `target/llvm-cov/html`.
 
 ## Linting
 
-Use `scripts/update-deps.sh` to refresh `Cargo.lock` before linting. Then run `scripts/lint.sh` for a full local lint pass. It runs: the custom import linter, `cargo fmt`, unused dependency checks (machete, diet), security audit, and clippy.
+Run `cargo update` to refresh `Cargo.lock` before linting. Then run `scripts/lint.sh` for a full local lint pass. It runs: the custom import linter, `cargo fmt`, unused dependency checks (machete, diet), security audit, and clippy.
 
 In CI, the Lint workflow runs:
 - The custom linter checks imports in `daemon/src/` and `daemon/tests/`, function length, and field-by-field assertions (4+ `assert_eq!` on fields of the same variable in a test function). Assertion checks cover all of `daemon/src/` and `daemon/tests/`. Production functions and closures are limited to 50 non-blank, non-comment body lines (test code exempt); suppress with `// lint:allow(funclen)` on the `fn` line or the line immediately above. Suppress assert findings with `// lint:allow(field-by-field-assert)` inside the test body.
@@ -145,7 +144,7 @@ In CI, the Lint workflow runs:
 
 ## Generated code
 
-`libs/backend-api/` and each `libs/device-api-vNN/` crate are auto-generated from OpenAPI specs. Do not edit by hand. Regenerate via `make -C api` or `api/regen.sh`. Clippy warnings in generated code are expected and unrelated to agent source quality.
+`libs/backend-api/` and each `libs/device-api-vNN/` crate are auto-generated from OpenAPI specs. Do not edit by hand. Regenerate via `api/regen.sh`. Clippy warnings in generated code are expected and unrelated to agent source quality.
 
 ## Common tasks
 
@@ -154,7 +153,7 @@ In CI, the Lint workflow runs:
 1. Create `daemon/src/<module>/mod.rs` (and `errors.rs` if needed).
 2. Add `pub mod <module>;` to `daemon/src/lib.rs`.
 3. Add public-behavior tests under `daemon/tests/<module>/mod.rs` and declare the module in `daemon/tests/mod.rs`; place tests needing private access in a local `#[cfg(test)]` module.
-4. Add a `.covgate` file in the new module directory with the minimum coverage threshold.
+4. Leave out `.covgate` to use the 80% default, or set it to the module's coverage from the CI covgate output.
 
 ### Adding or changing an API endpoint
 

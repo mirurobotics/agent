@@ -34,7 +34,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for a deeper explanation of how things fi
 
 - Rust stable (see `rust-version` in `Cargo.toml` for current MSRV)
 - Optional for linting: cargo-machete, cargo-diet, cargo-audit
-- Optional for coverage: cargo-llvm-cov, jq
+- Optional for coverage: cargo-llvm-cov
 
 ## Building
 
@@ -48,11 +48,11 @@ cargo build -p miru-daemon --release  # release
 ```bash
 cargo test
 cargo test --package miru-daemon
-./scripts/test.sh
+RUST_LOG=off cargo test --package miru-daemon
 ```
 
-Ordinary Cargo tests require no custom features or logging environment. The
-wrapper runs `RUST_LOG=off cargo test --package miru-daemon` to suppress log output.
+Ordinary Cargo tests require no custom features or logging environment.
+`RUST_LOG=off` suppresses log output.
 
 The main suite in `daemon/tests/mod.rs` is an external integration target that
 exercises the ordinary library's public APIs; cases needing private access live
@@ -65,7 +65,7 @@ for target layout, fixture rules, and `#[serial]` conventions.
 ./scripts/covgate.sh
 ```
 
-Each module has a `.covgate` file setting its minimum coverage threshold. The script runs tests with `cargo-llvm-cov` and checks each module's coverage against its gate.
+The script runs rusttools' `lint-imports covgate`, which runs the tests with `cargo-llvm-cov`. Each directory under `daemon/src` with measured files is a module, gated on its own files only. It fails a module below its `.covgate` minimum (80% without one) or more than 1pp above it. `./scripts/covgate.sh --update` raises `.covgate` files to current coverage.
 
 ## Linting
 
@@ -73,7 +73,7 @@ Each module has a `.covgate` file setting its minimum coverage threshold. The sc
 ./scripts/lint.sh
 ```
 
-Runs: `cargo update` (updates `Cargo.lock`), the custom import linter, `cargo fmt`, unused dependency checks (machete, diet), security audit, and clippy with `-D warnings`.
+Run `cargo update` first to refresh `Cargo.lock`. Runs: the custom import linter, `cargo fmt`, unused dependency checks (machete, diet), security audit, and clippy with `-D warnings`.
 
 ## CI/CD
 

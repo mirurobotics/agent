@@ -20,7 +20,7 @@ async fn test_init_installs_globally_and_rejects_double_install() {
     // SAFETY: this is the only test in this binary, single-threaded entry,
     // and the env mutation precedes any thread spawn that would observe it.
     // Clearing `RUST_LOG` lets us exercise `LoggingGuard::reload_level`'s
-    // happy path (otherwise `scripts/test.sh`'s `RUST_LOG=off` would lock the
+    // happy path (otherwise `RUST_LOG=off cargo test` would lock the
     // filter and `reload_level` would no-op).
     unsafe {
         std::env::remove_var("RUST_LOG");
