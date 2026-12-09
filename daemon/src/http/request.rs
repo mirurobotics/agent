@@ -215,7 +215,7 @@ impl Headers {
 }
 
 fn insert_header(headers: &mut HeaderMap, key: &'static str, value: &str) -> Result<(), HTTPErr> {
-    match HeaderValue::from_str(value) {
+    match HeaderValue::from_bytes(value.as_bytes()) {
         Ok(value) => {
             headers.insert(key, value);
             Ok(())
