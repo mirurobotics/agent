@@ -1,0 +1,15 @@
+name: Stale
+
+on:
+  schedule:
+    - cron: "30 16 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  stale:
+    uses: mirurobotics/workflows/.github/workflows/stale.yml@06cff175cf69f207c1cf806d740d7191b9f90fbc
