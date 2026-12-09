@@ -208,6 +208,22 @@ pub mod headers {
     }
 
     #[test]
+    fn to_map_keeps_non_ascii_host_name_bytes() {
+        let headers = Headers {
+            host_name: "robot-café".to_string(),
+            ..Headers::default()
+        };
+        let map = headers.to_map().unwrap();
+        for key in ["Miru-Daemon-Host-Name", "Miru-Agent-Host-Name"] {
+            assert_eq!(
+                "robot-café".as_bytes(),
+                map.get(key).unwrap().as_bytes(),
+                "{key}"
+            );
+        }
+    }
+
+    #[test]
     fn miru_version_contains_api_version() {
         let headers = Headers::default();
         let map = headers.to_map().unwrap();
