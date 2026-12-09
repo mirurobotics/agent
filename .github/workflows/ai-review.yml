@@ -28,7 +28,7 @@ permissions:
 
 jobs:
   ai-review:
-    uses: mirurobotics/workflows/.github/workflows/ai-review.yml@f0e81c777a41e4365f15a8db8f3b923aab00e8a2
+    uses: mirurobotics/workflows/.github/workflows/ai-review.yml@244970a6cedb05878bcf72601d458443361ac0c1
     with:
       runs-on: ubuntu-latest # standard GitHub-hosted runners are free in public repos
     secrets:
