@@ -1,18 +1,17 @@
 name: Builder Image
 
+# Runs only on main, so the digest to repin comes from a reviewed run.
 on:
   push:
     branches:
       - main
-      - release/*
     paths:
       - 'build/Dockerfile.builder'
       - '.github/workflows/builder.yml'
-  workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}-builder
+  IMAGE_NAME: ${{ github.repository_owner }}/daemon-builder
 
 jobs:
   build-and-push:
@@ -27,7 +26,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Blacksmith Builder
-        uses: useblacksmith/setup-docker-builder@06dd9c83a5d541274d2e3ac67625560979275267 # v2.3.0
+        uses: useblacksmith/setup-docker-builder@9657a6e02ca6445e6d6ce5ffaf370f4828dea50d # v2.4.0
 
       - name: Log in to Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -44,8 +43,12 @@ jobs:
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,prefix=
+          labels: |
+            org.opencontainers.image.title=miru-daemon-builder
+            org.opencontainers.image.description=Build environment for the Miru Daemon with Rust, Zig, and GoReleaser
 
       - name: Build and push
+        id: build
         uses: useblacksmith/build-push-action@9b0579bbec7a6cad2f171596c57e7ac1e7658850 # v2.3.0
         with:
           context: .
@@ -54,3 +57,12 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
+      - name: Log the pinned reference
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          [ -n "$DIGEST" ] || { echo '::error::build-push-action returned no digest'; exit 1; }
+          ref="$IMAGE:${GITHUB_SHA::7}@$DIGEST"
+          echo "$ref"
+          echo "Pin \`build/Dockerfile\` to \`$ref\`" >> "$GITHUB_STEP_SUMMARY"

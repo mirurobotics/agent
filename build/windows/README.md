@@ -5,7 +5,7 @@ MSI. Native Windows compile CI was established in PR #234; PR #236 adds the
 package contract and direct Windows Installer lifecycle validation.
 
 The MSI installs `miru-agent.exe` as a Windows service named `miru-agent`
-(display name "Miru Agent", description "Miru Config Agent"). The service runs
+(display name "Miru Agent", description "Miru Daemon"). The service runs
 as the virtual account **`NT SERVICE\miru-agent`** with start type
 **Automatic**; it is started on install and stopped and removed on uninstall.
 Major upgrades stop and delete the old service before file replacement, then
@@ -82,7 +82,7 @@ package contract with explicit inputs:
 
 ```powershell
 Set-Location C:\src\agent
-cargo build --target x86_64-pc-windows-msvc --package miru-agent --locked --release
+cargo build --target x86_64-pc-windows-msvc --package miru-daemon --locked --release
 dotnet restore build\windows\miru-agent.wixproj --locked-mode
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File build\windows\tests\package-tests.ps1 -ProjectPath build\windows\miru-agent.wixproj -BinDir target\x86_64-pc-windows-msvc\release -ArtifactsDirectory build\windows\artifacts\package-tests
 ```
@@ -271,8 +271,7 @@ workflows additionally run the package and installer lifecycle on a separate
 release-profile `miru-agent.exe` that `windows-agent-build` compiles on a faster
 Blacksmith runner; the release workflow builds and signs its own, and is the
 only place GoReleaser packages `agent_Windows_x86_64.zip`, its SBOM and the PDB.
-Local snapshot builds (`build/build.sh`) skip the Windows build, since they have
-no signed executable to import. Superseded pull-request CI runs are cancelled.
+Superseded pull-request CI runs are cancelled.
 
 From an elevated 64-bit Windows PowerShell 5.1 session, run the native package
 integration matrix only on a disposable test machine. Normal integration removes
