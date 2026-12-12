@@ -73,7 +73,10 @@ pub mod get_current_release {
         let (_dir, dpl_stor, rls_stor, fr_stor) = setup("get_cur_rls_no_dpl").await;
 
         let result = rls_svc::get_current(&dpl_stor, &rls_stor, &fr_stor, &PanicBackend).await;
-        assert!(matches!(result, Err(ServiceErr::CurrentDeploymentNotFoundErr(_))));
+        assert!(matches!(
+            result,
+            Err(ServiceErr::CurrentDeploymentNotFoundErr(_))
+        ));
     }
 
     #[tokio::test]
@@ -144,7 +147,9 @@ pub mod get_current_release {
         let result = rls_svc::get_current(&dpl_stor, &rls_stor, &fr_stor, &PanicBackend).await;
         assert!(matches!(
             result,
-            Err(ServiceErr::DiskErr(DiskErr::CacheErr(CacheErr::FoundTooManyCacheElements(_))))
+            Err(ServiceErr::DiskErr(DiskErr::CacheErr(
+                CacheErr::FoundTooManyCacheElements(_)
+            )))
         ));
     }
 }

@@ -80,7 +80,10 @@ pub mod get_current_deployment {
             .unwrap();
 
         let result = dpl_svc::get_current(&stor).await;
-        assert!(matches!(result, Err(ServiceErr::CurrentDeploymentNotFoundErr(_))));
+        assert!(matches!(
+            result,
+            Err(ServiceErr::CurrentDeploymentNotFoundErr(_))
+        ));
     }
 
     #[tokio::test]
@@ -88,7 +91,10 @@ pub mod get_current_deployment {
         let (_dir, stor) = setup("get_cur_dpl_empty").await;
 
         let result = dpl_svc::get_current(&stor).await;
-        assert!(matches!(result, Err(ServiceErr::CurrentDeploymentNotFoundErr(_))));
+        assert!(matches!(
+            result,
+            Err(ServiceErr::CurrentDeploymentNotFoundErr(_))
+        ));
     }
 
     #[tokio::test]
@@ -106,7 +112,9 @@ pub mod get_current_deployment {
         let result = dpl_svc::get_current(&stor).await;
         assert!(matches!(
             result,
-            Err(ServiceErr::DiskErr(DiskErr::CacheErr(CacheErr::FoundTooManyCacheElements(_))))
+            Err(ServiceErr::DiskErr(DiskErr::CacheErr(
+                CacheErr::FoundTooManyCacheElements(_)
+            )))
         ));
     }
 
