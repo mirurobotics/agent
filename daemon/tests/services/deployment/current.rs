@@ -103,6 +103,25 @@ pub mod get_current_deployment {
             .unwrap();
 
         let result = dpl_svc::get_current(&stor).await;
-        assert!(matches!(result, Err(ServiceErr::CacheErr(_))));
+        assert!(matches!(result, Err(ServiceErr::DiskErr(_))));
+    }
+
+    #[tokio::test]
+    async fn prefers_target_during_handoff() {
+        let (_dir, stor) = setup("get_cur_dpl_handoff").await;
+        let old = Deployment {
+            target_status: DplTarget::Archived,
+            ..make_deployment("dpl_old", DplActivity::Deployed)
+        };
+        stor.write("dpl_old".to_string(), old, |_, _| false, Overwrite::Allow)
+            .await
+            .unwrap();
+        let new = make_deployment("dpl_new", DplActivity::Deployed);
+        stor.write("dpl_new".to_string(), new, |_, _| false, Overwrite::Allow)
+            .await
+            .unwrap();
+
+        let result = dpl_svc::get_current(&stor).await.unwrap();
+        assert_eq!(result.id, "dpl_new");
     }
 }

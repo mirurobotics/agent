@@ -141,7 +141,7 @@ pub mod get_current_release {
             .unwrap();
 
         let result = rls_svc::get_current(&dpl_stor, &rls_stor, &fr_stor, &PanicBackend).await;
-        assert!(matches!(result, Err(ServiceErr::CacheErr(_))));
+        assert!(matches!(result, Err(ServiceErr::DiskErr(_))));
     }
 }
 
