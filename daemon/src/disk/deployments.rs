@@ -34,15 +34,15 @@ pub async fn find_deployed(
         .filter(|d| d.target_status == models::DplTarget::Deployed);
     match (targets.next(), targets.next()) {
         (Some(target), None) => Ok(Some(target)),
-        _ => Err(
-            cache::CacheErr::FoundTooManyCacheElements(cache::errors::FoundTooManyCacheElements {
+        _ => Err(cache::CacheErr::FoundTooManyCacheElements(
+            cache::errors::FoundTooManyCacheElements {
                 expected_count: 1,
                 actual_count,
                 filter_name: "deployed".to_string(),
                 trace: trace!(),
-            })
-            .into(),
-        ),
+            },
+        )
+        .into()),
     }
 }
 
