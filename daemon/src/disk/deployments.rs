@@ -21,6 +21,15 @@ pub fn is_dirty(old: Option<&DplEntry>, new: &models::Deployment) -> bool {
 pub async fn find_deployed(
     deployments: &Deployments,
 ) -> Result<Option<models::Deployment>, super::DiskErr> {
+    let target = deployments
+        .find_one_optional("deployed target", |d| {
+            d.activity_status == models::DplActivity::Deployed
+                && d.target_status == models::DplTarget::Deployed
+        })
+        .await?;
+    if target.is_some() {
+        return Ok(target);
+    }
     let dpl = deployments
         .find_one_optional("deployed", |d| {
             d.activity_status == models::DplActivity::Deployed
@@ -33,7 +42,7 @@ pub async fn find_deployed(
 mod tests {
     // internal crates
     use crate::disk::{self, Layout};
-    use crate::models::{Deployment, DplActivity};
+    use crate::models::{Deployment, DplActivity, DplTarget};
     use crate::test_utils::filesys::dirs as test_dirs;
 
     // =============================== TEST HELPERS ================================= //
@@ -69,6 +78,30 @@ mod tests {
         let deployed = deployed.expect("expected a deployed deployment");
         assert_eq!(deployed.id, "dpl");
         assert_eq!(deployed.release_id, "rel");
+    }
+
+    #[tokio::test]
+    async fn find_deployed_prefers_target_during_handoff() {
+        let (_dir, deployments) = deployments().await;
+        for (id, target_status) in [("old", DplTarget::Archived), ("new", DplTarget::Deployed)] {
+            deployments
+                .write_if_absent(
+                    id.to_string(),
+                    Deployment {
+                        id: id.to_string(),
+                        activity_status: DplActivity::Deployed,
+                        target_status,
+                        ..Default::default()
+                    },
+                    |_, _| false,
+                )
+                .await
+                .unwrap();
+        }
+
+        let deployed = super::find_deployed(&deployments).await.unwrap();
+
+        assert_eq!(deployed.expect("expected a deployed deployment").id, "new");
     }
 
     // With only a Queued deployment, find_deployed returns None.
