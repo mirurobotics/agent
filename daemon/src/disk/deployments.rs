@@ -1,6 +1,7 @@
 // internal crates
 use crate::cache;
 use crate::models;
+use crate::trace;
 
 pub type DplEntry = cache::CacheEntry<models::DeploymentID, models::Deployment>;
 pub type Deployments = cache::FileCache<models::DeploymentID, models::Deployment>;
@@ -21,21 +22,28 @@ pub fn is_dirty(old: Option<&DplEntry>, new: &models::Deployment) -> bool {
 pub async fn find_deployed(
     deployments: &Deployments,
 ) -> Result<Option<models::Deployment>, super::DiskErr> {
-    let target = deployments
-        .find_one_optional("deployed target", |d| {
-            d.activity_status == models::DplActivity::Deployed
-                && d.target_status == models::DplTarget::Deployed
-        })
+    let deployed = deployments
+        .find_where(|d| d.activity_status == models::DplActivity::Deployed)
         .await?;
-    if target.is_some() {
-        return Ok(target);
+    if deployed.len() <= 1 {
+        return Ok(deployed.into_iter().next());
     }
-    let dpl = deployments
-        .find_one_optional("deployed", |d| {
-            d.activity_status == models::DplActivity::Deployed
-        })
-        .await?;
-    Ok(dpl)
+    let actual_count = deployed.len();
+    let mut targets = deployed
+        .into_iter()
+        .filter(|d| d.target_status == models::DplTarget::Deployed);
+    match (targets.next(), targets.next()) {
+        (Some(target), None) => Ok(Some(target)),
+        _ => Err(cache::CacheErr::FoundTooManyCacheElements(
+            cache::errors::FoundTooManyCacheElements {
+                expected_count: 1,
+                actual_count,
+                filter_name: "deployed".to_string(),
+                trace: trace!(),
+            },
+        )
+        .into()),
+    }
 }
 
 #[cfg(test)]
@@ -102,6 +110,33 @@ mod tests {
         let deployed = super::find_deployed(&deployments).await.unwrap();
 
         assert_eq!(deployed.expect("expected a deployed deployment").id, "new");
+    }
+
+    #[tokio::test]
+    async fn find_deployed_errors_when_no_deployed_is_targeted() {
+        let (_dir, deployments) = deployments().await;
+        for id in ["a", "b"] {
+            deployments
+                .write_if_absent(
+                    id.to_string(),
+                    Deployment {
+                        id: id.to_string(),
+                        activity_status: DplActivity::Deployed,
+                        target_status: DplTarget::Archived,
+                        ..Default::default()
+                    },
+                    |_, _| false,
+                )
+                .await
+                .unwrap();
+        }
+
+        let err = super::find_deployed(&deployments).await.unwrap_err();
+
+        assert!(matches!(
+            err,
+            crate::disk::DiskErr::CacheErr(crate::cache::CacheErr::FoundTooManyCacheElements(_))
+        ));
     }
 
     // With only a Queued deployment, find_deployed returns None.
