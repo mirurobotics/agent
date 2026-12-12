@@ -3,7 +3,8 @@ use crate::mocks::backend::{PanicBackend, StubBackend};
 use crate::test_utils::filesys::dirs as test_dirs;
 use backend_api::models as backend_client;
 use miru_daemon::authn::errors::{AuthnErr, MockError as AuthnMockError};
-use miru_daemon::disk::{Deployments, FileRules, Releases};
+use miru_daemon::cache::CacheErr;
+use miru_daemon::disk::{Deployments, DiskErr, FileRules, Releases};
 use miru_daemon::filesys::Overwrite;
 use miru_daemon::http::errors::{HTTPErr, RequestFailed};
 use miru_daemon::http::request::Params as HttpParams;
@@ -141,7 +142,10 @@ pub mod get_current_release {
             .unwrap();
 
         let result = rls_svc::get_current(&dpl_stor, &rls_stor, &fr_stor, &PanicBackend).await;
-        assert!(matches!(result, Err(ServiceErr::DiskErr(_))));
+        assert!(matches!(
+            result,
+            Err(ServiceErr::DiskErr(DiskErr::CacheErr(CacheErr::FoundTooManyCacheElements(_))))
+        ));
     }
 }
 

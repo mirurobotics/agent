@@ -1,6 +1,7 @@
 // internal crates
 use crate::test_utils::filesys::dirs as test_dirs;
-use miru_daemon::disk::Deployments;
+use miru_daemon::cache::CacheErr;
+use miru_daemon::disk::{Deployments, DiskErr};
 use miru_daemon::filesys::Overwrite;
 use miru_daemon::models::{Deployment, DplActivity, DplErrStatus, DplTarget};
 use miru_daemon::services::deployment as dpl_svc;
@@ -103,7 +104,10 @@ pub mod get_current_deployment {
             .unwrap();
 
         let result = dpl_svc::get_current(&stor).await;
-        assert!(matches!(result, Err(ServiceErr::DiskErr(_))));
+        assert!(matches!(
+            result,
+            Err(ServiceErr::DiskErr(DiskErr::CacheErr(CacheErr::FoundTooManyCacheElements(_))))
+        ));
     }
 
     #[tokio::test]
