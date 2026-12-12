@@ -1,6 +1,7 @@
 // internal crates
 use crate::test_utils::filesys::dirs as test_dirs;
-use miru_daemon::disk::Deployments;
+use miru_daemon::cache::CacheErr;
+use miru_daemon::disk::{Deployments, DiskErr};
 use miru_daemon::filesys::Overwrite;
 use miru_daemon::models::{Deployment, DplActivity, DplErrStatus, DplTarget};
 use miru_daemon::services::deployment as dpl_svc;
@@ -79,7 +80,10 @@ pub mod get_current_deployment {
             .unwrap();
 
         let result = dpl_svc::get_current(&stor).await;
-        assert!(matches!(result, Err(ServiceErr::CacheErr(_))));
+        assert!(matches!(
+            result,
+            Err(ServiceErr::CurrentDeploymentNotFoundErr(_))
+        ));
     }
 
     #[tokio::test]
@@ -87,7 +91,10 @@ pub mod get_current_deployment {
         let (_dir, stor) = setup("get_cur_dpl_empty").await;
 
         let result = dpl_svc::get_current(&stor).await;
-        assert!(matches!(result, Err(ServiceErr::CacheErr(_))));
+        assert!(matches!(
+            result,
+            Err(ServiceErr::CurrentDeploymentNotFoundErr(_))
+        ));
     }
 
     #[tokio::test]
@@ -103,6 +110,30 @@ pub mod get_current_deployment {
             .unwrap();
 
         let result = dpl_svc::get_current(&stor).await;
-        assert!(matches!(result, Err(ServiceErr::CacheErr(_))));
+        assert!(matches!(
+            result,
+            Err(ServiceErr::DiskErr(DiskErr::CacheErr(
+                CacheErr::FoundTooManyCacheElements(_)
+            )))
+        ));
+    }
+
+    #[tokio::test]
+    async fn prefers_target_during_handoff() {
+        let (_dir, stor) = setup("get_cur_dpl_handoff").await;
+        let old = Deployment {
+            target_status: DplTarget::Archived,
+            ..make_deployment("dpl_old", DplActivity::Deployed)
+        };
+        stor.write("dpl_old".to_string(), old, |_, _| false, Overwrite::Allow)
+            .await
+            .unwrap();
+        let new = make_deployment("dpl_new", DplActivity::Deployed);
+        stor.write("dpl_new".to_string(), new, |_, _| false, Overwrite::Allow)
+            .await
+            .unwrap();
+
+        let result = dpl_svc::get_current(&stor).await.unwrap();
+        assert_eq!(result.id, "dpl_new");
     }
 }

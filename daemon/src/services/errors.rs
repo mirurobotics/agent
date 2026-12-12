@@ -58,6 +58,22 @@ impl crate::errors::Error for LatestCalibrationNotFoundErr {
 }
 
 #[derive(Debug, thiserror::Error)]
+#[error("no deployment is deployed")]
+pub struct CurrentDeploymentNotFoundErr {
+    pub trace: Box<Trace>,
+}
+
+impl crate::errors::Error for CurrentDeploymentNotFoundErr {
+    fn code(&self) -> Code {
+        Code::ResourceNotFound
+    }
+
+    fn http_status(&self) -> HTTPCode {
+        HTTPCode::NOT_FOUND
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
 pub enum ServiceErr {
     #[error(transparent)]
     CacheErr(cache::CacheErr),
@@ -81,6 +97,8 @@ pub enum ServiceErr {
     InvalidReasonErr(InvalidReasonErr),
     #[error(transparent)]
     LatestCalibrationNotFoundErr(LatestCalibrationNotFoundErr),
+    #[error(transparent)]
+    CurrentDeploymentNotFoundErr(CurrentDeploymentNotFoundErr),
 }
 
 impl From<cache::CacheErr> for ServiceErr {
@@ -149,6 +167,12 @@ impl From<LatestCalibrationNotFoundErr> for ServiceErr {
     }
 }
 
+impl From<CurrentDeploymentNotFoundErr> for ServiceErr {
+    fn from(e: CurrentDeploymentNotFoundErr) -> Self {
+        Self::CurrentDeploymentNotFoundErr(e)
+    }
+}
+
 crate::impl_error!(ServiceErr {
     CacheErr,
     EventsErr,
@@ -161,4 +185,5 @@ crate::impl_error!(ServiceErr {
     CalibrationsErr,
     InvalidReasonErr,
     LatestCalibrationNotFoundErr,
+    CurrentDeploymentNotFoundErr,
 });
