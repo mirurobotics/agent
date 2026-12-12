@@ -12,7 +12,8 @@ use miru_daemon::http::HTTPErr;
 use miru_daemon::models::errors::DateTimeParseErr;
 use miru_daemon::models::ModelsErr;
 use miru_daemon::services::errors::{
-    FileRulesNotExpandedErr, InvalidReasonErr, LatestCalibrationNotFoundErr,
+    CurrentDeploymentNotFoundErr, FileRulesNotExpandedErr, InvalidReasonErr,
+    LatestCalibrationNotFoundErr,
 };
 use miru_daemon::services::ServiceErr;
 use miru_daemon::sync::errors::MockErr as SyncMockErr;
@@ -84,6 +85,12 @@ fn latest_calibration_not_found_err() -> LatestCalibrationNotFoundErr {
     }
 }
 
+fn current_deployment_not_found_err() -> CurrentDeploymentNotFoundErr {
+    CurrentDeploymentNotFoundErr {
+        trace: miru_daemon::trace!(),
+    }
+}
+
 #[test]
 fn an_invalid_reason_is_422() {
     let err = ServiceErr::from(invalid_reason_err());
@@ -105,6 +112,17 @@ fn a_component_without_a_matching_latest_calibration_is_404() {
         Expected::new(Code::ResourceNotFound, HTTPCode::NOT_FOUND),
     );
     assert_eq!(err.to_string(), "no latest calibration of arm matches");
+}
+
+#[test]
+fn no_current_deployment_is_404() {
+    let err = ServiceErr::from(current_deployment_not_found_err());
+
+    assert_error(
+        &err,
+        Expected::new(Code::ResourceNotFound, HTTPCode::NOT_FOUND),
+    );
+    assert_eq!(err.to_string(), "no deployment is deployed");
 }
 
 mod from_conversions {
@@ -168,5 +186,11 @@ mod from_conversions {
     fn latest_calibration_not_found_err_maps_to_its_service_variant() {
         let err: ServiceErr = latest_calibration_not_found_err().into();
         assert!(matches!(err, ServiceErr::LatestCalibrationNotFoundErr(_)));
+    }
+
+    #[test]
+    fn current_deployment_not_found_err_maps_to_its_service_variant() {
+        let err: ServiceErr = current_deployment_not_found_err().into();
+        assert!(matches!(err, ServiceErr::CurrentDeploymentNotFoundErr(_)));
     }
 }
