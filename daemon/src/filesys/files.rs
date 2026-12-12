@@ -469,7 +469,7 @@ pub async fn set_permissions(
 /// excluded from the results.
 pub fn glob(pattern: &str) -> Result<Vec<File>, FileSysErr> {
     let parsed = ParsedGlob::new(pattern)?;
-    if names_only_dirs(pattern) {
+    if parsed.names_only_dirs {
         return Ok(Vec::new());
     }
     let files = parsed
@@ -496,6 +496,7 @@ struct ParsedGlob {
     below: glob::Pattern,
     dir_patterns: Vec<glob::Pattern>,
     max_depth: Option<usize>,
+    names_only_dirs: bool,
 }
 
 impl ParsedGlob {
@@ -509,6 +510,7 @@ impl ParsedGlob {
             below: compile_glob(pattern, &below_path.to_string_lossy())?,
             dir_patterns: dir_patterns(pattern, dirs)?,
             max_depth: (!has_recursive_wildcard(below)).then_some(below.len()),
+            names_only_dirs: names_only_dirs(pattern),
         })
     }
 
