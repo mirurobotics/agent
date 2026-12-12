@@ -10,12 +10,12 @@ pub async fn get_current(
 ) -> Result<models::Deployment, ServiceErr> {
     match disk::deployments::find_deployed(deployments).await? {
         Some(dpl) => Ok(dpl),
-        None => Err(cache::CacheErr::CacheElementNotFound(
-            cache::errors::CacheElementNotFound {
+        None => Err(
+            cache::CacheErr::CacheElementNotFound(cache::errors::CacheElementNotFound {
                 msg: "Unable to find cache entry with filter: 'deployed'".to_string(),
                 trace: trace!(),
-            },
-        )
-        .into()),
+            })
+            .into(),
+        ),
     }
 }
