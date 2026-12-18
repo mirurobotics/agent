@@ -12,4 +12,4 @@ permissions:
 
 jobs:
   stale:
-    uses: mirurobotics/workflows/.github/workflows/stale.yml@bc4bf053e67e552126864b185190e2646a1e6caf
+    uses: mirurobotics/workflows/.github/workflows/stale.yml@dd460a63d5a82308d4353012673d7f4a0749ad32

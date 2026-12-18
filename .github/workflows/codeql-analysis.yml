@@ -28,7 +28,7 @@ jobs:
       # successful run, so quiet repos don't rescan the same commit.
       - name: Check for commits since the last scan
         id: check
-        uses: mirurobotics/workflows/codeql-gate@bc4bf053e67e552126864b185190e2646a1e6caf
+        uses: mirurobotics/workflows/codeql-gate@dd460a63d5a82308d4353012673d7f4a0749ad32
 
   codeql:
     needs: changes
