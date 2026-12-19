@@ -1,6 +1,8 @@
 // standard crates
+use std::ffi::OsStr;
 use std::fmt::Write as _;
 use std::io::Write;
+use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 // internal crates
@@ -24,6 +26,7 @@ use tokio::fs::File as TokioFile;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 #[allow(unused_imports)]
 use tracing::{debug, error, info, warn};
+use walkdir::WalkDir;
 
 pub async fn read_bytes(file: &File) -> Result<Vec<u8>, FileSysErr> {
     // read file
@@ -461,40 +464,143 @@ pub async fn set_permissions(
 ///
 /// A pattern-syntax error (an invalid glob) returns [`FileSysErr::InvalidGlobErr`].
 /// Entries that error mid-traversal (e.g. an unreadable directory) are skipped
-/// rather than aborting the walk (skip-and-continue). Matching follows symlinks
-/// and returns only regular files (per [`Path::is_file`]), so directories are
+/// rather than aborting the walk (skip-and-continue). Matching skips symlinks
+/// and returns only regular files, so directories are
 /// excluded from the results.
 pub fn glob(pattern: &str) -> Result<Vec<File>, FileSysErr> {
-    let mut matches = Vec::new();
-
-    for entry in compile_glob(pattern)? {
-        let path = match entry {
-            Ok(path) => path,
-            Err(_) => continue,
-        };
-        if !path.is_file() {
-            continue;
-        }
-        matches.push(File::new(path));
+    let parsed = ParsedGlob::new(pattern)?;
+    if parsed.names_only_dirs {
+        return Ok(Vec::new());
     }
-
-    Ok(matches)
+    let files = parsed
+        .walk()
+        .filter_map(|entry| parsed.matching_file(&entry))
+        .collect();
+    Ok(files)
 }
 
 /// Checks that `pattern` is a glob [`glob`] accepts, without walking the
 /// filesystem. An invalid pattern returns [`FileSysErr::InvalidGlobErr`].
 pub fn validate_glob(pattern: &str) -> Result<(), FileSysErr> {
-    compile_glob(pattern).map(drop)
+    ParsedGlob::new(pattern).map(drop)
 }
 
-fn compile_glob(pattern: &str) -> Result<glob::Paths, FileSysErr> {
-    glob::glob(pattern).map_err(|e| {
+const GLOB_MATCH_OPTIONS: glob::MatchOptions = glob::MatchOptions {
+    case_sensitive: true,
+    require_literal_separator: true,
+    require_literal_leading_dot: false,
+};
+
+struct ParsedGlob {
+    root: PathBuf,
+    below: glob::Pattern,
+    dir_patterns: Vec<glob::Pattern>,
+    max_depth: Option<usize>,
+    names_only_dirs: bool,
+}
+
+impl ParsedGlob {
+    fn new(pattern: &str) -> Result<Self, FileSysErr> {
+        let components: Vec<_> = Path::new(pattern).components().collect();
+        let (root, below) = components.split_at(literal_prefix_len(&components));
+        let dirs = below.split_last().map_or(&[][..], |(_, dirs)| dirs);
+        let below_path: PathBuf = below.iter().collect();
+        Ok(Self {
+            root: root.iter().collect(),
+            below: compile_glob(pattern, &below_path.to_string_lossy())?,
+            dir_patterns: dir_patterns(pattern, dirs)?,
+            max_depth: (!has_recursive_wildcard(below)).then_some(below.len()),
+            names_only_dirs: names_only_dirs(pattern),
+        })
+    }
+
+    fn walk_root(&self) -> &Path {
+        if self.root.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            &self.root
+        }
+    }
+
+    fn walk(&self) -> impl Iterator<Item = walkdir::DirEntry> + '_ {
+        let mut walk = WalkDir::new(self.walk_root())
+            .min_depth(1)
+            .sort_by_file_name();
+        if let Some(max_depth) = self.max_depth {
+            walk = walk.max_depth(max_depth);
+        }
+        walk.into_iter()
+            .filter_entry(|entry| self.may_hold_match(entry))
+            .filter_map(skip_walk_error)
+    }
+
+    fn may_hold_match(&self, entry: &walkdir::DirEntry) -> bool {
+        if !entry.file_type().is_dir() {
+            return true;
+        }
+        let Some(level) = entry.depth().checked_sub(1) else {
+            return true;
+        };
+        let name = entry.file_name().to_string_lossy();
+        self.dir_patterns
+            .get(level)
+            .is_none_or(|dir_pattern| dir_pattern.matches(&name))
+    }
+
+    fn matching_file(&self, entry: &walkdir::DirEntry) -> Option<File> {
+        if entry.path_is_symlink() {
+            debug!("glob: skipping symlink {}", entry.path().display());
+            return None;
+        }
+        if !entry.file_type().is_file() {
+            return None;
+        }
+        let relative = entry.path().strip_prefix(self.walk_root()).ok()?;
+        let is_match = self.below.matches_path_with(relative, GLOB_MATCH_OPTIONS);
+        is_match.then(|| File::new(self.root.join(relative)))
+    }
+}
+
+fn skip_walk_error(entry: walkdir::Result<walkdir::DirEntry>) -> Option<walkdir::DirEntry> {
+    entry.map_err(|e| debug!("glob: skipping {e}")).ok()
+}
+
+fn literal_prefix_len(components: &[Component]) -> usize {
+    let dirs = &components[..components.len().saturating_sub(1)];
+    dirs.iter()
+        .take_while(|c| !has_wildcard(c.as_os_str()))
+        .count()
+}
+
+fn has_wildcard(name: &OsStr) -> bool {
+    name.to_string_lossy().contains(['*', '?', '['])
+}
+
+fn has_recursive_wildcard(components: &[Component]) -> bool {
+    components.iter().any(|c| c.as_os_str() == "**")
+}
+
+fn dir_patterns(pattern: &str, dirs: &[Component]) -> Result<Vec<glob::Pattern>, FileSysErr> {
+    dirs.iter()
+        .map(|c| c.as_os_str().to_string_lossy())
+        .take_while(|name| *name != "**")
+        .map(|name| compile_glob(pattern, &name))
+        .collect()
+}
+
+fn compile_glob(pattern: &str, part: &str) -> Result<glob::Pattern, FileSysErr> {
+    glob::Pattern::new(part).map_err(|e| {
         FileSysErr::InvalidGlobErr(InvalidGlobErr {
             pattern: pattern.to_string(),
             source: Box::new(e),
             trace: trace!(),
         })
     })
+}
+
+fn names_only_dirs(pattern: &str) -> bool {
+    let last = pattern.rsplit(std::path::is_separator).next();
+    matches!(last, Some("" | "." | "**"))
 }
 
 pub async fn metadata(file: &File) -> Result<Metadata, FileSysErr> {
