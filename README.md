@@ -89,6 +89,6 @@ Releases are tag-triggered. GoReleaser cross-compiles for x86_64 and aarch64 Lin
 
 ## Further reading
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — System design, codemap, invariants
+- [ARCHITECTURE.md](ARCHITECTURE.md) — System design, invariants, cross-cutting conventions
 - [AGENTS.md](AGENTS.md) — Conventions for AI coding agents
 - [Official documentation](https://docs.mirurobotics.com/docs/agent-sdk) — User-facing docs

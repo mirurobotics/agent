@@ -4,7 +4,7 @@ Agent-specific conventions for AI coding agents. Read this before making changes
 
 ## Key files
 
-- `ARCHITECTURE.md` — system design, codemap, invariants. Read this first.
+- `ARCHITECTURE.md` — system design, invariants and cross-cutting conventions. Read this first.
 - `Cargo.toml` — workspace layout, shared dependencies, MSRV.
 - `daemon/Cargo.toml` — binary package config, feature flags, dev dependencies.
 - `daemon/src/main.rs` — entry point (provision vs runtime).
