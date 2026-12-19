@@ -16,7 +16,7 @@ The binary has two mutually exclusive modes, selected at startup:
 - **Provision and runtime are mutually exclusive.** They share no runtime state; provision writes the files that runtime later reads.
 - **All control-plane HTTP goes through `http::Client`.** No module uses raw reqwest.
 - **Shutdown ordering matters.** `AppState::shutdown()` stops each component before the ones it depends on, with one tolerated exception: the scanner's sinks may write into an uploader or deleter that has already stopped, and they log a warning instead of failing.
-- **Generated code is never hand-edited.** `libs/backend-api` and the `libs/device-api-vNN` crates are generated from the specs in `api/specs/`, vendored from [`mirurobotics/openapi`](https://github.com/mirurobotics/openapi): change the specs there, copy them here, and run `api/regen.sh`, so the agent never drifts from the published contract.
+- **Generated code is never hand-edited.** `libs/backend-api` and the `libs/device-api-vNN` crates are generated from the specs in `api/specs/`, vendored from [`mirurobotics/openapi`](https://github.com/mirurobotics/openapi), so the agent never drifts from the published contract. The steps are in `AGENTS.md` under Common tasks.
 - **Each Device API version owns its generated crate.** `server/v02`, `server/v03` and so on are the only importers of their `device-api-vNN` crate; code that builds no wire type lives in `server/` and is shared, so a new version can't leak into an old one.
 - **Tests exercise ordinary production behavior.** Production algorithms and client construction are identical in normal and test builds; tests control dependencies and time. See `AGENTS.md` § Testing.
 - **The agent has no direct database.** All persistence is file-based; the control plane owns the database.
@@ -33,8 +33,6 @@ The binary has two mutually exclusive modes, selected at startup:
 **Graceful shutdown.** OS signals, and the service stop on Windows, resolve one shutdown future; a broadcast channel then tells every worker and server to drain in-flight work and exit.
 
 **Device API access.** The Unix socket (Unix only) is unauthenticated and protected by its file permissions. The loopback TCP listener (on by default only on Windows) requires a bearer token published in a discovery file.
-
-**Time.** The robot's system clock isn't trusted: use `clock`'s monotonic time or the server time from control-plane responses, because device clocks are often wrong.
 
 **Authentication.** The device signs in with its RSA key and gets a JWT, which `authn` refreshes in the background and `http::Client` attaches to every request.
 

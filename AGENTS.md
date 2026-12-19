@@ -8,7 +8,7 @@ Agent-specific conventions for AI coding agents. Read this before making changes
 - `Cargo.toml` — workspace layout, shared dependencies, MSRV.
 - `daemon/Cargo.toml` — binary package config, feature flags, dev dependencies.
 - `daemon/src/main.rs` — entry point (provision vs runtime).
-- `daemon/src/lib.rs` — module listing (all 23 public modules).
+- `daemon/src/lib.rs` — module listing.
 
 ## Project conventions
 
@@ -157,6 +157,6 @@ In CI, the Lint workflow runs:
 
 ### Adding or changing an API endpoint
 
-1. Update the OpenAPI spec in `api/specs/`.
+1. Change the spec in [`mirurobotics/openapi`](https://github.com/mirurobotics/openapi), then copy the released spec into `api/specs/`.
 2. Run `api/regen.sh` to regenerate client/server code in `libs/`.
 3. Update the agent source to use the new or changed types.
