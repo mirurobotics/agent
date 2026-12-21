@@ -405,6 +405,11 @@ mod tests {
         assert_eq!(msg, "dummy service error");
     }
 
+    // note: the `other` non-exhaustive fallback arm is genuinely uncoverable in a
+    // test: `SdkError` is `#[non_exhaustive]`, so a hypothetical future variant
+    // cannot be instantiated from outside the smithy crate. There is no public
+    // constructor for it, so the arm exists only to keep the match exhaustive
+    // against future SDK versions.
     #[test]
     fn construction_failure_maps_to_request_failed_without_status() {
         let err: SdkError<DummyErr> =
@@ -416,11 +421,6 @@ mod tests {
         }
     }
 
-    // note: the `other` non-exhaustive fallback arm is genuinely uncoverable in a
-    // test: `SdkError` is `#[non_exhaustive]`, so a hypothetical future variant
-    // cannot be instantiated from outside the smithy crate. There is no public
-    // constructor for it, so the arm exists only to keep the match exhaustive
-    // against future SDK versions.
     #[test]
     fn is_not_found_detects_404_and_ignores_no_raw_response() {
         // 404 raw response -> true.

@@ -1,3 +1,11 @@
+// Note: most layer-construction coverage lives here via `logs::build_layers`,
+// which returns the composite layer plus worker guard, reload handle, and
+// env-filter-locked flag without ever calling `set_global_default`. Only tests
+// that actually need `set_global_default` to fire (or that need a non-`RUST_LOG=off`
+// environment, which the shared integration binary inherits from
+// `RUST_LOG=off cargo test`) live in dedicated integration-test binaries under
+// `daemon/tests/logs_init_*.rs`.
+
 // standard crates
 use std::io::Write;
 use std::path::PathBuf;
@@ -105,14 +113,11 @@ impl StatusEnumFixture for LogLevel {
 
 status_enum_tests!(LogLevel);
 
-// Note: most layer-construction coverage lives here via `logs::build_layers`,
-// which returns the composite layer plus worker guard, reload handle, and
-// env-filter-locked flag without ever calling `set_global_default`. Only tests
-// that actually need `set_global_default` to fire (or that need a non-`RUST_LOG=off`
-// environment, which the shared integration binary inherits from
-// `RUST_LOG=off cargo test`) live in dedicated integration-test binaries under
-// `daemon/tests/logs_init_*.rs`.
 // ========================= reload =============================== //
+// `test_reload_level_no_op_when_env_filter_locked` lives in
+// `daemon/tests/logs_init_locked.rs` because it calls `logs::init`, which
+// installs a process-global subscriber, and it sets `RUST_LOG=off` itself
+// before doing so.
 #[derive(Clone, Default)]
 pub(crate) struct CapturingWriter(pub(crate) Arc<Mutex<Vec<u8>>>);
 
@@ -164,10 +169,6 @@ fn test_reload_level_changes_filter() {
     );
 }
 
-// `test_reload_level_no_op_when_env_filter_locked` lives in
-// `daemon/tests/logs_init_locked.rs` because it calls `logs::init`, which
-// installs a process-global subscriber, and it sets `RUST_LOG=off` itself
-// before doing so.
 // ========================= LogsErr ============================== //
 #[test]
 fn test_logs_err_reload_failed_display() {

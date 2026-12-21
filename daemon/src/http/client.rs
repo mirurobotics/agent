@@ -26,13 +26,6 @@ pub struct Client {
     clock: Clock,
 }
 
-// Per the reqwest docs, we do not need to wrap the client in Rc or Arc to reuse it
-// in a thread safe manner since reqwest already handles this under the hood [1]. Thus,
-// our job is easy: just initialize the client and clone when wanting to reuse it [2].
-//
-// Sources:
-// 1. https://docs.rs/reqwest/latest/reqwest/struct.Client.html
-// 2. https://users.rust-lang.org/t/reqwest-http-client-fails-when-too-much-concurrency/55644
 pub trait ClientI: Send + Sync {
     fn base_url(&self) -> &str;
 
@@ -73,6 +66,13 @@ impl<T: ClientI> ClientI for Arc<T> {
     }
 }
 
+// Per the reqwest docs, we do not need to wrap the client in Rc or Arc to reuse it
+// in a thread safe manner since reqwest already handles this under the hood [1]. Thus,
+// our job is easy: just initialize the client and clone when wanting to reuse it [2].
+//
+// Sources:
+// 1. https://docs.rs/reqwest/latest/reqwest/struct.Client.html
+// 2. https://users.rust-lang.org/t/reqwest-http-client-fails-when-too-much-concurrency/55644
 impl Client {
     pub fn new(base_url: &str) -> Result<Self, HTTPErr> {
         Self::with_clock(base_url, Clock::new())
