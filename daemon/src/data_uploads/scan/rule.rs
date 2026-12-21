@@ -337,6 +337,7 @@ mod tests {
     // external crates
     use std::time::SystemTime;
 
+    // ================================ FIXTURES =================================== //
     /// SHA-256 of `b"aaaa"` — the digest `files::sha256` returns for that content.
     const HASH_AAAA: &str =
         "sha256:61be55a8e2f6b4e172338bddf184d6dbee29c98853e0a0485ecee7f27b9af0b4";
@@ -561,6 +562,7 @@ mod tests {
         .unwrap()
     }
 
+    // ============================ M1: CONSTRUCTION ============================== //
     mod construction {
         use super::*;
 
@@ -582,6 +584,7 @@ mod tests {
         }
     }
 
+    // =========================== M2: set_deployment ============================= //
     mod set_deployment {
         use super::*;
 
@@ -631,6 +634,7 @@ mod tests {
         }
     }
 
+    // ============================== M3: DISCOVERY ============================== //
     mod discovery {
         use super::*;
 
@@ -713,6 +717,7 @@ mod tests {
         }
     }
 
+    // ========================= M4: STABILITY WINDOWS ========================== //
     mod stability_window {
         use super::*;
 
@@ -770,6 +775,7 @@ mod tests {
         }
     }
 
+    // ===================== M5: find_previous_stable_file ====================== //
     mod find_previous_stable_file {
         use super::*;
 
@@ -871,6 +877,7 @@ mod tests {
         }
     }
 
+    // =================== M7: determine_stability / outcome =================== //
     mod determine_stability {
         use super::*;
 
@@ -943,6 +950,7 @@ mod tests {
         }
     }
 
+    // ============== M8: eval_candidate / evaluate_candidates =================== //
     mod eval_candidate_fn {
         use super::*;
 
@@ -1289,6 +1297,7 @@ mod tests {
         }
     }
 
+    // ============================== ACCESSORS ================================= //
     mod accessors {
         use super::*;
 
@@ -1318,6 +1327,7 @@ mod tests {
         }
     }
 
+    // =============================== M9: LEDGER =============================== //
     mod ledger {
         use super::*;
 

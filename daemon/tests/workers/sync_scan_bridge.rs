@@ -17,6 +17,7 @@ use miru_daemon::workers::sync_scan_bridge;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
+// =============================== TEST HELPERS ================================= //
 /// Real disk stores (deployments / releases / file_rules) backed by a temp
 /// dir, seeded via `write_if_absent` — the same pattern as the
 /// `disk/file_rules.rs` inline tests.
@@ -248,6 +249,7 @@ impl Drop for Bridge {
     }
 }
 
+// =============================== TESTS ======================================= //
 pub mod run {
     use super::*;
 

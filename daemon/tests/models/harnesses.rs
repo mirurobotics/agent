@@ -5,6 +5,7 @@ use std::fmt::Debug;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
+// ─── field descriptors ───────────────────────────────────────────────────────
 /// A JSON field that MUST be present for deserialization to succeed.
 pub struct RequiredField {
     /// The JSON key (may differ from the Rust field name, e.g. `device_id` vs `id`).
@@ -26,6 +27,7 @@ pub struct OptionalField {
     pub default_value: serde_json::Value,
 }
 
+// ─── trait ────────────────────────────────────────────────────────────────────
 /// Implement for each model to get a standard serde test suite via `serde_tests!`.
 ///
 /// Models declare their fields as **required** or **optional** and the harness
@@ -41,6 +43,7 @@ pub trait ModelFixture: Serialize + DeserializeOwned + PartialEq + Debug {
     }
 }
 
+// ─── helpers ─────────────────────────────────────────────────────────────────
 /// Build a JSON object containing all required + optional field values.
 fn build_full_json<T: ModelFixture>() -> serde_json::Value {
     let mut map = serde_json::Map::new();
@@ -62,6 +65,7 @@ fn build_required_json<T: ModelFixture>() -> serde_json::Value {
     serde_json::Value::Object(map)
 }
 
+// ─── generic assertion helpers ───────────────────────────────────────────────
 /// Deserialize all-fields JSON to `a`, serialize `a`, deserialize to `b`,
 /// assert `a == b`.
 pub fn assert_roundtrip<T: ModelFixture>() {
@@ -157,6 +161,7 @@ pub fn assert_minimal_json_defaults<T: ModelFixture>() {
     }
 }
 
+// ─── macro that generates the standard test suite ────────────────────────────
 /// Generates the standard serde tests for a model that implements `ModelFixture`.
 ///
 /// Usage:
@@ -199,6 +204,7 @@ macro_rules! serde_tests {
 
 pub(crate) use serde_tests;
 
+// ─── status enums ────────────────────────────────────────────────────────────
 /// One row of a status enum's table: a variant, its wire string, and its backend twin.
 pub struct StatusCase<T: StatusEnumFixture> {
     pub variant: T,

@@ -115,6 +115,7 @@ impl ClientI for MockClient {
     }
 }
 
+// ================================ MOCK BROKER ==================================== //
 /// Guard that keeps a `rumqttd` broker alive for the duration of a test.
 ///
 /// `rumqttd::Broker::start()` blocks indefinitely and exposes no shutdown API,

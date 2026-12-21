@@ -13,6 +13,7 @@ fn fixed_time() -> chrono::DateTime<Utc> {
     Utc.with_ymd_and_hms(2025, 6, 15, 12, 0, 0).unwrap()
 }
 
+// ========================= EVENT TYPES ========================= //
 mod event_types {
     use super::*;
 
@@ -27,6 +28,7 @@ mod event_types {
     }
 }
 
+// ========================= EVENT ========================= //
 mod event {
     use super::*;
 
@@ -62,6 +64,7 @@ mod event {
     }
 }
 
+// ========================= DEPLOYMENT DEPLOYED ========================= //
 mod deployment_deployed {
     use super::*;
 
@@ -135,6 +138,7 @@ mod deployment_deployed {
     }
 }
 
+// ========================= DEPLOYMENT REMOVED ========================= //
 mod deployment_removed {
     use super::*;
 
@@ -207,6 +211,7 @@ mod deployment_removed {
     }
 }
 
+// ========================= PAYLOAD ========================= //
 mod payload {
     use super::*;
 

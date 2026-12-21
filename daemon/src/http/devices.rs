@@ -5,6 +5,7 @@ use backend_api::models::{
     UpdateDeviceFromAgentRequest,
 };
 
+// ================================ PARAM STRUCTS ================================== //
 pub struct ProvisionParams<'a> {
     pub payload: &'a ProvisionDeviceRequest,
     pub token: &'a str,

@@ -239,6 +239,7 @@ async fn apply_one(
     }
 }
 
+// ================================= DEPLOY ======================================== //
 async fn deploy(
     storage: &Storage<'_>,
     opts: &DeployOpts,
@@ -375,6 +376,7 @@ async fn remove(
     }
 }
 
+// ================================= ARCHIVE ======================================= //
 async fn archive(deployments: &disk::Deployments, deployment: models::Deployment) -> Outcome {
     debug_assert_eq!(fsm::next_action(&deployment), fsm::NextAction::Archive);
 
@@ -388,6 +390,7 @@ async fn archive(deployments: &disk::Deployments, deployment: models::Deployment
     }
 }
 
+// ================================= HELPERS ======================================= //
 async fn store_dpl(
     storage: &disk::Deployments,
     deployment: &models::Deployment,

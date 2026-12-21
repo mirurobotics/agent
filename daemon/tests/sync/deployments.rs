@@ -27,6 +27,7 @@ use backend_api::models::{
 // external crates
 use chrono::{DateTime, TimeDelta, Utc};
 
+// ========================= FIXTURE ========================= //
 struct Fixture {
     deployment_stor: Deployments,
     cfg_inst_stor: CfgInsts,
@@ -128,6 +129,7 @@ fn cfg_inst_args(f: &Fixture, ids: &[&str]) -> Vec<CfgInstArgs> {
         .collect()
 }
 
+// ========================= TESTS ========================= //
 #[tokio::test]
 async fn empty_sync_returns_none() {
     let f = Fixture::new("sync_empty_none").await;

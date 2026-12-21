@@ -8,6 +8,7 @@ use miru_daemon::models::{self, Device, SystemMetadata};
 use miru_daemon::sync::system_metadata::{sync, SyncArgs, Synced};
 use miru_daemon::sync::SyncErr;
 
+// ============================ TEST HARNESS ============================ //
 const DEVICE_ID: &str = "dvc_1";
 const TOKEN: &str = "test-token";
 
@@ -57,6 +58,7 @@ fn network_err() -> HTTPErr {
     })
 }
 
+// ============================ TESTS ============================ //
 #[tokio::test]
 async fn returns_unchanged_when_cache_matches_live() {
     let f = Fixture::new("system_metadata_sync_unchanged").await;

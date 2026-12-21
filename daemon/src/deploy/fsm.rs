@@ -79,6 +79,7 @@ impl Default for RetryPolicy {
     }
 }
 
+// ================================== TRANSITIONS ================================== //
 // ---------------------------- successful transitions ----------------------------= //
 pub fn deploy(mut deployment: models::Deployment) -> models::Deployment {
     let new_activity = models::DplActivity::Deployed;
@@ -231,6 +232,7 @@ mod tests {
     use crate::cooldown;
     use models::{Deployment, DplActivity, DplErrStatus, DplTarget};
 
+    // ================================ MOCK ERROR ================================= //
     #[derive(Debug, thiserror::Error)]
     #[error("MockError")]
     struct MockError {
@@ -249,6 +251,7 @@ mod tests {
         }
     }
 
+    // =============================== NEXT ACTION ================================= //
     mod next_action_fn {
         use super::*;
 
@@ -427,6 +430,7 @@ mod tests {
         }
     }
 
+    // =============================== TRANSITIONS ================================= //
     fn all_status_combos() -> Vec<Deployment> {
         let mut deployments = Vec::new();
         for err in DplErrStatus::variants() {
@@ -453,6 +457,7 @@ mod tests {
     mod successful_transitions {
         use super::*;
 
+        // -- helpers
         fn with_attempts(deployments: Vec<Deployment>, attempts: u32) -> Vec<Deployment> {
             deployments
                 .into_iter()
@@ -473,6 +478,7 @@ mod tests {
                 .collect()
         }
 
+        // --- deploy transition ---
         fn validate_deploy_transition(deployment: Deployment, expected_error_status: DplErrStatus) {
             let before = Utc::now();
             let actual = deploy(deployment.clone());
@@ -593,6 +599,7 @@ mod tests {
             }
         }
 
+        // --- remove transition ---
         fn validate_remove_transition(deployment: Deployment, expected_error_status: DplErrStatus) {
             let before = Utc::now();
             let actual = archive(deployment.clone());
@@ -719,6 +726,7 @@ mod tests {
             }
         }
 
+        // --- removing transition (intermediate state) ---
         fn validate_removing_transition(deployment: Deployment) {
             let actual = removing(deployment.clone());
 
@@ -896,6 +904,7 @@ mod tests {
         }
     }
 
+    // ============================== HAS_RECOVERED ================================ //
     mod has_recovered_fn {
         use super::*;
 

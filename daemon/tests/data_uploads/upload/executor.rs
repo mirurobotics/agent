@@ -28,6 +28,7 @@ use miru_daemon::http::request::Params;
 // external crates
 use chrono::{FixedOffset, Local, TimeZone, Utc};
 
+// ================================ HELPERS ======================================== //
 fn uploaded_response() -> UploadWithCredentials {
     response_with_status(UploadStatus::UPLOAD_STATUS_UPLOADED)
 }
@@ -56,6 +57,7 @@ async fn attempt<E: UploadExecutor>(executor: &E, job: &Job) -> Result<(), Uploa
     }
 }
 
+// ============================ MockUploadExecutor ================================= //
 #[tokio::test]
 async fn mock_follows_script() {
     let (mock, _started_rx) = MockUploadExecutor::new();
@@ -82,6 +84,7 @@ async fn mock_empty_script_defaults_to_ok() {
     assert_eq!(mock.recorded_calls(), vec![job]);
 }
 
+// ============================== LiveExecutor =================================== //
 #[tokio::test]
 async fn happy_path_creates_transfers_confirms() {
     let client = Arc::new(MockClient::default());
@@ -218,6 +221,7 @@ async fn confirm_failure_maps_to_executor_err() {
     assert_eq!(transfer.recorded_calls().len(), 1);
 }
 
+// ===== terminal classification =====
 #[tokio::test]
 async fn create_4xx_failure_is_terminal() {
     let client = Arc::new(MockClient::default());
@@ -257,6 +261,7 @@ async fn confirm_4xx_failure_is_terminal() {
     assert!(err.is_terminal());
 }
 
+// ================================ create_request ================================= //
 #[test]
 fn create_request_maps_job_fields() {
     let file = File::new("/data/a.log");
@@ -313,6 +318,7 @@ fn new_upl_request_sends_mtime_with_device_offset() {
     assert_eq!(req.source.first_observed_at, "2026-01-15T01:31:00+00:00");
 }
 
+// =========================== Reusing the upload ================================= //
 /// A job an earlier attempt already saved `checkpoint` on.
 fn job_with(checkpoint: UploadCheckpoint) -> Job {
     let mut job = make_job("a.log");

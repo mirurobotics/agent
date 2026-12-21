@@ -75,6 +75,7 @@ impl<J: QueueJob> FileQueue<J> {
         }
     }
 
+    // ================ Accessors ================ //
     pub fn len(&self) -> usize {
         self.entries.len()
     }
@@ -132,6 +133,7 @@ impl<J: QueueJob> FileQueue<J> {
         Ok(())
     }
 
+    // ================ Mutators ================ //
     /// Push a new job at the tail under a fresh id, which is returned. A full
     /// queue rejects it with [`EnqueueErr::QueueFullErr`] and persists nothing.
     /// A failed snapshot write is handled as the queue's [`Persistence`] says:

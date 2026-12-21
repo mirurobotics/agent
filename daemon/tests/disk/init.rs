@@ -11,6 +11,7 @@ use miru_daemon::models::Deployment;
 // external crates
 use chrono::{DateTime, TimeDelta, Utc};
 
+// ─── retry state reset on init ──────────────────────────────────────────────
 /// Helper: builds a `CacheEntry` for a deployment, suitable for
 /// pre-populating the on-disk deployments.json before `Storage::init`.
 fn make_entry(dpl: Deployment, is_dirty: bool) -> CacheEntry<String, Deployment> {

@@ -6,6 +6,7 @@ use miru_daemon::events::errors::*;
 // external crates
 use axum::http::StatusCode;
 
+// ========================= CURSOR EXPIRED ========================= //
 mod cursor_expired {
     use super::*;
 
@@ -35,6 +36,7 @@ mod cursor_expired {
     }
 }
 
+// ========================= MALFORMED CURSOR ========================= //
 mod malformed_cursor {
     use super::*;
 
@@ -54,6 +56,7 @@ mod malformed_cursor {
     }
 }
 
+// ========================= FROM CONVERSIONS ========================= //
 mod from_conversions {
     use super::*;
 
@@ -72,6 +75,7 @@ mod from_conversions {
     }
 }
 
+// ========================= DELEGATION ========================= //
 mod delegation {
     use super::*;
 
