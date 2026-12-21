@@ -153,9 +153,7 @@ impl<HTTPClientT: http::ClientI> Worker<HTTPClientT> {
         while let Some(cmd) = self.receiver.recv().await {
             match cmd {
                 Command::Shutdown { respond_to } => {
-                    respond_to.send(Ok(())).unwrap_or_else(|e| {
-                        error!("Actor failed to send shutdown response: {:?}", e);
-                    });
+                    dispatch!(Ok(()), respond_to, "Actor failed to send shutdown response");
                     break;
                 }
                 Command::GetSyncState { respond_to } => {
@@ -168,9 +166,7 @@ impl<HTTPClientT: http::ClientI> Worker<HTTPClientT> {
                 #[cfg(test)]
                 Command::SetSyncState { state, respond_to } => {
                     self.syncer.set_sync_state(state);
-                    respond_to.send(Ok(())).unwrap_or_else(|e| {
-                        error!("Actor failed to send set sync state response: {:?}", e);
-                    });
+                    dispatch!(Ok(()), respond_to, "Actor failed to send set sync state response");
                 }
                 Command::SyncIfNotInCooldown { respond_to } => {
                     dispatch!(

@@ -72,9 +72,7 @@ where
         while let Some(cmd) = self.receiver.recv().await {
             match cmd {
                 Command::Shutdown { respond_to } => {
-                    respond_to.send(Ok(())).unwrap_or_else(|e| {
-                        error!("Actor failed to send shutdown response: {:?}", e);
-                    });
+                    dispatch!(Ok(()), respond_to, "Actor failed to send shutdown response");
                     break;
                 }
                 Command::Read { respond_to } => {
