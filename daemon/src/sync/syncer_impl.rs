@@ -30,7 +30,7 @@ pub struct SyncerImpl<HTTPClientT> {
     token_mngr: Arc<authn::TokenManager>,
     deploy_opts: apply::DeployOpts,
     event_hub: events::EventHub,
-    system_metadata_cache: File,
+    sys_metadata_cache: File,
 
     // subscribers
     subscriber_tx: watch::Sender<SyncEvent>,
@@ -51,7 +51,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
             deploy_opts: args.deploy_opts,
             backoff: args.backoff,
             event_hub: args.event_hub,
-            system_metadata_cache: args.system_metadata_cache,
+            sys_metadata_cache: args.sys_metadata_cache,
             state: State::default(),
             subscriber_tx,
             subscriber_rx,
@@ -205,7 +205,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         let args = system_metadata::SyncArgs {
             http_client: self.http_client.as_ref(),
             device: self.storage.device.as_ref(),
-            cache_file: &self.system_metadata_cache,
+            cache_file: &self.sys_metadata_cache,
             token,
         };
         match system_metadata::sync(&args).await {

@@ -73,7 +73,7 @@ pub struct SyncerArgs<HTTPClientT, TokenManagerT: TokenManagerExt> {
     pub deploy_opts: apply::DeployOpts,
     pub backoff: cooldown::Backoff,
     pub event_hub: events::EventHub,
-    pub system_metadata_cache: File,
+    pub sys_metadata_cache: File,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -346,7 +346,7 @@ mod tests {
         syncer: Syncer,
         backoff: cooldown::Backoff,
         token_mngr: Arc<TokenManager>,
-        system_metadata_cache: File,
+        sys_metadata_cache: File,
     }
 
     impl Fixture {
@@ -387,7 +387,7 @@ mod tests {
                     },
                     backoff,
                     event_hub,
-                    system_metadata_cache: sys_metadata_cache.clone(),
+                    sys_metadata_cache: sys_metadata_cache.clone(),
                 },
             )
             .unwrap();
@@ -398,7 +398,7 @@ mod tests {
                 storage,
                 syncer,
                 backoff,
-                system_metadata_cache: sys_metadata_cache,
+                sys_metadata_cache,
                 token_mngr,
             }
         }
@@ -485,7 +485,7 @@ mod tests {
                         max_secs: 12 * 60 * 60,
                     },
                     event_hub,
-                    system_metadata_cache: dir.file("system_metadata.json"),
+                    sys_metadata_cache: dir.file("system_metadata.json"),
                 },
             )
             .unwrap();
@@ -964,7 +964,7 @@ mod tests {
             f.syncer.sync().await.unwrap();
 
             assert_eq!(f.http_client.call_count(Call::UpdateDevice), 1);
-            let cached = cache::read(&f.system_metadata_cache).await.unwrap();
+            let cached = cache::read(&f.sys_metadata_cache).await.unwrap();
             assert_eq!(cached, Some(models::system_metadata()));
         }
 
@@ -988,7 +988,7 @@ mod tests {
             f.syncer.sync().await.unwrap_err();
 
             assert_eq!(f.http_client.call_count(Call::UpdateDevice), 0);
-            let cached = cache::read(&f.system_metadata_cache).await.unwrap();
+            let cached = cache::read(&f.sys_metadata_cache).await.unwrap();
             assert_eq!(cached, None);
         }
 
@@ -1001,7 +1001,7 @@ mod tests {
             f.syncer.sync().await.unwrap_err();
 
             assert_eq!(f.http_client.call_count(Call::UpdateDevice), 1);
-            let cached = cache::read(&f.system_metadata_cache).await.unwrap();
+            let cached = cache::read(&f.sys_metadata_cache).await.unwrap();
             assert_eq!(cached, Some(models::system_metadata()));
         }
 
@@ -1020,7 +1020,7 @@ mod tests {
             window.assert_success(&state, base_cooldown, 0);
 
             assert_eq!(f.http_client.call_count(Call::UpdateDevice), 1);
-            let cached = cache::read(&f.system_metadata_cache).await.unwrap();
+            let cached = cache::read(&f.sys_metadata_cache).await.unwrap();
             assert_eq!(cached, None);
         }
     }

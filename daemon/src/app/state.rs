@@ -448,6 +448,6 @@ fn build_syncer_args(
             max_secs: 12 * 60 * 60, // 12 hours
         },
         event_hub,
-        system_metadata_cache: sys_metadata_cache,
+        sys_metadata_cache,
     }
 }
