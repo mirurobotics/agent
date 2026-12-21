@@ -33,7 +33,6 @@ pub struct Client {
 // Sources:
 // 1. https://docs.rs/reqwest/latest/reqwest/struct.Client.html
 // 2. https://users.rust-lang.org/t/reqwest-http-client-fails-when-too-much-concurrency/55644
-
 pub trait ClientI: Send + Sync {
     fn base_url(&self) -> &str;
 

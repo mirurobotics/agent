@@ -224,7 +224,6 @@ mod tests {
     // Scanner logic (rules, scanning, snapshots, sinks) is tested against
     // ScannerImpl directly in scanner_impl.rs. These tests cover the actor:
     // the handle, the worker loop, and shutdown.
-
     fn deployment(id: &str) -> Deployment {
         Deployment {
             id: id.to_string(),

@@ -9,8 +9,6 @@ use backend_api::models::{
     Deployment, DeploymentActivityStatus, DeploymentList, UpdateDeploymentRequest,
 };
 
-// ================================ PARAM STRUCTS ================================== //
-
 pub struct ListParams<'a> {
     pub activity_status: &'a [DeploymentActivityStatus],
     pub expansions: &'a [&'a str],
@@ -29,8 +27,6 @@ pub struct UpdateParams<'a> {
     pub updates: &'a UpdateDeploymentRequest,
     pub token: &'a str,
 }
-
-// ================================ FREE FUNCTIONS ================================= //
 
 pub async fn list(
     client: &impl ClientI,

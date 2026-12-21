@@ -36,8 +36,6 @@ mod tests {
     use crate::models::{Deployment, DplActivity};
     use crate::test_utils::filesys::dirs as test_dirs;
 
-    // =============================== TEST HELPERS ================================= //
-
     async fn deployments() -> (test_dirs::TempDir, disk::Deployments) {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());

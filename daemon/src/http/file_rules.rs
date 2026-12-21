@@ -2,8 +2,6 @@
 use crate::http::{errors::HTTPErr, path, query::QueryParams, request, ClientI};
 use backend_api::models::BaseFileRule;
 
-// ================================ FREE FUNCTIONS ================================= //
-
 pub async fn get(
     client: &impl ClientI,
     id: &str,

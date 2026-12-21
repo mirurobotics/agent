@@ -268,8 +268,6 @@ mod tests {
         }
     }
 
-    // =============================== TEST HELPERS ================================= //
-
     /// A real on-disk temp file holding `contents`; the returned guard deletes
     /// it on drop.
     async fn temp_file(contents: &[u8]) -> test_files::TempFile {

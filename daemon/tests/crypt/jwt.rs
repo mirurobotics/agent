@@ -240,7 +240,6 @@ pub mod validate {
     // NOTE: jwt::validate performs claims validation only (issuer, audience, expiry, iat).
     // It does NOT verify the cryptographic signature — that is the backend's responsibility.
     // The fabricated signature in these tests is therefore intentional.
-
     #[test]
     fn success() {
         let now = Utc::now().timestamp();

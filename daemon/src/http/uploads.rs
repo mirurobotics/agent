@@ -2,8 +2,6 @@
 use crate::http::{errors::HTTPErr, path, request, ClientI};
 use backend_api::models::{CreateUploadRequest, Upload, UploadCredentials, UploadWithCredentials};
 
-// ================================ PARAM STRUCTS ================================== //
-
 pub struct CreateParams<'a> {
     pub payload: &'a CreateUploadRequest,
     pub token: &'a str,

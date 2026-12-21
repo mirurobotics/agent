@@ -9,8 +9,6 @@ use serde_json::json;
 // harness
 use crate::models::harnesses::{serde_tests, ModelFixture, OptionalField, RequiredField};
 
-// ─── fixture ─────────────────────────────────────────────────────────────────
-
 impl ModelFixture for Release {
     fn required_fields() -> Vec<RequiredField> {
         vec![
@@ -77,8 +75,6 @@ fn defaults() {
     };
     assert_eq!(actual, expected);
 }
-
-// ─── model-specific tests ────────────────────────────────────────────────────
 
 #[test]
 fn from_backend() {

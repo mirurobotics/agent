@@ -9,10 +9,6 @@ use miru_daemon::app::await_activation::{await_activation, Outcome};
 use miru_daemon::disk::Layout;
 use miru_daemon::filesys::dirs;
 
-// (none — stdlib + tokio macros)
-
-// ============================ TEST HARNESS ============================ //
-
 async fn fresh_layout(name: &str) -> (Layout, test_dirs::TempDir) {
     let dir = test_dirs::temp(name).unwrap();
     let layout = Layout::new(dir.to_dir());
@@ -25,8 +21,6 @@ async fn write_keys(layout: &Layout) {
     test_files::seed(&auth.private_key(), "private").await;
     test_files::seed(&auth.public_key(), "public").await;
 }
-
-// ============================ TESTS ============================ //
 
 #[tokio::test]
 async fn activates_immediately_when_keys_already_present() {

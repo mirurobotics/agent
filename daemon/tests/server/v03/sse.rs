@@ -143,8 +143,6 @@ fn removed() -> EventArgs {
     EventArgs::removed(&deployment()).unwrap()
 }
 
-// ========================= CURSOR HANDLING ========================= //
-
 mod cursor {
     use super::*;
     use device_api_v03::models as openapi;
@@ -252,8 +250,6 @@ mod cursor {
         assert_eq!(actual.error.code, "malformed_cursor");
     }
 }
-
-// ========================= SSE STREAM ========================= //
 
 mod stream {
     use super::*;
@@ -564,8 +560,6 @@ mod stream {
         );
     }
 }
-
-// =========================== FILTER =========================== //
 
 mod filter {
     use super::*;

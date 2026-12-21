@@ -14,8 +14,6 @@ use crate::models::harnesses::{
     StatusEnumFixture,
 };
 
-// ─── model tests ───────────────────────────────────────────────────────────
-
 impl ModelFixture for Deployment {
     fn required_fields() -> Vec<RequiredField> {
         vec![
@@ -171,8 +169,6 @@ fn defaults() {
     assert_eq!(actual, expected);
 }
 
-// ─── target status enum tests ─────────────────────────────────────────────
-
 impl StatusEnumFixture for DplTarget {
     type Backend = backend_client::DeploymentTargetStatus;
 
@@ -198,8 +194,6 @@ impl StatusEnumFixture for DplTarget {
 }
 
 status_enum_tests!(DplTarget, backend);
-
-// ─── activity status enum tests ──────────────────────────────────────────────
 
 impl StatusEnumFixture for DplActivity {
     type Backend = backend_client::DeploymentActivityStatus;
@@ -248,8 +242,6 @@ impl StatusEnumFixture for DplActivity {
 
 status_enum_tests!(DplActivity, backend);
 
-// ─── error status enum tests ──────────────────────────────────────────────
-
 impl StatusEnumFixture for DplErrStatus {
     type Backend = backend_client::DeploymentErrorStatus;
 
@@ -275,8 +267,6 @@ impl StatusEnumFixture for DplErrStatus {
 }
 
 status_enum_tests!(DplErrStatus, backend);
-
-// ─── status enum tests ───────────────────────────────────────────────────────
 
 impl StatusEnumFixture for DplStatus {
     type Backend = backend_client::DeploymentStatus;
@@ -387,8 +377,6 @@ fn status_from_activity_and_error() {
     }
 }
 
-// ─── update tests ────────────────────────────────────────────────────────────
-
 #[test]
 fn update_empty() {
     let initial = Deployment::default();
@@ -463,8 +451,6 @@ fn updates_empty() {
     };
     assert_eq!(actual, expected);
 }
-
-// ─── from-backend tests ──────────────────────────────────────────────────────
 
 #[test]
 fn from_backend() {
@@ -548,8 +534,6 @@ fn from_backend_invalid_dates() {
     assert_eq!(deployment.created_at, DateTime::<Utc>::UNIX_EPOCH);
     assert_eq!(deployment.updated_at, DateTime::<Utc>::UNIX_EPOCH);
 }
-
-// ─── retry state tests ──────────────────────────────────────────────────────
 
 #[test]
 fn reset_retry_state_clears_attempts_and_cooldown() {

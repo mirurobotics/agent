@@ -338,8 +338,6 @@ mod tests {
         Ok((Syncer::new(sender), worker_handle))
     }
 
-    // ========================= FIXTURE ========================= //
-
     struct Fixture {
         _dir: test_dirs::TempDir,
         http_client: Arc<MockClient>,

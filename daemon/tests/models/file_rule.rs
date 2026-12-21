@@ -14,8 +14,6 @@ use crate::models::harnesses::{
     StatusEnumFixture,
 };
 
-// ─── fixture ─────────────────────────────────────────────────────────────────
-
 impl ModelFixture for FileRule {
     fn required_fields() -> Vec<RequiredField> {
         vec![
@@ -112,8 +110,6 @@ fn defaults() {
     };
     assert_eq!(actual, expected);
 }
-
-// ─── from-backend tests ────────────────────────────────────────────────────
 
 fn backend_upload() -> backend_client::FileRuleUpload {
     backend_client::FileRuleUpload {
@@ -296,8 +292,6 @@ fn from_backend_invalid_dates() {
     assert_eq!(rule.updated_at, DateTime::<Utc>::UNIX_EPOCH);
 }
 
-// ─── retention defaults ─────────────────────────────────────────────────────
-
 #[test]
 fn retention_default() {
     assert_eq!(
@@ -319,8 +313,6 @@ fn requires_upload() {
         assert_eq!(retention.requires_upload(), expected, "{require_upload:?}");
     }
 }
-
-// ─── upload timezone ────────────────────────────────────────────────────────
 
 impl StatusEnumFixture for UploadTimezone {
     type Backend = backend_client::FileRuleUploadTimezone;

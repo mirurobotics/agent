@@ -311,7 +311,6 @@ mod poll_error_classification {
     // poll() classifies ConnectionError variants into MQTTError types.
     // We can't inject errors into an EventLoop directly, but we can
     // verify the classification indirectly through real connection attempts.
-
     #[tokio::test]
     async fn unreachable_host_is_network_conn_err() {
         // Connect to a port that refuses connections

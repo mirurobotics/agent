@@ -991,8 +991,6 @@ mod tests {
         }
     }
 
-    // ============================= shutdown_impl ============================= //
-
     #[tokio::test]
     async fn shutdown_impl_runs_app_state_shutdown_after_worker_panic() {
         let mut mgr = new_shutdown_manager();

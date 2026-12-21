@@ -60,8 +60,6 @@ where
     items
 }
 
-// ========================= REPLAY ========================= //
-
 mod replay {
     use super::*;
 
@@ -126,8 +124,6 @@ mod replay {
         assert!(result.is_err(), "expired cursor should return error");
     }
 }
-
-// ========================= LIVE ========================= //
 
 mod live {
     use super::*;
@@ -206,8 +202,6 @@ mod live {
     }
 }
 
-// =========================== FILTER =========================== //
-
 mod filter {
     use super::*;
 
@@ -260,8 +254,6 @@ mod filter {
         assert_eq!(types, vec!["type.a", "type.b", "type.c"]);
     }
 }
-
-// ========================= ERROR ========================= //
 
 mod error {
     use super::*;

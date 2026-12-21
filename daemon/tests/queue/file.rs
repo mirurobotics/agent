@@ -102,8 +102,6 @@ fn temp_path(name: &str) -> (test_dirs::TempDir, File) {
     (dir, path)
 }
 
-// ============================== GENERIC CASES ==================================== //
-
 /// The case bodies, grouped by the queue method under test. Each case is named
 /// exactly what its generated `#[tokio::test]` is called, and takes one of two
 /// uniform signatures:
@@ -115,8 +113,6 @@ fn temp_path(name: &str) -> (test_dirs::TempDir, File) {
 /// `mod` of wrappers.
 pub mod cases {
     use super::*;
-
-    // ----------------------------- from_snapshot --------------------------------- //
 
     pub mod from_snapshot {
         use super::*;
@@ -189,8 +185,6 @@ pub mod cases {
             assert!(queue.is_empty());
         }
     }
-
-    // -------------------------------- enqueue ------------------------------------ //
 
     pub mod enqueue {
         use super::*;
@@ -319,8 +313,6 @@ pub mod cases {
         }
     }
 
-    // ------------------------------ durable --------------------------------------- //
-
     /// A durable queue's enqueue: the entry counts only once it is on disk.
     pub mod durable {
         use super::*;
@@ -364,8 +356,6 @@ pub mod cases {
         }
     }
 
-    // --------------------------------- iter -------------------------------------- //
-
     pub mod iter {
         use super::*;
 
@@ -381,8 +371,6 @@ pub mod cases {
             assert_eq!(queue.len(), 2);
         }
     }
-
-    // ------------------------------- next_ready ---------------------------------- //
 
     /// Selection: which entry is eligible, and what selection does *not* do.
     pub mod next_ready {
@@ -430,8 +418,6 @@ pub mod cases {
         }
     }
 
-    // ----------------------------------- ack ------------------------------------- //
-
     pub mod ack {
         use super::*;
 
@@ -474,8 +460,6 @@ pub mod cases {
             assert_ne!(queue.next_ready(now()).unwrap().id, entry.id);
         }
     }
-
-    // ------------------------------- update_job ---------------------------------- //
 
     pub mod update_job {
         use super::*;
@@ -528,8 +512,6 @@ pub mod cases {
             assert_eq!(on_disk::<J>(&path).await, jobs(make, &["b.log"]));
         }
     }
-
-    // --------------------------------- retry ------------------------------------- //
 
     pub mod retry {
         use super::*;
@@ -628,8 +610,6 @@ pub mod cases {
         }
     }
 
-    // ------------------------------- count_ready --------------------------------- //
-
     pub mod count_ready {
         use super::*;
 
@@ -645,8 +625,6 @@ pub mod cases {
             assert_eq!(queue.len(), 3);
         }
     }
-
-    // -------------------------- reset_invalid_deadlines -------------------------- //
 
     pub mod reset_invalid_deadlines {
         use super::*;
@@ -712,8 +690,6 @@ pub mod cases {
         }
     }
 
-    // --------------------------- earliest_next_attempt --------------------------- //
-
     pub mod earliest_next_attempt {
         use super::*;
 
@@ -736,8 +712,6 @@ pub mod cases {
             );
         }
     }
-
-    // ------------------------------- next_attempt -------------------------------- //
 
     pub mod next_attempt {
         use super::*;
@@ -789,8 +763,6 @@ pub mod cases {
         }
     }
 
-    // -------------------------------- durability --------------------------------- //
-
     /// What the snapshot must still hold while a worker is mid-job.
     pub mod durability {
         use super::*;
@@ -839,8 +811,6 @@ pub mod cases {
         }
     }
 }
-
-// ============================== THE SUITE MACRO ================================== //
 
 /// Emits one `mod` per named group, holding one `#[tokio::test]` per named
 /// case. Within a group, `disk` cases are called with `($tmp, $make)` and `mem`

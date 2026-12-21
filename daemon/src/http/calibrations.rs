@@ -16,8 +16,6 @@ use backend_api::models::{
 /// more time than the default request timeout.
 pub const CONTENT_TIMEOUT: Duration = Duration::from_secs(60);
 
-// ================================ PARAM STRUCTS ================================== //
-
 pub struct CreateParams<'a> {
     pub payload: &'a CreateCalibrationRequest,
     pub token: &'a str,
@@ -43,8 +41,6 @@ pub struct InvalidateParams<'a> {
     pub payload: &'a InvalidateCalibrationRequest,
     pub token: &'a str,
 }
-
-// ================================ FREE FUNCTIONS ================================= //
 
 pub async fn create(
     client: &impl ClientI,

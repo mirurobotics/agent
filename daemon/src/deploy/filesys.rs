@@ -308,8 +308,6 @@ mod tests {
         test_dirs::temp("deploy-filesys").unwrap()
     }
 
-    // ============================= map_write_err ============================= //
-
     #[test]
     fn map_write_err_maps_permission_denied_atomic_write_to_write_access_denied() {
         let tmp = tmp_fixture();
@@ -406,8 +404,6 @@ mod tests {
             "expected FileSysErr(CreateTmpDirErr), got {actual:?}"
         );
     }
-
-    // ============================= map_snapshot_err ============================= //
 
     #[test]
     fn map_snapshot_err_maps_copy_permission_denied_to_backup_access_denied() {
@@ -521,8 +517,6 @@ mod tests {
         );
     }
 
-    // ============================= validate_filepath ============================= //
-
     #[test]
     fn validate_filepath_accepts_clean_absolute_path() {
         let tmp = tmp_fixture();
@@ -548,8 +542,6 @@ mod tests {
             Err(DeployErr::PathNotAllowed(_))
         ));
     }
-
-    // ============================= rollback ============================= //
 
     #[tokio::test]
     async fn rollback_returns_errors_when_restores_fail_synthetic() {

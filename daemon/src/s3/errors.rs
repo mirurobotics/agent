@@ -421,7 +421,6 @@ mod tests {
     // cannot be instantiated from outside the smithy crate. There is no public
     // constructor for it, so the arm exists only to keep the match exhaustive
     // against future SDK versions.
-
     #[test]
     fn is_not_found_detects_404_and_ignores_no_raw_response() {
         // 404 raw response -> true.
