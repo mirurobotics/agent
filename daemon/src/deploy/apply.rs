@@ -61,9 +61,8 @@ pub async fn apply(args: &Args<'_>) -> Result<Vec<Outcome>, DeployErr> {
                 outcomes
             } else {
                 let mut outcomes = vec![outcome];
-                outcomes.extend(
-                    apply_all(args, categorized.without_target(), &tgt_dpld_files).await?,
-                );
+                outcomes
+                    .extend(apply_all(args, categorized.without_target(), &tgt_dpld_files).await?);
                 outcomes
             };
             Ok(outcomes)
