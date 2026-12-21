@@ -33,7 +33,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for a deeper explanation of how things fi
 ## Prerequisites
 
 - Rust stable (see `rust-version` in `Cargo.toml` for current MSRV)
-- Optional for linting: cargo-machete, cargo-diet, cargo-audit
+- Optional for linting: cargo-machete, cargo-audit
 - Optional for coverage: cargo-llvm-cov
 
 ## Building
@@ -73,7 +73,7 @@ The script runs rusttools' `lint-imports covgate`, which runs the tests with `ca
 ./scripts/lint.sh
 ```
 
-Run `cargo update` first to refresh `Cargo.lock`. Runs: the custom import linter, `cargo fmt`, unused dependency checks (machete, diet), security audit, and clippy with `-D warnings`.
+Run `cargo update` first to refresh `Cargo.lock`. Runs rusttools' `lint-imports lint` as configured in `.lint-imports.toml`: the custom linter, `cargo fmt`, unused dependency checks (machete), security audit, and clippy with `-D warnings`. Pass `--no-fix` to only check, as CI does.
 
 ## CI/CD
 

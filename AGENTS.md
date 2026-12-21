@@ -133,14 +133,12 @@ Route tests in `daemon/tests/server/v02/handlers.rs` check the API contract only
 
 ## Linting
 
-Run `cargo update` to refresh `Cargo.lock` before linting. Then run `scripts/lint.sh` for a full local lint pass. It runs: the custom import linter, `cargo fmt`, unused dependency checks (machete, diet), security audit, and clippy.
-
-In CI, the Lint workflow runs:
-- The custom linter checks imports in `daemon/src/` and `daemon/tests/`, function length, and field-by-field assertions (4+ `assert_eq!` on fields of the same variable in a test function). Assertion checks cover all of `daemon/src/` and `daemon/tests/`. Production functions and closures are limited to 50 non-blank, non-comment body lines (test code exempt); suppress with `// lint:allow(funclen)` on the `fn` line or the line immediately above. Suppress assert findings with `// lint:allow(field-by-field-assert)` inside the test body.
-- `cargo fmt -p miru-daemon -- --check`
-- `cargo clippy --package miru-daemon --fix --allow-dirty --all-features -- -D warnings`
+Run `cargo update` to refresh `Cargo.lock` before linting. Then run `scripts/lint.sh` for a full local lint pass, or `scripts/lint.sh --no-fix` to only check. It runs rusttools' `lint-imports lint`, the same command CI's `lint / rust-lint` job runs:
+- The custom linter on `daemon/`: import groups, field-by-field assertions (4+ `assert_eq!` on fields of the same variable in a test function), and the rules [rusttools' README](https://github.com/mirurobotics/rusttools#usage) lists, except those in `.lint-imports.toml`'s `exclude` list. Each excluded rule comes off the list in its own PR once its findings are fixed. Suppress a finding with the `// lint:allow(<rule>)` marker the README describes.
+- `cargo fmt --package miru-daemon -- --check`
 - `cargo machete`
-- `rustsec/audit-check`
+- `cargo audit`
+- `cargo clippy --package miru-daemon --no-deps --all-targets -- -D warnings`
 
 ## Generated code
 
