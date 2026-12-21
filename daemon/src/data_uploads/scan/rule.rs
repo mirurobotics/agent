@@ -261,7 +261,7 @@ async fn determine_stability(
     if !is_metadata_stable(candidate, observation) {
         return Ok(Outcome::Unstable);
     }
-    // TODO: add file footer verification for various file types
+    // TODO(https://linear.app/mirurobotics/issue/ENG-1272): add file footer verification for various file types
     differs_from_previous(state, candidate, observation).await
 }
 
