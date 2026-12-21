@@ -3,13 +3,13 @@ set -e
 REPO_ROOT=$(git rev-parse --show-toplevel)
 
 case "$1" in
-"") CMD="covgate --tightness-tolerance 1.0" ;;
---update) CMD="covratchet" ;;
---install) CMD="" ;;
-*)
-    echo "usage: $0 [--install | --update]" >&2
-    exit 2
-    ;;
+    "") CMD="covgate --tightness-tolerance 1.0" ;;
+    --update) CMD="covratchet" ;;
+    --install) CMD="" ;;
+    *)
+        echo "usage: $0 [--install | --update]" >&2
+        exit 2
+        ;;
 esac
 
 COVGATE_ROOT="$REPO_ROOT/target/rusttools-covgate"

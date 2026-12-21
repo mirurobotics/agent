@@ -4,11 +4,11 @@ set -e
 this_repo_root_dir=$(git rev-parse --show-toplevel)
 cd "$this_repo_root_dir"
 
-previous_tag=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' \
-    | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
-    | grep -v -F -x "$(git tag --points-at HEAD)" \
-    | sort -V \
-    | tail -n 1)
+previous_tag=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' |
+    grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' |
+    grep -v -F -x "$(git tag --points-at HEAD)" |
+    sort -V |
+    tail -n 1)
 echo "Previous tag: $previous_tag"
 
 # Builder image is pinned in build/Dockerfile
