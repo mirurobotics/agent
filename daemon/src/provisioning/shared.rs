@@ -53,21 +53,14 @@ pub(super) fn determine_settings(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{Mutex, OnceLock};
-
-    fn lock_env() -> std::sync::MutexGuard<'static, ()> {
-        static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-        LOCK.get_or_init(|| Mutex::new(()))
-            .lock()
-            .expect("env lock should not be poisoned")
-    }
+    use serial_test::serial;
 
     mod read_token_from_env {
         use super::*;
 
         #[test]
+        #[serial]
         fn returns_token_when_set() {
-            let _env_lock = lock_env();
             env::set_var("MIRU_PROVISIONING_TOKEN", "test-token-123");
             let result = read_token_from_env();
             assert_eq!(result.unwrap(), "test-token-123");
@@ -75,8 +68,8 @@ mod tests {
         }
 
         #[test]
+        #[serial]
         fn returns_error_when_not_set() {
-            let _env_lock = lock_env();
             env::remove_var("MIRU_PROVISIONING_TOKEN");
             let result = read_token_from_env();
             assert!(result.is_err());
@@ -88,8 +81,8 @@ mod tests {
         }
 
         #[test]
+        #[serial]
         fn returns_error_when_empty() {
-            let _env_lock = lock_env();
             env::set_var("MIRU_PROVISIONING_TOKEN", "");
             let result = read_token_from_env();
             env::remove_var("MIRU_PROVISIONING_TOKEN");
