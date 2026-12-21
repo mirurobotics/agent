@@ -16,7 +16,7 @@ COVGATE_ROOT="$REPO_ROOT/target/rusttools-covgate"
 if ! command -v cargo-llvm-cov >/dev/null 2>&1; then
     cargo install --locked cargo-llvm-cov
 fi
-cargo install --quiet --locked --git https://github.com/mirurobotics/rusttools --rev 3f062806725d812e383ebe0ec81d3af5b6b9bbda --root "$COVGATE_ROOT" lint-imports
+cargo install --quiet --locked --git https://github.com/mirurobotics/rusttools --rev 55e7a72ab701357c648924bb3f12d3d96da1c938 --root "$COVGATE_ROOT" lint-imports
 
 if [ -z "$CMD" ]; then
     exit 0
