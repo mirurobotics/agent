@@ -299,31 +299,34 @@ async fn move_to_with_overwrite(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSys
             Ok(())
         }
         // rollback: restore dest from trash and report rollback failures explicitly
-        Err(e) => {
-            match tokio::fs::rename(trash_dir.path(), dest_dir.path()).await {
-                // rollback succeeded — dest is restored, trash no longer exists
-                Ok(()) => Err(move_dir_err(dir.clone(), dest_dir.clone(), e)),
-                // rollback failed — trash still holds the original dest contents
-                Err(rollback_err) => {
-                    let cleanup_source =
-                        delete(&trash_dir)
-                            .await
-                            .err()
-                            .and_then(|cleanup_err| match cleanup_err {
-                                FileSysErr::DeleteDirErr(err) => Some(err.source),
-                                _ => None,
-                            });
-                    Err(FileSysErr::MoveDirRollbackErr(MoveDirRollbackErr {
-                        primary_source: Box::new(e),
-                        rollback_source: Box::new(rollback_err),
-                        cleanup_source,
-                        src_dir: dir.clone(),
-                        dest_dir: dest_dir.clone(),
-                        trash_dir,
-                        trace: trace!(),
-                    }))
-                }
-            }
+        Err(e) => Err(rollback_move(dir, dest_dir, trash_dir, e).await),
+    }
+}
+
+async fn rollback_move(
+    src_dir: &Dir,
+    dest_dir: &Dir,
+    trash_dir: Dir,
+    e: std::io::Error,
+) -> FileSysErr {
+    match tokio::fs::rename(trash_dir.path(), dest_dir.path()).await {
+        // rollback succeeded — dest is restored, trash no longer exists
+        Ok(()) => move_dir_err(src_dir.clone(), dest_dir.clone(), e),
+        // rollback failed — trash still holds the original dest contents
+        Err(rollback_err) => {
+            let cleanup_source = match delete(&trash_dir).await {
+                Err(FileSysErr::DeleteDirErr(err)) => Some(err.source),
+                _ => None,
+            };
+            FileSysErr::MoveDirRollbackErr(MoveDirRollbackErr {
+                primary_source: Box::new(e),
+                rollback_source: Box::new(rollback_err),
+                cleanup_source,
+                src_dir: src_dir.clone(),
+                dest_dir: dest_dir.clone(),
+                trash_dir,
+                trace: trace!(),
+            })
         }
     }
 }

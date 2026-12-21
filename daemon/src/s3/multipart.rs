@@ -513,6 +513,28 @@ mod tests {
         )
     }
 
+    /// Asserts the last recorded request's CompleteMultipartUpload manifest lists
+    /// each `(part_number, etag)` in the given order.
+    fn assert_complete_manifest(replay: &StaticReplayClient, parts: &[(i32, &str)]) {
+        let requests = replay.actual_requests().collect::<Vec<_>>();
+        let body = requests
+            .last()
+            .unwrap()
+            .body()
+            .bytes()
+            .expect("in-memory body");
+        let manifest = std::str::from_utf8(body).unwrap();
+        let mut prev = 0;
+        for (number, etag) in parts {
+            let at = manifest
+                .find(&format!("<PartNumber>{number}</PartNumber>"))
+                .unwrap_or_else(|| panic!("part {number} not listed"));
+            assert!(at >= prev, "part {number} out of order");
+            prev = at;
+            assert!(manifest.contains(etag), "part {number} missing etag {etag}");
+        }
+    }
+
     /// Stateless multipart `put_multipart`: a tiny temp file rides the multipart path
     /// (the 8 MiB part size dwarfs it, so it uploads as a single part), driving the
     /// create → upload_part → complete sequence and the abort-on-failure paths.
@@ -933,28 +955,6 @@ mod tests {
             temp_file_with(&bytes).await
         }
 
-        /// Asserts the last recorded request's CompleteMultipartUpload manifest lists
-        /// each `(part_number, etag)` in the given order.
-        fn assert_complete_manifest(replay: &StaticReplayClient, parts: &[(i32, &str)]) {
-            let requests = replay.actual_requests().collect::<Vec<_>>();
-            let body = requests
-                .last()
-                .unwrap()
-                .body()
-                .bytes()
-                .expect("in-memory body");
-            let manifest = std::str::from_utf8(body).unwrap();
-            let mut prev = 0;
-            for (number, etag) in parts {
-                let at = manifest
-                    .find(&format!("<PartNumber>{number}</PartNumber>"))
-                    .unwrap_or_else(|| panic!("part {number} not listed"));
-                assert!(at >= prev, "part {number} out of order");
-                prev = at;
-                assert!(manifest.contains(etag), "part {number} missing etag {etag}");
-            }
-        }
-
         #[tokio::test]
         async fn resume_skips_landed_parts() {
             let tf = two_part_file().await;
@@ -1266,34 +1266,9 @@ mod tests {
                 ]
             );
 
-            // The CompleteMultipartUpload manifest is a small in-memory XML body,
-            // so its bytes are readable off the recorded request. Assert it lists
-            // both parts in order with their matching etags.
+            assert_complete_manifest(&replay, &[(1, "etag-part-1"), (2, "etag-part-2")]);
+
             let requests = replay.actual_requests().collect::<Vec<_>>();
-            let complete_body = requests
-                .last()
-                .expect("a complete request was recorded")
-                .body()
-                .bytes()
-                .expect("the complete manifest is an in-memory body");
-            let manifest = std::str::from_utf8(complete_body).expect("manifest is UTF-8");
-
-            let part1 = manifest
-                .find("<PartNumber>1</PartNumber>")
-                .expect("manifest lists part 1");
-            let part2 = manifest
-                .find("<PartNumber>2</PartNumber>")
-                .expect("manifest lists part 2");
-            assert!(part1 < part2, "parts must appear in ascending order");
-            assert!(
-                manifest.contains("etag-part-1"),
-                "manifest carries part 1's etag"
-            );
-            assert!(
-                manifest.contains("etag-part-2"),
-                "manifest carries part 2's etag"
-            );
-
             // Each part must carry its own file slice (right offset and length).
             assert!(
                 recorded_payload(requests[1]).await == big[..PART_SIZE as usize],

@@ -55,6 +55,7 @@ struct Worker {
 impl Worker {
     /// Serve commands one at a time. Every handle dropping counts as a
     /// shutdown.
+    // lint:allow(funclen) — actor dispatch table; one arm per Command variant
     async fn run(mut self) {
         self.store.prune_orphaned_contents().await;
         while let Some(cmd) = self.receiver.recv().await {

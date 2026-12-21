@@ -220,37 +220,11 @@ mod tests {
             let r1 = rule_with("r1", "/none/*.mcap", 0);
             let r2 = rule_with("r2", "/none/*.mcap", 0);
             stores
-                .deployments
-                .write_if_absent(
-                    "dpl".to_string(),
-                    Deployment {
-                        id: "dpl".to_string(),
-                        activity_status: DplActivity::Deployed,
-                        release_id: "rel".to_string(),
-                        ..Default::default()
-                    },
-                    |_, _| false,
-                )
-                .await
-                .unwrap();
-            stores
-                .releases
-                .write_if_absent(
-                    "rel".to_string(),
-                    Release {
-                        id: "rel".to_string(),
-                        file_rule_ids: vec![r1.id.clone(), r2.id.clone()],
-                        ..Default::default()
-                    },
-                    |_, _| false,
-                )
-                .await
-                .unwrap();
-            stores
-                .file_rules
-                .write_if_absent(r1.id.clone(), r1, |_, _| false)
-                .await
-                .unwrap();
+                .seed_deployment("dpl", DplActivity::Deployed, "rel")
+                .await;
+            let rule_ids = [r1.id.clone(), r2.id.clone()];
+            stores.seed_release("rel", &rule_ids).await;
+            stores.put_rule(r1).await;
 
             let deployed = stores.find_deployed().await.unwrap().expect("deployed");
             let err = stores

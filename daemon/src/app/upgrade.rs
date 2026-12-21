@@ -48,11 +48,6 @@ where
 {
     validate_layout(layout)?;
 
-    let backoff = cooldown::Backoff {
-        base_secs: 1,
-        growth_factor: 2,
-        max_secs: 60,
-    };
     let mut attempts: u32 = 0;
 
     loop {
@@ -71,29 +66,40 @@ where
         if latch.is_triggered() {
             return Ok(Reconcile::Stopped);
         }
-        match result {
-            Ok(_) => {
-                info!(
-                    "upgrade: resetting storage state for version '{}' complete",
-                    version
-                );
-                return Ok(Reconcile::Ready(Outcome {
-                    upgraded: true,
-                    attempts,
-                }));
-            }
-            Err(e) => {
-                warn!("updating daemon version storage failed: {e}");
-                attempts = attempts.saturating_add(1);
-                let wait = cooldown::calc(&backoff, attempts);
-                warn!("retrying in {wait} seconds (attempts: {attempts})");
-                tokio::select! {
-                    biased;
-                    _ = latch.wait() => return Ok(Reconcile::Stopped),
-                    _ = sleep_fn(Duration::from_secs(wait as u64)) => {}
-                }
-            }
+        let Err(e) = result else {
+            info!(
+                "upgrade: resetting storage state for version '{}' complete",
+                version
+            );
+            return Ok(Reconcile::Ready(Outcome {
+                upgraded: true,
+                attempts,
+            }));
+        };
+        warn!("updating daemon version storage failed: {e}");
+        attempts = attempts.saturating_add(1);
+        if is_stopped_during_backoff(attempts, &sleep_fn, latch).await {
+            return Ok(Reconcile::Stopped);
         }
+    }
+}
+
+async fn is_stopped_during_backoff<F, Fut>(attempts: u32, sleep_fn: &F, latch: &Latch) -> bool
+where
+    F: Fn(Duration) -> Fut,
+    Fut: Future<Output = ()> + Send,
+{
+    let backoff = cooldown::Backoff {
+        base_secs: 1,
+        growth_factor: 2,
+        max_secs: 60,
+    };
+    let wait = cooldown::calc(&backoff, attempts);
+    warn!("retrying in {wait} seconds (attempts: {attempts})");
+    tokio::select! {
+        biased;
+        _ = latch.wait() => true,
+        _ = sleep_fn(Duration::from_secs(wait as u64)) => false,
     }
 }
 

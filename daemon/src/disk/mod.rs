@@ -180,16 +180,7 @@ impl Storage {
         first_err = self.mark_device_offline(first_err).await;
 
         first_err = record(first_err, "device store", self.device.shutdown().await);
-        first_err = record(
-            first_err,
-            "config instance index store",
-            self.cfg_insts.index.shutdown().await,
-        );
-        first_err = record(
-            first_err,
-            "config instance content store",
-            self.cfg_insts.content.shutdown().await,
-        );
+        first_err = self.shutdown_cfg_insts(first_err).await;
         first_err = record(
             first_err,
             "deployments store",
@@ -211,6 +202,19 @@ impl Storage {
             Some(e) => Err(e),
             None => Ok(()),
         }
+    }
+
+    async fn shutdown_cfg_insts(&self, first_err: Option<StorErr>) -> Option<StorErr> {
+        let first_err = record(
+            first_err,
+            "config instance index store",
+            self.cfg_insts.index.shutdown().await,
+        );
+        record(
+            first_err,
+            "config instance content store",
+            self.cfg_insts.content.shutdown().await,
+        )
     }
 }
 

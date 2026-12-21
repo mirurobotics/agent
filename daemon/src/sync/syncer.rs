@@ -149,6 +149,7 @@ impl<HTTPClientT: Send> Worker<HTTPClientT> {
 }
 
 impl<HTTPClientT: http::ClientI> Worker<HTTPClientT> {
+    // lint:allow(funclen) — actor dispatch table; one arm per Command variant
     pub async fn run(mut self) {
         while let Some(cmd) = self.receiver.recv().await {
             match cmd {
@@ -297,7 +298,7 @@ impl SyncerExt for Syncer {
 #[cfg(test)]
 mod tests {
     // standard crates
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
     use std::time::Duration;
 
     // internal crates
@@ -325,7 +326,7 @@ mod tests {
 
     // external crates
     use chrono::{DateTime, TimeDelta, Utc};
-    use tokio::sync::mpsc;
+    use tokio::sync::{mpsc, watch};
     use tokio::task::JoinHandle;
 
     fn spawn(
@@ -336,6 +337,12 @@ mod tests {
         let worker = Worker::new(SyncerImpl::new(args), receiver);
         let worker_handle = tokio::spawn(worker.run());
         Ok((Syncer::new(sender), worker_handle))
+    }
+
+    fn http_err(is_network_conn_err: bool) -> HTTPErr {
+        HTTPErr::MockErr(MockErr {
+            is_network_conn_err,
+        })
     }
 
     // ========================= FIXTURE ========================= //
@@ -401,6 +408,13 @@ mod tests {
                 sys_metadata_cache,
                 token_mngr,
             }
+        }
+
+        fn fail_requests(&self, is_network_conn_err: bool) {
+            self.http_client
+                .set_list_all_deployments(move || Err(http_err(is_network_conn_err)));
+            self.http_client
+                .set_update_deployment(move || Err(http_err(is_network_conn_err)));
         }
 
         /// Reset cooldown so the next sync() won't be rejected.
@@ -685,46 +699,11 @@ mod tests {
         async fn network_error() {
             let f = Fixture::new("sync_network_error").await;
 
-            f.http_client.set_list_all_deployments(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
-            f.http_client.set_update_deployment(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
+            f.fail_requests(true);
 
             let base_cooldown = TimeDelta::seconds(f.backoff.base_secs);
             for _ in 0..10 {
-                let before = Utc::now();
-                let error = f.syncer.sync().await.unwrap_err();
-                let after = Utc::now();
-
-                // check error type
-                assert!(error.is_network_conn_err());
-
-                // check the sync state
-                let state = f.syncer.get_sync_state().await.unwrap();
-                assert_eq!(
-                    f.syncer.get_cooldown_ends_at().await.unwrap(),
-                    state.cooldown_ends_at
-                );
-                let window = StateAssert::new(before, after);
-                window.assert_failed(&state, base_cooldown, 0);
-
-                // double check sync state functions
-                assert!(f.syncer.is_in_cooldown().await.unwrap());
-
-                // reset the syncer state
-                f.syncer
-                    .set_sync_state(State {
-                        cooldown_ends_at: before,
-                        ..state
-                    })
-                    .await
-                    .unwrap();
+                assert_sync_fails(&f, true, base_cooldown, 0).await;
             }
         }
 
@@ -746,35 +725,9 @@ mod tests {
             });
 
             for i in 0..10 {
-                let before = Utc::now();
-                let error = f.syncer.sync().await.unwrap_err();
-                let after = Utc::now();
-
-                // check error type
-                assert!(!error.is_network_conn_err());
-
-                // check the sync state
-                let state = f.syncer.get_sync_state().await.unwrap();
-                assert_eq!(
-                    f.syncer.get_cooldown_ends_at().await.unwrap(),
-                    state.cooldown_ends_at
-                );
                 let cooldown_secs = cooldown::calc(&f.backoff, i + 1);
                 let cooldown_duration = TimeDelta::seconds(cooldown_secs);
-                let window = StateAssert::new(before, after);
-                window.assert_failed(&state, cooldown_duration, i + 1);
-
-                // double check sync state functions
-                assert!(f.syncer.is_in_cooldown().await.unwrap());
-
-                // reset the syncer state
-                f.syncer
-                    .set_sync_state(State {
-                        cooldown_ends_at: before,
-                        ..state
-                    })
-                    .await
-                    .unwrap();
+                assert_sync_fails(&f, false, cooldown_duration, i + 1).await;
             }
         }
 
@@ -782,89 +735,23 @@ mod tests {
         async fn non_network_error_to_network_error_to_recovery() {
             let f = Fixture::new("sync_nn_to_net_to_recovery").await;
 
-            f.http_client.set_list_all_deployments(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                }))
-            });
-            f.http_client.set_update_deployment(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                }))
-            });
+            f.fail_requests(false);
 
             // non-network connection errors
             for i in 0..10 {
-                let before = Utc::now();
-                let error = f.syncer.sync().await.unwrap_err();
-                let after = Utc::now();
-
-                // check error type
-                assert!(!error.is_network_conn_err());
-
-                // check the sync state
-                let state = f.syncer.get_sync_state().await.unwrap();
-                assert_eq!(
-                    f.syncer.get_cooldown_ends_at().await.unwrap(),
-                    state.cooldown_ends_at
-                );
                 let cooldown_secs = cooldown::calc(&f.backoff, i + 1);
                 let cooldown_duration = TimeDelta::seconds(cooldown_secs);
-                let window = StateAssert::new(before, after);
-                window.assert_failed(&state, cooldown_duration, i + 1);
-
-                // double check sync state functions
-                assert!(f.syncer.is_in_cooldown().await.unwrap());
-
-                // reset the syncer state
-                f.syncer
-                    .set_sync_state(State {
-                        cooldown_ends_at: before,
-                        ..state
-                    })
-                    .await
-                    .unwrap();
+                assert_sync_fails(&f, false, cooldown_duration, i + 1).await;
             }
 
             // set the http client to return a network connection error
-            f.http_client.set_list_all_deployments(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
-            f.http_client.set_update_deployment(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
+            f.fail_requests(true);
 
             // network connection errors
             let cur_err_streak = 10;
             let base_cooldown = TimeDelta::seconds(f.backoff.base_secs);
             for _ in 0..10 {
-                let before = Utc::now();
-                let error = f.syncer.sync().await.unwrap_err();
-                let after = Utc::now();
-
-                // check error type
-                assert!(error.is_network_conn_err());
-
-                // check the sync state
-                let state = f.syncer.get_sync_state().await.unwrap();
-                let window = StateAssert::new(before, after);
-                window.assert_failed(&state, base_cooldown, cur_err_streak);
-
-                // double check sync state functions
-                assert!(f.syncer.is_in_cooldown().await.unwrap());
-
-                // reset the syncer state
-                f.syncer
-                    .set_sync_state(State {
-                        cooldown_ends_at: before,
-                        ..state
-                    })
-                    .await
-                    .unwrap();
+                assert_sync_fails(&f, true, base_cooldown, cur_err_streak).await;
             }
 
             // set the http client to not return an error
@@ -873,33 +760,61 @@ mod tests {
                 .set_update_deployment(|| Ok(backend_api::models::Deployment::default()));
 
             // recovery
-            let base_cooldown = TimeDelta::seconds(f.backoff.base_secs);
             for _ in 0..10 {
-                let before = Utc::now();
-                f.syncer.sync().await.unwrap();
-                let after = Utc::now();
-
-                // check the sync state
-                let state = f.syncer.get_sync_state().await.unwrap();
-                assert_eq!(
-                    f.syncer.get_cooldown_ends_at().await.unwrap(),
-                    state.cooldown_ends_at
-                );
-                let window = StateAssert::new(before, after);
-                window.assert_success(&state, base_cooldown, 0);
-
-                // double check sync state functions
-                assert!(f.syncer.is_in_cooldown().await.unwrap());
-
-                // reset the syncer state
-                f.syncer
-                    .set_sync_state(State {
-                        cooldown_ends_at: before,
-                        ..state
-                    })
-                    .await
-                    .unwrap();
+                assert_sync_succeeds(&f, base_cooldown).await;
             }
+        }
+
+        async fn assert_sync_fails(
+            f: &Fixture,
+            is_network_conn_err: bool,
+            cooldown: TimeDelta,
+            err_streak: u32,
+        ) {
+            let before = Utc::now();
+            let error = f.syncer.sync().await.unwrap_err();
+            let after = Utc::now();
+
+            // check error type
+            assert_eq!(error.is_network_conn_err(), is_network_conn_err);
+
+            let state = f.syncer.get_sync_state().await.unwrap();
+            let window = StateAssert::new(before, after);
+            window.assert_failed(&state, cooldown, err_streak);
+            assert_in_cooldown_then_expire(f, state, before).await;
+        }
+
+        async fn assert_sync_succeeds(f: &Fixture, cooldown: TimeDelta) {
+            let before = Utc::now();
+            f.syncer.sync().await.unwrap();
+            let after = Utc::now();
+
+            let state = f.syncer.get_sync_state().await.unwrap();
+            let window = StateAssert::new(before, after);
+            window.assert_success(&state, cooldown, 0);
+            assert_in_cooldown_then_expire(f, state, before).await;
+        }
+
+        async fn assert_in_cooldown_then_expire(
+            f: &Fixture,
+            state: State,
+            cooldown_ends_at: DateTime<Utc>,
+        ) {
+            // double check sync state functions
+            assert_eq!(
+                f.syncer.get_cooldown_ends_at().await.unwrap(),
+                state.cooldown_ends_at
+            );
+            assert!(f.syncer.is_in_cooldown().await.unwrap());
+
+            // reset the syncer state
+            f.syncer
+                .set_sync_state(State {
+                    cooldown_ends_at,
+                    ..state
+                })
+                .await
+                .unwrap();
         }
 
         #[tokio::test(start_paused = true)]
@@ -922,16 +837,7 @@ mod tests {
             assert_eq!(state.err_streak, 3);
 
             // Switch mock to network error
-            f.http_client.set_list_all_deployments(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
-            f.http_client.set_update_deployment(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
+            f.fail_requests(true);
 
             let before = Utc::now();
             let error = f.syncer.sync().await.unwrap_err();
@@ -950,12 +856,6 @@ mod tests {
         use super::*;
         use miru_daemon::disk::system_metadata as cache;
         use miru_daemon::models;
-
-        fn http_err(is_network_conn_err: bool) -> HTTPErr {
-            HTTPErr::MockErr(MockErr {
-                is_network_conn_err,
-            })
-        }
 
         #[tokio::test]
         async fn reported_after_successful_sync() {
@@ -1067,95 +967,38 @@ mod tests {
             let f = Fixture::new("subscribe_sync_success").await;
 
             let mut subscriber = f.syncer.subscribe().await.unwrap();
-            let events = Arc::new(Mutex::new(vec![]));
-
-            let mut subscriber_for_spawn = subscriber.clone();
-            let events_for_spawn = events.clone();
-            let handle = tokio::spawn(async move {
-                // expect two events: 1. sync success -> 2. cooldown ended
-                for _ in 0..2 {
-                    subscriber_for_spawn.changed().await.unwrap();
-                    events_for_spawn
-                        .lock()
-                        .unwrap()
-                        .push(subscriber_for_spawn.borrow().clone());
-                }
-            });
+            let handle = record_events(subscriber.clone(), 2);
 
             f.syncer.sync().await.unwrap();
             // wait for the cooldown end event
-            tokio::time::timeout(Duration::from_secs(10), async {
-                loop {
-                    subscriber.changed().await.unwrap();
-                    let event = subscriber.borrow().clone();
-                    if matches!(event, SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess)) {
-                        break;
-                    }
-                }
-            })
-            .await
-            .expect("timed out waiting for CooldownEnd::SyncSuccess");
+            wait_for_cooldown_end(&mut subscriber, CooldownEnd::SyncSuccess).await;
 
-            let events = events.lock().unwrap().clone();
-            assert_eq!(events.len(), 2);
-            assert_eq!(events[0], SyncEvent::SyncSuccess);
-            assert_eq!(events[1], SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess));
-
-            handle.await.unwrap();
+            // expect two events: 1. sync success -> 2. cooldown ended
+            let cooldown_end = SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess);
+            let events = handle.await.unwrap();
+            assert_eq!(events, vec![SyncEvent::SyncSuccess, cooldown_end]);
         }
 
         #[tokio::test(start_paused = true)]
         async fn network_sync_failure() {
             let f = Fixture::new("subscribe_sync_failure").await;
 
-            f.http_client.set_list_all_deployments(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
-            f.http_client.set_update_deployment(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
+            f.fail_requests(true);
 
             let mut subscriber = f.syncer.subscribe().await.unwrap();
-            let events = Arc::new(Mutex::new(vec![]));
-
-            let mut subscriber_for_spawn = subscriber.clone();
-            let events_for_spawn = events.clone();
-            let handle = tokio::spawn(async move {
-                // expect two events: 1. sync failure -> 2. cooldown ended
-                for _ in 0..2 {
-                    subscriber_for_spawn.changed().await.unwrap();
-                    events_for_spawn
-                        .lock()
-                        .unwrap()
-                        .push(subscriber_for_spawn.borrow().clone());
-                }
-            });
+            let handle = record_events(subscriber.clone(), 2);
 
             f.syncer.sync().await.unwrap_err();
             // wait for the cooldown to end
-            loop {
-                subscriber.changed().await.unwrap();
-                let event = subscriber.borrow().clone();
-                if matches!(event, SyncEvent::CooldownEnd(CooldownEnd::SyncFailure)) {
-                    break;
-                }
-            }
+            wait_for_cooldown_end(&mut subscriber, CooldownEnd::SyncFailure).await;
 
-            let events = events.lock().unwrap().clone();
-            assert_eq!(events.len(), 2);
-            assert_eq!(
-                events[0],
-                SyncEvent::SyncFailed(SyncFailure {
-                    is_network_conn_err: true,
-                })
-            );
-            assert_eq!(events[1], SyncEvent::CooldownEnd(CooldownEnd::SyncFailure));
-
-            handle.await.unwrap();
+            // expect two events: 1. sync failure -> 2. cooldown ended
+            let failure = SyncEvent::SyncFailed(SyncFailure {
+                is_network_conn_err: true,
+            });
+            let cooldown_end = SyncEvent::CooldownEnd(CooldownEnd::SyncFailure);
+            let events = handle.await.unwrap();
+            assert_eq!(events, vec![failure, cooldown_end]);
         }
 
         #[tokio::test(start_paused = true)]
@@ -1169,41 +1012,19 @@ mod tests {
             });
 
             let mut subscriber = f.syncer.subscribe().await.unwrap();
-            let events = Arc::new(Mutex::new(vec![]));
-
-            let mut subscriber_for_spawn = subscriber.clone();
-            let events_for_spawn = events.clone();
-            let handle = tokio::spawn(async move {
-                for _ in 0..2 {
-                    subscriber_for_spawn.changed().await.unwrap();
-                    events_for_spawn
-                        .lock()
-                        .unwrap()
-                        .push(subscriber_for_spawn.borrow().clone());
-                }
-            });
+            let handle = record_events(subscriber.clone(), 2);
 
             f.syncer.sync().await.unwrap_err();
             // wait for the cooldown to end
-            loop {
-                subscriber.changed().await.unwrap();
-                let event = subscriber.borrow().clone();
-                if matches!(event, SyncEvent::CooldownEnd(CooldownEnd::SyncFailure)) {
-                    break;
-                }
-            }
+            wait_for_cooldown_end(&mut subscriber, CooldownEnd::SyncFailure).await;
 
-            let events = events.lock().unwrap().clone();
-            assert_eq!(events.len(), 2);
-            assert_eq!(
-                events[0],
-                SyncEvent::SyncFailed(SyncFailure {
-                    is_network_conn_err: false,
-                })
-            );
-            assert_eq!(events[1], SyncEvent::CooldownEnd(CooldownEnd::SyncFailure));
-
-            handle.await.unwrap();
+            // expect two events: 1. sync failure -> 2. cooldown ended
+            let failure = SyncEvent::SyncFailed(SyncFailure {
+                is_network_conn_err: false,
+            });
+            let cooldown_end = SyncEvent::CooldownEnd(CooldownEnd::SyncFailure);
+            let events = handle.await.unwrap();
+            assert_eq!(events, vec![failure, cooldown_end]);
         }
 
         #[tokio::test(start_paused = true)]
@@ -1221,47 +1042,7 @@ mod tests {
             .await;
 
             // Pre-seed deployment with future cooldown (5s)
-            let seeded = miru_daemon::models::deployment::Deployment {
-                id: "dpl_1".to_string(),
-                activity_status: DplActivity::Queued,
-                error_status: DplErrStatus::Retrying,
-                target_status: DplTarget::Deployed,
-                config_instance_ids: vec!["cfg_inst_1".to_string()],
-                attempts: 1,
-                cooldown_ends_at: Utc::now() + TimeDelta::seconds(5),
-                ..Default::default()
-            };
-            f.storage
-                .deployments
-                .write("dpl_1".to_string(), seeded, |_, _| false, Overwrite::Allow)
-                .await
-                .unwrap();
-
-            // Pre-cache content so content pull doesn't fail
-            f.storage
-                .cfg_insts
-                .content
-                .write(
-                    "cfg_inst_1".to_string(),
-                    "{}".to_string(),
-                    |_, _| false,
-                    Overwrite::Allow,
-                )
-                .await
-                .unwrap();
-
-            // Backend returns matching deployment with expanded CIs
-            let backend_dep = backend_api::models::Deployment {
-                id: "dpl_1".to_string(),
-                config_instances: Some(vec![backend_api::models::ConfigInstance {
-                    id: "cfg_inst_1".to_string(),
-                    ..Default::default()
-                }]),
-                ..Default::default()
-            };
-            let backend_dep_cloned = backend_dep.clone();
-            f.http_client
-                .set_list_all_deployments(move || Ok(vec![backend_dep_cloned.clone()]));
+            seed_waiting_deployment(&f).await;
 
             let mut subscriber = f.syncer.subscribe().await.unwrap();
 
@@ -1282,17 +1063,7 @@ mod tests {
 
             // The DeploymentWait notification is scheduled separately and
             // fires after the deployment's cooldown (~5s + 1s grace).
-            tokio::time::timeout(Duration::from_secs(10), async {
-                loop {
-                    subscriber.changed().await.unwrap();
-                    let event = subscriber.borrow().clone();
-                    if matches!(event, SyncEvent::CooldownEnd(CooldownEnd::DeploymentWait)) {
-                        break;
-                    }
-                }
-            })
-            .await
-            .expect("timed out waiting for CooldownEnd::DeploymentWait");
+            wait_for_cooldown_end(&mut subscriber, CooldownEnd::DeploymentWait).await;
         }
 
         #[tokio::test(start_paused = true)]
@@ -1312,47 +1083,7 @@ mod tests {
             .await;
 
             // Pre-seed deployment with short cooldown (5s < base_secs)
-            let seeded = miru_daemon::models::deployment::Deployment {
-                id: "dpl_1".to_string(),
-                activity_status: DplActivity::Queued,
-                error_status: DplErrStatus::Retrying,
-                target_status: DplTarget::Deployed,
-                config_instance_ids: vec!["cfg_inst_1".to_string()],
-                attempts: 1,
-                cooldown_ends_at: Utc::now() + TimeDelta::seconds(5),
-                ..Default::default()
-            };
-            f.storage
-                .deployments
-                .write("dpl_1".to_string(), seeded, |_, _| false, Overwrite::Allow)
-                .await
-                .unwrap();
-
-            // Pre-cache content so content pull doesn't fail
-            f.storage
-                .cfg_insts
-                .content
-                .write(
-                    "cfg_inst_1".to_string(),
-                    "{}".to_string(),
-                    |_, _| false,
-                    Overwrite::Allow,
-                )
-                .await
-                .unwrap();
-
-            // Backend returns matching deployment with expanded CIs
-            let backend_dep = backend_api::models::Deployment {
-                id: "dpl_1".to_string(),
-                config_instances: Some(vec![backend_api::models::ConfigInstance {
-                    id: "cfg_inst_1".to_string(),
-                    ..Default::default()
-                }]),
-                ..Default::default()
-            };
-            let backend_dep_cloned = backend_dep.clone();
-            f.http_client
-                .set_list_all_deployments(move || Ok(vec![backend_dep_cloned.clone()]));
+            seed_waiting_deployment(&f).await;
 
             let mut subscriber = f.syncer.subscribe().await.unwrap();
 
@@ -1360,6 +1091,41 @@ mod tests {
 
             // Both notifications fire: DeploymentWait (~5+1=6s) and
             // SyncSuccess (~10+1=11s).
+            wait_for_both_cooldown_ends(&mut subscriber).await;
+        }
+
+        fn record_events(
+            mut subscriber: watch::Receiver<SyncEvent>,
+            count: usize,
+        ) -> JoinHandle<Vec<SyncEvent>> {
+            tokio::spawn(async move {
+                let mut events = Vec::new();
+                for _ in 0..count {
+                    subscriber.changed().await.unwrap();
+                    events.push(subscriber.borrow().clone());
+                }
+                events
+            })
+        }
+
+        async fn wait_for_cooldown_end(
+            subscriber: &mut watch::Receiver<SyncEvent>,
+            cooldown_end: CooldownEnd,
+        ) {
+            let target = SyncEvent::CooldownEnd(cooldown_end);
+            tokio::time::timeout(Duration::from_secs(10), async {
+                loop {
+                    subscriber.changed().await.unwrap();
+                    if *subscriber.borrow() == target {
+                        break;
+                    }
+                }
+            })
+            .await
+            .expect("timed out waiting for the cooldown to end");
+        }
+
+        async fn wait_for_both_cooldown_ends(subscriber: &mut watch::Receiver<SyncEvent>) {
             let mut saw_deployment_wait = false;
             let mut saw_sync_success = false;
             tokio::time::timeout(Duration::from_secs(15), async {
@@ -1385,6 +1151,49 @@ mod tests {
 
             assert!(saw_deployment_wait);
             assert!(saw_sync_success);
+        }
+
+        async fn seed_waiting_deployment(f: &Fixture) {
+            let seeded = miru_daemon::models::deployment::Deployment {
+                id: "dpl_1".to_string(),
+                activity_status: DplActivity::Queued,
+                error_status: DplErrStatus::Retrying,
+                target_status: DplTarget::Deployed,
+                config_instance_ids: vec!["cfg_inst_1".to_string()],
+                attempts: 1,
+                cooldown_ends_at: Utc::now() + TimeDelta::seconds(5),
+                ..Default::default()
+            };
+            f.storage
+                .deployments
+                .write("dpl_1".to_string(), seeded, |_, _| false, Overwrite::Allow)
+                .await
+                .unwrap();
+
+            // Pre-cache content so content pull doesn't fail
+            f.storage
+                .cfg_insts
+                .content
+                .write(
+                    "cfg_inst_1".to_string(),
+                    "{}".to_string(),
+                    |_, _| false,
+                    Overwrite::Allow,
+                )
+                .await
+                .unwrap();
+
+            // Backend returns matching deployment with expanded CIs
+            let backend_dep = backend_api::models::Deployment {
+                id: "dpl_1".to_string(),
+                config_instances: Some(vec![backend_api::models::ConfigInstance {
+                    id: "cfg_inst_1".to_string(),
+                    ..Default::default()
+                }]),
+                ..Default::default()
+            };
+            f.http_client
+                .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
         }
     }
 

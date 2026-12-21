@@ -271,28 +271,10 @@ mod tests {
     async fn end_to_end_with_sdk_transfer_over_replayed_s3() {
         // Same composition as production — LiveExecutor over the real
         // SdkTransfer — with the S3 exchange replayed offline.
-        let replay = StaticReplayClient::new(vec![ReplayEvent::new(
-            http::Request::builder()
-                .method("PUT")
-                .uri(S3_PUT_URI)
-                .body(SdkBody::empty())
-                .unwrap(),
-            http::Response::builder()
-                .status(200)
-                .header("content-length", "0")
-                .body(SdkBody::empty())
-                .unwrap(),
-        )]);
+        let replay = replayed_put();
         let client = Arc::new(MockClient::default());
         client.set_create_upload(|| Ok(pending_response()));
-        let src = test_files::temp("upload-executor-test").unwrap();
-        files::write_bytes(
-            src.file(),
-            b"hello world",
-            WriteOptions::OVERWRITE_NONATOMIC,
-        )
-        .await
-        .unwrap();
+        let src = source_file().await;
         let mut job = make_job("a.log");
         job.file = src.file().clone();
         let executor = LiveExecutor::new(
@@ -318,5 +300,32 @@ mod tests {
             Some("dvc_1")
         );
         assert_eq!(client.call_count(Call::ConfirmUpload), 1);
+    }
+
+    async fn source_file() -> test_files::TempFile {
+        let src = test_files::temp("upload-executor-test").unwrap();
+        files::write_bytes(
+            src.file(),
+            b"hello world",
+            WriteOptions::OVERWRITE_NONATOMIC,
+        )
+        .await
+        .unwrap();
+        src
+    }
+
+    fn replayed_put() -> StaticReplayClient {
+        StaticReplayClient::new(vec![ReplayEvent::new(
+            http::Request::builder()
+                .method("PUT")
+                .uri(S3_PUT_URI)
+                .body(SdkBody::empty())
+                .unwrap(),
+            http::Response::builder()
+                .status(200)
+                .header("content-length", "0")
+                .body(SdkBody::empty())
+                .unwrap(),
+        )])
     }
 }

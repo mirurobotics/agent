@@ -94,27 +94,34 @@ async fn run_impl<F, Fut, SyncerT: SyncerExt>(
 
             // listen for syncer events from the syncer worker (this device)
             event = next_sync_event(&mut syncer_subscriber) => {
-                match event {
-                    Some(SyncEvent::CooldownEnd(
-                        CooldownEnd::SyncFailure | CooldownEnd::DeploymentWait,
-                    )) => {
-                        let _ = syncer.sync_if_not_in_cooldown().await;
-                    }
-                    Some(SyncEvent::SyncSuccess) => {
-                        let patch = device::Updates {
-                            last_synced_at: Some(Utc::now()),
-                            ..device::Updates::empty()
-                        };
-                        let _ = device_stor.patch(patch).await;
-                    }
-                    Some(_) => {}
-                    None => {
-                        error!("syncer event stream ended; disabling event subscription");
-                        syncer_subscriber = None;
-                    }
+                if let Some(event) = event {
+                    handle_syncer_event(&event, syncer, device_stor).await;
+                } else {
+                    error!("syncer event stream ended; disabling event subscription");
+                    syncer_subscriber = None;
                 }
             }
         }
+    }
+}
+
+async fn handle_syncer_event<SyncerT: SyncerExt>(
+    event: &SyncEvent,
+    syncer: &SyncerT,
+    device_stor: &disk::Device,
+) {
+    match event {
+        SyncEvent::CooldownEnd(CooldownEnd::SyncFailure | CooldownEnd::DeploymentWait) => {
+            let _ = syncer.sync_if_not_in_cooldown().await;
+        }
+        SyncEvent::SyncSuccess => {
+            let patch = device::Updates {
+                last_synced_at: Some(Utc::now()),
+                ..device::Updates::empty()
+            };
+            let _ = device_stor.patch(patch).await;
+        }
+        _ => {}
     }
 }
 

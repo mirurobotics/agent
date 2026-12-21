@@ -204,13 +204,7 @@ where
     /// errors, and non-terminal failures after a [`LONG_ATTEMPT`], don't count
     /// toward the attempt budget; any other failure does.
     async fn handle_failure(&mut self, mut entry: QueueEntry, err: UploadErr, ran_for: Duration) {
-        let age = (self.now_fn)() - entry.job.first_observed_at;
-        let retry = &self.options.retry;
-        let verdict = if ran_for >= LONG_ATTEMPT && !err.is_terminal() {
-            retry.on_uncounted_failure(entry.attempts, age)
-        } else {
-            retry.on_failure(&err, entry.attempts, age)
-        };
+        let verdict = self.failure_verdict(&entry, &err, ran_for);
         match verdict {
             Verdict::Retry {
                 attempts,
@@ -238,6 +232,16 @@ where
                 Self::log_age_drop(&entry, age, &err);
                 self.queue.ack(entry.id).await;
             }
+        }
+    }
+
+    fn failure_verdict(&self, entry: &QueueEntry, err: &UploadErr, ran_for: Duration) -> Verdict {
+        let age = (self.now_fn)() - entry.job.first_observed_at;
+        let retry = &self.options.retry;
+        if ran_for >= LONG_ATTEMPT && !err.is_terminal() {
+            retry.on_uncounted_failure(entry.attempts, age)
+        } else {
+            retry.on_failure(err, entry.attempts, age)
         }
     }
 

@@ -44,18 +44,7 @@ impl BackendHost {
     ///   allowed mirurobotics domain (per `is_allowed_host`),
     /// - the port is non-numeric or out of range.
     pub fn new(raw: &str) -> Result<Self, String> {
-        if raw.is_empty() {
-            return Err("backend host must not be empty".into());
-        }
-        if raw.contains("://") {
-            return Err("backend host must not contain a scheme".into());
-        }
-        if raw.contains('@') {
-            return Err("backend host must not contain userinfo".into());
-        }
-        if raw.contains('/') {
-            return Err("backend host must not contain a path".into());
-        }
+        Self::check_host_only(raw)?;
 
         let (host, port) = match raw.rsplit_once(':') {
             Some((h, p)) => (
@@ -84,6 +73,22 @@ impl BackendHost {
             port,
             formatted,
         })
+    }
+
+    fn check_host_only(raw: &str) -> Result<(), String> {
+        if raw.is_empty() {
+            return Err("backend host must not be empty".into());
+        }
+        if raw.contains("://") {
+            return Err("backend host must not contain a scheme".into());
+        }
+        if raw.contains('@') {
+            return Err("backend host must not contain userinfo".into());
+        }
+        if raw.contains('/') {
+            return Err("backend host must not contain a path".into());
+        }
+        Ok(())
     }
 
     pub fn new_or(raw: &str, fallback: Self) -> Self {
