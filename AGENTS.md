@@ -135,7 +135,6 @@ Route tests in `daemon/tests/server/v02/handlers.rs` check the API contract only
 
 Run `cargo update` to refresh `Cargo.lock` before linting. Then run `scripts/lint.sh` for a full local lint pass, or `scripts/lint.sh --no-fix` to only check. It runs rusttools' `lint-imports lint`, the same command CI's `lint / rust-lint` job runs:
 - The custom linter on `daemon/`: import groups, field-by-field assertions (4+ `assert_eq!` on fields of the same variable in a test function), and the rules [rusttools' README](https://github.com/mirurobotics/rusttools#usage) lists, except those in `rusttools.toml`'s `exclude` list. Each excluded rule comes off the list in its own PR once its findings are fixed. Suppress a finding with the `// lint:allow(<rule>)` marker the README describes.
-  Until `funclen` comes off `exclude`, keep production functions at 50 lines or fewer, or mark the exception with `// lint:allow(funclen)`.
 - `cargo fmt --package miru-daemon -- --check`
 - `cargo machete`
 - `cargo audit`
