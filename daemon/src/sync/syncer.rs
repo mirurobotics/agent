@@ -166,7 +166,11 @@ impl<HTTPClientT: http::ClientI> Worker<HTTPClientT> {
                 #[cfg(test)]
                 Command::SetSyncState { state, respond_to } => {
                     self.syncer.set_sync_state(state);
-                    dispatch!(Ok(()), respond_to, "Actor failed to send set sync state response");
+                    dispatch!(
+                        Ok(()),
+                        respond_to,
+                        "Actor failed to send set sync state response"
+                    );
                 }
                 Command::SyncIfNotInCooldown { respond_to } => {
                     dispatch!(
