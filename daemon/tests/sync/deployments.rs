@@ -247,12 +247,11 @@ mod pull_success {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client
-            .set_get_cfg_inst_content(|id| match id {
-                "cfg_inst_1" => Ok(r#"{"alpha": true}"#.to_string()),
-                "cfg_inst_2" => Ok("beta: yes".to_string()),
-                other => panic!("unexpected config instance id: {other}"),
-            });
+        f.http_client.set_get_cfg_inst_content(|id| match id {
+            "cfg_inst_1" => Ok(r#"{"alpha": true}"#.to_string()),
+            "cfg_inst_2" => Ok("beta: yes".to_string()),
+            other => panic!("unexpected config instance id: {other}"),
+        });
 
         f.sync().await.unwrap();
 
@@ -517,14 +516,13 @@ mod pull_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client
-            .set_get_cfg_inst_content(|id| match id {
-                "cfg_inst_1" => Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                })),
-                "cfg_inst_2" => Ok("success content".to_string()),
-                other => panic!("unexpected config instance id: {other}"),
-            });
+        f.http_client.set_get_cfg_inst_content(|id| match id {
+            "cfg_inst_1" => Err(HTTPErr::MockErr(MockErr {
+                is_network_conn_err: false,
+            })),
+            "cfg_inst_2" => Ok("success content".to_string()),
+            other => panic!("unexpected config instance id: {other}"),
+        });
 
         let err = f.sync().await.unwrap_err();
 
@@ -660,14 +658,13 @@ mod pull_failure {
         let dpl_2 = make_deployment("dpl_2", cfg_inst_args_2);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![dpl_1.clone(), dpl_2.clone()]));
-        f.http_client
-            .set_get_cfg_inst_content(|id| match id {
-                "cfg_inst_a" => Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                })),
-                "cfg_inst_b" => Ok("b content".to_string()),
-                other => panic!("unexpected config instance id: {other}"),
-            });
+        f.http_client.set_get_cfg_inst_content(|id| match id {
+            "cfg_inst_a" => Err(HTTPErr::MockErr(MockErr {
+                is_network_conn_err: false,
+            })),
+            "cfg_inst_b" => Ok("b content".to_string()),
+            other => panic!("unexpected config instance id: {other}"),
+        });
 
         f.sync().await.unwrap_err();
 

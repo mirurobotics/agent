@@ -80,8 +80,7 @@ pub mod run_refresh_token_worker {
             assert_eq!(token_mngr.num_refresh_token_calls(), expected_refreshes);
             assert_eq!(
                 token_mngr.get_calls(),
-                [TokenManagerCall::RefreshToken, TokenManagerCall::GetToken]
-                    .repeat(expected_gets)
+                [TokenManagerCall::RefreshToken, TokenManagerCall::GetToken].repeat(expected_gets)
             );
             sleep_ctrl.release().await;
         }

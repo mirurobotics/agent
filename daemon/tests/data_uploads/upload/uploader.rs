@@ -811,11 +811,8 @@ mod retention_producer {
         let (mock, mut started_rx) = MockUploadExecutor::new();
         mock.push_step(MockStep::Ok);
         let deleter = MockDeleter::new();
-        let (uploader, handle, _sleeps, clock) = spawn_with_deleter(
-            mock.clone(),
-            deleter.clone(),
-            UploaderOptions::default(),
-        );
+        let (uploader, handle, _sleeps, clock) =
+            spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default());
         let mut job = make_job("a.log");
         job.retention = required(300);
 
@@ -883,11 +880,8 @@ mod retention_producer {
         let (mock, mut started_rx) = MockUploadExecutor::new();
         mock.push_step(MockStep::Ok);
         let deleter = MockDeleter::new();
-        let (uploader, handle, _sleeps, _clock) = spawn_with_deleter(
-            mock.clone(),
-            deleter.clone(),
-            UploaderOptions::default(),
-        );
+        let (uploader, handle, _sleeps, _clock) =
+            spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default());
         let mut job = make_job("a.log");
         job.retention = Some(FileRuleRetention {
             require_upload: Some(false),
@@ -908,11 +902,8 @@ mod retention_producer {
         let (mock, mut started_rx) = MockUploadExecutor::new();
         mock.push_step(MockStep::Ok);
         let deleter = MockDeleter::new();
-        let (uploader, handle, _sleeps, _clock) = spawn_with_deleter(
-            mock.clone(),
-            deleter.clone(),
-            UploaderOptions::default(),
-        );
+        let (uploader, handle, _sleeps, _clock) =
+            spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default());
 
         // make_job carries no retention
         timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
@@ -931,11 +922,8 @@ mod retention_producer {
         let (mock, mut started_rx) = MockUploadExecutor::new();
         mock.push_step(MockStep::TerminalErr);
         let deleter = MockDeleter::new();
-        let (uploader, handle, _sleeps, _clock) = spawn_with_deleter(
-            mock.clone(),
-            deleter.clone(),
-            UploaderOptions::default(),
-        );
+        let (uploader, handle, _sleeps, _clock) =
+            spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default());
         let mut job = make_job("a.log");
         job.retention = required(0);
 
@@ -957,11 +945,8 @@ mod retention_producer {
         mock.push_step(MockStep::Ok);
         let deleter = MockDeleter::new();
         deleter.push_step(DeleterStep::Err);
-        let (uploader, handle, _sleeps, clock) = spawn_with_deleter(
-            mock.clone(),
-            deleter.clone(),
-            UploaderOptions::default(),
-        );
+        let (uploader, handle, _sleeps, clock) =
+            spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default());
         let mut job_a = make_job("a.log");
         job_a.retention = required(60);
         let mut job_b = make_job("b.log");
