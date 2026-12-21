@@ -26,6 +26,7 @@ use windows_service::service_control_handler::{
     self, ServiceControlHandlerResult, ServiceStatusHandle,
 };
 use windows_service::service_dispatcher;
+use windows_sys::Win32::Foundation::ERROR_FAILED_SERVICE_CONTROLLER_CONNECT;
 
 /// Name the service is registered under; must match the installer's
 /// `ServiceInstall Name`.
@@ -36,14 +37,10 @@ const SERVICE_NAME: &str = "miru-agent";
 /// Fails with [`ScmErr::NotLaunchedByScm`] when the process was not started
 /// by the SCM.
 pub fn dispatch(service_main: extern "system" fn(u32, *mut *mut u16)) -> Result<(), ScmErr> {
-    // Win32 `ERROR_FAILED_SERVICE_CONTROLLER_CONNECT`: this process was not
-    // started by the SCM.
-    const ERROR_NOT_STARTED_BY_SCM: i32 = 1063;
-
     match service_dispatcher::start(SERVICE_NAME, service_main) {
         Ok(()) => Ok(()),
         Err(windows_service::Error::Winapi(ref e))
-            if e.raw_os_error() == Some(ERROR_NOT_STARTED_BY_SCM) =>
+            if e.raw_os_error() == Some(ERROR_FAILED_SERVICE_CONTROLLER_CONNECT as i32) =>
         {
             Err(ScmErr::NotLaunchedByScm { trace: trace!() })
         }

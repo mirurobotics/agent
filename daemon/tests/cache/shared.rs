@@ -126,12 +126,12 @@ macro_rules! shared_cache_tests {
             use super::*;
 
             #[tokio::test]
-            async fn doesnt_exist_overwrite_false() {
+            async fn absent_overwrite_false() {
                 $crate::cache::shared::write::absent_overwrite_false_impl($spawn_cache).await;
             }
 
             #[tokio::test]
-            async fn doesnt_exist_overwrite_true() {
+            async fn absent_overwrite_true() {
                 $crate::cache::shared::write::absent_overwrite_true_impl($spawn_cache).await;
             }
 

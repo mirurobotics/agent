@@ -1276,7 +1276,7 @@ mod tests {
         // Replacing rule A with rule B keeps A's scanner alive long enough to
         // drain its existing candidates, while only B discovers newly added files.
         #[tokio::test]
-        async fn keeps_legacy_scanner_until_candidates_drain() {
+        async fn update_rules_keeps_old_scanner_until_drained() {
             let dir = test_dirs::temp("testing").unwrap();
             let glob = format!("{}/*.mcap", dir.path().display());
             let clock = Clock::new(1000);

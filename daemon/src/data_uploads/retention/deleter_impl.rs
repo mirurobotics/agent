@@ -606,7 +606,7 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn changed_content_is_dropped_without_deleting() {
+        async fn mtime_and_content_changed_is_dropped() {
             let tmp = temp_file(b"aaaa").await;
             let clock = Clock::new(1000);
             let mut deleter = deleter(&clock);

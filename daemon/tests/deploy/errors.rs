@@ -97,19 +97,19 @@ mod from_conversions {
     use super::*;
 
     #[test]
-    fn cache_err_maps_to_deploy_cache_err() {
+    fn cache_err_maps_to_its_variant() {
         let err: DeployErr = cache_err().into();
         assert!(matches!(err, DeployErr::CacheErr(_)));
     }
 
     #[test]
-    fn filesys_err_maps_to_deploy_filesys_err() {
+    fn filesys_err_maps_to_its_variant() {
         let err: DeployErr = filesys_err().into();
         assert!(matches!(err, DeployErr::FileSysErr(_)));
     }
 
     #[test]
-    fn storage_err_maps_to_deploy_storage_err() {
+    fn storage_err_maps_to_its_variant() {
         let err: DeployErr = storage_err().into();
         assert!(matches!(err, DeployErr::DiskErr(_)));
     }
@@ -139,7 +139,7 @@ mod from_conversions {
     }
 
     #[test]
-    fn generic_err_maps_to_deploy_generic_err() {
+    fn generic_err_maps_to_its_variant() {
         let err: DeployErr = GenericErr {
             msg: "something went wrong".to_string(),
             trace: miru_daemon::trace!(),

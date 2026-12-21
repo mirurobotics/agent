@@ -548,8 +548,8 @@ mod tests {
 
     // ============================= rollback ============================= //
     #[tokio::test]
-    async fn rollback_returns_errors_when_restores_fail() {
-        let tmp = test_dirs::temp("rollback_returns_errors_when_restores_fail").unwrap();
+    async fn rollback_continues_past_failed_restore() {
+        let tmp = test_dirs::temp("rollback_continues_past_failed_restore").unwrap();
 
         // Asymmetric setup: rollback iterates `snapshots.iter().rev()`, so
         // the LAST entry in the vec is processed first. We put the failing
