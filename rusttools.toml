@@ -6,7 +6,6 @@ exclude = [
     "funccomment",
     "funclen",
     "funcorder",
-    "mutableglobal",
     "namelen",
     "nestdepth",
     "privdoc",
