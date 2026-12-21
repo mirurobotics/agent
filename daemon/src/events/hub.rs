@@ -12,6 +12,15 @@ use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tracing::error;
 
+macro_rules! dispatch {
+    ($op:expr, $respond_to:expr, $msg:expr) => {{
+        let result = $op;
+        if $respond_to.send(result).is_err() {
+            error!($msg);
+        }
+    }};
+}
+
 pub struct SpawnOptions {
     pub buffer_size: usize,
     pub max_retained: usize,
@@ -55,22 +64,26 @@ impl Worker {
         while let Some(cmd) = self.receiver.recv().await {
             match cmd {
                 Command::Shutdown { respond_to } => {
-                    respond_to.send(Ok(())).unwrap_or_else(|_| {
-                        error!("EventHub worker failed to send shutdown response");
-                    });
+                    dispatch!(
+                        Ok(()),
+                        respond_to,
+                        "EventHub worker failed to send shutdown response"
+                    );
                     break;
                 }
                 Command::Publish { event, respond_to } => {
-                    let result = self.publish(event).await;
-                    respond_to.send(result).unwrap_or_else(|_| {
-                        error!("EventHub worker failed to send publish response");
-                    });
+                    dispatch!(
+                        self.publish(event).await,
+                        respond_to,
+                        "EventHub worker failed to send publish response"
+                    );
                 }
                 Command::ReplayAfter { cursor, respond_to } => {
-                    let result = self.store.replay_after(cursor);
-                    respond_to.send(result).unwrap_or_else(|_| {
-                        error!("EventHub worker failed to send replay_after response");
-                    });
+                    dispatch!(
+                        self.store.replay_after(cursor),
+                        respond_to,
+                        "EventHub worker failed to send replay_after response"
+                    );
                 }
             }
         }
