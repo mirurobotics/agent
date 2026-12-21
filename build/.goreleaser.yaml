@@ -44,7 +44,7 @@ nfpms:
     description: |
       Miru Daemon.
       Miru builds DevOps infrastructure for robotics. This Debian package installs the Miru Daemon, which runs on your robots and connects them to the Miru control plane.
-    
+
     formats:
       - deb
 
@@ -157,7 +157,7 @@ release:
     ## Miru Daemon {{.Tag}}
 
     **Full Changelog**: https://github.com/mirurobotics/agent/compare/{{ .PreviousTag }}...{{ .Tag }}
-    
+
 
     For documentation, visit: https://docs.mirurobotics.com
 
@@ -165,4 +165,3 @@ source:
   enabled: false
 
 report_sizes: true
-
