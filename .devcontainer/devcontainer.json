@@ -36,6 +36,7 @@
       "settings": {
         "rust-analyzer.check.command": "clippy",
         "editor.formatOnSave": true,
+        "shellformat.flag": "-i 4 -ci",
         "[rust]": {
           "editor.defaultFormatter": "rust-lang.rust-analyzer"
         }

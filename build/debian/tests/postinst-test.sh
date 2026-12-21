@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# nolint:filelen
 set -euo pipefail
 
 usage() {
