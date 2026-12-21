@@ -66,6 +66,7 @@ jobs:
           targets: x86_64-pc-windows-msvc
 
       - name: Install NASM (aws-lc-sys)
+        shell: pwsh
         run: |
           choco install nasm -y
           echo "C:\Program Files\NASM" >> $env:GITHUB_PATH

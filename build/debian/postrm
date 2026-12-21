@@ -44,18 +44,18 @@ action="$1"
 reload_systemd
 
 case "$action" in
-  "0" | "remove")
-    printf "\033[32m Post Remove of a normal remove\033[0m\n"
-    remove
-    ;;
-  "1" | "purge")
-    printf "\033[32m Post Remove purge\033[0m\n"
-    purge
-    ;;
-  *)
-    printf "\033[32m Post Remove of an unknown action\033[0m\n"
-    remove
-    ;;
+    "0" | "remove")
+        printf "\033[32m Post Remove of a normal remove\033[0m\n"
+        remove
+        ;;
+    "1" | "purge")
+        printf "\033[32m Post Remove purge\033[0m\n"
+        purge
+        ;;
+    *)
+        printf "\033[32m Post Remove of an unknown action\033[0m\n"
+        remove
+        ;;
 esac
 
 reload_systemd
