@@ -1,0 +1,4 @@
+Cargo.lock linguist-generated
+api/specs/** linguist-generated
+libs/*/src/models/** linguist-generated
+packages.lock.json linguist-generated
