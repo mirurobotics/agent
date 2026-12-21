@@ -62,13 +62,13 @@ pub async fn apply(args: &Args<'_>) -> Result<Vec<Outcome>, DeployErr> {
             } else {
                 let mut outcomes = vec![outcome];
                 outcomes.extend(
-                    apply_all(args, categorized.without_target_deployed(), &tgt_dpld_files).await?,
+                    apply_all(args, categorized.without_target(), &tgt_dpld_files).await?,
                 );
                 outcomes
             };
             Ok(outcomes)
         }
-        None => apply_all(args, categorized.without_target_deployed(), &[]).await,
+        None => apply_all(args, categorized.without_target(), &[]).await,
     }
 }
 
@@ -163,7 +163,7 @@ struct Categorized {
 }
 
 impl Categorized {
-    fn without_target_deployed(&self) -> Vec<models::Deployment> {
+    fn without_target(&self) -> Vec<models::Deployment> {
         self.none
             .iter()
             .chain(self.wait.iter())
