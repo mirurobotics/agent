@@ -165,7 +165,7 @@ pub struct BuildReqwestErr {
 impl crate::errors::Error for BuildReqwestErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Mock error (is network connection error: {is_network_conn_err})")]
+#[error("mock error (is network connection error: {is_network_conn_err})")]
 pub struct MockErr {
     pub is_network_conn_err: bool,
 }

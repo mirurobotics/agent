@@ -2,7 +2,7 @@
 use crate::errors::Trace;
 
 #[derive(Debug, thiserror::Error)]
-#[error("Failed to parse date time: {source}")]
+#[error("failed to parse date time: {source}")]
 pub struct DateTimeParseErr {
     pub source: chrono::ParseError,
     pub trace: Box<Trace>,

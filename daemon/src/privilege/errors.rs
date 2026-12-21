@@ -13,7 +13,7 @@ pub enum PrivilegeErr {
     #[error(
         "miru-agent must be run as the '{expected}' user, but is running as \
          uid {actual_uid} gid {actual_gid} (expected uid {expected_uid} gid \
-         {expected_gid}).\nTry: sudo -u {expected} {argv0} ..."
+         {expected_gid}).\nTry: sudo -u {expected} {argv0} <args>"
     )]
     WrongUser {
         expected: String,

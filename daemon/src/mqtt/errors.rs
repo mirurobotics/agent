@@ -2,7 +2,7 @@
 use crate::errors::Trace;
 
 #[derive(Debug, thiserror::Error)]
-#[error("Failed to authenticate to MQTT broker: {source}")]
+#[error("failed to authenticate to MQTT broker: {source}")]
 pub struct AuthenticationErr {
     pub source: rumqttc::ConnectionError,
     pub trace: Box<Trace>,
@@ -11,7 +11,7 @@ pub struct AuthenticationErr {
 impl crate::errors::Error for AuthenticationErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Failed to connect to MQTT broker: {source}")]
+#[error("failed to connect to MQTT broker: {source}")]
 pub struct NetworkConnectionErr {
     pub source: rumqttc::ConnectionError,
     pub trace: Box<Trace>,
@@ -24,7 +24,7 @@ impl crate::errors::Error for NetworkConnectionErr {
 }
 
 #[derive(Debug, thiserror::Error)]
-#[error("Failed to poll event loop: {source}")]
+#[error("failed to poll event loop: {source}")]
 pub struct PollErr {
     pub source: rumqttc::ConnectionError,
     pub trace: Box<Trace>,
@@ -33,7 +33,7 @@ pub struct PollErr {
 impl crate::errors::Error for PollErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Request timed out: {msg}")]
+#[error("request timed out: {msg}")]
 pub struct TimeoutErr {
     pub msg: String,
     pub trace: Box<Trace>,
@@ -46,7 +46,7 @@ impl crate::errors::Error for TimeoutErr {
 }
 
 #[derive(Debug, thiserror::Error)]
-#[error("Failed to publish message: {source}")]
+#[error("failed to publish message: {source}")]
 pub struct PublishErr {
     pub source: rumqttc::ClientError,
     pub trace: Box<Trace>,
@@ -59,7 +59,7 @@ impl crate::errors::Error for PublishErr {
 }
 
 #[derive(Debug, thiserror::Error)]
-#[error("Failed to subscribe: {source}")]
+#[error("failed to subscribe: {source}")]
 pub struct SubscribeErr {
     pub source: rumqttc::ClientError,
     pub trace: Box<Trace>,
@@ -72,7 +72,7 @@ impl crate::errors::Error for SubscribeErr {
 }
 
 #[derive(Debug, thiserror::Error)]
-#[error("Failed to unsubscribe: {source}")]
+#[error("failed to unsubscribe: {source}")]
 pub struct UnsubscribeErr {
     pub source: rumqttc::ClientError,
     pub trace: Box<Trace>,
@@ -85,7 +85,7 @@ impl crate::errors::Error for UnsubscribeErr {
 }
 
 #[derive(Debug, thiserror::Error)]
-#[error("Failed to disconnect: {source}")]
+#[error("failed to disconnect: {source}")]
 pub struct DisconnectErr {
     pub source: rumqttc::ClientError,
     pub trace: Box<Trace>,
@@ -98,7 +98,7 @@ impl crate::errors::Error for DisconnectErr {
 }
 
 #[derive(Debug, thiserror::Error)]
-#[error("Serialization error: {source}")]
+#[error("serialization error: {source}")]
 pub struct SerdeErr {
     pub source: serde_json::Error,
     pub trace: Box<Trace>,
@@ -116,7 +116,7 @@ pub struct InvalidConnectAddressErr {
 impl crate::errors::Error for InvalidConnectAddressErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Mock MQTT error (is authentication error: {is_authentication_error}, is network connection error: {is_network_conn_err})")]
+#[error("mock MQTT error (is authentication error: {is_authentication_error}, is network connection error: {is_network_conn_err})")]
 pub struct MockErr {
     pub is_authentication_error: bool,
     pub is_network_conn_err: bool,

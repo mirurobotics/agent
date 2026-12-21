@@ -11,7 +11,7 @@ use crate::http;
 use chrono::{DateTime, Utc};
 
 #[derive(Debug, thiserror::Error)]
-#[error("Sync error: {errors:?}")]
+#[error("sync error: {errors:?}")]
 pub struct SyncErrors {
     pub errors: Vec<SyncErr>,
     pub trace: Box<Trace>,
@@ -51,7 +51,7 @@ impl std::fmt::Display for SyncerInCooldownErr {
 impl crate::errors::Error for SyncerInCooldownErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Mock error")]
+#[error("mock error")]
 pub struct MockErr {
     pub is_network_conn_err: bool,
 }

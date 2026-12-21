@@ -3,7 +3,7 @@ use crate::errors::Trace;
 use crate::filesys;
 
 #[derive(Debug, thiserror::Error)]
-#[error("Invalid JWT: {msg}")]
+#[error("invalid JWT: {msg}")]
 pub struct InvalidJWTErr {
     pub msg: String,
     pub trace: Box<Trace>,
@@ -12,7 +12,7 @@ pub struct InvalidJWTErr {
 impl crate::errors::Error for InvalidJWTErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Invalid JWT payload format: {msg}")]
+#[error("invalid JWT payload format: {msg}")]
 pub struct InvalidJWTPayloadFormatErr {
     pub msg: String,
     pub trace: Box<Trace>,
@@ -30,7 +30,7 @@ pub struct Base64DecodeErr {
 impl crate::errors::Error for Base64DecodeErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Convert bytes to string error: {source}")]
+#[error("convert bytes to string error: {source}")]
 pub struct ConvertBytesToStringErr {
     pub source: std::string::FromUtf8Error,
     pub trace: Box<Trace>,
@@ -39,7 +39,7 @@ pub struct ConvertBytesToStringErr {
 impl crate::errors::Error for ConvertBytesToStringErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Convert private key to DER error: {source}")]
+#[error("convert private key to DER error: {source}")]
 pub struct ConvertPrivateKeyToDERErr {
     pub source: aws_lc_rs::error::Unspecified,
     pub trace: Box<Trace>,
@@ -48,7 +48,7 @@ pub struct ConvertPrivateKeyToDERErr {
 impl crate::errors::Error for ConvertPrivateKeyToDERErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Convert private key to PEM error: {source}")]
+#[error("convert private key to PEM error: {source}")]
 pub struct ConvertPrivateKeyToPEMErr {
     pub source: pem_rfc7468::Error,
     pub trace: Box<Trace>,
@@ -57,7 +57,7 @@ pub struct ConvertPrivateKeyToPEMErr {
 impl crate::errors::Error for ConvertPrivateKeyToPEMErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Convert public key to PEM error: {source}")]
+#[error("convert public key to PEM error: {source}")]
 pub struct ConvertPublicKeyToPEMErr {
     pub source: pem_rfc7468::Error,
     pub trace: Box<Trace>,
@@ -66,7 +66,7 @@ pub struct ConvertPublicKeyToPEMErr {
 impl crate::errors::Error for ConvertPublicKeyToPEMErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Convert public key to DER error: {source}")]
+#[error("convert public key to DER error: {source}")]
 pub struct ConvertPublicKeyToDERErr {
     pub source: aws_lc_rs::error::Unspecified,
     pub trace: Box<Trace>,
@@ -75,7 +75,7 @@ pub struct ConvertPublicKeyToDERErr {
 impl crate::errors::Error for ConvertPublicKeyToDERErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Generate RSA key pair error: {source}")]
+#[error("generate RSA key pair error: {source}")]
 pub struct GenerateRSAKeyPairErr {
     pub source: aws_lc_rs::error::Unspecified,
     pub trace: Box<Trace>,
@@ -84,7 +84,7 @@ pub struct GenerateRSAKeyPairErr {
 impl crate::errors::Error for GenerateRSAKeyPairErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Decode PEM error: {source}")]
+#[error("decode PEM error: {source}")]
 pub struct DecodePEMErr {
     pub source: pem_rfc7468::Error,
     pub trace: Box<Trace>,
@@ -93,7 +93,7 @@ pub struct DecodePEMErr {
 impl crate::errors::Error for DecodePEMErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Unsupported PEM label: {label}")]
+#[error("unsupported PEM label: {label}")]
 pub struct UnsupportedPEMLabelErr {
     pub label: String,
     pub trace: Box<Trace>,
@@ -102,7 +102,7 @@ pub struct UnsupportedPEMLabelErr {
 impl crate::errors::Error for UnsupportedPEMLabelErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Parse private key error: {source}")]
+#[error("parse private key error: {source}")]
 pub struct ParsePrivateKeyErr {
     pub source: aws_lc_rs::error::KeyRejected,
     pub trace: Box<Trace>,
@@ -111,7 +111,7 @@ pub struct ParsePrivateKeyErr {
 impl crate::errors::Error for ParsePrivateKeyErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Parse public key error: {source}")]
+#[error("parse public key error: {source}")]
 pub struct ParsePublicKeyErr {
     pub source: aws_lc_rs::error::KeyRejected,
     pub trace: Box<Trace>,
@@ -120,7 +120,7 @@ pub struct ParsePublicKeyErr {
 impl crate::errors::Error for ParsePublicKeyErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("Sign data error: {source}")]
+#[error("sign data error: {source}")]
 pub struct SignDataErr {
     pub source: aws_lc_rs::error::Unspecified,
     pub trace: Box<Trace>,
