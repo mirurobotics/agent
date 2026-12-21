@@ -369,7 +369,7 @@ mod tests {
             let token_mngr = Arc::new(token_mngr);
             let http_client = Arc::new(MockClient::default());
             let storage = Arc::new(create_storage(dir.dir()).await);
-            let metadata_cache = dir.file("system_metadata.json");
+            let sys_metadata_cache = dir.file("system_metadata.json");
 
             let log_file = dir.file("events.jsonl");
             let (event_hub, _hub_handle) = EventHub::spawn(log_file, SpawnOptions::default())
@@ -387,7 +387,7 @@ mod tests {
                     },
                     backoff,
                     event_hub,
-                    system_metadata_cache: metadata_cache.clone(),
+                    system_metadata_cache: sys_metadata_cache.clone(),
                 },
             )
             .unwrap();
@@ -398,7 +398,7 @@ mod tests {
                 storage,
                 syncer,
                 backoff,
-                system_metadata_cache: metadata_cache,
+                system_metadata_cache: sys_metadata_cache,
                 token_mngr,
             }
         }
