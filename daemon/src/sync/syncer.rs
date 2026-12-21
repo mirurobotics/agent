@@ -369,7 +369,7 @@ mod tests {
             let token_mngr = Arc::new(token_mngr);
             let http_client = Arc::new(MockClient::default());
             let storage = Arc::new(create_storage(dir.dir()).await);
-            let system_metadata_cache = dir.file("system_metadata.json");
+            let metadata_cache = dir.file("system_metadata.json");
 
             let log_file = dir.file("events.jsonl");
             let (event_hub, _hub_handle) = EventHub::spawn(log_file, SpawnOptions::default())
@@ -387,7 +387,7 @@ mod tests {
                     },
                     backoff,
                     event_hub,
-                    system_metadata_cache: system_metadata_cache.clone(),
+                    system_metadata_cache: metadata_cache.clone(),
                 },
             )
             .unwrap();
@@ -398,7 +398,7 @@ mod tests {
                 storage,
                 syncer,
                 backoff,
-                system_metadata_cache,
+                system_metadata_cache: metadata_cache,
                 token_mngr,
             }
         }
@@ -696,7 +696,7 @@ mod tests {
                 }))
             });
 
-            let base_cooldown_duration = TimeDelta::seconds(f.backoff.base_secs);
+            let base_cooldown = TimeDelta::seconds(f.backoff.base_secs);
             for _ in 0..10 {
                 let before = Utc::now();
                 let error = f.syncer.sync().await.unwrap_err();
@@ -712,7 +712,7 @@ mod tests {
                     state.cooldown_ends_at
                 );
                 let window = StateAssert::new(before, after);
-                window.assert_failed(&state, base_cooldown_duration, 0);
+                window.assert_failed(&state, base_cooldown, 0);
 
                 // double check sync state functions
                 assert!(f.syncer.is_in_cooldown().await.unwrap());
@@ -840,7 +840,7 @@ mod tests {
 
             // network connection errors
             let cur_err_streak = 10;
-            let base_cooldown_duration = TimeDelta::seconds(f.backoff.base_secs);
+            let base_cooldown = TimeDelta::seconds(f.backoff.base_secs);
             for _ in 0..10 {
                 let before = Utc::now();
                 let error = f.syncer.sync().await.unwrap_err();
@@ -852,7 +852,7 @@ mod tests {
                 // check the sync state
                 let state = f.syncer.get_sync_state().await.unwrap();
                 let window = StateAssert::new(before, after);
-                window.assert_failed(&state, base_cooldown_duration, cur_err_streak);
+                window.assert_failed(&state, base_cooldown, cur_err_streak);
 
                 // double check sync state functions
                 assert!(f.syncer.is_in_cooldown().await.unwrap());
@@ -873,7 +873,7 @@ mod tests {
                 .set_update_deployment(|| Ok(backend_api::models::Deployment::default()));
 
             // recovery
-            let base_cooldown_duration = TimeDelta::seconds(f.backoff.base_secs);
+            let base_cooldown = TimeDelta::seconds(f.backoff.base_secs);
             for _ in 0..10 {
                 let before = Utc::now();
                 f.syncer.sync().await.unwrap();
@@ -886,7 +886,7 @@ mod tests {
                     state.cooldown_ends_at
                 );
                 let window = StateAssert::new(before, after);
-                window.assert_success(&state, base_cooldown_duration, 0);
+                window.assert_success(&state, base_cooldown, 0);
 
                 // double check sync state functions
                 assert!(f.syncer.is_in_cooldown().await.unwrap());

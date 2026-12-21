@@ -100,7 +100,7 @@ mod tests {
     }
 
     #[test]
-    fn powers_of_two_above_1024_only_log_when_also_multiple_of_1024() {
+    fn non_multiples_of_1024_above_cap_are_silent() {
         // 2048, 4096, 8192 are all multiples of 1024 AND powers of 2 — they
         // log via the heartbeat branch. But e.g. cycle 2049 is silent even
         // though we're past the cap.

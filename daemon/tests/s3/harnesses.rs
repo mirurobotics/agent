@@ -100,7 +100,7 @@ async fn temp_file_with(bytes: &[u8]) -> test_files::TempFile {
 }
 
 /// Single-part and multipart uploads store the exact bytes and the metadata.
-pub async fn put_stores_exact_bytes_and_metadata<B: RealBucket>() {
+pub async fn put_stores_bytes_and_metadata<B: RealBucket>() {
     let bucket = B::load();
     for (name, len) in [("single.bin", SMALL), ("multi.bin", LARGE)] {
         let obj = bucket.object(name);
@@ -118,7 +118,7 @@ pub async fn put_stores_exact_bytes_and_metadata<B: RealBucket>() {
 
 /// Resuming an upload another client started, with new credentials as after
 /// an agent restart, completes it with the exact bytes.
-pub async fn resume_completes_a_started_upload<B: RealBucket>() {
+pub async fn resume_finishes_started_upload<B: RealBucket>() {
     let bucket = B::load();
     let obj = bucket.object("resume.bin");
     let bytes = test_bytes(LARGE);
@@ -156,7 +156,7 @@ pub async fn resume_completes_a_started_upload<B: RealBucket>() {
 
 /// Resuming an upload the bucket no longer has fails with a no-such-upload
 /// error.
-pub async fn resuming_an_aborted_upload_fails_with_no_such_upload<B: RealBucket>() {
+pub async fn resume_aborted_upload_fails<B: RealBucket>() {
     let bucket = B::load();
     let obj = bucket.object("aborted.bin");
     let file = temp_file_with(&test_bytes(LARGE)).await;
@@ -191,7 +191,7 @@ pub async fn resuming_an_aborted_upload_fails_with_no_such_upload<B: RealBucket>
 /// A put that finds its object already written, as when a retry follows a lost
 /// success response, succeeds without overwriting it: writes are create-only
 /// and the store counts the bucket's 412 as done.
-pub async fn put_of_an_existing_object_keeps_it<B: RealBucket>() {
+pub async fn put_keeps_existing_object<B: RealBucket>() {
     let bucket = B::load();
     for (name, len) in [("exists-single.bin", SMALL), ("exists-multi.bin", LARGE)] {
         let obj = bucket.object(name);
@@ -223,23 +223,23 @@ macro_rules! real_bucket_tests {
             use crate::s3::harnesses;
 
             #[tokio::test]
-            async fn put_stores_exact_bytes_and_metadata() {
-                harnesses::put_stores_exact_bytes_and_metadata::<$bucket>().await;
+            async fn put_stores_bytes_and_metadata() {
+                harnesses::put_stores_bytes_and_metadata::<$bucket>().await;
             }
 
             #[tokio::test]
-            async fn resume_completes_a_started_upload() {
-                harnesses::resume_completes_a_started_upload::<$bucket>().await;
+            async fn resume_finishes_started_upload() {
+                harnesses::resume_finishes_started_upload::<$bucket>().await;
             }
 
             #[tokio::test]
-            async fn resuming_an_aborted_upload_fails_with_no_such_upload() {
-                harnesses::resuming_an_aborted_upload_fails_with_no_such_upload::<$bucket>().await;
+            async fn resume_aborted_upload_fails() {
+                harnesses::resume_aborted_upload_fails::<$bucket>().await;
             }
 
             #[tokio::test]
-            async fn put_of_an_existing_object_keeps_it() {
-                harnesses::put_of_an_existing_object_keeps_it::<$bucket>().await;
+            async fn put_keeps_existing_object() {
+                harnesses::put_keeps_existing_object::<$bucket>().await;
             }
         }
     };

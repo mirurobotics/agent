@@ -130,7 +130,7 @@ async fn fetch_active_deployments<HTTPClientT: http::ClientI>(
     http_client: &HTTPClientT,
     token: &str,
 ) -> Result<Vec<backend_api::models::Deployment>, SyncErr> {
-    let activity_status_filter = &[
+    let activity_filter = &[
         BackendActivityStatus::DEPLOYMENT_ACTIVITY_STATUS_QUEUED,
         BackendActivityStatus::DEPLOYMENT_ACTIVITY_STATUS_DEPLOYED,
     ];
@@ -143,7 +143,7 @@ async fn fetch_active_deployments<HTTPClientT: http::ClientI>(
         http::deployments::list_all(
             http_client,
             http::deployments::ListAllParams {
-                activity_status: activity_status_filter,
+                activity_status: activity_filter,
                 expansions,
                 token,
             },

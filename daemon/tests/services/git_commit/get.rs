@@ -135,7 +135,7 @@ pub mod get_git_commit {
     }
 
     #[tokio::test]
-    async fn cache_read_failure_returns_error_without_backend_call() {
+    async fn cache_read_failure_errors_without_backend_call() {
         let (_dir, stor) = setup("gc_cache_read_failure").await;
         stor.shutdown().await.unwrap();
         let stub = StubBackend::new();

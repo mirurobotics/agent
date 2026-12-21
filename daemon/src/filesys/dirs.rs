@@ -376,7 +376,7 @@ mod tests {
 
     // ================================ temp ================================= //
     #[test]
-    fn temp_dir_exists_while_guard_alive_and_deletes_on_drop() {
+    fn temp_dir_exists_until_guard_drops() {
         let tmp = temp("testing").unwrap();
 
         // the directory exists while the guard is alive

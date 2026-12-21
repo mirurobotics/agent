@@ -1115,7 +1115,7 @@ mod tests {
         // evaluated once, retired, and its new mtime recorded as an alias on the
         // latest ledger entry; a later discovery with that aliased mtime is skipped.
         #[tokio::test]
-        async fn touched_unchanged_file_records_mtime_alias_then_quiet() {
+        async fn touched_file_records_mtime_alias_then_quiet() {
             let mut c = case("touch.mcap", 0).await;
             // The candidate is observed from disk (real, non-deterministic mtime);
             // the ledger entry deliberately carries an OLD mtime so the file's real
@@ -1236,7 +1236,7 @@ mod tests {
         // eval_candidate returns Err. No permissions trickery, so it holds even
         // when the suite runs as root.
         #[tokio::test]
-        async fn erroring_candidate_is_skipped_without_aborting_siblings() {
+        async fn erroring_candidate_is_skipped_without_aborting() {
             let dir = test_dirs::temp("testing").unwrap();
             let good = write(&dir, "good.mcap", b"aaaa").await;
             let mut state = RuleState::new(config("d", "r1", &glob_for(&dir), 0));

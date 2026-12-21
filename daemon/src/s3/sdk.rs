@@ -111,7 +111,7 @@ mod tests {
         use super::*;
 
         #[test]
-        fn aws_and_gcs_configs_carry_timeouts_and_stall_protection() {
+        fn aws_and_gcs_carry_timeouts_and_stall_protection() {
             let cfg = Config {
                 creds: Credentials {
                     access_key_id: "AKIA_TEST".to_string(),

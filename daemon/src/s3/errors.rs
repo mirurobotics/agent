@@ -411,7 +411,7 @@ mod tests {
     // constructor for it, so the arm exists only to keep the match exhaustive
     // against future SDK versions.
     #[test]
-    fn construction_failure_maps_to_request_failed_without_status() {
+    fn construction_failure_is_request_failed_no_status() {
         let err: SdkError<DummyErr> =
             SdkError::construction_failure(Box::<dyn std::error::Error + Send + Sync>::from("bad"));
         let mapped = map_sdk_err("put_object", &object(), err);
@@ -422,7 +422,7 @@ mod tests {
     }
 
     #[test]
-    fn is_not_found_detects_404_and_ignores_no_raw_response() {
+    fn is_not_found_detects_404_and_ignores_no_response() {
         // 404 raw response -> true.
         let not_found: SdkError<DummyErr> = SdkError::response_error(
             Box::<dyn std::error::Error + Send + Sync>::from("nf"),
@@ -524,7 +524,7 @@ mod tests {
         }
 
         #[test]
-        fn request_failed_err_defaults_to_internal_server_error() {
+        fn request_failed_defaults_to_internal_server_error() {
             let err = S3Err::RequestFailedErr(RequestFailedErr {
                 operation: "get_object".to_string(),
                 object: object(),
@@ -541,7 +541,7 @@ mod tests {
         }
 
         #[test]
-        fn invalid_response_err_defaults_to_internal_server_error() {
+        fn invalid_response_defaults_to_internal_server_error() {
             let err = S3Err::InvalidResponseErr(InvalidResponseErr {
                 operation: "get_object".to_string(),
                 object: object(),
@@ -570,7 +570,7 @@ mod tests {
         }
 
         #[test]
-        fn request_failed_err_display_includes_object_and_status() {
+        fn request_failed_display_includes_object_and_status() {
             // The status is `Some`, so Display echoes the s3:// URI and the
             // numeric status.
             let err = S3Err::RequestFailedErr(RequestFailedErr {

@@ -115,25 +115,25 @@ mod from_conversions {
     }
 
     #[test]
-    fn empty_config_instances_err_maps_to_deploy_empty_config_instances() {
+    fn empty_config_instances_err_maps_to_its_variant() {
         let err: DeployErr = empty_config_instances_err().into();
         assert!(matches!(err, DeployErr::EmptyConfigInstances(_)));
     }
 
     #[test]
-    fn invalid_deployment_target_err_maps_to_deploy_invalid_deployment_target() {
+    fn invalid_deployment_target_err_maps_to_its_variant() {
         let err: DeployErr = invalid_deployment_target_err().into();
         assert!(matches!(err, DeployErr::InvalidDeploymentTarget(_)));
     }
 
     #[test]
-    fn conflicting_deployments_err_maps_to_deploy_conflicting_deployments() {
+    fn conflicting_deployments_err_maps_to_its_variant() {
         let err: DeployErr = conflicting_deployments_err().into();
         assert!(matches!(err, DeployErr::ConflictingDeployments(_)));
     }
 
     #[test]
-    fn path_not_allowed_err_maps_to_deploy_path_not_allowed() {
+    fn path_not_allowed_err_maps_to_its_variant() {
         let err: DeployErr = path_not_allowed_err().into();
         assert!(matches!(err, DeployErr::PathNotAllowed(_)));
     }
@@ -149,19 +149,19 @@ mod from_conversions {
     }
 
     #[test]
-    fn write_access_denied_err_maps_to_deploy_write_access_denied() {
+    fn write_access_denied_err_maps_to_its_variant() {
         let err: DeployErr = write_access_denied_err().into();
         assert!(matches!(err, DeployErr::WriteAccessDenied(_)));
     }
 
     #[test]
-    fn backup_access_denied_err_maps_to_deploy_backup_access_denied() {
+    fn backup_access_denied_err_maps_to_its_variant() {
         let err: DeployErr = backup_access_denied_err().into();
         assert!(matches!(err, DeployErr::BackupAccessDenied(_)));
     }
 
     #[test]
-    fn duplicate_filepath_err_maps_to_deploy_duplicate_filepath() {
+    fn duplicate_filepath_err_maps_to_its_variant() {
         let err: DeployErr = duplicate_filepath_err().into();
         assert!(matches!(err, DeployErr::DuplicateFilepath(_)));
     }

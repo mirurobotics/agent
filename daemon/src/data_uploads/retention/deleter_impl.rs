@@ -606,7 +606,7 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn mtime_and_content_changed_is_dropped_without_deleting() {
+        async fn changed_content_is_dropped_without_deleting() {
             let tmp = temp_file(b"aaaa").await;
             let clock = Clock::new(1000);
             let mut deleter = deleter(&clock);
@@ -952,7 +952,7 @@ mod tests {
         /// `next_ready`; a deferred entry must be invisible to both or the two
         /// desynchronize.
         #[tokio::test]
-        async fn count_ready_and_next_ready_agree_about_a_deferred_entry() {
+        async fn count_and_next_ready_agree_on_a_deferred_entry() {
             let dir = test_dirs::temp("delete-backoff-agree").unwrap();
             let clock = Clock::new(1000);
             let mut deleter = backoff_deleter(&clock, None).await;
@@ -1009,7 +1009,7 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn dropped_entry_is_absent_from_the_persisted_snapshot() {
+        async fn dropped_entry_is_absent_from_persisted_snapshot() {
             let dir = test_dirs::temp("delete-attempts-drop-persist").unwrap();
             let state_path = dir.file("delete_queue.json");
             let clock = Clock::new(1000);

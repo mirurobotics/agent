@@ -96,12 +96,12 @@ async fn shutdown_during_wait_returns_shutdown_requested() {
     let sleep_count = Arc::new(AtomicUsize::new(0));
     let counter = sleep_count.clone();
     let shutdown_tx = Arc::new(tokio::sync::Mutex::new(Some(shutdown_tx)));
-    let shutdown_tx_for_sleep = shutdown_tx.clone();
+    let tx_for_sleep = shutdown_tx.clone();
 
     // After 5 sleeps, fire shutdown.
     let sleep_fn = move |_: StdDuration| {
         let n = counter.fetch_add(1, Ordering::SeqCst);
-        let tx = shutdown_tx_for_sleep.clone();
+        let tx = tx_for_sleep.clone();
         async move {
             if n + 1 == 5 {
                 if let Some(tx) = tx.lock().await.take() {

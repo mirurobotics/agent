@@ -371,7 +371,7 @@ async fn an_invalidation_is_stored_and_uploaded() {
 }
 
 #[tokio::test]
-async fn an_invalidation_of_a_report_that_isnt_an_entry_is_still_uploaded() {
+async fn an_invalidation_of_a_non_entry_is_still_uploaded() {
     let mut h = Harness::new();
     h.spawn().await;
     h.report("a").await;
@@ -405,7 +405,7 @@ async fn a_full_queue_leaves_the_entry_valid() {
 }
 
 #[tokio::test]
-async fn a_failed_store_write_fails_but_keeps_the_invalidation_queued() {
+async fn a_failed_store_write_keeps_the_invalidation_queued() {
     let mut h = Harness::new();
     h.spawn().await;
     h.report("a").await;
@@ -495,7 +495,7 @@ async fn commands_after_shutdown_fail() {
 }
 
 #[tokio::test]
-async fn a_caller_that_stops_waiting_does_not_stop_the_uploader() {
+async fn a_caller_giving_up_does_not_stop_the_uploader() {
     let mut h = Harness::new();
     h.spawn().await;
 

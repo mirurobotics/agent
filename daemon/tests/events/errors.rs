@@ -80,7 +80,7 @@ mod delegation {
     use super::*;
 
     #[test]
-    fn events_err_delegates_trait_surface_for_cursor_expired() {
+    fn events_err_delegates_trait_for_cursor_expired() {
         let inner = CursorExpiredErr {
             earliest_available: 1,
             requested: 0,
@@ -91,7 +91,7 @@ mod delegation {
     }
 
     #[test]
-    fn events_err_delegates_trait_surface_for_malformed_cursor() {
+    fn events_err_delegates_trait_for_malformed_cursor() {
         let inner = MalformedCursorErr {
             trace: miru_daemon::trace!(),
         };

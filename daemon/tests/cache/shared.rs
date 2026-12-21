@@ -127,12 +127,12 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn doesnt_exist_overwrite_false() {
-                $crate::cache::shared::write::doesnt_exist_overwrite_false_impl($spawn_cache).await;
+                $crate::cache::shared::write::absent_overwrite_false_impl($spawn_cache).await;
             }
 
             #[tokio::test]
             async fn doesnt_exist_overwrite_true() {
-                $crate::cache::shared::write::doesnt_exist_overwrite_true_impl($spawn_cache).await;
+                $crate::cache::shared::write::absent_overwrite_true_impl($spawn_cache).await;
             }
 
             #[tokio::test]
@@ -776,7 +776,7 @@ pub mod read {
 pub mod write {
     use super::*;
 
-    pub async fn doesnt_exist_overwrite_false_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn absent_overwrite_false_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
         Fut: Future<
@@ -810,7 +810,7 @@ pub mod write {
         assert_eq!(read_entry.last_accessed, read_entry.created_at);
     }
 
-    pub async fn doesnt_exist_overwrite_true_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn absent_overwrite_true_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
         Fut: Future<

@@ -47,7 +47,7 @@ fn expected_job(name: &str, ttl_secs: u64) -> Job {
 }
 
 #[tokio::test]
-async fn upload_with_unrequired_retention_enqueues_a_delete_job() {
+async fn unrequired_upload_retention_enqueues_a_delete_job() {
     let deleter = MockDeleter::new();
     let sink = RetentionStableFileSink::new(deleter.clone());
     let rule = rule(

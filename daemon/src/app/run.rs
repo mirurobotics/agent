@@ -936,7 +936,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn register_handle_rejects_sync_scan_bridge_duplicates() {
+    async fn register_handle_rejects_scan_bridge_duplicates() {
         let mut shutdown_manager = new_shutdown_manager();
 
         shutdown_manager
@@ -993,7 +993,7 @@ mod tests {
 
     // ============================= shutdown_impl ============================= //
     #[tokio::test]
-    async fn shutdown_impl_runs_app_state_shutdown_after_worker_panic() {
+    async fn shutdown_impl_runs_state_shutdown_after_panic() {
         let mut mgr = new_shutdown_manager();
         mgr.register_handle(
             |mgr| &mut mgr.token_refresh_worker_handle,
@@ -1202,7 +1202,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn shutdown_impl_maps_sync_scan_bridge_worker_join_error() {
+    async fn shutdown_impl_maps_scan_bridge_join_error() {
         let mut mgr = new_shutdown_manager();
         mgr.register_handle(
             |mgr| &mut mgr.sync_scan_bridge_worker_handle,

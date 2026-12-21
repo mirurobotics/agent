@@ -151,7 +151,7 @@ mod tests {
 
     // ============================ IS AS NEW AS ============================ //
     #[test]
-    fn is_as_new_as_a_report_for_its_key_at_the_same_time_or_earlier() {
+    fn is_as_new_as_its_keys_equal_or_earlier_report() {
         let arm = reported("arm", None, None);
 
         for secs in [0, 1] {

@@ -158,7 +158,7 @@ pub mod copy_to {
     }
 
     #[tokio::test]
-    async fn overwrite_deny_with_existing_dest_returns_invalid_overwrite() {
+    async fn overwrite_deny_existing_dest_is_invalid_overwrite() {
         let dir = test_dirs::temp("testing").unwrap();
         let src = dir.file("src-file");
         files::write_string(&src, "src", WriteOptions::default())
@@ -263,7 +263,7 @@ pub mod copy_to {
     }
 
     #[tokio::test]
-    async fn unreadable_source_returns_copy_file_err_permission_denied() {
+    async fn unreadable_source_returns_permission_denied() {
         let dir = test_dirs::temp("testing").unwrap();
         let src = dir.file("src-file");
         files::write_string(&src, "secret", WriteOptions::default())
@@ -290,7 +290,7 @@ pub mod copy_to {
     }
 
     #[tokio::test]
-    async fn directory_source_returns_copy_file_err_without_overwriting_dest() {
+    async fn directory_source_errs_without_overwriting_dest() {
         let dir = test_dirs::temp("testing").unwrap();
         let src = filesys::File::new(dir.path().clone());
         let dest = dir.file("dest-file");
@@ -307,7 +307,7 @@ pub mod copy_to {
     }
 
     #[tokio::test]
-    async fn directory_source_returns_copy_file_err_without_creating_dest() {
+    async fn directory_source_errs_without_creating_dest() {
         let dir = test_dirs::temp("testing").unwrap();
         let src = filesys::File::new(dir.path().clone());
         let dest = dir.file("dest-file");

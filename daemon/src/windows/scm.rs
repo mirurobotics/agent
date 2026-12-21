@@ -38,12 +38,12 @@ const SERVICE_NAME: &str = "miru-agent";
 pub fn dispatch(service_main: extern "system" fn(u32, *mut *mut u16)) -> Result<(), ScmErr> {
     // Win32 `ERROR_FAILED_SERVICE_CONTROLLER_CONNECT`: this process was not
     // started by the SCM.
-    const ERROR_FAILED_SERVICE_CONTROLLER_CONNECT: i32 = 1063;
+    const ERROR_NOT_STARTED_BY_SCM: i32 = 1063;
 
     match service_dispatcher::start(SERVICE_NAME, service_main) {
         Ok(()) => Ok(()),
         Err(windows_service::Error::Winapi(ref e))
-            if e.raw_os_error() == Some(ERROR_FAILED_SERVICE_CONTROLLER_CONNECT) =>
+            if e.raw_os_error() == Some(ERROR_NOT_STARTED_BY_SCM) =>
         {
             Err(ScmErr::NotLaunchedByScm { trace: trace!() })
         }
@@ -384,7 +384,7 @@ mod tests {
         }
 
         #[test]
-        fn running_accepts_stop_and_shutdown_with_no_wait_hint() {
+        fn running_accepts_stop_and_shutdown_without_hint() {
             assert_eq!(
                 status(ServiceState::Running, ServiceExitCode::NO_ERROR),
                 expected(
@@ -397,7 +397,7 @@ mod tests {
         }
 
         #[test]
-        fn start_pending_accepts_nothing_with_thirty_second_hint() {
+        fn start_pending_accepts_nothing_with_30s_hint() {
             assert_eq!(
                 status(ServiceState::StartPending, ServiceExitCode::NO_ERROR),
                 expected(
@@ -410,7 +410,7 @@ mod tests {
         }
 
         #[test]
-        fn stop_pending_accepts_nothing_with_thirty_second_hint() {
+        fn stop_pending_accepts_nothing_with_30s_hint() {
             assert_eq!(
                 stop_pending(),
                 expected(

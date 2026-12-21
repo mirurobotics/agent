@@ -194,7 +194,7 @@ impl MockClient {
         *self.get_file_rule_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_get_config_instance_content<F>(&self, f: F)
+    pub fn set_get_cfg_inst_content<F>(&self, f: F)
     where
         F: Fn(&str) -> Result<String, HTTPErr> + Send + Sync + 'static,
     {

@@ -148,7 +148,7 @@ pub mod server_now {
     }
 
     #[test]
-    fn is_the_server_time_when_the_system_clock_is_at_1970() {
+    fn is_the_server_time_when_the_system_clock_is_1970() {
         let fake = Fake::new(epoch());
         fake.clock.observe_server_time(real());
         assert_eq!(fake.clock.server_now(), Some(real()));

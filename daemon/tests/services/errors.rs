@@ -77,7 +77,7 @@ fn invalid_reason_err() -> InvalidReasonErr {
     }
 }
 
-fn latest_calibration_not_found_err() -> LatestCalibrationNotFoundErr {
+fn latest_not_found_err() -> LatestCalibrationNotFoundErr {
     LatestCalibrationNotFoundErr {
         component: "arm".to_string(),
         trace: miru_daemon::trace!(),
@@ -97,8 +97,8 @@ fn an_invalid_reason_is_422() {
 }
 
 #[test]
-fn a_component_without_a_matching_latest_calibration_is_404() {
-    let err = ServiceErr::from(latest_calibration_not_found_err());
+fn a_component_without_a_latest_calibration_is_404() {
+    let err = ServiceErr::from(latest_not_found_err());
 
     assert_error(
         &err,
@@ -147,7 +147,7 @@ mod from_conversions {
     }
 
     #[test]
-    fn file_rules_not_expanded_err_maps_to_service_variant() {
+    fn file_rules_not_expanded_err_maps_to_its_variant() {
         let err: ServiceErr = file_rules_not_expanded_err().into();
         assert!(matches!(err, ServiceErr::FileRulesNotExpanded(_)));
     }
@@ -159,14 +159,14 @@ mod from_conversions {
     }
 
     #[test]
-    fn invalid_reason_err_maps_to_service_invalid_reason_err() {
+    fn invalid_reason_err_maps_to_its_variant() {
         let err: ServiceErr = invalid_reason_err().into();
         assert!(matches!(err, ServiceErr::InvalidReasonErr(_)));
     }
 
     #[test]
-    fn latest_calibration_not_found_err_maps_to_its_service_variant() {
-        let err: ServiceErr = latest_calibration_not_found_err().into();
+    fn latest_not_found_err_maps_to_its_variant() {
+        let err: ServiceErr = latest_not_found_err().into();
         assert!(matches!(err, ServiceErr::LatestCalibrationNotFoundErr(_)));
     }
 }

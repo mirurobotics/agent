@@ -25,14 +25,14 @@ pub fn device(device: &models::Device, now: DateTime<Utc>) -> device_server::Dev
 /// The sync route's response.
 pub fn sync(outcome: &SyncOutcome, now: DateTime<Utc>) -> device_server::SyncResponse {
     let state = &outcome.state;
-    let cooldown_ends_in_secs = secs_until(state.cooldown_ends_at, now);
+    let cooldown_secs = secs_until(state.cooldown_ends_at, now);
     device_server::SyncResponse {
         code: (&outcome.code).into(),
         message: outcome.message.clone(),
         last_synced_secs_ago: secs_ago_if_set(state.last_synced_at, now),
         last_attempted_sync_secs_ago: secs_ago(state.last_attempted_sync_at, now),
-        in_cooldown: cooldown_ends_in_secs > 0,
-        cooldown_ends_in_secs,
+        in_cooldown: cooldown_secs > 0,
+        cooldown_ends_in_secs: cooldown_secs,
     }
 }
 

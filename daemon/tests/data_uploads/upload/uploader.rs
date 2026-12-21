@@ -82,8 +82,7 @@ fn spawn_with_test_clock(
     mock: Arc<MockUploadExecutor>,
     options: UploaderOptions,
 ) -> (Uploader, JoinHandle<()>, Arc<Mutex<Vec<Duration>>>) {
-    let (uploader, handle, sleeps, _clock) =
-        spawn_with_test_clock_and_deleter(mock, MockDeleter::new(), options);
+    let (uploader, handle, sleeps, _clock) = spawn_with_deleter(mock, MockDeleter::new(), options);
     (uploader, handle, sleeps)
 }
 
@@ -92,7 +91,7 @@ fn spawn_with_test_clock(
 /// upload confirms is the `last_observed_at` the enqueued delete job must
 /// carry.
 #[allow(clippy::type_complexity)]
-fn spawn_with_test_clock_and_deleter(
+fn spawn_with_deleter(
     mock: Arc<MockUploadExecutor>,
     deleter: Arc<MockDeleter>,
     options: UploaderOptions,
@@ -415,7 +414,7 @@ async fn network_failures_do_not_consume_attempt_budget() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn failures_after_long_attempts_do_not_consume_attempt_budget() {
+async fn long_failures_do_not_consume_attempt_budget() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     // A's first two attempts fail after running 30 min and don't count; its
     // third fails a second sooner and uses up the one-attempt budget
@@ -714,7 +713,7 @@ async fn worker_exits_when_all_handles_dropped() {
 }
 
 #[tokio::test]
-async fn worker_exits_when_handles_dropped_during_in_flight_upload() {
+async fn worker_exits_when_handles_dropped_mid_upload() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     let (release_tx, release_rx) = oneshot::channel();
     mock.push_step(MockStep::Hang(release_rx));
@@ -808,11 +807,11 @@ mod retention_producer {
     }
 
     #[tokio::test]
-    async fn confirmed_upload_with_required_retention_enqueues_a_delete_job() {
+    async fn confirmed_required_upload_enqueues_a_delete_job() {
         let (mock, mut started_rx) = MockUploadExecutor::new();
         mock.push_step(MockStep::Ok);
         let deleter = MockDeleter::new();
-        let (uploader, handle, _sleeps, clock) = spawn_with_test_clock_and_deleter(
+        let (uploader, handle, _sleeps, clock) = spawn_with_deleter(
             mock.clone(),
             deleter.clone(),
             UploaderOptions::default(),
@@ -843,7 +842,7 @@ mod retention_producer {
         mock.push_step(MockStep::Err);
         mock.push_step(MockStep::Ok);
         let deleter = MockDeleter::new();
-        let (uploader, handle, sleeps, clock) = spawn_with_test_clock_and_deleter(
+        let (uploader, handle, sleeps, clock) = spawn_with_deleter(
             mock.clone(),
             deleter.clone(),
             UploaderOptions {
@@ -884,7 +883,7 @@ mod retention_producer {
         let (mock, mut started_rx) = MockUploadExecutor::new();
         mock.push_step(MockStep::Ok);
         let deleter = MockDeleter::new();
-        let (uploader, handle, _sleeps, _clock) = spawn_with_test_clock_and_deleter(
+        let (uploader, handle, _sleeps, _clock) = spawn_with_deleter(
             mock.clone(),
             deleter.clone(),
             UploaderOptions::default(),
@@ -909,7 +908,7 @@ mod retention_producer {
         let (mock, mut started_rx) = MockUploadExecutor::new();
         mock.push_step(MockStep::Ok);
         let deleter = MockDeleter::new();
-        let (uploader, handle, _sleeps, _clock) = spawn_with_test_clock_and_deleter(
+        let (uploader, handle, _sleeps, _clock) = spawn_with_deleter(
             mock.clone(),
             deleter.clone(),
             UploaderOptions::default(),
@@ -932,7 +931,7 @@ mod retention_producer {
         let (mock, mut started_rx) = MockUploadExecutor::new();
         mock.push_step(MockStep::TerminalErr);
         let deleter = MockDeleter::new();
-        let (uploader, handle, _sleeps, _clock) = spawn_with_test_clock_and_deleter(
+        let (uploader, handle, _sleeps, _clock) = spawn_with_deleter(
             mock.clone(),
             deleter.clone(),
             UploaderOptions::default(),
@@ -958,7 +957,7 @@ mod retention_producer {
         mock.push_step(MockStep::Ok);
         let deleter = MockDeleter::new();
         deleter.push_step(DeleterStep::Err);
-        let (uploader, handle, _sleeps, clock) = spawn_with_test_clock_and_deleter(
+        let (uploader, handle, _sleeps, clock) = spawn_with_deleter(
             mock.clone(),
             deleter.clone(),
             UploaderOptions::default(),
@@ -1019,7 +1018,7 @@ mod durability {
 
     /// [`spawn_persisted`] over the shared test clock, so an idle wait completes
     /// instantly and the duration it asked for is recorded.
-    fn spawn_persisted_with_test_clock(
+    fn spawn_persisted_with_clock(
         mock: Arc<MockUploadExecutor>,
         snapshot: QueueSnapshotFile,
     ) -> (Uploader, JoinHandle<()>, Arc<Mutex<Vec<Duration>>>) {
@@ -1217,7 +1216,7 @@ mod durability {
         ));
         mock.push_step(MockStep::Ok);
         let (uploader, handle, _sleeps) =
-            spawn_persisted_with_test_clock(mock.clone(), open(&path).await);
+            spawn_persisted_with_clock(mock.clone(), open(&path).await);
 
         timed(uploader.enqueue(job.clone())).await.unwrap();
         await_drained(&uploader).await;
@@ -1249,7 +1248,7 @@ mod durability {
     }
 
     #[tokio::test]
-    async fn a_deadline_past_the_max_backoff_is_pulled_back_before_sleeping() {
+    async fn deadline_past_max_backoff_pulled_back_before_sleep() {
         let dir = test_dirs::temp("uploader_stranded").unwrap();
         let path = dir.to_dir().file("upload_queue.json");
         // 48h out: unreachable under the default 1h maximum backoff, so only a
@@ -1259,7 +1258,7 @@ mod durability {
         mock.push_step(MockStep::Ok);
 
         let (uploader, handle, sleeps) =
-            spawn_persisted_with_test_clock(mock.clone(), open(&path).await);
+            spawn_persisted_with_clock(mock.clone(), open(&path).await);
 
         // the worker waits one maximum backoff, not 48 hours, and then uploads
         timed(started_rx.recv()).await.unwrap();
@@ -1284,7 +1283,7 @@ mod durability {
         mock.push_step(MockStep::Ok);
 
         let (uploader, handle, sleeps) =
-            spawn_persisted_with_test_clock(mock.clone(), open(&path).await);
+            spawn_persisted_with_clock(mock.clone(), open(&path).await);
 
         timed(started_rx.recv()).await.unwrap();
         let waited = sleeps.lock().unwrap().first().copied().unwrap();

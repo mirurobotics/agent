@@ -207,7 +207,7 @@ async fn fetch_deployment_5xx_propagates_as_request_failed() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn fetch_deployment_with_retry_recovers_from_network_error() {
+async fn fetch_deployment_retry_recovers_from_network_error() {
     let mock = MockClient::default();
     let counter = AtomicUsize::new(0);
     mock.set_get_deployment(move || {
@@ -280,7 +280,7 @@ async fn fetch_release_404_propagates_as_request_failed() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn fetch_release_with_retry_recovers_from_network_error() {
+async fn fetch_release_retry_recovers_from_network_error() {
     let mock = MockClient::default();
     let counter = AtomicUsize::new(0);
     mock.set_get_release(move || {
@@ -353,7 +353,7 @@ async fn fetch_git_commit_404_propagates_as_request_failed() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn fetch_git_commit_with_retry_recovers_from_network_error() {
+async fn fetch_git_commit_retry_recovers_from_network_error() {
     let mock = MockClient::default();
     let counter = AtomicUsize::new(0);
     mock.set_get_git_commit(move || {

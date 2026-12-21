@@ -18,8 +18,8 @@ pub mod bootstrap {
 
         // settings file
         let settings_file = layout.settings();
-        let settings_file_content = files::read_json::<Settings>(&settings_file).await.unwrap();
-        assert_eq!(settings_file_content, Settings::default());
+        let settings_content = files::read_json::<Settings>(&settings_file).await.unwrap();
+        assert_eq!(settings_content, Settings::default());
 
         // token file
         let auth_layout = layout.auth();

@@ -155,7 +155,7 @@ pub mod cases {
             );
         }
 
-        pub async fn missing_optional_fields_default<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
+        pub async fn missing_optionals_default<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
             let (_dir, path) = temp_path(tmp);
             let snapshot = QueueSnapshot {
                 entries: vec![QueueEntry {
@@ -242,7 +242,7 @@ pub mod cases {
             assert_ne!(first.id, second.id);
         }
 
-        pub async fn new_entries_start_at_zero_attempts<J: QueueJob>(make: fn(&str) -> J) {
+        pub async fn starts_at_zero_attempts<J: QueueJob>(make: fn(&str) -> J) {
             let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
             enqueue(&mut queue, make("a.log")).await;
 
@@ -251,7 +251,7 @@ pub mod cases {
             assert_eq!(entry.next_attempt_at, None);
         }
 
-        pub async fn capacity_rejects_a_duplicate_job<J: QueueJob>(make: fn(&str) -> J) {
+        pub async fn capacity_rejects_duplicate_job<J: QueueJob>(make: fn(&str) -> J) {
             let mut queue = FileQueue::<J>::new(1);
             enqueue(&mut queue, make("a.log")).await;
 
@@ -260,7 +260,7 @@ pub mod cases {
             assert_eq!(drain(&mut queue).await, jobs(make, &["a.log"]));
         }
 
-        pub async fn full_queue_rejects_with_queue_full_err<J: QueueJob>(make: fn(&str) -> J) {
+        pub async fn rejects_with_queue_full_err<J: QueueJob>(make: fn(&str) -> J) {
             let mut queue = FileQueue::<J>::new(1);
             enqueue(&mut queue, make("a.log")).await;
 
@@ -364,9 +364,7 @@ pub mod cases {
     pub mod iter {
         use super::*;
 
-        pub async fn yields_entries_in_queue_order_without_mutating<J: QueueJob>(
-            make: fn(&str) -> J,
-        ) {
+        pub async fn yields_in_order_read_only<J: QueueJob>(make: fn(&str) -> J) {
             let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
             for name in ["a.log", "b.log"] {
                 enqueue(&mut queue, make(name)).await;
@@ -402,10 +400,7 @@ pub mod cases {
             assert!(queue.next_ready(now()).is_none());
         }
 
-        pub async fn leaves_the_entry_on_disk_until_acked<J: QueueJob>(
-            tmp: &str,
-            make: fn(&str) -> J,
-        ) {
+        pub async fn keeps_entry_on_disk_until_ack<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
             let (_dir, path) = temp_path(tmp);
             let mut queue = FileQueue::<J>::from_snapshot(
                 DEFAULT_CAPACITY,
@@ -588,10 +583,7 @@ pub mod cases {
             assert_ne!(reloaded.next_ready(now()).unwrap().id, id);
         }
 
-        pub async fn attempts_and_deadline_survive_a_reload<J: QueueJob>(
-            tmp: &str,
-            make: fn(&str) -> J,
-        ) {
+        pub async fn attempt_state_survives_reload<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
             let (_dir, path) = temp_path(tmp);
             let deadline = now() + TimeDelta::hours(1);
 
@@ -640,7 +632,7 @@ pub mod cases {
     pub mod reset_invalid_deadlines {
         use super::*;
 
-        pub async fn pulls_back_only_beyond_the_horizon<J: QueueJob>(make: fn(&str) -> J) {
+        pub async fn pulls_back_only_past_horizon<J: QueueJob>(make: fn(&str) -> J) {
             let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
             let horizon = now() + TimeDelta::hours(24);
             let inside = horizon - TimeDelta::seconds(1);
@@ -753,7 +745,7 @@ pub mod cases {
             assert_eq!(entry.job, make("b.log"));
         }
 
-        pub async fn waits_for_the_earliest_deadline<J: QueueJob>(make: fn(&str) -> J) {
+        pub async fn waits_for_earliest_deadline<J: QueueJob>(make: fn(&str) -> J) {
             let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
             for (name, minutes) in [("a.log", 20), ("b.log", 5)] {
                 let deadline = now() + TimeDelta::minutes(minutes);
@@ -765,7 +757,7 @@ pub mod cases {
             assert_eq!(next, NextAttempt::Backoff(Duration::from_secs(5 * 60)));
         }
 
-        pub async fn pulls_in_a_deadline_past_the_horizon<J: QueueJob>(make: fn(&str) -> J) {
+        pub async fn pulls_in_deadline_past_horizon<J: QueueJob>(make: fn(&str) -> J) {
             let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
             enqueue_waiting(&mut queue, make("a.log"), 1, now() + TimeDelta::days(2)).await;
 
@@ -783,7 +775,7 @@ pub mod cases {
 
         /// A persist landing between an entry's selection and its resolution
         /// must not write the selected entry out of the snapshot. Stronger than
-        /// [`super::next_ready::leaves_the_entry_on_disk_until_acked`], which
+        /// [`super::next_ready::keeps_entry_on_disk_until_ack`], which
         /// only pins that selection itself does not write: here an unrelated
         /// mutation does the writing while the entry is in flight.
         ///
@@ -793,10 +785,7 @@ pub mod cases {
         /// interleaving is performed directly on the queue. The test exists so
         /// that making a run loop responsive to shutdown via `select!` cannot
         /// silently reintroduce the loss.
-        pub async fn persist_during_an_in_flight_entry_keeps_it_on_disk<J: QueueJob>(
-            tmp: &str,
-            make: fn(&str) -> J,
-        ) {
+        pub async fn persist_keeps_in_flight_entry<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
             let (_dir, path) = temp_path(tmp);
             let mut queue = FileQueue::<J>::from_snapshot(
                 DEFAULT_CAPACITY,
@@ -876,7 +865,7 @@ macro_rules! queue_suite {
                 disk: [
                     empty_loads_empty_queue,
                     loads_an_over_capacity_backlog,
-                    missing_optional_fields_default,
+                    missing_optionals_default,
                 ],
                 mem: [],
             },
@@ -889,9 +878,9 @@ macro_rules! queue_suite {
                 mem: [
                     appends_in_fifo_order,
                     duplicate_jobs_are_both_queued,
-                    new_entries_start_at_zero_attempts,
-                    capacity_rejects_a_duplicate_job,
-                    full_queue_rejects_with_queue_full_err,
+                    starts_at_zero_attempts,
+                    capacity_rejects_duplicate_job,
+                    rejects_with_queue_full_err,
                 ],
             },
             durable {
@@ -900,10 +889,10 @@ macro_rules! queue_suite {
             },
             iter {
                 disk: [],
-                mem: [yields_entries_in_queue_order_without_mutating],
+                mem: [yields_in_order_read_only],
             },
             next_ready {
-                disk: [leaves_the_entry_on_disk_until_acked],
+                disk: [keeps_entry_on_disk_until_ack],
                 mem: [skips_waiting_entries, is_none_when_empty],
             },
             ack {
@@ -915,7 +904,7 @@ macro_rules! queue_suite {
                 mem: [replaces_the_job_in_place, unknown_id_errs],
             },
             retry {
-                disk: [order_survives_a_reload, attempts_and_deadline_survive_a_reload],
+                disk: [order_survives_a_reload, attempt_state_survives_reload],
                 mem: [
                     rotates_to_the_tail,
                     is_not_capacity_gated,
@@ -931,14 +920,14 @@ macro_rules! queue_suite {
                 mem: [
                     is_empty_when_empty,
                     returns_the_ready_entry,
-                    waits_for_the_earliest_deadline,
-                    pulls_in_a_deadline_past_the_horizon,
+                    waits_for_earliest_deadline,
+                    pulls_in_deadline_past_horizon,
                 ],
             },
             reset_invalid_deadlines {
                 disk: [persists],
                 mem: [
-                    pulls_back_only_beyond_the_horizon,
+                    pulls_back_only_past_horizon,
                     is_a_noop_when_all_inside,
                 ],
             },
@@ -947,7 +936,7 @@ macro_rules! queue_suite {
                 mem: [returns_the_minimum],
             },
             durability {
-                disk: [persist_during_an_in_flight_entry_keeps_it_on_disk],
+                disk: [persist_keeps_in_flight_entry],
                 mem: [],
             },
         }

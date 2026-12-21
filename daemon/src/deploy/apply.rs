@@ -56,7 +56,7 @@ pub async fn apply(args: &Args<'_>) -> Result<Vec<Outcome>, DeployErr> {
                 // the target deployment failed — skip removals (which could
                 // delete files the retrying deployment still needs)
                 let mut outcomes = vec![outcome];
-                let safe = categorized.without_target_deployed_or_removing();
+                let safe = categorized.without_target_or_removing();
                 outcomes.extend(apply_all(args, safe, &tgt_dpld_files).await?);
                 outcomes
             } else {
@@ -173,7 +173,7 @@ impl Categorized {
             .collect()
     }
 
-    fn without_target_deployed_or_removing(&self) -> Vec<models::Deployment> {
+    fn without_target_or_removing(&self) -> Vec<models::Deployment> {
         self.none
             .iter()
             .chain(self.wait.iter())

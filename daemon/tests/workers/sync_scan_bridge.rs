@@ -131,12 +131,12 @@ impl Stores {
 }
 
 /// Build a FileRule with only its id + source fields set.
-fn rule_with(id: &str, glob: &str, stability_window_secs: i64) -> FileRule {
+fn rule_with(id: &str, glob: &str, window_secs: i64) -> FileRule {
     FileRule {
         id: id.to_string(),
         source: FileRuleSource {
             glob: glob.to_string(),
-            stability_window_secs,
+            stability_window_secs: window_secs,
         },
         ..Default::default()
     }

@@ -72,7 +72,7 @@ fn mock_err() -> HTTPErr {
 }
 
 #[tokio::test]
-async fn writes_the_control_planes_latest_calibrations_into_the_given_store() {
+async fn writes_the_control_planes_latest_into_the_store() {
     let fx = Fixture::new();
     fx.serve(&["arm", "leg"]);
 
@@ -162,7 +162,7 @@ async fn replaces_an_older_entry_under_another_split() {
 }
 
 #[tokio::test]
-async fn keeps_a_newer_entry_under_another_split_without_downloading() {
+async fn keeps_newer_other_split_entry_without_downloading() {
     let fx = Fixture::new();
     let stored = vec![left_arm_after(0)];
     seed(&fx, &stored).await;
@@ -288,7 +288,7 @@ async fn pull_until_success(fx: &Fixture) -> Vec<ReportMetadata> {
 }
 
 #[tokio::test(start_paused = true)]
-async fn pull_latest_until_success_doubles_its_wait_after_each_failure() {
+async fn pull_until_success_doubles_wait_after_each_failure() {
     let fx = Fixture::new();
     let times = fail_lists(&fx, &[OTHER; 3]);
 
@@ -299,7 +299,7 @@ async fn pull_latest_until_success_doubles_its_wait_after_each_failure() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn pull_latest_until_success_waits_at_most_an_hour() {
+async fn pull_until_success_waits_at_most_an_hour() {
     let fx = Fixture::new();
     let times = fail_lists(&fx, &[OTHER; 11]);
 
@@ -310,7 +310,7 @@ async fn pull_latest_until_success_waits_at_most_an_hour() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn pull_latest_until_success_waits_a_flat_ten_seconds_after_network_errors() {
+async fn pull_until_success_waits_flat_10s_on_network_err() {
     let fx = Fixture::new();
     // each pull lists three times on a network error, so this fails three pulls
     let times = fail_lists(&fx, &[NETWORK; 9]);
@@ -323,7 +323,7 @@ async fn pull_latest_until_success_waits_a_flat_ten_seconds_after_network_errors
 }
 
 #[tokio::test(start_paused = true)]
-async fn pull_latest_until_success_does_not_count_network_errors() {
+async fn pull_until_success_does_not_count_network_errors() {
     let fx = Fixture::new();
     let times = fail_lists(&fx, &[NETWORK, NETWORK, NETWORK, OTHER]);
 
@@ -334,7 +334,7 @@ async fn pull_latest_until_success_does_not_count_network_errors() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn pull_latest_until_success_tries_again_after_a_token_failure() {
+async fn pull_until_success_retries_after_a_token_failure() {
     let fx = Fixture::new();
     fx.serve(&["arm"]);
     let token_mngr = token_manager();

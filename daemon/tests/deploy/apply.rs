@@ -958,7 +958,7 @@ mod deploy_errors {
     }
 
     #[tokio::test]
-    async fn removals_blocked_but_archives_proceed_on_deploy_failure() {
+    async fn deploy_failure_blocks_removals_but_not_archives() {
         let f = Fixture::new().await;
 
         // Target deployment that will fail (no config instance content)

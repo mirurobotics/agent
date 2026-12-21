@@ -208,7 +208,7 @@ pub mod get_deployment_fallback {
     }
 
     #[tokio::test]
-    async fn cache_miss_backend_missing_config_instances_returns_sync_err() {
+    async fn cache_miss_backend_missing_cfg_insts_is_sync_err() {
         let (_dir, dpl_stor) = setup("fb_dpl_missing_cfg_insts").await;
         // Backend returns a deployment without the expanded config_instances
         // field — the service must surface this as SyncErr::CfgInstsNotExpanded

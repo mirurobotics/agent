@@ -63,7 +63,7 @@ mod args_parse {
     }
 
     #[test]
-    fn parses_reprovision_subcommand_with_reprovision_args() {
+    fn parses_reprovision_subcommand_with_its_args() {
         let inputs = to_inputs(&[
             "miru-agent",
             "reprovision",
@@ -90,7 +90,7 @@ mod args_parse {
     }
 
     #[test]
-    fn ignores_reprovision_options_without_reprovision_flag() {
+    fn ignores_reprovision_options_without_its_flag() {
         let inputs = to_inputs(&["miru-agent", "--backend-host=https://backend.example.com"]);
 
         let args = Args::parse(&inputs);
@@ -185,7 +185,7 @@ mod args_parse {
     }
 
     #[test]
-    fn console_flag_accepts_double_dash_single_dash_and_bare_forms() {
+    fn console_flag_accepts_double_single_or_no_dash() {
         for flag in ["--console", "-console", "console"] {
             let inputs = to_inputs(&["miru-agent", flag]);
             let args = Args::parse(&inputs);

@@ -94,7 +94,7 @@ async fn a_cal_uploader_rejection_fails_intake() {
 }
 
 #[tokio::test]
-async fn an_oversized_report_is_too_large_even_when_the_store_is_full() {
+async fn an_oversized_report_is_too_large_with_a_full_store() {
     let options = UploaderOptions {
         max_report_bytes: 100,
         ..UploaderOptions::default()

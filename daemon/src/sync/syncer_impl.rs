@@ -62,7 +62,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         Ok(self.subscriber_rx.clone())
     }
 
-    fn schedule_cooldown_end_notification(&self, wait: TimeDelta, source: CooldownEnd) {
+    fn schedule_cooldown_end_event(&self, wait: TimeDelta, source: CooldownEnd) {
         if wait <= TimeDelta::zero() {
             return;
         }
@@ -117,7 +117,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
             Err(e) => (CooldownEnd::SyncFailure, self.handle_sync_failure(e)),
         };
         self.state.cooldown_ends_at = Utc::now() + sync_wait;
-        self.schedule_cooldown_end_notification(sync_wait, event);
+        self.schedule_cooldown_end_event(sync_wait, event);
         debug!(
             "backend syncer cooling down for {sync_wait} (until {:?})",
             self.state.cooldown_ends_at
@@ -125,7 +125,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
 
         // send an orthogonal notification when the next deployment may be attempted
         if let Ok(Some(deployment_wait)) = result {
-            self.schedule_cooldown_end_notification(deployment_wait, CooldownEnd::DeploymentWait);
+            self.schedule_cooldown_end_event(deployment_wait, CooldownEnd::DeploymentWait);
         }
 
         result.map(|_| ())

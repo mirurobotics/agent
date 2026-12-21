@@ -16,7 +16,7 @@ use serial_test::serial;
 
 #[tokio::test]
 #[serial]
-async fn test_init_installs_globally_and_rejects_double_install() {
+async fn test_init_installs_globally_and_rejects_reinstall() {
     // SAFETY: this is the only test in this binary, single-threaded entry,
     // and the env mutation precedes any thread spawn that would observe it.
     // Clearing `RUST_LOG` lets us exercise `LoggingGuard::reload_level`'s

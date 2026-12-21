@@ -276,7 +276,7 @@ async fn test_build_layers_file_only_warn() {
 }
 
 #[tokio::test]
-async fn test_build_layers_returns_open_log_file_err_when_dir_is_a_file() {
+async fn test_build_layers_open_log_file_err_if_dir_is_file() {
     let (_tmp, root) = build_layers_tempdir("miru_test_build_layers_bad_dir").await;
     let log_dir = root.join("not-a-dir");
     std::fs::write(&log_dir, b"").unwrap();
