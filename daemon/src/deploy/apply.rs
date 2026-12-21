@@ -89,10 +89,8 @@ async fn read_deployments(storage: &disk::Deployments) -> Result<Categorized, De
         .await?;
 
     for dpl in deployments.into_iter() {
-        if let Some(id) = &tgt_dpl_id {
-            if &dpl.id == id {
-                continue;
-            }
+        if tgt_dpl_id.as_ref() == Some(&dpl.id) {
+            continue;
         }
         match fsm::next_action(&dpl) {
             fsm::NextAction::None => {
@@ -102,18 +100,17 @@ async fn read_deployments(storage: &disk::Deployments) -> Result<Categorized, De
                 categorized.wait.push(dpl.clone());
             }
             fsm::NextAction::Deploy => {
-                if let Some(id) = &tgt_dpl_id {
-                    return Err(ConflictingDeploymentsErr {
-                        ids: vec![dpl.id.clone(), id.clone()],
-                        trace: trace!(),
-                    }
-                    .into());
-                } else {
+                let Some(id) = &tgt_dpl_id else {
                     return Err(GenericErr {
                         msg: "found unexpected deployment desiring to be deployed which did not match initial target deployment criteria".to_string(),
                         trace: trace!(),
                     }.into());
+                };
+                return Err(ConflictingDeploymentsErr {
+                    ids: vec![dpl.id.clone(), id.clone()],
+                    trace: trace!(),
                 }
+                .into());
             }
             fsm::NextAction::Remove => {
                 categorized.remove.push(dpl.clone());

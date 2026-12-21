@@ -213,11 +213,10 @@ impl ScannerImpl {
         // evaludate candidates for all scanners
         for (rule_id, scanner) in self.scanners.iter_mut() {
             match scanner.evaluate_candidates(now).await {
+                Ok(stable) if stable.is_empty() => {}
                 Ok(stable) => {
-                    if !stable.is_empty() {
-                        let count = stable.len();
-                        debug!("scan: rule {rule_id} produced {count} stable file(s)");
-                    }
+                    let count = stable.len();
+                    debug!("scan: rule {rule_id} produced {count} stable file(s)");
                     let rule = scanner.rule().clone();
                     stable_files.extend(stable.into_iter().map(|file| (file, rule.clone())));
                 }
@@ -226,9 +225,10 @@ impl ScannerImpl {
 
             // discover candidates for deployed scanners
             if self.deployed.contains(rule_id) {
-                if let Err(err) = scanner.discover_candidates(now).await {
-                    warn!("scan: discover failed for rule {rule_id}: {err}");
-                }
+                let _ = scanner
+                    .discover_candidates(now)
+                    .await
+                    .inspect_err(|err| warn!("scan: discover failed for rule {rule_id}: {err}"));
             // if the scanner has no candidates, it is inactive
             } else if !scanner.has_candidates() {
                 inactive_rules.push(rule_id.clone());

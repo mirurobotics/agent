@@ -6,7 +6,6 @@ exclude = [
     "funclen",
     "funcorder",
     "namelen",
-    "nestdepth",
     "privdoc",
     "straycomment",
     "varname",

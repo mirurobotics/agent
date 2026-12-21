@@ -93,32 +93,23 @@ where
 {
     pub(crate) async fn run(mut self) {
         loop {
-            match self.uploader.next_attempt().await {
-                NextAttempt::Ready(entry) => {
-                    if let Flow::Shutdown = self.run_attempt(entry).await {
-                        break;
-                    }
-                }
+            let flow = match self.uploader.next_attempt().await {
+                NextAttempt::Ready(entry) => self.run_attempt(entry).await,
                 // idle: nothing to interleave, just wait for the next command
                 NextAttempt::Empty => {
                     info!("upload: queue empty; awaiting next command");
-                    match self.receiver.recv().await {
+                    let Some(cmd) = self.receiver.recv().await else {
                         // all senders dropped
-                        None => break,
-                        Some(cmd) => {
-                            if let Flow::Shutdown = self.handle_command(cmd).await {
-                                break;
-                            }
-                        }
-                    }
+                        break;
+                    };
+                    self.handle_command(cmd).await
                 }
                 // every queued entry is waiting out its backoff: sleep until
                 // the earliest deadline (or a command) and re-evaluate
-                NextAttempt::Backoff(wait) => {
-                    if let Flow::Shutdown = self.idle_wait(wait).await {
-                        break;
-                    }
-                }
+                NextAttempt::Backoff(wait) => self.idle_wait(wait).await,
+            };
+            if let Flow::Shutdown = flow {
+                break;
             }
         }
     }

@@ -82,19 +82,13 @@ where
     let mut abs_path = Vec::new();
 
     for comp in path.as_ref().components() {
-        match comp {
-            Component::CurDir => (),
-            Component::ParentDir => match abs_path.last() {
-                Some(Component::RootDir) => (),
-                Some(Component::Normal(_)) => {
-                    abs_path.pop();
-                }
-                None
-                | Some(Component::CurDir)
-                | Some(Component::ParentDir)
-                | Some(Component::Prefix(_)) => abs_path.push(comp),
-            },
-            comp => abs_path.push(comp),
+        match (comp, abs_path.last()) {
+            (Component::CurDir, _) => (),
+            (Component::ParentDir, Some(Component::RootDir)) => (),
+            (Component::ParentDir, Some(Component::Normal(_))) => {
+                abs_path.pop();
+            }
+            (comp, _) => abs_path.push(comp),
         }
     }
 
