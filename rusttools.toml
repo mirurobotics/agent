@@ -7,7 +7,6 @@ exclude = [
     "funcorder",
     "namelen",
     "privdoc",
-    "straycomment",
     "varname",
 ]
 
