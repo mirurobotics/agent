@@ -827,7 +827,7 @@ pub mod deploy_func_write_errs {
     }
 
     #[tokio::test]
-    async fn write_files_rolls_back_mixed_existed_and_did_not_exist_in_same_call() {
+    async fn write_files_rolls_back_mixed_new_and_existing() {
         let f = Fixture::new().await;
 
         let a_path = f.temp_dir.file("a.json").path().display().to_string();

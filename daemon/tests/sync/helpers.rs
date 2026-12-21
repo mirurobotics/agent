@@ -92,7 +92,7 @@ pub fn make_backend_file_rule(id: &str) -> BaseFileRule {
 
 /// Builds a deployment whose expanded release carries file rules with the
 /// given ids (file rules ride on `release.file_rules` in the contract).
-pub fn make_deployment_with_release_file_rules(
+pub fn make_dpl_with_file_rules(
     id: &str,
     cfg_inst_args: Vec<CfgInstArgs>,
     rule_ids: &[&str],
@@ -160,8 +160,8 @@ pub async fn read_cfg_inst(cfg_inst_stor: &CfgInsts, id: &str) -> models::Config
     cached
 }
 
-pub async fn read_content(cfg_inst_content_stor: &CfgInstContent, id: &str) -> String {
-    let cached = cfg_inst_content_stor
+pub async fn read_content(content_stor: &CfgInstContent, id: &str) -> String {
+    let cached = content_stor
         .read_optional(id.to_string())
         .await
         .unwrap()
@@ -173,9 +173,9 @@ pub async fn assert_cfg_inst_stored(cfg_inst_stor: &CfgInsts, id: &str) {
     read_cfg_inst(cfg_inst_stor, id).await;
 }
 
-pub async fn assert_content_not_stored(cfg_inst_content_stor: &CfgInstContent, id: &str) {
+pub async fn assert_content_not_stored(content_stor: &CfgInstContent, id: &str) {
     assert!(
-        cfg_inst_content_stor
+        content_stor
             .read_optional(id.to_string())
             .await
             .unwrap()

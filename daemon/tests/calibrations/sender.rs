@@ -128,7 +128,7 @@ pub mod send {
     }
 
     #[tokio::test]
-    async fn an_accepted_report_with_an_unparseable_response_is_sent() {
+    async fn accepted_report_with_unparseable_response_is_sent() {
         // a response body is parsed only after a 2xx, so Miru stored the
         // report
         let client = Arc::new(MockClient::default());
@@ -259,7 +259,7 @@ pub mod invalidate {
     }
 
     #[tokio::test]
-    async fn an_accepted_invalidation_with_an_unparseable_response_is_retried() {
+    async fn accepted_invalidation_with_bad_response_is_retried() {
         let client = Arc::new(MockClient::default());
         client.set_invalidate_calibration(|| {
             Err(HTTPErr::UnmarshalJSONErr(UnmarshalJSONErr {

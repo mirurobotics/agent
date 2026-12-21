@@ -183,7 +183,7 @@ mod request_errors {
     }
 
     #[test]
-    fn an_oversized_calibration_request_is_413_with_its_cap() {
+    fn an_oversized_calibration_request_is_413_with_cap() {
         let err = CalibrationRequestTooLargeErr {
             max_request_bytes: 100,
             trace: miru_daemon::trace!(),

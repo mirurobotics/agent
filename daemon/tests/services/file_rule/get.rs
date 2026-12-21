@@ -139,7 +139,7 @@ pub mod get_file_rule {
     }
 
     #[tokio::test]
-    async fn cache_read_failure_returns_error_without_backend_call() {
+    async fn cache_read_failure_errors_without_backend_call() {
         let (_dir, stor) = setup("fr_cache_read_failure").await;
         stor.shutdown().await.unwrap();
         let stub = StubBackend::new();

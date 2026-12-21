@@ -136,12 +136,12 @@ pub mod run {
 
         // the initial scan ran and the worker is parked in its first sleep
         sleep_ctrl.await_sleep().await;
-        let calls_before_shutdown = scanner.num_scan_calls();
-        assert_eq!(calls_before_shutdown, 1);
+        let pre_shutdown_calls = scanner.num_scan_calls();
+        assert_eq!(pre_shutdown_calls, 1);
 
         // fire the shutdown; the worker completes without scanning again
         shutdown_tx.send(()).unwrap();
         handle.await.unwrap();
-        assert_eq!(scanner.num_scan_calls(), calls_before_shutdown);
+        assert_eq!(scanner.num_scan_calls(), pre_shutdown_calls);
     }
 }

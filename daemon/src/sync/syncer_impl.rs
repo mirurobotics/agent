@@ -30,7 +30,7 @@ pub struct SyncerImpl<HTTPClientT> {
     token_mngr: Arc<authn::TokenManager>,
     deploy_opts: apply::DeployOpts,
     event_hub: events::EventHub,
-    system_metadata_cache: File,
+    sys_metadata_cache: File,
 
     // subscribers
     subscriber_tx: watch::Sender<SyncEvent>,
@@ -51,7 +51,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
             deploy_opts: args.deploy_opts,
             backoff: args.backoff,
             event_hub: args.event_hub,
-            system_metadata_cache: args.system_metadata_cache,
+            sys_metadata_cache: args.sys_metadata_cache,
             state: State::default(),
             subscriber_tx,
             subscriber_rx,
@@ -62,7 +62,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         Ok(self.subscriber_rx.clone())
     }
 
-    fn schedule_cooldown_end_notification(&self, wait: TimeDelta, source: CooldownEnd) {
+    fn schedule_cooldown_end_event(&self, wait: TimeDelta, source: CooldownEnd) {
         if wait <= TimeDelta::zero() {
             return;
         }
@@ -117,7 +117,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
             Err(e) => (CooldownEnd::SyncFailure, self.handle_sync_failure(e)),
         };
         self.state.cooldown_ends_at = Utc::now() + sync_wait;
-        self.schedule_cooldown_end_notification(sync_wait, event);
+        self.schedule_cooldown_end_event(sync_wait, event);
         debug!(
             "backend syncer cooling down for {sync_wait} (until {:?})",
             self.state.cooldown_ends_at
@@ -125,7 +125,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
 
         // send an orthogonal notification when the next deployment may be attempted
         if let Ok(Some(deployment_wait)) = result {
-            self.schedule_cooldown_end_notification(deployment_wait, CooldownEnd::DeploymentWait);
+            self.schedule_cooldown_end_event(deployment_wait, CooldownEnd::DeploymentWait);
         }
 
         result.map(|_| ())
@@ -205,7 +205,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         let args = system_metadata::SyncArgs {
             http_client: self.http_client.as_ref(),
             device: self.storage.device.as_ref(),
-            cache_file: &self.system_metadata_cache,
+            cache_file: &self.sys_metadata_cache,
             token,
         };
         match system_metadata::sync(&args).await {

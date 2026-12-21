@@ -631,7 +631,7 @@ pub mod golden {
     }
 
     #[tokio::test]
-    async fn sign_rs256_matches_golden_signature_for_pkcs1_and_pkcs8() {
+    async fn sign_rs256_matches_golden_for_pkcs1_and_pkcs8() {
         let message = fixture_bytes("message.txt").await;
         let expected = fixture_bytes("message.sig.rs256").await;
 
@@ -648,7 +648,7 @@ pub mod golden {
     }
 
     #[tokio::test]
-    async fn sign_rs512_matches_golden_signature_for_pkcs1_and_pkcs8() {
+    async fn sign_rs512_matches_golden_for_pkcs1_and_pkcs8() {
         let message = fixture_bytes("message.txt").await;
         let expected = fixture_bytes("message.sig.rs512").await;
 
@@ -665,7 +665,7 @@ pub mod golden {
     }
 
     #[tokio::test]
-    async fn verify_rs256_accepts_golden_signature_and_rejects_tampered_message() {
+    async fn verify_rs256_accepts_golden_and_rejects_tampered() {
         let message = fixture_bytes("message.txt").await;
         let signature = fixture_bytes("message.sig.rs256").await;
         let spki = fixture_file("rsa2048_spki.pem");
@@ -682,7 +682,7 @@ pub mod golden {
     }
 
     #[tokio::test]
-    async fn verify_rs512_accepts_golden_signature_and_rejects_tampered_message() {
+    async fn verify_rs512_accepts_golden_and_rejects_tampered() {
         let message = fixture_bytes("message.txt").await;
         let signature = fixture_bytes("message.sig.rs512").await;
         let spki = fixture_file("rsa2048_spki.pem");

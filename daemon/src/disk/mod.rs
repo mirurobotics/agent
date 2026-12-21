@@ -235,7 +235,7 @@ async fn init_device_storage(
     layout: &StorLayout,
     device_id: String,
 ) -> Result<(Arc<DeviceStorage>, JoinHandle<()>), StorErr> {
-    let (device_storage, device_storage_handle) = DeviceStorage::spawn_with_default(
+    let (device_storage, device_handle) = DeviceStorage::spawn_with_default(
         64,
         layout.device(),
         models::Device {
@@ -254,7 +254,7 @@ async fn init_device_storage(
         })
         .await?;
 
-    Ok((Arc::new(device_storage), device_storage_handle))
+    Ok((Arc::new(device_storage), device_handle))
 }
 
 async fn init_cfg_inst_storage(
@@ -266,7 +266,7 @@ async fn init_cfg_inst_storage(
         CfgInsts::spawn(64, layout.config_instance_index(), capacities.cfg_insts).await?;
 
     // config instance content
-    let (cfg_inst_content_stor, cfg_inst_content_stor_handle) = CfgInstContent::spawn(
+    let (content_stor, content_stor_handle) = CfgInstContent::spawn(
         64,
         layout.config_instance_content(),
         capacities.cfg_inst_content,
@@ -275,22 +275,19 @@ async fn init_cfg_inst_storage(
 
     let cfg_insts = CfgInstStor {
         index: Arc::new(cfg_inst_stor),
-        content: Arc::new(cfg_inst_content_stor),
+        content: Arc::new(content_stor),
     };
-    Ok((
-        cfg_insts,
-        [cfg_inst_stor_handle, cfg_inst_content_stor_handle],
-    ))
+    Ok((cfg_insts, [cfg_inst_stor_handle, content_stor_handle]))
 }
 
 async fn init_deployment_storage(
     layout: &StorLayout,
     capacities: Capacities,
 ) -> Result<(Arc<Deployments>, JoinHandle<()>), StorErr> {
-    let (deployment_stor, deployment_stor_handle) =
+    let (deployment_stor, deployment_handle) =
         Deployments::spawn(64, layout.deployments(), capacities.deployments).await?;
     reset_deployment_retry_state(&deployment_stor).await?;
-    Ok((Arc::new(deployment_stor), deployment_stor_handle))
+    Ok((Arc::new(deployment_stor), deployment_handle))
 }
 
 /// Resets retry state (attempts, cooldown) for all persisted deployments so

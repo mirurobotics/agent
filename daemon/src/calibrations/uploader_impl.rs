@@ -532,7 +532,7 @@ mod tests {
 
     // =============================== ENQUEUE ================================ //
     #[tokio::test]
-    async fn stores_metadata_in_the_queue_and_data_in_a_report_file() {
+    async fn stores_metadata_in_queue_and_data_in_report_file() {
         let f = Fixture::new();
         let mut u = f.uploader().await;
 
@@ -587,7 +587,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_full_queue_rejects_a_report_and_keeps_what_it_holds() {
+    async fn a_full_queue_rejects_a_report_keeping_what_it_has() {
         let f = Fixture::new();
         let options = UploaderOptions {
             capacity: 1,
@@ -764,7 +764,7 @@ mod tests {
     /// A report file that can't be deleted is left for `prune_orphans` on the
     /// next boot; the report itself is still dequeued.
     #[tokio::test]
-    async fn a_report_file_that_cannot_be_deleted_still_dequeues_the_report() {
+    async fn a_report_with_an_undeletable_file_is_dequeued() {
         let f = Fixture::new();
         let ids = preloaded(&f, &["a"]).await;
         let mut u = f.uploader().await;

@@ -108,7 +108,7 @@ mod tests {
     }
 
     #[test]
-    fn lookup_user_returns_user_not_found_for_missing_name() {
+    fn lookup_user_is_user_not_found_for_missing_name() {
         // Exercises the `Ok(None)` / ENOENT branch against the host passwd
         // database. The name is constructed so that no real account collides
         // (NUL bytes in passwd entries are forbidden, so a deliberately long
@@ -122,7 +122,7 @@ mod tests {
     }
 
     #[test]
-    fn verify_effective_user_returns_user_not_found_when_name_is_missing() {
+    fn verify_returns_user_not_found_for_missing_name() {
         // Drives the `pub fn verify_effective_user` entry point through the
         // lookup-failure path so the early-return `?` branch is exercised.
         let err = verify_effective_user("__miru_nonexistent_user_for_tests__")

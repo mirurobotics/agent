@@ -402,7 +402,7 @@ mod tests {
     }
 
     #[test]
-    fn part_plan_growing_part_size_stays_within_limit_and_covers_every_byte() {
+    fn part_plan_grown_size_fits_limit_and_covers_all() {
         // A size that forces `part_size_for` to grow past the fixed size. The plan
         // must stay within the part limit, be contiguous with ascending 1-based
         // part numbers, and cover every byte exactly once (no gap/overlap).

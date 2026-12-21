@@ -107,7 +107,7 @@ pub mod reprovision_fn {
     }
 
     #[tokio::test]
-    async fn deletes_the_old_devices_calibrations_without_pulling() {
+    async fn deletes_old_devices_calibrations_without_pulling() {
         let env = Env::new("reprovision-test").await;
         env.seed_provision("initial").await;
         seed_calibrations(&env.layout).await;

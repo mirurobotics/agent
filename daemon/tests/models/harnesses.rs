@@ -97,7 +97,7 @@ pub fn assert_rejects_empty_object<T: ModelFixture>() {
 
 /// For each required field, build a payload with *all other* fields present but
 /// that one omitted, and assert deserialization fails.
-pub fn assert_rejects_missing_required<T: ModelFixture>() {
+pub fn assert_rejects_missing_field<T: ModelFixture>() {
     let required = T::required_fields();
     let optional = T::optional_fields();
 
@@ -191,7 +191,7 @@ macro_rules! serde_tests {
 
             #[test]
             fn rejects_missing_required_fields() {
-                assert_rejects_missing_required::<$type>();
+                assert_rejects_missing_field::<$type>();
             }
 
             #[test]

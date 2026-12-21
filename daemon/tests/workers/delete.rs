@@ -132,12 +132,12 @@ pub mod run {
 
         // the initial sweep ran and the worker is parked in its first sleep
         sleep_ctrl.await_sleep().await;
-        let calls_before_shutdown = deleter.num_sweep_calls();
-        assert_eq!(calls_before_shutdown, 1);
+        let pre_shutdown_calls = deleter.num_sweep_calls();
+        assert_eq!(pre_shutdown_calls, 1);
 
         // fire the shutdown; the worker completes without sweeping again
         shutdown_tx.send(()).unwrap();
         handle.await.unwrap();
-        assert_eq!(deleter.num_sweep_calls(), calls_before_shutdown);
+        assert_eq!(deleter.num_sweep_calls(), pre_shutdown_calls);
     }
 }

@@ -333,7 +333,7 @@ mod tests {
 
     // ========================== REMOVED DUPLICATES ========================== //
     #[test]
-    fn removed_duplicates_keeps_the_newer_split_in_either_order() {
+    fn removed_duplicates_keeps_newer_split_any_order() {
         let (split, joined) = duplicate_keys();
         let orders = [
             vec![split.clone(), joined.clone()],
@@ -382,7 +382,7 @@ mod tests {
 
     // ========================== CHECK CAPACITY ========================== //
     #[test]
-    fn check_capacity_rejects_a_new_key_once_the_store_is_full() {
+    fn check_capacity_rejects_new_key_when_store_full() {
         // (size, capacity, accepted)
         let cases = [
             (0, 1, true),

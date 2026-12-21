@@ -12,7 +12,7 @@ fn dummy_trace() -> Box<Trace> {
 }
 
 #[test]
-fn verify_effective_user_rejects_non_target_user_when_not_root() {
+fn verify_effective_user_rejects_others_when_not_root() {
     // The CI runner / dev machine is not root and is not the `miru` user, so
     // the entry point must reject the run with WrongUser. The root and
     // already-miru branches are covered by the smoke-test steps in the plan.
@@ -41,7 +41,7 @@ fn verify_effective_user_rejects_non_target_user_when_not_root() {
 }
 
 #[test]
-fn verify_effective_user_is_noop_when_already_target_user() {
+fn verify_effective_user_is_noop_for_target_user() {
     let euid = nix::unistd::geteuid();
     let user = nix::unistd::User::from_uid(euid)
         .expect("look up the effective user")

@@ -245,7 +245,7 @@ mod reconcile {
     }
 
     #[tokio::test]
-    async fn reports_attempt_count_and_recovers_after_repeated_failures() {
+    async fn reports_attempts_and_recovers_after_failures() {
         let (layout, _tmp) = prepare_layout("reconcile_attempt_count").await;
         let device = backend_device("dvc_cs1", "counted");
         let mock = make_mock_client(device.clone());
@@ -336,7 +336,7 @@ mod reconcile {
     }
 
     #[tokio::test]
-    async fn stop_during_attempt_waits_for_reset_and_backend_update() {
+    async fn stop_during_attempt_waits_for_reset_and_update() {
         let (layout, _tmp) = prepare_layout("upgrade_stop_during_attempt").await;
         seed_upgrade_state(&layout).await;
         let keys_before = read_keys(&layout).await;
@@ -382,7 +382,7 @@ mod reconcile {
     }
 
     #[tokio::test]
-    async fn missing_key_returns_validation_error_with_pending_stop() {
+    async fn missing_key_is_validation_error_with_pending_stop() {
         let (layout, _tmp) = prepare_layout("upgrade_missing_key").await;
         files::delete(&layout.auth().private_key()).await.unwrap();
         let mock = make_mock_client(backend_device("dvc_new", "new"));

@@ -376,7 +376,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn get_current_deployment_returns_404_when_none_deployed() {
+        async fn get_current_deployment_returns_404_when_queued() {
             let f = Fixture::new("handler_get_cur_dpl_404").await;
 
             // Store a queued deployment (not deployed)
@@ -669,7 +669,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn create_calibration_returns_200_with_report_id_and_reported_at() {
+        async fn create_returns_200_with_report_id_and_reported_at() {
             let f = Fixture::new("handler_create_calibration").await;
 
             let (status, bytes) = f.post_json(URI, request("yaml", "offset: 1\n")).await;
@@ -682,7 +682,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn create_calibration_accepts_1_mib_of_content_that_escaping_doubles() {
+        async fn create_accepts_1_mib_of_content_escaping_doubles() {
             let f = Fixture::new("handler_create_calibration_1mib").await;
             let data = "\n".repeat(1024 * 1024);
 
@@ -691,7 +691,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn create_calibration_returns_413_when_content_is_over_1_mib() {
+        async fn create_returns_413_when_content_is_over_1_mib() {
             let f = Fixture::new("handler_create_calibration_too_large").await;
             let data = "x".repeat(1024 * 1024 + 1);
 
@@ -701,7 +701,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn create_calibration_returns_413_when_body_is_over_the_limit() {
+        async fn create_returns_413_when_body_is_over_the_limit() {
             let f = Fixture::new("handler_create_calibration_body_too_large").await;
             let data = "x".repeat(routes::MAX_REQUEST_BYTES);
 
@@ -711,7 +711,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn create_calibration_returns_422_for_malformed_json() {
+        async fn create_returns_422_for_malformed_json() {
             let f = Fixture::new("handler_create_calibration_malformed").await;
 
             let (status, bytes) = f.post_json(URI, "{".to_string()).await;
@@ -720,7 +720,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn create_calibration_returns_422_when_a_required_field_is_missing() {
+        async fn create_returns_422_for_a_missing_required_field() {
             let f = Fixture::new("handler_create_calibration_missing_field").await;
             let body = json!({ "content": { "format": "json", "data": "{}" } }).to_string();
 
@@ -730,7 +730,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn create_calibration_returns_422_for_an_unknown_format() {
+        async fn create_returns_422_for_an_unknown_format() {
             let f = Fixture::new("handler_create_calibration_unknown_format").await;
 
             let (status, bytes) = f.post_json(URI, request("toml", "a = 1")).await;
@@ -739,7 +739,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn create_calibration_returns_422_for_a_role_or_aspect() {
+        async fn create_returns_422_for_a_role_or_aspect() {
             let f = Fixture::new("handler_create_calibration_role_or_aspect").await;
 
             for field in ["role", "aspect"] {
@@ -756,7 +756,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn create_calibration_returns_507_when_the_buffer_is_full() {
+        async fn create_returns_507_when_the_buffer_is_full() {
             let options = UploaderOptions {
                 capacity: 0,
                 ..UploaderOptions::default()
@@ -771,7 +771,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn create_calibration_returns_507_when_the_store_is_full() {
+        async fn create_returns_507_when_the_store_is_full() {
             let options = UploaderOptions::default();
             let f = Fixture::with_calibration_options("handler_store_full", options, 0).await;
 
@@ -781,7 +781,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn list_latest_calibrations_returns_200_with_the_calibrations_it_matches() {
+        async fn list_latest_returns_200_with_matching_calibrations() {
             let f = Fixture::new("handler_list_latest_calibrations").await;
             let created = report(&f).await;
             let leg = json!({
@@ -802,7 +802,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn list_latest_calibrations_returns_200_with_invalidated_at() {
+        async fn list_latest_returns_200_with_invalidated_at() {
             let f = Fixture::new("handler_list_latest_calibrations_invalidated").await;
             let created = report(&f).await;
             let invalidated_at = fixed_time();
@@ -825,7 +825,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn list_latest_calibrations_returns_422_for_a_repeated_filter() {
+        async fn list_latest_returns_422_for_a_repeated_filter() {
             let f = Fixture::new("handler_list_latest_calibrations_repeated").await;
 
             let uri = "/v0.3/calibrations/latest?component=a&component=b";
@@ -835,7 +835,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn list_latest_calibrations_returns_422_for_a_role_or_aspect() {
+        async fn list_latest_returns_422_for_a_role_or_aspect() {
             let f = Fixture::new("handler_list_latest_calibrations_role_or_aspect").await;
 
             for field in ["role", "aspect"] {
@@ -847,7 +847,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn invalidate_latest_calibration_returns_200_with_the_invalidated_calibration() {
+        async fn invalidate_latest_returns_200_with_the_calibration() {
             let f = Fixture::new("handler_invalidate_latest_calibration").await;
             let created = report(&f).await;
             let body = json!({
@@ -872,7 +872,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn invalidate_latest_calibration_returns_404_when_nothing_matches() {
+        async fn invalidate_latest_returns_404_when_nothing_matches() {
             let f = Fixture::new("handler_invalidate_latest_calibration_404").await;
             report(&f).await;
             let unknown_component = json!({ "component": "leg", "reason": "power cycle" });
@@ -890,7 +890,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn invalidate_latest_calibration_returns_422_for_a_blank_or_missing_reason() {
+        async fn invalidate_latest_returns_422_without_a_reason() {
             let f = Fixture::new("handler_invalidate_latest_calibration_422").await;
             report(&f).await;
             let blank = json!({ "component": "arm-left", "reason": " " });
@@ -904,7 +904,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn get_latest_calibration_content_returns_200_with_the_bytes_and_headers() {
+        async fn get_content_returns_200_with_the_bytes_and_headers() {
             let f = Fixture::new("handler_get_latest_calibration_content").await;
             let created = report(&f).await;
             let uri = format!("{URI}/latest/{}/content", created.report_id);
@@ -918,7 +918,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn get_latest_calibration_content_returns_404_for_a_non_uuid_report_id() {
+        async fn get_content_returns_404_for_a_non_uuid_report_id() {
             let f = Fixture::new("handler_get_latest_calibration_content_404").await;
 
             let uri = "/v0.3/calibrations/latest/not-a-report/content";

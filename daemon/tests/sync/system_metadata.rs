@@ -87,7 +87,7 @@ async fn updates_device_and_writes_cache_when_cache_absent() {
 }
 
 #[tokio::test]
-async fn returns_err_and_leaves_cache_untouched_when_update_fails() {
+async fn returns_err_and_keeps_cache_when_update_fails() {
     let f = Fixture::new("system_metadata_sync_update_fails").await;
     // a cache that differs from live forces an update attempt
     let stale = SystemMetadata {
@@ -110,7 +110,7 @@ async fn returns_err_and_leaves_cache_untouched_when_update_fails() {
 }
 
 #[tokio::test]
-async fn treats_unreadable_cache_as_absent_and_attempts_update() {
+async fn treats_unreadable_cache_as_absent_and_updates() {
     let f = Fixture::new("system_metadata_sync_unreadable_cache").await;
     // a directory at the cache path makes the read fail; the error is swallowed
     // and treated as "no cache", so an update is attempted

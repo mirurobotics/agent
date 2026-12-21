@@ -149,7 +149,7 @@ async fn spawn_deletes_the_contents_no_entry_names() {
 
 // paused, so the read's retries don't wait in real time
 #[tokio::test(start_paused = true)]
-async fn spawn_keeps_the_contents_when_the_index_cannot_be_read() {
+async fn spawn_keeps_contents_when_the_index_is_unreadable() {
     let f = Fixture::new().await;
     let orphan = Uuid::new_v4();
     f.write_orphan(orphan).await;
@@ -174,7 +174,7 @@ async fn spawn_keeps_the_contents_when_the_index_is_corrupt() {
 }
 
 #[tokio::test]
-async fn spawn_keeps_an_older_splits_content_until_a_put_drops_it() {
+async fn spawn_keeps_older_split_content_until_put_drops_it() {
     let f = Fixture::new().await;
     let (split, joined) = f.write_duplicate_keys().await;
 
@@ -242,7 +242,7 @@ async fn put_writes_the_index_as_an_object_of_entries() {
 }
 
 #[tokio::test]
-async fn put_replaces_the_keys_entry_and_deletes_its_content() {
+async fn put_replaces_the_keys_entry_and_deletes_content() {
     let f = Fixture::new().await;
     let old = reported("arm", None, None);
     let new = newer(&old);
@@ -296,7 +296,7 @@ async fn role_and_aspect_are_part_of_the_key() {
 }
 
 #[tokio::test]
-async fn put_fails_and_changes_nothing_when_the_content_cannot_be_written() {
+async fn put_changes_nothing_if_content_is_unwritable() {
     let f = Fixture::new().await;
     let arm = reported("arm", None, None);
     // a regular file where the contents directory should be
@@ -312,7 +312,7 @@ async fn put_fails_and_changes_nothing_when_the_content_cannot_be_written() {
 }
 
 #[tokio::test]
-async fn put_fails_and_keeps_the_replaced_entry_when_the_content_cannot_be_written() {
+async fn put_keeps_replaced_entry_if_content_is_unwritable() {
     let f = Fixture::new().await;
     let old = reported("arm", None, None);
     let new = newer(&old);
@@ -327,7 +327,7 @@ async fn put_fails_and_keeps_the_replaced_entry_when_the_content_cannot_be_writt
 }
 
 #[tokio::test]
-async fn put_succeeds_when_the_replaced_content_cannot_be_deleted() {
+async fn put_succeeds_if_replaced_content_is_undeletable() {
     let f = Fixture::new().await;
     let old = reported("arm", None, None);
     let new = newer(&old);
@@ -363,7 +363,7 @@ async fn put_if_newer_puts_a_new_key_or_a_later_report() {
 }
 
 #[tokio::test]
-async fn put_if_newer_keeps_an_entry_reported_at_the_same_time_or_later() {
+async fn put_if_newer_keeps_an_entry_as_new_or_newer() {
     let f = Fixture::new().await;
     let arm = reported("arm", None, None);
     put_all(&f.store, &[&arm]).await;
@@ -619,7 +619,7 @@ async fn invalidate_keeps_the_first_invalidation() {
 }
 
 #[tokio::test]
-async fn invalidate_is_not_found_for_a_replaced_or_unknown_report() {
+async fn invalidate_is_not_found_for_replaced_or_unknown() {
     let f = Fixture::new().await;
     let arm = reported("arm", None, None);
     put_all(&f.store, &[&arm, &newer(&arm)]).await;
@@ -755,7 +755,7 @@ async fn a_command_queued_behind_shutdown_fails() {
 }
 
 #[tokio::test]
-async fn a_caller_that_stops_waiting_does_not_stop_the_store() {
+async fn a_caller_giving_up_does_not_stop_the_store() {
     let f = Fixture::new().await;
     let arm = reported("arm", None, None);
     let filter = Filter::default();

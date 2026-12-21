@@ -150,7 +150,7 @@ pub mod provision_fn {
     }
 
     #[tokio::test]
-    async fn already_provisioned_with_unparseable_device_json_reports_unknown_name() {
+    async fn provisioned_bad_device_json_reports_unknown_name() {
         let env = Env::new("provision-test").await;
         env.seed_provision("initial").await;
 

@@ -42,10 +42,9 @@ pub async fn create_storage(dir: &filesys::Dir) -> Storage {
     let (cfg_inst_stor, _) = CfgInsts::spawn(16, dir.file("cfg_inst_cache.json"), 1000)
         .await
         .unwrap();
-    let (cfg_inst_content_stor, _) =
-        CfgInstContent::spawn(16, dir.subdir("cfg_inst_content_cache"), 1000)
-            .await
-            .unwrap();
+    let (content_stor, _) = CfgInstContent::spawn(16, dir.subdir("cfg_inst_content_cache"), 1000)
+        .await
+        .unwrap();
     let (deployment_stor, _) = Deployments::spawn(16, dir.file("deployment_cache.json"), 1000)
         .await
         .unwrap();
@@ -67,7 +66,7 @@ pub async fn create_storage(dir: &filesys::Dir) -> Storage {
         device: Arc::new(device_stor),
         cfg_insts: CfgInstStor {
             index: Arc::new(cfg_inst_stor),
-            content: Arc::new(cfg_inst_content_stor),
+            content: Arc::new(content_stor),
         },
         deployments: Arc::new(deployment_stor),
         releases: Arc::new(release_stor),

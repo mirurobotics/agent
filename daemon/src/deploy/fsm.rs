@@ -479,13 +479,13 @@ mod tests {
         }
 
         // --- deploy transition ---
-        fn validate_deploy_transition(deployment: Deployment, expected_error_status: DplErrStatus) {
+        fn validate_deploy_transition(deployment: Deployment, expected_err_status: DplErrStatus) {
             let before = Utc::now();
             let actual = deploy(deployment.clone());
             let after = Utc::now();
 
             let recovered = deployment.error_status == DplErrStatus::Retrying
-                && expected_error_status == DplErrStatus::None;
+                && expected_err_status == DplErrStatus::None;
 
             // verify cooldown behavior
             if recovered {
@@ -514,7 +514,7 @@ mod tests {
 
             let expected = Deployment {
                 activity_status: DplActivity::Deployed,
-                error_status: expected_error_status,
+                error_status: expected_err_status,
                 attempts: if recovered { 0 } else { deployment.attempts },
                 cooldown_ends_at: actual.cooldown_ends_at,
                 deployed_at: actual.deployed_at,
@@ -600,13 +600,13 @@ mod tests {
         }
 
         // --- remove transition ---
-        fn validate_remove_transition(deployment: Deployment, expected_error_status: DplErrStatus) {
+        fn validate_remove_transition(deployment: Deployment, expected_err_status: DplErrStatus) {
             let before = Utc::now();
             let actual = archive(deployment.clone());
             let after = Utc::now();
 
             let recovered = deployment.error_status == DplErrStatus::Retrying
-                && expected_error_status == DplErrStatus::None;
+                && expected_err_status == DplErrStatus::None;
 
             // verify cooldown behavior
             if recovered {
@@ -635,7 +635,7 @@ mod tests {
 
             let expected = Deployment {
                 activity_status: DplActivity::Archived,
-                error_status: expected_error_status,
+                error_status: expected_err_status,
                 attempts: if recovered { 0 } else { deployment.attempts },
                 cooldown_ends_at: actual.cooldown_ends_at,
                 archived_at: actual.archived_at,
@@ -835,18 +835,18 @@ mod tests {
             // check the cooldown
             let now = Utc::now();
             let cd = cooldown::calc(&retry_policy.backoff, attempts);
-            let expected_cooldown_ends_at = now + TimeDelta::seconds(cd);
+            let expected_ends_at = now + TimeDelta::seconds(cd);
             assert!(
-                actual.cooldown_ends_at <= expected_cooldown_ends_at,
+                actual.cooldown_ends_at <= expected_ends_at,
                 "actual:\n{:?}\n expected:\n{:?}\n",
                 actual.cooldown_ends_at,
-                expected_cooldown_ends_at
+                expected_ends_at
             );
             assert!(
-                actual.cooldown_ends_at >= expected_cooldown_ends_at - TimeDelta::seconds(1),
+                actual.cooldown_ends_at >= expected_ends_at - TimeDelta::seconds(1),
                 "actual:\n{:?}\n expected:\n{:?}\n",
                 actual.cooldown_ends_at,
-                expected_cooldown_ends_at
+                expected_ends_at
             );
 
             let expected = Deployment {

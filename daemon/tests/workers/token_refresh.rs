@@ -68,23 +68,19 @@ pub mod run_refresh_token_worker {
 
         // these sleeps should wait for the number of base secs since the token is
         // expired
-        let mut expected_get_token_calls = 0;
-        let mut expected_refresh_token_calls = 0;
+        let mut expected_gets = 0;
+        let mut expected_refreshes = 0;
         for _ in 0..10 {
             sleep_ctrl.await_sleep().await;
             let last_sleep = sleep_ctrl.get_last_attempted_sleep().unwrap();
             assert_eq!(last_sleep.as_secs(), cooldown.base_secs as u64);
-            expected_get_token_calls += 1;
-            expected_refresh_token_calls += 1;
-            assert_eq!(token_mngr.num_get_token_calls(), expected_get_token_calls);
-            assert_eq!(
-                token_mngr.num_refresh_token_calls(),
-                expected_refresh_token_calls
-            );
+            expected_gets += 1;
+            expected_refreshes += 1;
+            assert_eq!(token_mngr.num_get_token_calls(), expected_gets);
+            assert_eq!(token_mngr.num_refresh_token_calls(), expected_refreshes);
             assert_eq!(
                 token_mngr.get_calls(),
-                [TokenManagerCall::RefreshToken, TokenManagerCall::GetToken]
-                    .repeat(expected_get_token_calls)
+                [TokenManagerCall::RefreshToken, TokenManagerCall::GetToken].repeat(expected_gets)
             );
             sleep_ctrl.release().await;
         }
@@ -103,13 +99,10 @@ pub mod run_refresh_token_worker {
             let expected_sleep_secs = token_exp_duration.num_seconds() - refresh_advance_secs;
             assert!(last_sleep.as_secs() <= expected_sleep_secs as u64);
             assert!(last_sleep.as_secs() >= expected_sleep_secs as u64 - 2);
-            expected_get_token_calls += 1;
-            expected_refresh_token_calls += 1;
-            assert_eq!(token_mngr.num_get_token_calls(), expected_get_token_calls);
-            assert_eq!(
-                token_mngr.num_refresh_token_calls(),
-                expected_refresh_token_calls
-            );
+            expected_gets += 1;
+            expected_refreshes += 1;
+            assert_eq!(token_mngr.num_get_token_calls(), expected_gets);
+            assert_eq!(token_mngr.num_refresh_token_calls(), expected_refreshes);
             sleep_ctrl.release().await;
         }
 
@@ -171,21 +164,18 @@ pub mod run_refresh_token_worker {
         });
 
         // all sleeps should wait the base number of seconds
-        let mut expected_get_token_calls = 0;
-        let mut expected_refresh_token_calls = 0;
+        let mut expected_gets = 0;
+        let mut expected_refreshes = 0;
         for _ in 0..10 {
             sleep_ctrl.release().await;
             sleep_ctrl.await_sleep().await;
             let last_sleep = sleep_ctrl.get_last_attempted_sleep().unwrap();
             let expected_sleep_secs = cooldown.base_secs;
             assert_eq!(last_sleep.as_secs(), expected_sleep_secs as u64);
-            expected_get_token_calls += 1;
-            expected_refresh_token_calls += 1;
-            assert_eq!(token_mngr.num_get_token_calls(), expected_get_token_calls);
-            assert_eq!(
-                token_mngr.num_refresh_token_calls(),
-                expected_refresh_token_calls
-            );
+            expected_gets += 1;
+            expected_refreshes += 1;
+            assert_eq!(token_mngr.num_get_token_calls(), expected_gets);
+            assert_eq!(token_mngr.num_refresh_token_calls(), expected_refreshes);
         }
 
         // shutdown the token manager and refresh loop
@@ -246,21 +236,18 @@ pub mod run_refresh_token_worker {
         });
 
         // sleeps should wait according to the exp backoff
-        let mut expected_get_token_calls = 0;
-        let mut expected_refresh_token_calls = 0;
+        let mut expected_gets = 0;
+        let mut expected_refreshes = 0;
         for i in 0..10 {
             sleep_ctrl.release().await;
             sleep_ctrl.await_sleep().await;
             let last_sleep = sleep_ctrl.get_last_attempted_sleep().unwrap();
             let expected_sleep_secs = cooldown::calc(&cooldown, i + 1);
             assert_eq!(last_sleep.as_secs(), expected_sleep_secs as u64);
-            expected_get_token_calls += 1;
-            expected_refresh_token_calls += 1;
-            assert_eq!(token_mngr.num_get_token_calls(), expected_get_token_calls);
-            assert_eq!(
-                token_mngr.num_refresh_token_calls(),
-                expected_refresh_token_calls
-            );
+            expected_gets += 1;
+            expected_refreshes += 1;
+            assert_eq!(token_mngr.num_get_token_calls(), expected_gets);
+            assert_eq!(token_mngr.num_refresh_token_calls(), expected_refreshes);
         }
 
         // shutdown the token manager and refresh loop
@@ -320,21 +307,18 @@ pub mod run_refresh_token_worker {
         });
 
         // sleeps should wait according to the exp backoff
-        let mut expected_get_token_calls = 0;
-        let mut expected_refresh_token_calls = 0;
+        let mut expected_gets = 0;
+        let mut expected_refreshes = 0;
         for i in 0..10 {
             sleep_ctrl.release().await;
             sleep_ctrl.await_sleep().await;
             let last_sleep = sleep_ctrl.get_last_attempted_sleep().unwrap();
             let expected_sleep_secs = cooldown::calc(&cooldown, i + 1);
             assert_eq!(last_sleep.as_secs(), expected_sleep_secs as u64);
-            expected_get_token_calls += 1;
-            expected_refresh_token_calls += 1;
-            assert_eq!(token_mngr.num_get_token_calls(), expected_get_token_calls);
-            assert_eq!(
-                token_mngr.num_refresh_token_calls(),
-                expected_refresh_token_calls
-            );
+            expected_gets += 1;
+            expected_refreshes += 1;
+            assert_eq!(token_mngr.num_get_token_calls(), expected_gets);
+            assert_eq!(token_mngr.num_refresh_token_calls(), expected_refreshes);
         }
 
         token_mngr.set_refresh_token(Box::new(|| Ok(())));
@@ -347,13 +331,10 @@ pub mod run_refresh_token_worker {
             let last_sleep = sleep_ctrl.get_last_attempted_sleep().unwrap();
             let expected_sleep_secs = cooldown.base_secs;
             assert_eq!(last_sleep.as_secs(), expected_sleep_secs as u64);
-            expected_get_token_calls += 1;
-            expected_refresh_token_calls += 1;
-            assert_eq!(token_mngr.num_get_token_calls(), expected_get_token_calls);
-            assert_eq!(
-                token_mngr.num_refresh_token_calls(),
-                expected_refresh_token_calls
-            );
+            expected_gets += 1;
+            expected_refreshes += 1;
+            assert_eq!(token_mngr.num_get_token_calls(), expected_gets);
+            assert_eq!(token_mngr.num_refresh_token_calls(), expected_refreshes);
         }
 
         // shutdown the token manager and refresh loop

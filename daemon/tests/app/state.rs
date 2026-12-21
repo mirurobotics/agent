@@ -414,7 +414,7 @@ pub mod shutdown {
     }
 
     #[tokio::test]
-    async fn cal_uploader_shutdown_error_does_not_abort_teardown() {
+    async fn cal_uploader_shutdown_err_does_not_abort_teardown() {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 

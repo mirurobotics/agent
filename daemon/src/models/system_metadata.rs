@@ -173,7 +173,7 @@ mod tests {
     }
 
     #[test]
-    fn to_update_request_maps_all_fields_with_no_agent_version() {
+    fn to_update_request_maps_all_but_agent_version() {
         let meta = SystemMetadata {
             os: Some(backend_client::Os::OS_LINUX),
             arch: Some(backend_client::Arch::ARCH_X86_64),

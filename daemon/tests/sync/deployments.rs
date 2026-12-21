@@ -50,10 +50,9 @@ impl Fixture {
         let (cfg_inst_stor, _) = CfgInsts::spawn(16, dir.file("cfg_insts.json"), 1000)
             .await
             .unwrap();
-        let (cfg_inst_content_stor, _) =
-            CfgInstContent::spawn(16, dir.subdir("cfg_inst_content"), 1000)
-                .await
-                .unwrap();
+        let (content_stor, _) = CfgInstContent::spawn(16, dir.subdir("cfg_inst_content"), 1000)
+            .await
+            .unwrap();
         let (release_stor, _) = Releases::spawn(16, dir.file("releases.json"), 1000)
             .await
             .unwrap();
@@ -70,7 +69,7 @@ impl Fixture {
         Self {
             deployment_stor,
             cfg_inst_stor,
-            cfg_inst_content_stor,
+            cfg_inst_content_stor: content_stor,
             release_stor,
             git_commit_stor,
             file_rule_stor,
@@ -177,7 +176,7 @@ mod pull_success {
     }
 
     #[tokio::test]
-    async fn stores_release_and_git_commit_from_expanded_deployment() {
+    async fn stores_release_and_git_commit_from_expansion() {
         let f = Fixture::new("sync_release_gc").await;
         let cfg_inst_args = cfg_inst_args(&f, &["cfg_inst_1"]);
         let dpl = make_deployment_with_release("dpl_1", cfg_inst_args, "rel_1", Some("gc_1"));
@@ -195,11 +194,7 @@ mod pull_success {
     async fn stores_file_rules_from_expanded_release() {
         let f = Fixture::new("sync_file_rules").await;
         let cfg_inst_args = cfg_inst_args(&f, &["cfg_inst_1"]);
-        let dpl = make_deployment_with_release_file_rules(
-            "dpl_1",
-            cfg_inst_args,
-            &["upl_rule_1", "upl_rule_2"],
-        );
+        let dpl = make_dpl_with_file_rules("dpl_1", cfg_inst_args, &["upl_rule_1", "upl_rule_2"]);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![dpl.clone()]));
 
@@ -214,11 +209,7 @@ mod pull_success {
     async fn populates_release_file_rule_ids() {
         let f = Fixture::new("sync_release_file_rule_ids").await;
         let cfg_inst_args = cfg_inst_args(&f, &["cfg_inst_1"]);
-        let dpl = make_deployment_with_release_file_rules(
-            "dpl_1",
-            cfg_inst_args,
-            &["upl_rule_1", "upl_rule_2"],
-        );
+        let dpl = make_dpl_with_file_rules("dpl_1", cfg_inst_args, &["upl_rule_1", "upl_rule_2"]);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![dpl.clone()]));
 
@@ -256,12 +247,11 @@ mod pull_success {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client
-            .set_get_config_instance_content(|id| match id {
-                "cfg_inst_1" => Ok(r#"{"alpha": true}"#.to_string()),
-                "cfg_inst_2" => Ok("beta: yes".to_string()),
-                other => panic!("unexpected config instance id: {other}"),
-            });
+        f.http_client.set_get_cfg_inst_content(|id| match id {
+            "cfg_inst_1" => Ok(r#"{"alpha": true}"#.to_string()),
+            "cfg_inst_2" => Ok("beta: yes".to_string()),
+            other => panic!("unexpected config instance id: {other}"),
+        });
 
         f.sync().await.unwrap();
 
@@ -395,7 +385,7 @@ mod pull_success {
         f.http_client
             .set_list_all_deployments(move || Ok(vec![dpl_1.clone(), dpl_2.clone()]));
         f.http_client
-            .set_get_config_instance_content(|_id| Ok("shared content".to_string()));
+            .set_get_cfg_inst_content(|_id| Ok("shared content".to_string()));
         f.sync().await.unwrap();
 
         // content fetched only once — second fetch skipped by cache
@@ -487,13 +477,13 @@ mod pull_failure {
             .set_list_all_deployments(move || Ok(vec![unexpanded.clone()]));
 
         let err = f.sync().await.unwrap_err();
-        let is_cfg_insts_not_expanded = matches!(err, SyncErr::CfgInstsNotExpanded(_))
+        let is_unexpanded = matches!(err, SyncErr::CfgInstsNotExpanded(_))
             || matches!(
                 &err,
                 SyncErr::SyncErrors(se) if se.errors.iter().any(|e| matches!(e, SyncErr::CfgInstsNotExpanded(_)))
             );
         assert!(
-            is_cfg_insts_not_expanded,
+            is_unexpanded,
             "expected CfgInstsNotExpanded (or SyncErrors containing it), got: {err:?}"
         );
     }
@@ -508,13 +498,13 @@ mod pull_failure {
             .set_list_all_deployments(move || Ok(vec![unexpanded.clone()]));
 
         let err = f.sync().await.unwrap_err();
-        let is_file_rules_not_expanded = matches!(err, SyncErr::FileRulesNotExpanded(_))
+        let is_unexpanded = matches!(err, SyncErr::FileRulesNotExpanded(_))
             || matches!(
                 &err,
                 SyncErr::SyncErrors(se) if se.errors.iter().any(|e| matches!(e, SyncErr::FileRulesNotExpanded(_)))
             );
         assert!(
-            is_file_rules_not_expanded,
+            is_unexpanded,
             "expected FileRulesNotExpanded (or SyncErrors containing it), got: {err:?}"
         );
     }
@@ -526,14 +516,13 @@ mod pull_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client
-            .set_get_config_instance_content(|id| match id {
-                "cfg_inst_1" => Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                })),
-                "cfg_inst_2" => Ok("success content".to_string()),
-                other => panic!("unexpected config instance id: {other}"),
-            });
+        f.http_client.set_get_cfg_inst_content(|id| match id {
+            "cfg_inst_1" => Err(HTTPErr::MockErr(MockErr {
+                is_network_conn_err: false,
+            })),
+            "cfg_inst_2" => Ok("success content".to_string()),
+            other => panic!("unexpected config instance id: {other}"),
+        });
 
         let err = f.sync().await.unwrap_err();
 
@@ -572,7 +561,7 @@ mod pull_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_get_config_instance_content(|_id| {
+        f.http_client.set_get_cfg_inst_content(|_id| {
             Err(HTTPErr::MockErr(MockErr {
                 is_network_conn_err: false,
             }))
@@ -614,7 +603,7 @@ mod pull_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &ids));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_get_config_instance_content(|_id| {
+        f.http_client.set_get_cfg_inst_content(|_id| {
             Err(HTTPErr::MockErr(MockErr {
                 is_network_conn_err: true,
             }))
@@ -643,7 +632,7 @@ mod pull_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_get_config_instance_content(|_id| {
+        f.http_client.set_get_cfg_inst_content(|_id| {
             Err(HTTPErr::MockErr(MockErr {
                 is_network_conn_err: false,
             }))
@@ -669,14 +658,13 @@ mod pull_failure {
         let dpl_2 = make_deployment("dpl_2", cfg_inst_args_2);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![dpl_1.clone(), dpl_2.clone()]));
-        f.http_client
-            .set_get_config_instance_content(|id| match id {
-                "cfg_inst_a" => Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                })),
-                "cfg_inst_b" => Ok("b content".to_string()),
-                other => panic!("unexpected config instance id: {other}"),
-            });
+        f.http_client.set_get_cfg_inst_content(|id| match id {
+            "cfg_inst_a" => Err(HTTPErr::MockErr(MockErr {
+                is_network_conn_err: false,
+            })),
+            "cfg_inst_b" => Ok("b content".to_string()),
+            other => panic!("unexpected config instance id: {other}"),
+        });
 
         f.sync().await.unwrap_err();
 
@@ -689,7 +677,7 @@ mod pull_failure {
     }
 
     #[tokio::test]
-    async fn index_stored_but_content_missing_recovers_on_next_sync() {
+    async fn index_without_content_recovers_on_next_sync() {
         let f = Fixture::new("sync_content_recovery").await;
         let cfg_inst_args = cfg_inst_args(&f, &["cfg_inst_1"]);
         let backend_dep = make_deployment("dpl_1", cfg_inst_args);
@@ -697,7 +685,7 @@ mod pull_failure {
         let call_count = std::sync::atomic::AtomicUsize::new(0);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_get_config_instance_content(move |_id| {
+        f.http_client.set_get_cfg_inst_content(move |_id| {
             let n = call_count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             if n == 0 {
                 // won't be retried since non-network error
@@ -720,7 +708,7 @@ mod pull_failure {
     }
 
     #[tokio::test]
-    async fn deployment_list_failure_still_pulls_content_for_cached_deployments() {
+    async fn list_failure_still_pulls_cached_deployment_content() {
         let f = Fixture::new("sync_list_fail_cached").await;
 
         // pre-seed a deployment in storage
@@ -759,7 +747,7 @@ mod pull_failure {
             }))
         });
         f.http_client
-            .set_get_config_instance_content(|_id| Ok("fetched content".to_string()));
+            .set_get_cfg_inst_content(|_id| Ok("fetched content".to_string()));
 
         f.sync().await.unwrap_err();
 
@@ -965,7 +953,7 @@ pub mod apply_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_get_config_instance_content(|_id| {
+        f.http_client.set_get_cfg_inst_content(|_id| {
             Err(HTTPErr::MockErr(MockErr {
                 is_network_conn_err: false,
             }))
@@ -1006,7 +994,7 @@ mod apply_error_isolation {
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
         f.http_client
-            .set_get_config_instance_content(|_id| Ok(r#"{"key":"val"}"#.to_string()));
+            .set_get_cfg_inst_content(|_id| Ok(r#"{"key":"val"}"#.to_string()));
 
         // sync returns Ok even though the deployment apply failed
         let result = f.sync().await;
@@ -1032,7 +1020,7 @@ mod apply_error_isolation {
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
         f.http_client
-            .set_get_config_instance_content(|_id| Ok(r#"{"key":"val"}"#.to_string()));
+            .set_get_cfg_inst_content(|_id| Ok(r#"{"key":"val"}"#.to_string()));
 
         f.sync().await.unwrap();
 
@@ -1084,9 +1072,9 @@ mod push_success {
 
         // first sync: push fails, dirty flag should remain
         f.sync().await.unwrap_err();
-        let calls_after_first_sync = f.http_client.call_count(Call::UpdateDeployment);
+        let first_sync_calls = f.http_client.call_count(Call::UpdateDeployment);
         assert_eq!(
-            calls_after_first_sync, 1,
+            first_sync_calls, 1,
             "first sync should attempt one deployment push"
         );
 
@@ -1105,7 +1093,7 @@ mod push_success {
         assert!(result2.is_ok(), "second sync should succeed");
         assert_eq!(
             f.http_client.call_count(Call::UpdateDeployment),
-            calls_after_first_sync + 1,
+            first_sync_calls + 1,
             "second sync should retry deployment push exactly once"
         );
 
@@ -1268,7 +1256,7 @@ mod push_failure {
         f.http_client
             .set_list_all_deployments(move || Ok(vec![dpl_deploy.clone(), dpl_archive.clone()]));
         f.http_client
-            .set_get_config_instance_content(|_id| Ok("{}".to_string()));
+            .set_get_cfg_inst_content(|_id| Ok("{}".to_string()));
 
         // push: fail first call, succeed second (non-network so no retry)
         let push_count = AtomicUsize::new(0);
@@ -1448,7 +1436,7 @@ mod cross_phase {
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
         // content fetch fails (non-network error, so no retry)
-        f.http_client.set_get_config_instance_content(|_id| {
+        f.http_client.set_get_cfg_inst_content(|_id| {
             Err(HTTPErr::MockErr(MockErr {
                 is_network_conn_err: false,
             }))
@@ -1493,7 +1481,7 @@ mod idempotency {
         f.http_client
             .set_list_all_deployments(move || Ok(vec![dpl.clone()]));
         f.http_client
-            .set_get_config_instance_content(|_id| Ok("content".to_string()));
+            .set_get_cfg_inst_content(|_id| Ok("content".to_string()));
 
         // first sync
         f.sync().await.unwrap();

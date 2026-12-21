@@ -26,7 +26,7 @@ fn invalidate_params(component: &str, report_id: Option<Uuid>) -> InvalidatePara
 }
 
 #[tokio::test]
-async fn invalidate_stamps_the_latest_and_uploads_the_invalidation() {
+async fn invalidate_stamps_the_latest_and_uploads_it() {
     for with_report_id in [false, true] {
         let mut f = Fixture::new().await;
         let created = f.create(params()).await.unwrap();
@@ -54,7 +54,7 @@ async fn invalidate_stamps_the_latest_and_uploads_the_invalidation() {
 }
 
 #[tokio::test]
-async fn invalidate_of_an_invalid_calibration_returns_it_and_queues_nothing() {
+async fn invalidate_returns_invalid_one_and_queues_nothing() {
     let mut f = Fixture::new().await;
     // the first invalidation's upload hangs, so it stays queued
     let (_hold, hang) = oneshot::channel();
@@ -81,7 +81,7 @@ async fn invalidate_of_an_invalid_calibration_returns_it_and_queues_nothing() {
 }
 
 #[tokio::test]
-async fn invalidate_of_an_unknown_component_or_a_stale_report_is_not_found() {
+async fn invalidate_of_unknown_or_stale_report_is_not_found() {
     let f = Fixture::new().await;
     f.create(params()).await.unwrap();
 
@@ -100,7 +100,7 @@ async fn invalidate_of_an_unknown_component_or_a_stale_report_is_not_found() {
 }
 
 #[tokio::test]
-async fn invalidate_with_a_refused_reason_is_rejected_before_the_lookup() {
+async fn invalidate_rejects_a_refused_reason_before_lookup() {
     let f = Fixture::new().await;
     let params = InvalidateParams {
         reason: " ".to_string(),

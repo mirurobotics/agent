@@ -76,7 +76,7 @@ pub mod get_current_release {
     }
 
     #[tokio::test]
-    async fn deployed_deployment_with_missing_release_returns_backend_error() {
+    async fn deployment_missing_release_returns_backend_error() {
         let (_dir, dpl_stor, rls_stor, fr_stor) = setup("get_cur_rls_missing").await;
 
         let dpl = Deployment {

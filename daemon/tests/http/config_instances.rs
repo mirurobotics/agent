@@ -16,7 +16,7 @@ pub mod get_content {
     #[tokio::test]
     async fn success() {
         let mock = MockClient::default();
-        mock.set_get_config_instance_content(|id| {
+        mock.set_get_cfg_inst_content(|id| {
             assert_eq!(id, "ci_42");
             Ok("config file content here".to_string())
         });
@@ -50,7 +50,7 @@ pub mod get_content {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient::default();
-        mock.set_get_config_instance_content(|_| Err(mock_err()));
+        mock.set_get_cfg_inst_content(|_| Err(mock_err()));
 
         let result = config_instances::get_content(
             &mock,
@@ -67,7 +67,7 @@ pub mod get_content {
     #[tokio::test]
     async fn returns_raw_text_not_json() {
         let mock = MockClient::default();
-        mock.set_get_config_instance_content(|_| Ok("key: value\nother: 123".to_string()));
+        mock.set_get_cfg_inst_content(|_| Ok("key: value\nother: 123".to_string()));
 
         let result = config_instances::get_content(
             &mock,

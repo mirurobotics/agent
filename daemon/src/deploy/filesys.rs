@@ -310,7 +310,7 @@ mod tests {
 
     // ============================= map_write_err ============================= //
     #[test]
-    fn map_write_err_maps_permission_denied_atomic_write_to_write_access_denied() {
+    fn write_err_denied_write_is_write_access_denied() {
         let tmp = tmp_fixture();
         let cfg_inst = models::ConfigInstance {
             id: "cfg_1".to_string(),
@@ -334,7 +334,7 @@ mod tests {
     }
 
     #[test]
-    fn map_write_err_maps_read_only_fs_atomic_write_to_write_access_denied() {
+    fn write_err_read_only_fs_is_write_access_denied() {
         let tmp = tmp_fixture();
         let cfg_inst = models::ConfigInstance {
             id: "cfg_2".to_string(),
@@ -358,7 +358,7 @@ mod tests {
     }
 
     #[test]
-    fn map_write_err_keeps_atomic_write_err_for_non_permission_kinds() {
+    fn write_err_keeps_atomic_err_for_other_kinds() {
         let tmp = tmp_fixture();
         let cfg_inst = models::ConfigInstance {
             id: "cfg_3".to_string(),
@@ -381,7 +381,7 @@ mod tests {
     }
 
     #[test]
-    fn map_write_err_keeps_non_atomic_filesys_errors_unchanged() {
+    fn write_err_keeps_non_atomic_errors_unchanged() {
         let tmp = tmp_fixture();
         let cfg_inst = models::ConfigInstance {
             id: "cfg_4".to_string(),
@@ -408,7 +408,7 @@ mod tests {
 
     // ============================= map_snapshot_err ============================= //
     #[test]
-    fn map_snapshot_err_maps_copy_permission_denied_to_backup_access_denied() {
+    fn snapshot_err_denied_copy_is_backup_access_denied() {
         let tmp = tmp_fixture();
         let cfg_inst = models::ConfigInstance {
             id: "cfg_5".to_string(),
@@ -441,7 +441,7 @@ mod tests {
     }
 
     #[test]
-    fn map_snapshot_err_maps_copy_read_only_fs_to_backup_access_denied() {
+    fn snapshot_err_read_only_fs_is_backup_access_denied() {
         let tmp = tmp_fixture();
         let cfg_inst = models::ConfigInstance {
             id: "cfg_7".to_string(),
@@ -468,7 +468,7 @@ mod tests {
     }
 
     #[test]
-    fn map_snapshot_err_keeps_copy_err_for_non_permission_kinds() {
+    fn snapshot_err_keeps_copy_err_for_other_kinds() {
         let tmp = tmp_fixture();
         let cfg_inst = models::ConfigInstance {
             id: "cfg_6".to_string(),
@@ -492,7 +492,7 @@ mod tests {
     }
 
     #[test]
-    fn map_snapshot_err_keeps_non_copy_filesys_errors_unchanged() {
+    fn snapshot_err_keeps_non_copy_errors_unchanged() {
         let tmp = tmp_fixture();
         let cfg_inst = models::ConfigInstance {
             id: "cfg_8".to_string(),
@@ -548,8 +548,8 @@ mod tests {
 
     // ============================= rollback ============================= //
     #[tokio::test]
-    async fn rollback_returns_errors_when_restores_fail_synthetic() {
-        let tmp = test_dirs::temp("rollback_returns_errors_when_restores_fail_synthetic").unwrap();
+    async fn rollback_continues_past_failed_restore() {
+        let tmp = test_dirs::temp("rollback_continues_past_failed_restore").unwrap();
 
         // Asymmetric setup: rollback iterates `snapshots.iter().rev()`, so
         // the LAST entry in the vec is processed first. We put the failing

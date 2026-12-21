@@ -108,7 +108,7 @@ pub mod get_release_fallback {
     }
 
     #[tokio::test]
-    async fn cache_miss_backend_release_with_file_rules_links_ids() {
+    async fn cache_miss_backend_release_links_file_rule_ids() {
         let (_dir, rls_stor, fr_stor) = setup("fb_rls_file_rules").await;
         let backend_rls = backend_client::Release {
             id: "rls_1".to_string(),
@@ -216,7 +216,7 @@ pub mod get_release_fallback {
     }
 
     #[tokio::test]
-    async fn cache_miss_backend_missing_file_rules_errors_and_does_not_cache() {
+    async fn cache_miss_no_file_rules_errors_and_caches_nothing() {
         let (_dir, rls_stor, fr_stor) = setup("fb_rls_missing_file_rules").await;
         let backend_rls = backend_client::Release {
             id: "rls_1".to_string(),

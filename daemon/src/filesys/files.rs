@@ -567,7 +567,7 @@ mod tests {
 
     // ================================ temp ================================= //
     #[tokio::test]
-    async fn temp_file_exists_while_guard_alive_and_deletes_on_drop() {
+    async fn temp_file_exists_until_guard_drops() {
         let tf = temp("testing").unwrap();
 
         // the file exists while the guard is alive

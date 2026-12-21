@@ -145,7 +145,7 @@ fn a_counted_failure_past_the_age_cap_is_too_old() {
 }
 
 #[test]
-fn a_terminal_error_past_the_age_cap_is_still_terminal() {
+fn a_terminal_error_past_the_age_cap_stays_terminal() {
     assert_eq!(
         policy().on_failure(&TERMINAL, 0, TimeDelta::days(30)),
         Verdict::Terminal { attempts: 1 }
@@ -153,7 +153,7 @@ fn a_terminal_error_past_the_age_cap_is_still_terminal() {
 }
 
 #[test]
-fn a_network_error_marked_terminal_is_still_a_network_error() {
+fn a_terminal_network_error_is_still_a_network_error() {
     let both = Failure {
         network: true,
         terminal: true,

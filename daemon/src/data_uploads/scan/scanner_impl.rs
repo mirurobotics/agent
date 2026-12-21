@@ -326,20 +326,15 @@ mod tests {
     /// An upload-bearing FileRule pinned to a rule id, glob, and stability
     /// window. Its collection id is derived from the rule id; use
     /// [`rule_in_collection`] when the collection id itself is under test.
-    fn upload_rule(rule_id: &str, glob: &str, stability_window_secs: i64) -> FileRule {
-        rule_in_collection(
-            rule_id,
-            &format!("{rule_id}-coll"),
-            glob,
-            stability_window_secs,
-        )
+    fn upload_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
+        rule_in_collection(rule_id, &format!("{rule_id}-coll"), glob, window_secs)
     }
 
     /// A retention-only FileRule: scanned and ledgered, but never uploaded.
-    fn retention_only_rule(rule_id: &str, glob: &str, stability_window_secs: i64) -> FileRule {
+    fn retention_only_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
         FileRule {
             upload: None,
-            ..upload_rule(rule_id, glob, stability_window_secs)
+            ..upload_rule(rule_id, glob, window_secs)
         }
     }
 
@@ -348,7 +343,7 @@ mod tests {
         rule_id: &str,
         upload_collection_id: &str,
         glob: &str,
-        stability_window_secs: i64,
+        window_secs: i64,
     ) -> FileRule {
         FileRule {
             id: rule_id.to_string(),
@@ -358,7 +353,7 @@ mod tests {
             }),
             source: FileRuleSource {
                 glob: glob.to_string(),
-                stability_window_secs,
+                stability_window_secs: window_secs,
             },
             ..Default::default()
         }
@@ -886,7 +881,7 @@ mod tests {
         /// window, ledger, deliver — and its delivery carries `upload: None` so
         /// sinks know not to mint an upload job.
         #[tokio::test]
-        async fn retention_only_rule_scans_and_delivers_without_upload() {
+        async fn retention_only_rule_delivers_without_upload() {
             let dir = test_dirs::temp("testing").unwrap();
             let clock = Clock::new(1000);
             let (mut scanner, sink) = new_scanner_with_sink(&clock);
@@ -1224,7 +1219,7 @@ mod tests {
             scan_once(&mut scanner).await;
             tick(&mut scanner, &clock, 1).await;
             assert_eq!(ledger_count(&scanner).await, 1);
-            let delivered_before_repush = sink.count();
+            let delivered_before = sink.count();
 
             // the same rule arrives again under a new deployment.
             scanner
@@ -1240,7 +1235,7 @@ mod tests {
             assert_eq!(ledger_count(&scanner).await, 1);
             assert_eq!(
                 sink.count(),
-                delivered_before_repush,
+                delivered_before,
                 "carried dedup state must not re-deliver the already-reported file"
             );
             assert_eq!(scanner.get_rules().await.unwrap().len(), 1);
@@ -1281,7 +1276,7 @@ mod tests {
         // Replacing rule A with rule B keeps A's scanner alive long enough to
         // drain its existing candidates, while only B discovers newly added files.
         #[tokio::test]
-        async fn update_rules_keeps_legacy_scanner_until_candidates_drain() {
+        async fn update_rules_keeps_old_scanner_until_drained() {
             let dir = test_dirs::temp("testing").unwrap();
             let glob = format!("{}/*.mcap", dir.path().display());
             let clock = Clock::new(1000);
