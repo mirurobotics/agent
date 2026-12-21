@@ -24,7 +24,6 @@ async fn make_hub(name: &str) -> (test_dirs::TempDir, EventHub) {
 }
 
 // ========================= PUBLISH ========================= //
-
 mod publish {
     use super::*;
     use miru_daemon::events::errors::EventsErr;
@@ -92,7 +91,6 @@ mod publish {
 }
 
 // ========================= REPLAY ========================= //
-
 mod replay {
     use super::*;
 
@@ -135,7 +133,6 @@ mod replay {
 }
 
 // ========================= SUBSCRIBE ========================= //
-
 mod subscribe {
     use super::*;
 
@@ -199,7 +196,6 @@ mod subscribe {
 }
 
 // ========================= SHUTDOWN ========================= //
-
 mod shutdown {
     use super::*;
     use miru_daemon::events::errors::EventsErr;
@@ -231,7 +227,6 @@ mod shutdown {
 }
 
 // ========================= PERSISTENCE ========================= //
-
 mod persistence {
     use super::*;
 

@@ -14,7 +14,6 @@ use crate::models::harnesses::{
 };
 
 // ─── fixture ─────────────────────────────────────────────────────────────────
-
 impl ModelFixture for Device {
     fn required_fields() -> Vec<RequiredField> {
         vec![
@@ -85,7 +84,6 @@ fn defaults() {
 }
 
 // ─── status enum tests ───────────────────────────────────────────────────────
-
 #[test]
 fn status_default() {
     let status = DeviceStatus::default();
@@ -114,7 +112,6 @@ impl StatusEnumFixture for DeviceStatus {
 status_enum_tests!(DeviceStatus);
 
 // ─── merge tests ──────────────────────────────────────────────────────────────
-
 #[test]
 fn merge_empty() {
     let initial = Device {

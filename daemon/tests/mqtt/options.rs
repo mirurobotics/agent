@@ -61,7 +61,6 @@ mod connect_address_new {
 
     // Host validity is statically guaranteed by `MqttHost`. The constructor
     // exists to enforce the residual SSL-unless-loopback rule.
-
     #[test]
     fn accepts_loopback_tcp() {
         ConnectAddress::new(MqttHost::new("localhost").unwrap(), Protocol::TCP, 1883).unwrap();

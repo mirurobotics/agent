@@ -144,7 +144,6 @@ fn removed() -> EventArgs {
 }
 
 // ========================= CURSOR HANDLING ========================= //
-
 mod cursor {
     use super::*;
     use device_api_v03::models as openapi;
@@ -254,7 +253,6 @@ mod cursor {
 }
 
 // ========================= SSE STREAM ========================= //
-
 mod stream {
     use super::*;
     use device_api_v03::models as openapi;
@@ -566,7 +564,6 @@ mod stream {
 }
 
 // =========================== FILTER =========================== //
-
 mod filter {
     use super::*;
 

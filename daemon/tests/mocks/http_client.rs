@@ -19,7 +19,6 @@ use tokio::net::TcpListener;
 use tokio::time::Duration;
 
 // ================================ MOCK CALL ======================================= //
-
 #[derive(Clone, Debug, PartialEq)]
 pub enum Call {
     ProvisionDevice,
@@ -44,7 +43,6 @@ pub enum Call {
 }
 
 // ================================ CAPTURED REQUEST ================================ //
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct CapturedRequest {
     pub call: Call,
@@ -57,7 +55,6 @@ pub struct CapturedRequest {
 }
 
 // ================================ MOCK CLIENT ==================================== //
-
 type ListDeploymentsFn = Mutex<Box<dyn Fn() -> Result<DeploymentList, HTTPErr> + Send + Sync>>;
 type SingleDeploymentFn = Mutex<Box<dyn Fn() -> Result<BackendDeployment, HTTPErr> + Send + Sync>>;
 type SingleReleaseFn = Mutex<Box<dyn Fn() -> Result<BackendRelease, HTTPErr> + Send + Sync>>;

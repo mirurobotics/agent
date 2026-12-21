@@ -13,7 +13,6 @@ use miru_daemon::sync::syncer::State;
 use chrono::{DateTime, TimeDelta, Utc};
 
 // ========================= FACTORIES ========================= //
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct CfgInstArgs {
     pub id: String,
@@ -120,7 +119,6 @@ pub fn make_deployment_with_release(
 }
 
 // ========================= ASSERTIONS ========================= //
-
 pub async fn read_deployment(deployment_stor: &Deployments, id: &str) -> models::Deployment {
     let cached = deployment_stor
         .read_optional(id.to_string())
@@ -202,7 +200,6 @@ pub async fn assert_file_rule_stored(file_rule_stor: &FileRules, id: &str) {
 }
 
 // ========================= STATE ASSERTIONS ========================= //
-
 /// Captures a before/after time window for asserting syncer `State` timestamps.
 pub struct StateAssert {
     pub before: DateTime<Utc>,

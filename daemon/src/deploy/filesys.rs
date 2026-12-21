@@ -309,7 +309,6 @@ mod tests {
     }
 
     // ============================= map_write_err ============================= //
-
     #[test]
     fn map_write_err_maps_permission_denied_atomic_write_to_write_access_denied() {
         let tmp = tmp_fixture();
@@ -408,7 +407,6 @@ mod tests {
     }
 
     // ============================= map_snapshot_err ============================= //
-
     #[test]
     fn map_snapshot_err_maps_copy_permission_denied_to_backup_access_denied() {
         let tmp = tmp_fixture();
@@ -522,7 +520,6 @@ mod tests {
     }
 
     // ============================= validate_filepath ============================= //
-
     #[test]
     fn validate_filepath_accepts_clean_absolute_path() {
         let tmp = tmp_fixture();
@@ -550,7 +547,6 @@ mod tests {
     }
 
     // ============================= rollback ============================= //
-
     #[tokio::test]
     async fn rollback_returns_errors_when_restores_fail_synthetic() {
         let tmp = test_dirs::temp("rollback_returns_errors_when_restores_fail_synthetic").unwrap();

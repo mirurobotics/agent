@@ -34,7 +34,6 @@ const HANG_GUARD: Duration = Duration::from_secs(60);
 const SHUTDOWN_WATCHDOG: Duration = Duration::from_secs(300);
 
 // ================================== HELPERS ====================================== //
-
 /// A layout holding the keys and device file the agent needs to start. The
 /// layout is valid only while the returned `TempDir` lives.
 async fn activated_layout() -> (test_dirs::TempDir, Layout) {
@@ -150,7 +149,6 @@ fn no_proxy_client() -> reqwest::Client {
 }
 
 // =================================== TESTS ======================================= //
-
 #[tokio::test]
 async fn invalid_app_state_initialization() {
     let dir = test_dirs::temp("testing").unwrap();

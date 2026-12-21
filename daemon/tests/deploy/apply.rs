@@ -15,7 +15,6 @@ use miru_daemon::models::{
 use chrono::TimeDelta;
 
 // ================================= FIXTURE ===================================== //
-
 struct Fixture {
     deployments: disk::Deployments,
     cfg_insts: disk::CfgInsts,
@@ -185,7 +184,6 @@ impl Fixture {
 }
 
 // ================================= HELPERS ===================================== //
-
 fn make_cfg_inst(filepath: String) -> ConfigInstance {
     ConfigInstance {
         filepath,
@@ -250,7 +248,6 @@ impl From<&Outcome> for ComparableOutcome {
 }
 
 // ================================= TESTS ======================================= //
-
 mod find_target_deployed {
     use super::*;
 

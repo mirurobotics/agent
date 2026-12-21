@@ -233,7 +233,6 @@ async fn fetch_deployment_with_retry_recovers_from_network_error() {
 }
 
 // ========================== fetch_release error paths ========================== //
-
 #[tokio::test]
 async fn fetch_release_token_failure_returns_sync_err() {
     let mock = MockClient::default();
@@ -307,7 +306,6 @@ async fn fetch_release_with_retry_recovers_from_network_error() {
 }
 
 // ======================== fetch_git_commit error paths ========================= //
-
 #[tokio::test]
 async fn fetch_git_commit_token_failure_returns_sync_err() {
     let mock = MockClient::default();
@@ -381,7 +379,6 @@ async fn fetch_git_commit_with_retry_recovers_from_network_error() {
 }
 
 // ================================ fetch_file_rule ================================ //
-
 #[tokio::test]
 async fn fetch_file_rule_constructs_url_no_expand() {
     let mock = MockClient::default();

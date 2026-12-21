@@ -206,7 +206,6 @@ pub async fn append_bytes(
 // permissions are governed by NTFS ACLs inherited from the parent directory
 // (set up by the installer). These two helpers localize that platform
 // difference so the write paths stay platform-agnostic.
-
 /// A preconfigured [`std::fs::OpenOptions`] carrying `mode` for creation-time
 /// permissions, or `None` when no mode was requested (always `None` on
 /// Windows). Used by the atomic write path.
@@ -567,7 +566,6 @@ mod tests {
     use crate::test_utils::filesys::files::temp;
 
     // ================================ temp ================================= //
-
     #[tokio::test]
     async fn temp_file_exists_while_guard_alive_and_deletes_on_drop() {
         let tf = temp("testing").unwrap();

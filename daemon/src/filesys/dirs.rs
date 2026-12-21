@@ -375,7 +375,6 @@ mod tests {
     use crate::test_utils::filesys::dirs::temp;
 
     // ================================ temp ================================= //
-
     #[test]
     fn temp_dir_exists_while_guard_alive_and_deletes_on_drop() {
         let tmp = temp("testing").unwrap();

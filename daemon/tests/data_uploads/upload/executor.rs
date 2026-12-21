@@ -29,7 +29,6 @@ use miru_daemon::http::request::Params;
 use chrono::{FixedOffset, Local, TimeZone, Utc};
 
 // ================================ HELPERS ======================================== //
-
 fn uploaded_response() -> UploadWithCredentials {
     response_with_status(UploadStatus::UPLOAD_STATUS_UPLOADED)
 }
@@ -59,7 +58,6 @@ async fn attempt<E: UploadExecutor>(executor: &E, job: &Job) -> Result<(), Uploa
 }
 
 // ============================ MockUploadExecutor ================================= //
-
 #[tokio::test]
 async fn mock_follows_script() {
     let (mock, _started_rx) = MockUploadExecutor::new();
@@ -87,7 +85,6 @@ async fn mock_empty_script_defaults_to_ok() {
 }
 
 // ============================== LiveExecutor =================================== //
-
 #[tokio::test]
 async fn happy_path_creates_transfers_confirms() {
     let client = Arc::new(MockClient::default());
@@ -225,7 +222,6 @@ async fn confirm_failure_maps_to_executor_err() {
 }
 
 // ===== terminal classification =====
-
 #[tokio::test]
 async fn create_4xx_failure_is_terminal() {
     let client = Arc::new(MockClient::default());
@@ -266,7 +262,6 @@ async fn confirm_4xx_failure_is_terminal() {
 }
 
 // ================================ create_request ================================= //
-
 #[test]
 fn create_request_maps_job_fields() {
     let file = File::new("/data/a.log");
@@ -324,7 +319,6 @@ fn new_upl_request_sends_mtime_with_device_offset() {
 }
 
 // =========================== Reusing the upload ================================= //
-
 /// A job an earlier attempt already saved `checkpoint` on.
 fn job_with(checkpoint: UploadCheckpoint) -> Job {
     let mut job = make_job("a.log");

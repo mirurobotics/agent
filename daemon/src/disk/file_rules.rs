@@ -48,7 +48,6 @@ mod tests {
     use crate::test_utils::filesys::dirs as test_dirs;
 
     // =============================== TEST HELPERS ================================= //
-
     /// Build a FileRule from Default with only the source fields set.
     fn rule_with(id: &str, glob: &str, stability_window_secs: i64) -> FileRule {
         FileRule {

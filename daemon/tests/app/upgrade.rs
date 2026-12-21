@@ -21,7 +21,6 @@ use chrono::{Duration, Utc};
 use tokio::sync::oneshot;
 
 // ============================ TEST HARNESS ============================ //
-
 /// Build a Layout backed by a temp dir, generate a real RSA keypair under
 /// `auth/`, and pre-populate `device.json` with a known device id so that
 /// `resolve_device_id` and the JWT-signing path inside `reconcile` both work
@@ -117,7 +116,6 @@ async fn read_upgrade_state(layout: &Layout) -> Vec<String> {
 async fn no_sleep(_: StdDuration) {}
 
 // ============================ TESTS ============================ //
-
 mod reconcile {
     use super::*;
 

@@ -339,7 +339,6 @@ mod tests {
     }
 
     // ========================= FIXTURE ========================= //
-
     struct Fixture {
         _dir: test_dirs::TempDir,
         http_client: Arc<MockClient>,

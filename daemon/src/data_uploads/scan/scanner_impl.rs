@@ -309,7 +309,6 @@ mod tests {
     }
 
     // =============================== TEST HELPERS ================================= //
-
     /// Default rule id — the key scanners are held by — for `single_rule` and
     /// tests that redeploy the same scanner map entry.
     const DEFAULT_RULE_ID: &str = "r";

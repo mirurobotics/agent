@@ -172,7 +172,6 @@ pub mod reqwest_err_kind {
 
     // We can't easily construct a real reqwest::Error, so we test display via
     // the HTTPErr wrapper and test is_network_conn_err on ReqwestErrKind.
-
     #[test]
     fn connection_is_network_conn_err() {
         // Make a real reqwest::Error by connecting to a refused port

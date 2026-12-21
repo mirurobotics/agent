@@ -22,7 +22,6 @@ async fn make_store(dir: &filesys::Dir, max_retained: usize) -> EventStore {
 }
 
 // ========================= INIT ========================= //
-
 mod init {
     use super::*;
 
@@ -126,7 +125,6 @@ mod init {
 }
 
 // ========================= APPEND ========================= //
-
 mod append {
     use super::*;
 
@@ -182,7 +180,6 @@ mod append {
 }
 
 // ========================= REPLAY ========================= //
-
 mod replay {
     use super::*;
 
@@ -283,7 +280,6 @@ mod replay {
 }
 
 // ========================= COMPACTION ========================= //
-
 mod compaction {
     use super::*;
 
