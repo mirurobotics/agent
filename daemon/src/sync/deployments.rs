@@ -346,29 +346,27 @@ async fn apply_deployments<'a>(
         } else if outcome.transitioned {
             debug!("successfully applied deployment {}", outcome.deployment.id);
             // emit deployment events on success
-            match outcome.deployment.activity_status {
-                DplActivity::Deployed => match events::EventArgs::deployed(&outcome.deployment) {
-                    Ok(event) => event_hub.try_publish(event).await,
-                    Err(e) => error!("failed to build deployed event: {e}"),
-                },
-                DplActivity::Archived => match events::EventArgs::removed(&outcome.deployment) {
-                    Ok(event) => event_hub.try_publish(event).await,
-                    Err(e) => error!("failed to build removed event: {e}"),
-                },
-                _ => {}
-            }
+            emit_deployment_event(event_hub, &outcome.deployment).await;
         }
-        if let Some(w) = outcome.wait {
-            if w <= chrono::TimeDelta::zero() {
-                continue;
-            }
-            wait = Some(match wait {
-                Some(cur_wait) => cur_wait.min(w),
-                None => w,
-            });
+        if let Some(w) = outcome.wait.filter(|w| *w > chrono::TimeDelta::zero()) {
+            wait = Some(wait.map_or(w, |cur_wait| cur_wait.min(w)));
         }
     }
     wait.unwrap_or(chrono::TimeDelta::zero())
+}
+
+async fn emit_deployment_event(event_hub: &events::EventHub, deployment: &models::Deployment) {
+    match deployment.activity_status {
+        DplActivity::Deployed => match events::EventArgs::deployed(deployment) {
+            Ok(event) => event_hub.try_publish(event).await,
+            Err(e) => error!("failed to build deployed event: {e}"),
+        },
+        DplActivity::Archived => match events::EventArgs::removed(deployment) {
+            Ok(event) => event_hub.try_publish(event).await,
+            Err(e) => error!("failed to build removed event: {e}"),
+        },
+        _ => {}
+    }
 }
 
 // =================================== PUSH ======================================== //

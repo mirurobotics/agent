@@ -107,10 +107,8 @@ pub fn assert_rejects_missing_required<T: ModelFixture>() {
 
     for i in 0..required.len() {
         let mut map = serde_json::Map::new();
-        for (j, f) in required.iter().enumerate() {
-            if i != j {
-                map.insert(f.key.to_string(), f.value.clone());
-            }
+        for (_, f) in required.iter().enumerate().filter(|&(j, _)| j != i) {
+            map.insert(f.key.to_string(), f.value.clone());
         }
         for f in &optional {
             map.insert(f.key.to_string(), f.value.clone());

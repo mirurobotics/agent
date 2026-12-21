@@ -116,9 +116,10 @@ impl RuleScanner {
                     let file = &candidate.file;
                     info!("scan: {file} unchanged since last stable version; in ledger");
                     self.state.candidates.remove(&candidate.file);
-                    if let Some(entry) = self.state.latest_ledger_entry_mut(&candidate.file) {
-                        entry.push_mtime_alias(mtime.into());
-                    }
+                    let Some(entry) = self.state.latest_ledger_entry_mut(&candidate.file) else {
+                        continue;
+                    };
+                    entry.push_mtime_alias(mtime.into());
                 }
                 Outcome::Stable(stable_file) => {
                     let file = &candidate.file;

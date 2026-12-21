@@ -438,17 +438,8 @@ mod tests {
 
     fn all_status_combos() -> Vec<Deployment> {
         let mut deployments = Vec::new();
-        for activity in DplActivity::variants() {
-            for target in DplTarget::variants() {
-                for err in DplErrStatus::variants() {
-                    deployments.push(Deployment {
-                        activity_status: activity,
-                        target_status: target,
-                        error_status: err,
-                        ..Default::default()
-                    });
-                }
-            }
+        for err in DplErrStatus::variants() {
+            deployments.extend(with_error_status(err));
         }
         deployments
     }
@@ -890,51 +881,33 @@ mod tests {
                 },
             };
 
-            for network_err in [false, true] {
-                for bump_attempts in [false, true] {
-                    // no failed attempts
-                    for mut deployment in all_status_combos() {
-                        deployment.attempts = 0;
-                        validate_error_transition(
-                            deployment,
-                            &retry_policy,
-                            &MockError::new(network_err),
-                            bump_attempts,
-                        );
-                    }
+            let attempt_counts = [
+                // no failed attempts
+                0,
+                // failed attempts not reached max
+                retry_policy.max_attempts - 2,
+                // failed attempts reached max
+                retry_policy.max_attempts - 1,
+                // failed attempts exceeding max
+                retry_policy.max_attempts + 1,
+            ];
+            let mut deployments = Vec::new();
+            for attempts in attempt_counts {
+                for mut deployment in all_status_combos() {
+                    deployment.attempts = attempts;
+                    deployments.push(deployment);
+                }
+            }
 
-                    // failed attempts not reached max
-                    for mut deployment in all_status_combos() {
-                        deployment.attempts = retry_policy.max_attempts - 2;
-                        validate_error_transition(
-                            deployment,
-                            &retry_policy,
-                            &MockError::new(network_err),
-                            bump_attempts,
-                        );
-                    }
-
-                    // failed attempts reached max
-                    for mut deployment in all_status_combos() {
-                        deployment.attempts = retry_policy.max_attempts - 1;
-                        validate_error_transition(
-                            deployment,
-                            &retry_policy,
-                            &MockError::new(network_err),
-                            bump_attempts,
-                        );
-                    }
-
-                    // failed attempts exceeding max
-                    for mut deployment in all_status_combos() {
-                        deployment.attempts = retry_policy.max_attempts + 1;
-                        validate_error_transition(
-                            deployment,
-                            &retry_policy,
-                            &MockError::new(network_err),
-                            bump_attempts,
-                        );
-                    }
+            let flags = [(false, false), (false, true), (true, false), (true, true)];
+            for (network_err, bump_attempts) in flags {
+                for deployment in deployments.clone() {
+                    validate_error_transition(
+                        deployment,
+                        &retry_policy,
+                        &MockError::new(network_err),
+                        bump_attempts,
+                    );
                 }
             }
         }
@@ -948,19 +921,24 @@ mod tests {
         // error_status != Retrying → always false (early return)
         #[test]
         fn non_retrying_always_false() {
+            let mut deployments = Vec::new();
             for err in [DplErrStatus::None, DplErrStatus::Failed] {
                 for target in DplTarget::variants() {
-                    for activity in DplActivity::variants() {
-                        let d = Deployment {
-                            error_status: err,
-                            target_status: target,
-                            ..Default::default()
-                        };
-                        assert!(
-                            !has_recovered(&d, activity),
-                            "expected false for error={err:?}, target={target:?}, activity={activity:?}",
-                        );
-                    }
+                    deployments.push(Deployment {
+                        error_status: err,
+                        target_status: target,
+                        ..Default::default()
+                    });
+                }
+            }
+            for d in deployments {
+                let err = d.error_status;
+                let target = d.target_status;
+                for activity in DplActivity::variants() {
+                    assert!(
+                        !has_recovered(&d, activity),
+                        "expected false for error={err:?}, target={target:?}, activity={activity:?}",
+                    );
                 }
             }
         }

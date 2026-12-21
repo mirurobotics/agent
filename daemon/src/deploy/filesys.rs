@@ -248,14 +248,15 @@ async fn rollback_snapshot(snapshot: &Snapshot) -> Result<(), FileSysErr> {
 /// level. Never returns an error.
 async fn remove_backups(snapshots: &[Snapshot]) {
     for snapshot in snapshots {
-        if let Snapshot::Existed { backup, .. } = snapshot {
-            if let Err(e) = files::delete(backup).await {
-                warn!(
-                    "failed to remove snapshot backup file '{}': {}",
-                    backup.path().display(),
-                    e,
-                );
-            }
+        let Snapshot::Existed { backup, .. } = snapshot else {
+            continue;
+        };
+        if let Err(e) = files::delete(backup).await {
+            warn!(
+                "failed to remove snapshot backup file '{}': {}",
+                backup.path().display(),
+                e,
+            );
         }
     }
 }

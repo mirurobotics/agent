@@ -68,17 +68,18 @@ impl ReprovisionArgs {
     pub fn parse(inputs: &[String]) -> Self {
         let mut args = Self::default();
         for input in inputs.iter().skip(1) {
-            if let Some((key, value)) = input.split_once('=') {
-                let value = if value.is_empty() {
-                    None
-                } else {
-                    Some(value.to_string())
-                };
-                match key.trim_start_matches('-') {
-                    "backend-host" => args.backend_host = value,
-                    "mqtt-broker-host" => args.mqtt_broker_host = value,
-                    _ => {}
-                }
+            let Some((key, value)) = input.split_once('=') else {
+                continue;
+            };
+            let value = if value.is_empty() {
+                None
+            } else {
+                Some(value.to_string())
+            };
+            match key.trim_start_matches('-') {
+                "backend-host" => args.backend_host = value,
+                "mqtt-broker-host" => args.mqtt_broker_host = value,
+                _ => {}
             }
         }
         args

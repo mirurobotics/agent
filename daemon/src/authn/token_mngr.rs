@@ -57,9 +57,7 @@ impl<HTTPClientT: http::ClientI> Worker<HTTPClientT> {
         while let Some(cmd) = self.receiver.recv().await {
             match cmd {
                 Command::Shutdown { respond_to } => {
-                    if respond_to.send(Ok(())).is_err() {
-                        error!("Actor failed to send shutdown response");
-                    }
+                    dispatch!(Ok(()), respond_to, "Actor failed to send shutdown response");
                     break;
                 }
                 Command::GetToken { respond_to } => {

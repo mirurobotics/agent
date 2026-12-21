@@ -155,9 +155,9 @@ where
         while let Some(cmd) = self.receiver.recv().await {
             match cmd {
                 Command::Shutdown { respond_to } => {
-                    if respond_to.send(Ok(())).is_err() {
+                    respond_to.send(Ok(())).unwrap_or_else(|_| {
                         error!("Actor failed to send shutdown response");
-                    }
+                    });
                     break;
                 }
                 Command::ReadEntryOptional { key, respond_to } => {

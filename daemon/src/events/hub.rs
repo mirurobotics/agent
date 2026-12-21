@@ -55,28 +55,34 @@ impl Worker {
         while let Some(cmd) = self.receiver.recv().await {
             match cmd {
                 Command::Shutdown { respond_to } => {
-                    if respond_to.send(Ok(())).is_err() {
+                    respond_to.send(Ok(())).unwrap_or_else(|_| {
                         error!("EventHub worker failed to send shutdown response");
-                    }
+                    });
                     break;
                 }
                 Command::Publish { event, respond_to } => {
-                    let result = self.store.append(event).await;
-                    if let Ok(ref event) = result {
-                        // broadcast synchronously with append
-                        let _ = self.broadcast_tx.send(event.clone());
-                    }
-                    if respond_to.send(result).is_err() {
+                    let result = self.publish(event).await;
+                    respond_to.send(result).unwrap_or_else(|_| {
                         error!("EventHub worker failed to send publish response");
-                    }
+                    });
                 }
                 Command::ReplayAfter { cursor, respond_to } => {
-                    if respond_to.send(self.store.replay_after(cursor)).is_err() {
+                    let result = self.store.replay_after(cursor);
+                    respond_to.send(result).unwrap_or_else(|_| {
                         error!("EventHub worker failed to send replay_after response");
-                    }
+                    });
                 }
             }
         }
+    }
+
+    async fn publish(&mut self, event: EventArgs) -> Result<Event, EventsErr> {
+        let result = self.store.append(event).await;
+        if let Ok(ref event) = result {
+            // broadcast synchronously with append
+            let _ = self.broadcast_tx.send(event.clone());
+        }
+        result
     }
 }
 

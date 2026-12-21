@@ -49,14 +49,7 @@ fn main() {
 
     if let Some(provision_args) = cli_args.provision_args {
         if provision_args.check {
-            let report = check::check(&disk::Layout::default());
-            if let Some(line) = report.stdout_line() {
-                println!("{line}");
-            }
-            if let Some(line) = report.stderr_line() {
-                eprintln!("{line}");
-            }
-            std::process::exit(report.exit_code());
+            run_check();
         }
 
         handle_provision_result(runtime().block_on(run_provision(provision_args)));
@@ -69,6 +62,17 @@ fn main() {
     }
 
     launch_agent(cli_args.console);
+}
+
+fn run_check() -> ! {
+    let report = check::check(&disk::Layout::default());
+    if let Some(line) = report.stdout_line() {
+        println!("{line}");
+    }
+    if let Some(line) = report.stderr_line() {
+        eprintln!("{line}");
+    }
+    std::process::exit(report.exit_code());
 }
 
 fn runtime() -> tokio::runtime::Runtime {

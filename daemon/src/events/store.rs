@@ -72,14 +72,12 @@ impl EventStore {
     /// which means persisted event IDs may be sparse after reload.
     pub fn replay_after(&self, cursor: i64) -> Result<Vec<Event>, EventsErr> {
         if cursor != 0 {
-            if let Some(earliest) = self.earliest_id() {
-                if cursor < earliest {
-                    return Err(EventsErr::CursorExpiredErr(CursorExpiredErr {
-                        earliest_available: earliest,
-                        requested: cursor,
-                        trace: trace!(),
-                    }));
-                }
+            if let Some(earliest) = self.earliest_id().filter(|&earliest| cursor < earliest) {
+                return Err(EventsErr::CursorExpiredErr(CursorExpiredErr {
+                    earliest_available: earliest,
+                    requested: cursor,
+                    trace: trace!(),
+                }));
             }
         }
         let start = self.events.partition_point(|e| e.id <= cursor);
@@ -159,20 +157,20 @@ impl EventStore {
             if line.is_empty() {
                 continue;
             }
-            match serde_json::from_str::<Event>(line) {
-                Ok(event) => {
-                    if event.id >= next_event_id {
-                        next_event_id = event
-                            .id
-                            .checked_add(1)
-                            .expect("event ID overflow: exhausted i64 space");
-                    }
-                    events.push(event);
-                }
+            let event = match serde_json::from_str::<Event>(line) {
+                Ok(event) => event,
                 Err(e) => {
                     warn!("skipping malformed event at line {}: {e}", line_num + 1);
+                    continue;
                 }
+            };
+            if event.id >= next_event_id {
+                next_event_id = event
+                    .id
+                    .checked_add(1)
+                    .expect("event ID overflow: exhausted i64 space");
             }
+            events.push(event);
         }
         Ok((events, next_event_id))
     }

@@ -66,9 +66,9 @@ impl Worker {
         while let Some(cmd) = self.receiver.recv().await {
             match cmd {
                 Command::Shutdown { respond_to } => {
-                    if let Err(e) = respond_to.send(Ok(())) {
+                    respond_to.send(Ok(())).unwrap_or_else(|e| {
                         error!("Actor failed to send shutdown response: {:?}", e);
-                    }
+                    });
                     break;
                 }
                 Command::Enqueue { job, respond_to } => {
