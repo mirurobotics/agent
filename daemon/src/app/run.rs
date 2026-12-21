@@ -12,6 +12,7 @@ use crate::authn::{self, TokenManagerExt};
 use crate::calibrations;
 use crate::data_uploads::scan;
 use crate::disk::{self, Layout};
+use crate::errors::record_shutdown;
 use crate::filesys;
 use crate::http;
 #[cfg(unix)]
@@ -706,10 +707,7 @@ impl ShutdownManager {
             return;
         };
 
-        if let Err(e) = app_state.state.shutdown().await {
-            error!("Failed to shutdown app state: {}", e);
-            first_err.get_or_insert(e);
-        }
+        record_shutdown(first_err, "app state", app_state.state.shutdown().await);
         app_state.state_handle.await;
     }
 }
@@ -734,11 +732,7 @@ async fn shutdown_server(
                 })
             });
         }
-        Ok(Err(e)) => {
-            error!("Failed to shutdown {name} server: {}", e);
-            first_err.get_or_insert(e);
-        }
-        Ok(Ok(())) => {}
+        Ok(result) => record_shutdown(first_err, &format!("{name} server"), result),
     }
 }
 

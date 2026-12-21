@@ -78,13 +78,13 @@ where
         };
         warn!("updating daemon version storage failed: {e}");
         attempts = attempts.saturating_add(1);
-        if is_stopped_during_backoff(attempts, &sleep_fn, latch).await {
+        if is_stopped_while_waiting(attempts, &sleep_fn, latch).await {
             return Ok(Reconcile::Stopped);
         }
     }
 }
 
-async fn is_stopped_during_backoff<F, Fut>(attempts: u32, sleep_fn: &F, latch: &Latch) -> bool
+async fn is_stopped_while_waiting<F, Fut>(attempts: u32, sleep_fn: &F, latch: &Latch) -> bool
 where
     F: Fn(Duration) -> Fut,
     Fut: Future<Output = ()> + Send,

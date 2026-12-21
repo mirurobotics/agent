@@ -1122,7 +1122,7 @@ mod tests {
                 }
             })
             .await
-            .expect("timed out waiting for the cooldown to end");
+            .unwrap_or_else(|_| panic!("timed out waiting for {target:?}"));
         }
 
         async fn wait_for_both_cooldown_ends(subscriber: &mut watch::Receiver<SyncEvent>) {
