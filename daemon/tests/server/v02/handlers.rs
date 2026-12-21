@@ -331,7 +331,7 @@ pub mod routes {
         }
 
         #[tokio::test]
-        async fn get_current_deployment_404_when_none_deployed() {
+        async fn get_current_deployment_returns_404_when_queued() {
             let f = Fixture::new("handler_get_cur_dpl_404").await;
 
             // Store a queued deployment (not deployed)
