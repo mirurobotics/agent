@@ -635,12 +635,7 @@ impl ShutdownManager {
 
         self.join_sync_workers(&mut first_err).await;
         self.shutdown_servers(&mut first_err).await;
-        self.join_data_upload_workers(&mut first_err).await;
-
-        // 8. calibrations pull (must join before app state shutdown so no pull
-        // writes to the latest store after it stops)
-        let pull_handle = self.calibrations_pull_handle.take();
-        join_worker(pull_handle, "calibrations pull", &mut first_err).await;
+        self.join_app_state_workers(&mut first_err).await;
 
         // 9. app state
         self.shutdown_app_state(&mut first_err).await;
@@ -683,7 +678,7 @@ impl ShutdownManager {
         }
     }
 
-    async fn join_data_upload_workers(&mut self, first_err: &mut Option<ServerErr>) {
+    async fn join_app_state_workers(&mut self, first_err: &mut Option<ServerErr>) {
         // 5. scan driver worker
         join_worker(self.scan_worker_handle.take(), "scan driver", first_err).await;
 
@@ -698,6 +693,11 @@ impl ShutdownManager {
         // 7. delete driver worker (must join before app state shutdown so no
         // sweeps race the deleter actor's shutdown)
         join_worker(self.delete_worker_handle.take(), "delete driver", first_err).await;
+
+        // 8. calibrations pull (must join before app state shutdown so no pull
+        // writes to the latest store after it stops)
+        let pull_handle = self.calibrations_pull_handle.take();
+        join_worker(pull_handle, "calibrations pull", first_err).await;
     }
 
     async fn shutdown_app_state(&mut self, first_err: &mut Option<ServerErr>) {

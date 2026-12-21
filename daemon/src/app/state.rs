@@ -13,6 +13,7 @@ use crate::data_uploads::{
 };
 use crate::deploy::{apply, fsm};
 use crate::disk;
+use crate::errors::record_shutdown;
 use crate::events;
 use crate::filesys::{File, PathExt};
 use crate::http;
@@ -386,16 +387,6 @@ impl AppState {
             Some(e) => Err(e),
             None => Ok(()),
         }
-    }
-}
-
-fn record_shutdown<E>(first_err: &mut Option<server::ServerErr>, name: &str, result: Result<(), E>)
-where
-    E: std::fmt::Display + Into<server::ServerErr>,
-{
-    if let Err(e) = result {
-        tracing::error!("failed to shutdown {name}: {e}");
-        first_err.get_or_insert(e.into());
     }
 }
 

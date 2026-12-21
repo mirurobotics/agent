@@ -30,6 +30,7 @@ pub use crate::network::{BackendHost, MqttHost};
 use self::device::Device as DeviceStorage;
 use self::errors::DiskErr as StorErr;
 use self::layout::Layout as StorLayout;
+use crate::errors::record_shutdown;
 use crate::filesys::Overwrite;
 use crate::models;
 
@@ -146,29 +147,28 @@ impl Storage {
     }
 
     // if the device is online, set it to offline before shutting down
-    async fn mark_device_offline(&self, first_err: Option<StorErr>) -> Option<StorErr> {
+    async fn mark_device_offline(&self, first_err: &mut Option<StorErr>) {
         let device_data = match self.device.read().await {
             Ok(device_data) => device_data,
             Err(e) => {
                 error!("failed to read device data during shutdown: {e}");
-                return first_err.or(Some(e.into()));
+                first_err.get_or_insert(e.into());
+                return;
             }
         };
 
         match device_data.status {
             models::DeviceStatus::Online => {
                 info!("Shutting down device storage, setting device to offline");
-                record(
+                let patch = models::device::Updates::disconnected();
+                record_shutdown(
                     first_err,
                     "device offline patch",
-                    self.device
-                        .patch(models::device::Updates::disconnected())
-                        .await,
-                )
+                    self.device.patch(patch).await,
+                );
             }
             models::DeviceStatus::Offline => {
                 info!("Shutting down device storage, device is already offline");
-                first_err
             }
         }
     }
@@ -177,23 +177,27 @@ impl Storage {
         // best-effort: attempt every step, return the first error at the end
         let mut first_err: Option<StorErr> = None;
 
-        first_err = self.mark_device_offline(first_err).await;
+        self.mark_device_offline(&mut first_err).await;
 
-        first_err = record(first_err, "device store", self.device.shutdown().await);
-        first_err = self.shutdown_cfg_insts(first_err).await;
-        first_err = record(
-            first_err,
+        record_shutdown(&mut first_err, "device store", self.device.shutdown().await);
+        self.shutdown_cfg_insts(&mut first_err).await;
+        record_shutdown(
+            &mut first_err,
             "deployments store",
             self.deployments.shutdown().await,
         );
-        first_err = record(first_err, "releases store", self.releases.shutdown().await);
-        first_err = record(
-            first_err,
+        record_shutdown(
+            &mut first_err,
+            "releases store",
+            self.releases.shutdown().await,
+        );
+        record_shutdown(
+            &mut first_err,
             "file rules store",
             self.file_rules.shutdown().await,
         );
-        first_err = record(
-            first_err,
+        record_shutdown(
+            &mut first_err,
             "git commits store",
             self.git_commits.shutdown().await,
         );
@@ -204,34 +208,17 @@ impl Storage {
         }
     }
 
-    async fn shutdown_cfg_insts(&self, first_err: Option<StorErr>) -> Option<StorErr> {
-        let first_err = record(
+    async fn shutdown_cfg_insts(&self, first_err: &mut Option<StorErr>) {
+        record_shutdown(
             first_err,
             "config instance index store",
             self.cfg_insts.index.shutdown().await,
         );
-        record(
+        record_shutdown(
             first_err,
             "config instance content store",
             self.cfg_insts.content.shutdown().await,
-        )
-    }
-}
-
-// Logs a failed shutdown step and folds it into the running first error:
-// the earliest error wins, later ones are logged only.
-fn record<E: Into<StorErr>>(
-    first_err: Option<StorErr>,
-    target: &str,
-    result: Result<(), E>,
-) -> Option<StorErr> {
-    match result {
-        Ok(()) => first_err,
-        Err(e) => {
-            let e = e.into();
-            error!("failed to shutdown {target}: {e}");
-            first_err.or(Some(e))
-        }
+        );
     }
 }
 
