@@ -133,12 +133,7 @@ pub fn assert_minimal_json_defaults<T: ModelFixture>() {
         .expect("minimal instance should serialize to a JSON object");
 
     for req in T::required_fields() {
-        let actual = obj.get(req.key).unwrap_or_else(|| {
-            panic!(
-                "required field '{}' missing from serialized output",
-                req.key
-            )
-        });
+        let actual = expect_field(obj, "required", req.key);
         assert_eq!(
             *actual, req.value,
             "required field '{}' value mismatch after minimal deserialize",
@@ -147,18 +142,22 @@ pub fn assert_minimal_json_defaults<T: ModelFixture>() {
     }
 
     for opt in T::optional_fields() {
-        let actual = obj.get(opt.key).unwrap_or_else(|| {
-            panic!(
-                "optional field '{}' missing from serialized output",
-                opt.key
-            )
-        });
+        let actual = expect_field(obj, "optional", opt.key);
         assert_eq!(
             *actual, opt.default_value,
             "optional field '{}' should have its default value when absent from input",
             opt.key
         );
     }
+}
+
+fn expect_field<'a>(
+    obj: &'a serde_json::Map<String, serde_json::Value>,
+    kind: &str,
+    key: &str,
+) -> &'a serde_json::Value {
+    obj.get(key)
+        .unwrap_or_else(|| panic!("{kind} field '{key}' missing from serialized output"))
 }
 
 // ─── macro that generates the standard test suite ────────────────────────────

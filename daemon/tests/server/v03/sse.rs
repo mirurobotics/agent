@@ -125,6 +125,14 @@ impl Fixture {
     }
 }
 
+fn events_request(uri: &str) -> Request<Body> {
+    Request::builder()
+        .uri(uri)
+        .header("Accept", "text/event-stream")
+        .body(Body::empty())
+        .unwrap()
+}
+
 fn deployment() -> Deployment {
     Deployment {
         id: "dpl-1".into(),
@@ -152,11 +160,7 @@ mod cursor {
     async fn malformed_after_param_returns_400() {
         let f = Fixture::new("sse_bad_cursor").await;
 
-        let req = Request::builder()
-            .uri("/v0.3/events?after=notanumber")
-            .header("Accept", "text/event-stream")
-            .body(Body::empty())
-            .unwrap();
+        let req = events_request("/v0.3/events?after=notanumber");
 
         let (status, bytes) = f.request(req).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
@@ -194,11 +198,7 @@ mod cursor {
         }
 
         // Cursor 1 should now be expired
-        let req = Request::builder()
-            .uri("/v0.3/events?after=1")
-            .header("Accept", "text/event-stream")
-            .body(Body::empty())
-            .unwrap();
+        let req = events_request("/v0.3/events?after=1");
 
         let (status, bytes) = f.request(req).await;
         assert_eq!(status, StatusCode::GONE);
@@ -263,11 +263,7 @@ mod stream {
 
         f.event_hub().publish(deployed()).await.unwrap();
 
-        let req = Request::builder()
-            .uri("/v0.3/events?after=0")
-            .header("Accept", "text/event-stream")
-            .body(Body::empty())
-            .unwrap();
+        let req = events_request("/v0.3/events?after=0");
 
         let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
@@ -323,11 +319,7 @@ mod stream {
         f.event_hub().publish(unknown).await.unwrap();
         f.event_hub().publish(deployed()).await.unwrap();
 
-        let req = Request::builder()
-            .uri("/v0.3/events?after=0")
-            .header("Accept", "text/event-stream")
-            .body(Body::empty())
-            .unwrap();
+        let req = events_request("/v0.3/events?after=0");
 
         let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
@@ -373,11 +365,7 @@ mod stream {
         f.event_hub().publish(deployed()).await.unwrap();
 
         // connect without cursor — should NOT replay historical events
-        let req = Request::builder()
-            .uri("/v0.3/events")
-            .header("Accept", "text/event-stream")
-            .body(Body::empty())
-            .unwrap();
+        let req = events_request("/v0.3/events");
 
         let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
@@ -391,11 +379,7 @@ mod stream {
     async fn empty_stream_returns_200() {
         let f = Fixture::new("sse_empty").await;
 
-        let req = Request::builder()
-            .uri("/v0.3/events")
-            .header("Accept", "text/event-stream")
-            .body(Body::empty())
-            .unwrap();
+        let req = events_request("/v0.3/events");
 
         let (status, _body) = f.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
@@ -408,11 +392,7 @@ mod stream {
         // Connect with no events available — the client should still receive a
         // heartbeat comment immediately rather than silence until the keep-alive
         // interval elapses.
-        let req = Request::builder()
-            .uri("/v0.3/events")
-            .header("Accept", "text/event-stream")
-            .body(Body::empty())
-            .unwrap();
+        let req = events_request("/v0.3/events");
 
         let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
@@ -430,11 +410,7 @@ mod stream {
         f.event_hub().publish(deployed()).await.unwrap();
         f.event_hub().publish(deployed()).await.unwrap();
 
-        let req = Request::builder()
-            .uri("/v0.3/events?after=0")
-            .header("Accept", "text/event-stream")
-            .body(Body::empty())
-            .unwrap();
+        let req = events_request("/v0.3/events?after=0");
 
         let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
@@ -461,11 +437,7 @@ mod stream {
             hub.publish(removed()).await.unwrap();
         });
 
-        let req = Request::builder()
-            .uri("/v0.3/events?after=0")
-            .header("Accept", "text/event-stream")
-            .body(Body::empty())
-            .unwrap();
+        let req = events_request("/v0.3/events?after=0");
 
         let (status, body) = f.request_sse(req, Duration::from_millis(300)).await;
         assert_eq!(status, StatusCode::OK);
@@ -497,11 +469,7 @@ mod stream {
         };
         let f = Fixture::with_hub_opts("sse_lag_close", opts).await;
 
-        let req = Request::builder()
-            .uri("/v0.3/events")
-            .header("Accept", "text/event-stream")
-            .body(Body::empty())
-            .unwrap();
+        let req = events_request("/v0.3/events");
 
         // Get the response (creates the subscriber) but don't read the body yet
         let response = f.app.clone().oneshot(req).await.unwrap();
@@ -538,11 +506,7 @@ mod stream {
         let f = Fixture::new("sse_stream_closes_on_shutdown").await;
 
         // Open an SSE connection but do not read the body yet
-        let req = Request::builder()
-            .uri("/v0.3/events")
-            .header("Accept", "text/event-stream")
-            .body(Body::empty())
-            .unwrap();
+        let req = events_request("/v0.3/events");
         let response = f.app.clone().oneshot(req).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
 
@@ -575,11 +539,7 @@ mod filter {
         f.event_hub().publish(removed()).await.unwrap();
         f.event_hub().publish(deployed()).await.unwrap();
 
-        let req = Request::builder()
-            .uri("/v0.3/events?after=0&types=deployment.deployed")
-            .header("Accept", "text/event-stream")
-            .body(Body::empty())
-            .unwrap();
+        let req = events_request("/v0.3/events?after=0&types=deployment.deployed");
 
         let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
@@ -626,11 +586,7 @@ mod filter {
 
         f.event_hub().publish(deployed()).await.unwrap();
 
-        let req = Request::builder()
-            .uri("/v0.3/events?after=0&types=")
-            .header("Accept", "text/event-stream")
-            .body(Body::empty())
-            .unwrap();
+        let req = events_request("/v0.3/events?after=0&types=");
 
         let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
@@ -648,11 +604,7 @@ mod filter {
 
         f.event_hub().publish(deployed()).await.unwrap();
 
-        let req = Request::builder()
-            .uri("/v0.3/events?after=0&types=,,,")
-            .header("Accept", "text/event-stream")
-            .body(Body::empty())
-            .unwrap();
+        let req = events_request("/v0.3/events?after=0&types=,,,");
 
         let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);

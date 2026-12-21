@@ -37,6 +37,13 @@ async fn seed_deployments(layout: &Layout, entries: Vec<CacheEntry<String, Deplo
         .unwrap();
 }
 
+async fn init_storage(layout: &Layout) -> Storage {
+    let (storage, _) = Storage::init(layout, Capacities::default(), "dev".to_string())
+        .await
+        .unwrap();
+    storage
+}
+
 pub mod reset_retry_state_on_init {
     use super::*;
 
@@ -52,9 +59,7 @@ pub mod reset_retry_state_on_init {
         };
         seed_deployments(&layout, vec![make_entry(dpl, false)]).await;
 
-        let (storage, _) = Storage::init(&layout, Capacities::default(), "dev".to_string())
-            .await
-            .unwrap();
+        let storage = init_storage(&layout).await;
 
         let loaded = storage
             .deployments
@@ -78,9 +83,7 @@ pub mod reset_retry_state_on_init {
         dpl.set_cooldown(TimeDelta::hours(1));
         seed_deployments(&layout, vec![make_entry(dpl, false)]).await;
 
-        let (storage, _) = Storage::init(&layout, Capacities::default(), "dev".to_string())
-            .await
-            .unwrap();
+        let storage = init_storage(&layout).await;
 
         let loaded = storage
             .deployments
@@ -115,9 +118,7 @@ pub mod reset_retry_state_on_init {
         )
         .await;
 
-        let (storage, _) = Storage::init(&layout, Capacities::default(), "dev".to_string())
-            .await
-            .unwrap();
+        let storage = init_storage(&layout).await;
 
         // dirty deployment should be reset
         let loaded_dirty = storage
@@ -163,9 +164,7 @@ pub mod reset_retry_state_on_init {
         )
         .await;
 
-        let (storage, _) = Storage::init(&layout, Capacities::default(), "dev".to_string())
-            .await
-            .unwrap();
+        let storage = init_storage(&layout).await;
 
         // retry state is reset but the pending push (dirty flag) survives
         let entry = storage

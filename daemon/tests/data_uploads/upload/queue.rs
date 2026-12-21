@@ -133,21 +133,12 @@ mod wire {
         let raw = files::read_string(&path).await.unwrap();
         let value: serde_json::Value = serde_json::from_str(&raw).unwrap();
 
-        let top_keys: Vec<&str> = value
-            .as_object()
-            .unwrap_or_else(|| panic!("snapshot is not an object: {raw}"))
-            .keys()
-            .map(String::as_str)
-            .collect();
-        assert_eq!(top_keys, ["entries"], "{raw}");
+        assert_eq!(sorted_keys(&value), ["entries"], "{raw}");
 
         let entries = value["entries"].as_array().unwrap();
         assert_eq!(entries.len(), 1, "{raw}");
-        let entry = entries[0]
-            .as_object()
-            .unwrap_or_else(|| panic!("entry is not an object: {raw}"));
-        let mut keys: Vec<&str> = entry.keys().map(String::as_str).collect();
-        keys.sort_unstable();
+        let entry = &entries[0];
+        let keys = sorted_keys(entry);
         assert_eq!(keys, ["attempts", "id", "job", "next_attempt_at"], "{raw}");
 
         // the job stays a nested object; it is never flattened into the entry
@@ -159,6 +150,15 @@ mod wire {
         );
         assert_eq!(entry["attempts"], 0, "{raw}");
         assert_eq!(entry["next_attempt_at"], serde_json::Value::Null, "{raw}");
+    }
+
+    fn sorted_keys(value: &serde_json::Value) -> Vec<&str> {
+        let object = value
+            .as_object()
+            .unwrap_or_else(|| panic!("not an object: {value}"));
+        let mut keys: Vec<&str> = object.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        keys
     }
 
     #[tokio::test]

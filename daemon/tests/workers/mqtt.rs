@@ -412,27 +412,45 @@ pub mod handle_ping_events {
 pub mod handle_mqtt_error {
     use super::*;
 
+    struct Fixture {
+        device: Device,
+        device_file: disk::Device,
+        token_mngr: MockTokenManager,
+        _dir: test_dirs::TempDir,
+    }
+
+    impl Fixture {
+        async fn new(status: DeviceStatus) -> Self {
+            let dir = test_dirs::temp("testing").unwrap();
+            let layout = Layout::new(dir.to_dir());
+
+            let device = Device {
+                id: "device_id".to_string(),
+                session_id: "device_session_id".to_string(),
+                status,
+                ..Device::default()
+            };
+            let (device_file, _) =
+                disk::Device::spawn_with_default(64, layout.device(), device.clone())
+                    .await
+                    .unwrap();
+
+            let token = Token {
+                token: "token".to_string(),
+                expires_at: Utc::now(),
+            };
+            Self {
+                device,
+                device_file,
+                token_mngr: MockTokenManager::new(token),
+                _dir: dir,
+            }
+        }
+    }
+
     #[tokio::test]
     async fn authentication_error_triggers_token_refresh() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let layout = Layout::new(dir.to_dir());
-
-        let device = Device {
-            id: "device_id".to_string(),
-            session_id: "device_session_id".to_string(),
-            status: DeviceStatus::Offline,
-            ..Device::default()
-        };
-        let (device_file, _) =
-            disk::Device::spawn_with_default(64, layout.device(), device.clone())
-                .await
-                .unwrap();
-
-        let token = Token {
-            token: "token".to_string(),
-            expires_at: Utc::now(),
-        };
-        let token_mngr = MockTokenManager::new(token);
+        let f = Fixture::new(DeviceStatus::Offline).await;
         let error = MQTTError::MockErr(MockErr {
             is_authentication_error: true,
             is_network_conn_err: false,
@@ -451,13 +469,13 @@ pub mod handle_mqtt_error {
         let state = handle_error(
             state,
             error,
-            &device,
-            &token_mngr,
+            &f.device,
+            &f.token_mngr,
             &options.connect_address,
-            &device_file,
+            &f.device_file,
         )
         .await;
-        assert_eq!(token_mngr.num_refresh_token_calls(), 1);
+        assert_eq!(f.token_mngr.num_refresh_token_calls(), 1);
 
         // should increment the error streak
         assert_eq!(state.err_streak, 3);
@@ -466,32 +484,14 @@ pub mod handle_mqtt_error {
         assert_ne!(state.client.created_at, created_at);
 
         // shouldn't update the last disconnected at time since it was already offline
-        let device = device_file.read().await.unwrap();
+        let device = f.device_file.read().await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);
         assert!(device.last_disconnected_at <= before_patch);
     }
 
     #[tokio::test]
     async fn generic_error_increments_streak_and_sets_offline() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let layout = Layout::new(dir.to_dir());
-
-        let device = Device {
-            id: "device_id".to_string(),
-            session_id: "device_session_id".to_string(),
-            status: DeviceStatus::Online,
-            ..Device::default()
-        };
-        let (device_file, _) =
-            disk::Device::spawn_with_default(64, layout.device(), device.clone())
-                .await
-                .unwrap();
-
-        let token = Token {
-            token: "token".to_string(),
-            expires_at: Utc::now(),
-        };
-        let token_mngr = MockTokenManager::new(token);
+        let f = Fixture::new(DeviceStatus::Online).await;
         let error = MQTTError::MockErr(MockErr {
             is_authentication_error: false,
             is_network_conn_err: false,
@@ -510,15 +510,15 @@ pub mod handle_mqtt_error {
         let state = handle_error(
             state,
             error,
-            &device,
-            &token_mngr,
+            &f.device,
+            &f.token_mngr,
             &options.connect_address,
-            &device_file,
+            &f.device_file,
         )
         .await;
 
         // should not refresh the token
-        assert_eq!(token_mngr.num_refresh_token_calls(), 0);
+        assert_eq!(f.token_mngr.num_refresh_token_calls(), 0);
 
         // should increment the error streak
         assert_eq!(state.err_streak, 6);
@@ -527,7 +527,7 @@ pub mod handle_mqtt_error {
         assert_eq!(state.client.created_at, created_at);
 
         // should patch device to offline since it was online
-        let device = device_file.read().await.unwrap();
+        let device = f.device_file.read().await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);
         assert!(device.last_disconnected_at >= before_patch);
         assert!(device.last_disconnected_at <= Utc::now());
@@ -535,25 +535,7 @@ pub mod handle_mqtt_error {
 
     #[tokio::test]
     async fn other_errors_are_ignored() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let layout = Layout::new(dir.to_dir());
-
-        let device = Device {
-            id: "device_id".to_string(),
-            session_id: "device_session_id".to_string(),
-            status: DeviceStatus::Online,
-            ..Device::default()
-        };
-        let (device_file, _) =
-            disk::Device::spawn_with_default(64, layout.device(), device.clone())
-                .await
-                .unwrap();
-
-        let token = Token {
-            token: "token".to_string(),
-            expires_at: Utc::now(),
-        };
-        let token_mngr = MockTokenManager::new(token);
+        let f = Fixture::new(DeviceStatus::Online).await;
         let error = MQTTError::MockErr(MockErr {
             is_authentication_error: false,
             is_network_conn_err: true,
@@ -572,13 +554,13 @@ pub mod handle_mqtt_error {
         let state = handle_error(
             state,
             error,
-            &device,
-            &token_mngr,
+            &f.device,
+            &f.token_mngr,
             &options.connect_address,
-            &device_file,
+            &f.device_file,
         )
         .await;
-        assert_eq!(token_mngr.num_refresh_token_calls(), 0);
+        assert_eq!(f.token_mngr.num_refresh_token_calls(), 0);
 
         // should not increment the error streak
         assert_eq!(state.err_streak, 1);
@@ -587,7 +569,7 @@ pub mod handle_mqtt_error {
         assert_eq!(state.client.created_at, created_at);
 
         // should patch the device file to disconnected since it was online
-        let device = device_file.read().await.unwrap();
+        let device = f.device_file.read().await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);
         assert!(device.last_disconnected_at >= before_patch);
         assert!(device.last_disconnected_at <= Utc::now());

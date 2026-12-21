@@ -286,6 +286,20 @@ mod reconcile {
             }))
         });
 
+        let outcome = stop_during_retry_wait(&layout, &mock).await;
+
+        assert_eq!(outcome.unwrap(), Reconcile::Stopped);
+        assert_eq!(1, mock.call_count(Call::IssueDeviceToken));
+        assert_eq!(1, mock.num_get_device_calls());
+        assert_eq!(0, mock.num_update_device_calls());
+        assert_eq!(state_before, read_upgrade_state(&layout).await);
+        assert_eq!(keys_before, read_keys(&layout).await);
+    }
+
+    async fn stop_during_retry_wait(
+        layout: &Layout,
+        mock: &MockClient,
+    ) -> Result<Reconcile, UpgradeErr> {
         let latch = Latch::new();
         let (entered_tx, entered_rx) = oneshot::channel();
         let entered_tx = Mutex::new(Some(entered_tx));
@@ -296,7 +310,7 @@ mod reconcile {
                 pending::<()>().await;
             }
         };
-        let attempt = reconcile(&layout, mock.as_ref(), "v1.0.0", sleep_fn, &latch);
+        let attempt = reconcile(layout, mock, "v1.0.0", sleep_fn, &latch);
         let request_stop = async {
             entered_rx.await.unwrap();
             latch.trigger();
@@ -307,12 +321,7 @@ mod reconcile {
         .await
         .expect("shutdown should interrupt the retry wait");
 
-        assert_eq!(outcome.unwrap(), Reconcile::Stopped);
-        assert_eq!(1, mock.call_count(Call::IssueDeviceToken));
-        assert_eq!(1, mock.num_get_device_calls());
-        assert_eq!(0, mock.num_update_device_calls());
-        assert_eq!(state_before, read_upgrade_state(&layout).await);
-        assert_eq!(keys_before, read_keys(&layout).await);
+        outcome
     }
 
     #[tokio::test]
@@ -365,17 +374,26 @@ mod reconcile {
         assert_eq!(1, mock.call_count(Call::IssueDeviceToken));
         assert_eq!(1, mock.num_get_device_calls());
         assert_eq!(1, mock.num_update_device_calls());
+        assert_disk_reset(&layout, "v1.0.0", &expected_device, &settings_before).await;
+        assert_eq!(keys_before, read_keys(&layout).await);
+    }
+
+    async fn assert_disk_reset(
+        layout: &Layout,
+        version: &str,
+        device: &Device,
+        settings: &Settings,
+    ) {
         let actual_version = disk::agent_version::read(&layout.agent_version())
             .await
             .unwrap();
-        assert_eq!(Some("v1.0.0".to_string()), actual_version);
+        assert_eq!(Some(version.to_string()), actual_version);
         let actual_device = files::read_json::<Device>(&layout.device()).await.unwrap();
-        assert_eq!(expected_device, actual_device);
+        assert_eq!(device, &actual_device);
         let actual_settings = files::read_json::<Settings>(&layout.settings())
             .await
             .unwrap();
-        assert_eq!(settings_before, actual_settings);
-        assert_eq!(keys_before, read_keys(&layout).await);
+        assert_eq!(settings, &actual_settings);
         assert!(!layout.resources().exists());
         assert!(layout.events_dir().exists());
         assert!(!layout.events_log_file().exists());
