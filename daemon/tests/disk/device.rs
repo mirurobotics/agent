@@ -94,13 +94,6 @@ pub mod activation_state {
         assert_eq!(Activation::Activated, activation_state(&layout).unwrap());
     }
 
-    async fn fresh_layout() -> (Layout, test_dirs::TempDir) {
-        let dir = test_dirs::temp("testing").unwrap();
-        let layout = Layout::new(dir.to_dir());
-        dirs::create_if_absent(&layout.auth().root).await.unwrap();
-        (layout, dir)
-    }
-
     #[test]
     fn errs_when_auth_path_is_invalid() {
         let result = activation_state(&Layout::new(Dir::new("invalid\0path")));
@@ -109,6 +102,13 @@ pub mod activation_state {
             matches!(result, Err(DiskErr::FileSysErr(_))),
             "expected FileSysErr, got {result:?}"
         );
+    }
+
+    async fn fresh_layout() -> (Layout, test_dirs::TempDir) {
+        let dir = test_dirs::temp("testing").unwrap();
+        let layout = Layout::new(dir.to_dir());
+        dirs::create_if_absent(&layout.auth().root).await.unwrap();
+        (layout, dir)
     }
 }
 
@@ -153,6 +153,16 @@ pub mod resolve_device_id {
         assert_eq!(id, "dvc_from_jwt");
     }
 
+    #[tokio::test]
+    async fn returns_resolve_err_when_no_sources_yield_id() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let layout = Layout::new(dir.to_dir());
+
+        // empty layout: no device.json, no token.json
+        let err = resolve_device_id(&layout).await.unwrap_err();
+        assert!(matches!(err, DiskErr::ResolveDeviceIDErr(_)));
+    }
+
     fn new_jwt(device_id: &str) -> String {
         let payload = serde_json::json!({
             "iss": "miru",
@@ -166,15 +176,5 @@ pub mod resolve_device_id {
             "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.{}.UIqAz_V-ZuZLIHUXwLHw-A2CrXBQrpXnJAMlVfmMXYY",
             base64::encode_string_url_safe_no_pad(&payload)
         )
-    }
-
-    #[tokio::test]
-    async fn returns_resolve_err_when_no_sources_yield_id() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let layout = Layout::new(dir.to_dir());
-
-        // empty layout: no device.json, no token.json
-        let err = resolve_device_id(&layout).await.unwrap_err();
-        assert!(matches!(err, DiskErr::ResolveDeviceIDErr(_)));
     }
 }

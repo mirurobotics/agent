@@ -272,6 +272,16 @@ pub mod bootstrap {
         assert!(!subfile.exists());
     }
 
+    async fn create_temp_key_files(layout: &Layout) -> (filesys::File, filesys::File) {
+        let temp_dir = layout.temp_dir();
+        let private_key_file = temp_dir.file("private_key.pem");
+        test_files::seed(&private_key_file, "test").await;
+        let public_key_file = temp_dir.file("public_key.pem");
+        test_files::seed(&public_key_file, "test").await;
+
+        (private_key_file, public_key_file)
+    }
+
     async fn validate_storage(layout: &Layout) {
         // agent file
         let device_file = layout.device();
@@ -310,16 +320,6 @@ pub mod bootstrap {
             .unwrap()
             .unwrap();
         assert_eq!(marker, AGENT_VERSION);
-    }
-
-    async fn create_temp_key_files(layout: &Layout) -> (filesys::File, filesys::File) {
-        let temp_dir = layout.temp_dir();
-        let private_key_file = temp_dir.file("private_key.pem");
-        test_files::seed(&private_key_file, "test").await;
-        let public_key_file = temp_dir.file("public_key.pem");
-        test_files::seed(&public_key_file, "test").await;
-
-        (private_key_file, public_key_file)
     }
 }
 
@@ -361,25 +361,6 @@ pub mod reset {
         assert!(!layout.resources().exists());
         // events/ recreated empty
         assert!(layout.events_dir().exists());
-    }
-
-    async fn assert_keys_preserved(layout: &Layout) {
-        let auth_dir = layout.auth();
-        let private_key = files::read_string(&auth_dir.private_key())
-            .await
-            .expect("private key should still exist after reset");
-        let public_key = files::read_string(&auth_dir.public_key())
-            .await
-            .expect("public key should still exist after reset");
-        assert_eq!(private_key, PRIVATE_KEY_CONTENTS);
-        assert_eq!(public_key, PUBLIC_KEY_CONTENTS);
-    }
-
-    async fn assert_default_token(layout: &Layout) {
-        let token = files::read_json::<authn::Token>(&layout.auth().token())
-            .await
-            .unwrap();
-        assert_eq!(token, authn::Token::default());
     }
 
     #[tokio::test]
@@ -477,11 +458,11 @@ pub mod reset {
         assert_marker(&layout, "v0.0.2").await;
     }
 
-    async fn write_existing_keys(layout: &Layout) {
-        let auth_dir = layout.auth();
-        dirs::create_if_absent(&auth_dir.root).await.unwrap();
-        test_files::seed(&auth_dir.private_key(), PRIVATE_KEY_CONTENTS).await;
-        test_files::seed(&auth_dir.public_key(), PUBLIC_KEY_CONTENTS).await;
+    async fn assert_default_token(layout: &Layout) {
+        let token = files::read_json::<authn::Token>(&layout.auth().token())
+            .await
+            .unwrap();
+        assert_eq!(token, authn::Token::default());
     }
 
     async fn assert_marker(layout: &Layout, expected_version: &str) {
@@ -490,5 +471,24 @@ pub mod reset {
             .expect("marker read should succeed")
             .expect("marker should exist after reset");
         assert_eq!(marker, expected_version);
+    }
+
+    async fn assert_keys_preserved(layout: &Layout) {
+        let auth_dir = layout.auth();
+        let private_key = files::read_string(&auth_dir.private_key())
+            .await
+            .expect("private key should still exist after reset");
+        let public_key = files::read_string(&auth_dir.public_key())
+            .await
+            .expect("public key should still exist after reset");
+        assert_eq!(private_key, PRIVATE_KEY_CONTENTS);
+        assert_eq!(public_key, PUBLIC_KEY_CONTENTS);
+    }
+
+    async fn write_existing_keys(layout: &Layout) {
+        let auth_dir = layout.auth();
+        dirs::create_if_absent(&auth_dir.root).await.unwrap();
+        test_files::seed(&auth_dir.private_key(), PRIVATE_KEY_CONTENTS).await;
+        test_files::seed(&auth_dir.public_key(), PUBLIC_KEY_CONTENTS).await;
     }
 }

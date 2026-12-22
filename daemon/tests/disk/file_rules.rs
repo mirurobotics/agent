@@ -68,6 +68,15 @@ async fn write_if_absent_does_not_overwrite_existing() {
     assert_eq!(loaded, Some(first));
 }
 
+async fn init_storage() -> (test_dirs::TempDir, Storage) {
+    let dir = test_dirs::temp("file_rules_test").unwrap();
+    let layout = Layout::new(dir.to_dir());
+    let (storage, _) = Storage::init(&layout, Capacities::default(), "dev".to_string())
+        .await
+        .unwrap();
+    (dir, storage)
+}
+
 fn rule(id: &str, digest: &str, retention: Option<FileRuleRetention>) -> FileRule {
     FileRule {
         id: id.to_string(),
@@ -91,13 +100,4 @@ fn rule(id: &str, digest: &str, retention: Option<FileRuleRetention>) -> FileRul
         created_at: DateTime::<Utc>::UNIX_EPOCH,
         updated_at: DateTime::<Utc>::UNIX_EPOCH,
     }
-}
-
-async fn init_storage() -> (test_dirs::TempDir, Storage) {
-    let dir = test_dirs::temp("file_rules_test").unwrap();
-    let layout = Layout::new(dir.to_dir());
-    let (storage, _) = Storage::init(&layout, Capacities::default(), "dev".to_string())
-        .await
-        .unwrap();
-    (dir, storage)
 }
