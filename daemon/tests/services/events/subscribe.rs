@@ -237,7 +237,10 @@ mod filter {
         let items = collect_n(&mut stream, 3, Duration::from_millis(500)).await;
 
         assert_eq!(items.len(), 3, "no filter should return all events");
-        let types: Vec<&str> = items.iter().map(|event| event.event_type.as_str()).collect();
+        let types: Vec<&str> = items
+            .iter()
+            .map(|event| event.event_type.as_str())
+            .collect();
         assert_eq!(types, vec!["type.a", "type.b", "type.c"]);
     }
 }

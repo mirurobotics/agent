@@ -1598,14 +1598,15 @@ mod file_rule_validation {
     #[tokio::test]
     async fn invalid_glob_rejects_deployment() {
         let fixture = Fixture::new().await;
-        fixture.seed_release(
-            "rls-bad",
-            &[
-                make_file_rule("fr-ok", "/logs/*.log"),
-                make_file_rule("fr-bad", "/logs/[ab.log"),
-            ],
-        )
-        .await;
+        fixture
+            .seed_release(
+                "rls-bad",
+                &[
+                    make_file_rule("fr-ok", "/logs/*.log"),
+                    make_file_rule("fr-bad", "/logs/[ab.log"),
+                ],
+            )
+            .await;
         let (new_file, old_file) = seed_replacement(&fixture, "rls-bad").await;
         assert_rejected(&fixture, &new_file, &old_file).await;
     }
@@ -1631,7 +1632,8 @@ mod file_rule_validation {
             vec![cfg_inst.id.clone()],
         );
         // lint:allow(funccomment) — a sync would also have stored the deployment's release
-        fixture.deployments
+        fixture
+            .deployments
             .write(dpl.id.clone(), dpl, |_, _| false, Overwrite::Allow)
             .await
             .unwrap();
@@ -1646,7 +1648,8 @@ mod file_rule_validation {
     #[tokio::test]
     async fn valid_rules_deploy() {
         let fixture = Fixture::new().await;
-        fixture.seed_release("rls-ok", &[make_file_rule("fr-ok", "/logs/**/*.log")])
+        fixture
+            .seed_release("rls-ok", &[make_file_rule("fr-ok", "/logs/**/*.log")])
             .await;
         let (new_file, old_file) = seed_replacement(&fixture, "rls-ok").await;
 
