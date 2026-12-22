@@ -14,17 +14,17 @@ pub struct StubTokenManager {
 
 impl StubTokenManager {
     pub fn ok(token: &str) -> Self {
-        let t = Token {
+        let token = Token {
             token: token.to_string(),
             expires_at: Utc::now() + chrono::Duration::hours(1),
         };
         Self {
-            response: Mutex::new(Some(Ok(Arc::new(t)))),
+            response: Mutex::new(Some(Ok(Arc::new(token)))),
         }
     }
-    pub fn err(e: AuthnErr) -> Self {
+    pub fn err(err: AuthnErr) -> Self {
         Self {
-            response: Mutex::new(Some(Err(e))),
+            response: Mutex::new(Some(Err(err))),
         }
     }
 }

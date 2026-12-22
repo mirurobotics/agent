@@ -36,20 +36,20 @@ impl StubBackend {
             file_rule_calls: AtomicUsize::new(0),
         }
     }
-    pub fn with_deployment(self, r: Result<backend_client::Deployment, ServiceErr>) -> Self {
-        *self.deployment_result.lock().unwrap() = Some(r);
+    pub fn with_deployment(self, result: Result<backend_client::Deployment, ServiceErr>) -> Self {
+        *self.deployment_result.lock().unwrap() = Some(result);
         self
     }
-    pub fn with_release(self, r: Result<backend_client::Release, ServiceErr>) -> Self {
-        *self.release_result.lock().unwrap() = Some(r);
+    pub fn with_release(self, result: Result<backend_client::Release, ServiceErr>) -> Self {
+        *self.release_result.lock().unwrap() = Some(result);
         self
     }
-    pub fn with_git_commit(self, r: Result<backend_client::GitCommit, ServiceErr>) -> Self {
-        *self.git_commit_result.lock().unwrap() = Some(r);
+    pub fn with_git_commit(self, result: Result<backend_client::GitCommit, ServiceErr>) -> Self {
+        *self.git_commit_result.lock().unwrap() = Some(result);
         self
     }
-    pub fn with_file_rule(self, r: Result<backend_client::BaseFileRule, ServiceErr>) -> Self {
-        *self.file_rule_result.lock().unwrap() = Some(r);
+    pub fn with_file_rule(self, result: Result<backend_client::BaseFileRule, ServiceErr>) -> Self {
+        *self.file_rule_result.lock().unwrap() = Some(result);
         self
     }
     /// Lets a test change cache state between a service's cache read and its cache write.
