@@ -66,8 +66,8 @@ async fn invalid_broker_url() {
 
 #[tokio::test]
 async fn invalid_username_or_password() {
-    let bad_username_or_password = 0x04;
-    let _handle = mock::run_rejecting_broker(18832, bad_username_or_password).await;
+    let bad_credentials = 0x04;
+    let _handle = mock::run_rejecting_broker(18832, bad_credentials).await;
 
     let options = Options::new(Credentials {
         username: "wrong_user".to_string(),
