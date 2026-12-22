@@ -109,7 +109,8 @@ pub async fn read_secret_bytes(file: &File) -> Result<SecretBox<Vec<u8>>, FileSy
     // read directly into the SecretBox
     let size = size(file).await?;
     let mut secret = SecretBox::new(Box::new(Vec::with_capacity(size as usize)));
-    tokio_file.read_to_end(secret.expose_secret_mut())
+    tokio_file
+        .read_to_end(secret.expose_secret_mut())
         .await
         .map_err(|err| {
             FileSysErr::ReadFileErr(ReadFileErr {
@@ -247,7 +248,9 @@ fn write_bytes_atomic(file: &File, buf: &[u8], opts: WriteOptions) -> Result<(),
         Overwrite::Deny => AtomicFile::new(file.path(), DisallowOverwrite),
     };
     let write_res = match mode_open_options(opts.mode) {
-        Some(open_opts) => atomic_file.write_with_options(|tmp_file| tmp_file.write_all(buf), open_opts),
+        Some(open_opts) => {
+            atomic_file.write_with_options(|tmp_file| tmp_file.write_all(buf), open_opts)
+        }
         None => atomic_file.write(|tmp_file| tmp_file.write_all(buf)),
     };
     let io_err: Result<(), std::io::Error> = write_res.map_err(|err| err.into());
@@ -571,9 +574,13 @@ mod tests {
         assert_eq!(temp_file.to_file().path(), &path);
 
         // round-trip bytes through the temp file
-        write_bytes(temp_file.file(), b"hello temp", WriteOptions::OVERWRITE_NONATOMIC)
-            .await
-            .unwrap();
+        write_bytes(
+            temp_file.file(),
+            b"hello temp",
+            WriteOptions::OVERWRITE_NONATOMIC,
+        )
+        .await
+        .unwrap();
         let bytes = read_bytes(temp_file.file()).await.unwrap();
         assert_eq!(bytes, b"hello temp");
 
