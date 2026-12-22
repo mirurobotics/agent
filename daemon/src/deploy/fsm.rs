@@ -266,61 +266,10 @@ mod tests {
         const ACTIONABLE_ERROR_STATUSES: [DplErrStatus; 2] =
             [DplErrStatus::None, DplErrStatus::Retrying];
 
-        fn validate_eq_wait_time(expected: TimeDelta, actual: TimeDelta, tol: TimeDelta) {
-            assert!(
-                expected - actual > -tol,
-                "expected wait time {expected} is not equal to actual wait time {actual}",
-            );
-            assert!(
-                expected - actual < tol,
-                "expected wait time {expected} is not equal to actual wait time {actual}",
-            );
-        }
-
-        fn validate_next_action(expected: NextAction, actual: NextAction) {
-            // if the expected action is not a wait, then the actual action should be
-            // the same
-            let expected_wait_time = match expected {
-                NextAction::Wait(expected_wait_time) => expected_wait_time,
-                _ => {
-                    assert_eq!(expected, actual);
-                    return;
-                }
-            };
-
-            // if the actual action is not a wait, then the expected action should be
-            // the same
-            let actual_wait_time = match actual {
-                NextAction::Wait(actual_wait_time) => actual_wait_time,
-                _ => {
-                    assert_eq!(expected, actual);
-                    return;
-                }
-            };
-
-            // both actions are waits, so validate the wait times. The actual wait
-            // is measured against a second Utc::now() call, so the tolerance must
-            // absorb scheduler delays between the two clock reads under load.
-            validate_eq_wait_time(
-                expected_wait_time,
-                actual_wait_time,
-                TimeDelta::milliseconds(250),
-            );
-        }
-
         struct Expected {
             staged: NextAction,
             deployed: NextAction,
             archived: NextAction,
-        }
-
-        fn validate_next_actions(mut deployment: Deployment, expected: &Expected) {
-            deployment.target_status = DplTarget::Staged;
-            validate_next_action(expected.staged, next_action(&deployment));
-            deployment.target_status = DplTarget::Deployed;
-            validate_next_action(expected.deployed, next_action(&deployment));
-            deployment.target_status = DplTarget::Archived;
-            validate_next_action(expected.archived, next_action(&deployment));
         }
 
         // From the FSM table:
@@ -330,41 +279,6 @@ mod tests {
         //  Staged          | None    | None   | Archive | Remove   | Remove | None
         //  Deployed        | None    | None   | Deploy  | None     | Deploy | Deploy
         //  Archived        | Archive | Archive| Archive | Remove   | Remove | None
-        fn validate_for_activity(activity: DplActivity, actionable: Expected) {
-            let mut deployment = Deployment {
-                activity_status: activity,
-                ..Default::default()
-            };
-
-            // actionable error statuses (None, Retrying) without cooldown
-            for error_status in ACTIONABLE_ERROR_STATUSES {
-                deployment.error_status = error_status;
-                validate_next_actions(deployment.clone(), &actionable);
-            }
-
-            // actionable error statuses with cooldown → always Wait
-            let cooldown = TimeDelta::minutes(60);
-            let wait_all = Expected {
-                staged: NextAction::Wait(cooldown),
-                deployed: NextAction::Wait(cooldown),
-                archived: NextAction::Wait(cooldown),
-            };
-            for error_status in ACTIONABLE_ERROR_STATUSES {
-                deployment.error_status = error_status;
-                deployment.set_cooldown(cooldown);
-                validate_next_actions(deployment.clone(), &wait_all);
-            }
-
-            // failed error status → always None
-            let none_all = Expected {
-                staged: NextAction::None,
-                deployed: NextAction::None,
-                archived: NextAction::None,
-            };
-            deployment.error_status = DplErrStatus::Failed;
-            validate_next_actions(deployment.clone(), &none_all);
-        }
-
         #[test]
         fn drifted_activity() {
             validate_for_activity(
@@ -436,6 +350,92 @@ mod tests {
                 },
             );
         }
+
+        fn validate_for_activity(activity: DplActivity, actionable: Expected) {
+            let mut deployment = Deployment {
+                activity_status: activity,
+                ..Default::default()
+            };
+
+            // actionable error statuses (None, Retrying) without cooldown
+            for error_status in ACTIONABLE_ERROR_STATUSES {
+                deployment.error_status = error_status;
+                validate_next_actions(deployment.clone(), &actionable);
+            }
+
+            // actionable error statuses with cooldown → always Wait
+            let cooldown = TimeDelta::minutes(60);
+            let wait_all = Expected {
+                staged: NextAction::Wait(cooldown),
+                deployed: NextAction::Wait(cooldown),
+                archived: NextAction::Wait(cooldown),
+            };
+            for error_status in ACTIONABLE_ERROR_STATUSES {
+                deployment.error_status = error_status;
+                deployment.set_cooldown(cooldown);
+                validate_next_actions(deployment.clone(), &wait_all);
+            }
+
+            // failed error status → always None
+            let none_all = Expected {
+                staged: NextAction::None,
+                deployed: NextAction::None,
+                archived: NextAction::None,
+            };
+            deployment.error_status = DplErrStatus::Failed;
+            validate_next_actions(deployment.clone(), &none_all);
+        }
+
+        fn validate_next_actions(mut deployment: Deployment, expected: &Expected) {
+            deployment.target_status = DplTarget::Staged;
+            validate_next_action(expected.staged, next_action(&deployment));
+            deployment.target_status = DplTarget::Deployed;
+            validate_next_action(expected.deployed, next_action(&deployment));
+            deployment.target_status = DplTarget::Archived;
+            validate_next_action(expected.archived, next_action(&deployment));
+        }
+
+        fn validate_next_action(expected: NextAction, actual: NextAction) {
+            // if the expected action is not a wait, then the actual action should be
+            // the same
+            let expected_wait_time = match expected {
+                NextAction::Wait(expected_wait_time) => expected_wait_time,
+                _ => {
+                    assert_eq!(expected, actual);
+                    return;
+                }
+            };
+
+            // if the actual action is not a wait, then the expected action should be
+            // the same
+            let actual_wait_time = match actual {
+                NextAction::Wait(actual_wait_time) => actual_wait_time,
+                _ => {
+                    assert_eq!(expected, actual);
+                    return;
+                }
+            };
+
+            // both actions are waits, so validate the wait times. The actual wait
+            // is measured against a second Utc::now() call, so the tolerance must
+            // absorb scheduler delays between the two clock reads under load.
+            validate_eq_wait_time(
+                expected_wait_time,
+                actual_wait_time,
+                TimeDelta::milliseconds(250),
+            );
+        }
+
+        fn validate_eq_wait_time(expected: TimeDelta, actual: TimeDelta, tol: TimeDelta) {
+            assert!(
+                expected - actual > -tol,
+                "expected wait time {expected} is not equal to actual wait time {actual}",
+            );
+            assert!(
+                expected - actual < tol,
+                "expected wait time {expected} is not equal to actual wait time {actual}",
+            );
+        }
     }
 
     // =============================== TRANSITIONS ================================= //
@@ -465,79 +465,7 @@ mod tests {
     mod successful_transitions {
         use super::*;
 
-        // -- helpers
-        fn with_attempts(deployments: Vec<Deployment>, attempts: u32) -> Vec<Deployment> {
-            deployments
-                .into_iter()
-                .map(|mut d| {
-                    d.attempts = attempts;
-                    d
-                })
-                .collect()
-        }
-
-        fn with_cooldown(deployments: Vec<Deployment>, cooldown: TimeDelta) -> Vec<Deployment> {
-            deployments
-                .into_iter()
-                .map(|mut d| {
-                    d.set_cooldown(cooldown);
-                    d
-                })
-                .collect()
-        }
-
-        fn assert_success_cooldown(actual: &Deployment, deployment: &Deployment, recovered: bool) {
-            if recovered {
-                assert!(
-                    !actual.is_in_cooldown(),
-                    "cooldown should be cleared on recovery"
-                );
-            } else {
-                assert_eq!(
-                    actual.cooldown_ends_at, deployment.cooldown_ends_at,
-                    "cooldown should be unchanged when not recovering"
-                );
-            }
-        }
-
         // --- deploy transition ---
-        fn validate_deploy_transition(deployment: Deployment, expected_err_status: DplErrStatus) {
-            let before = Utc::now();
-            let actual = deploy(deployment.clone());
-            let after = Utc::now();
-
-            let recovered = deployment.error_status == DplErrStatus::Retrying
-                && expected_err_status == DplErrStatus::None;
-
-            // verify cooldown behavior
-            assert_success_cooldown(&actual, &deployment, recovered);
-
-            // verify timestamps: deployed_at is always freshly set; archived_at is
-            // an independent watermark preserved from the input (never cleared).
-            let deployed_at = actual.deployed_at.expect("deployed_at should be set");
-            assert!(
-                deployed_at >= before && deployed_at <= after,
-                "deployed_at should be approximately now",
-            );
-            assert_eq!(
-                actual.archived_at, deployment.archived_at,
-                "archived_at should be preserved from input",
-            );
-
-            let expected = Deployment {
-                activity_status: DplActivity::Deployed,
-                error_status: expected_err_status,
-                attempts: if recovered { 0 } else { deployment.attempts },
-                cooldown_ends_at: actual.cooldown_ends_at,
-                deployed_at: actual.deployed_at,
-                ..deployment.clone()
-            };
-            assert!(
-                expected == actual,
-                "expected:\n{expected:?}\n actual:\n{actual:?}\n",
-            );
-        }
-
         #[test]
         fn deploy_error_status_none() {
             for deployment in with_error_status(DplErrStatus::None) {
@@ -611,10 +539,9 @@ mod tests {
             }
         }
 
-        // --- remove transition ---
-        fn validate_remove_transition(deployment: Deployment, expected_err_status: DplErrStatus) {
+        fn validate_deploy_transition(deployment: Deployment, expected_err_status: DplErrStatus) {
             let before = Utc::now();
-            let actual = archive(deployment.clone());
+            let actual = deploy(deployment.clone());
             let after = Utc::now();
 
             let recovered = deployment.error_status == DplErrStatus::Retrying
@@ -623,24 +550,24 @@ mod tests {
             // verify cooldown behavior
             assert_success_cooldown(&actual, &deployment, recovered);
 
-            // verify timestamps: archived_at is always freshly set; deployed_at is
+            // verify timestamps: deployed_at is always freshly set; archived_at is
             // an independent watermark preserved from the input (never cleared).
-            let archived_at = actual.archived_at.expect("archived_at should be set");
+            let deployed_at = actual.deployed_at.expect("deployed_at should be set");
             assert!(
-                archived_at >= before && archived_at <= after,
-                "archived_at should be approximately now",
+                deployed_at >= before && deployed_at <= after,
+                "deployed_at should be approximately now",
             );
             assert_eq!(
-                actual.deployed_at, deployment.deployed_at,
-                "deployed_at should be preserved from input",
+                actual.archived_at, deployment.archived_at,
+                "archived_at should be preserved from input",
             );
 
             let expected = Deployment {
-                activity_status: DplActivity::Archived,
+                activity_status: DplActivity::Deployed,
                 error_status: expected_err_status,
                 attempts: if recovered { 0 } else { deployment.attempts },
                 cooldown_ends_at: actual.cooldown_ends_at,
-                archived_at: actual.archived_at,
+                deployed_at: actual.deployed_at,
                 ..deployment.clone()
             };
             assert!(
@@ -649,6 +576,7 @@ mod tests {
             );
         }
 
+        // --- remove transition ---
         #[test]
         fn remove_error_status_none() {
             for deployment in with_error_status(DplErrStatus::None) {
@@ -728,28 +656,35 @@ mod tests {
             }
         }
 
-        // --- removing transition (intermediate state) ---
-        fn validate_removing_transition(deployment: Deployment) {
-            let actual = removing(deployment.clone());
+        fn validate_remove_transition(deployment: Deployment, expected_err_status: DplErrStatus) {
+            let before = Utc::now();
+            let actual = archive(deployment.clone());
+            let after = Utc::now();
 
-            // removing is intermediate — no timestamps should change
+            let recovered = deployment.error_status == DplErrStatus::Retrying
+                && expected_err_status == DplErrStatus::None;
+
+            // verify cooldown behavior
+            assert_success_cooldown(&actual, &deployment, recovered);
+
+            // verify timestamps: archived_at is always freshly set; deployed_at is
+            // an independent watermark preserved from the input (never cleared).
+            let archived_at = actual.archived_at.expect("archived_at should be set");
+            assert!(
+                archived_at >= before && archived_at <= after,
+                "archived_at should be approximately now",
+            );
             assert_eq!(
                 actual.deployed_at, deployment.deployed_at,
-                "deployed_at should be preserved",
-            );
-            assert_eq!(
-                actual.archived_at, deployment.archived_at,
-                "archived_at should be preserved",
-            );
-
-            // removing never counts as recovery, so error_status/attempts/cooldown are preserved
-            assert_eq!(
-                actual.cooldown_ends_at, deployment.cooldown_ends_at,
-                "cooldown should be unchanged",
+                "deployed_at should be preserved from input",
             );
 
             let expected = Deployment {
-                activity_status: DplActivity::Removing,
+                activity_status: DplActivity::Archived,
+                error_status: expected_err_status,
+                attempts: if recovered { 0 } else { deployment.attempts },
+                cooldown_ends_at: actual.cooldown_ends_at,
+                archived_at: actual.archived_at,
                 ..deployment.clone()
             };
             assert!(
@@ -758,6 +693,7 @@ mod tests {
             );
         }
 
+        // --- removing transition (intermediate state) ---
         #[test]
         fn removing_error_status_none() {
             for deployment in with_error_status(DplErrStatus::None) {
@@ -809,10 +745,116 @@ mod tests {
                 validate_removing_transition(deployment);
             }
         }
+
+        fn validate_removing_transition(deployment: Deployment) {
+            let actual = removing(deployment.clone());
+
+            // removing is intermediate — no timestamps should change
+            assert_eq!(
+                actual.deployed_at, deployment.deployed_at,
+                "deployed_at should be preserved",
+            );
+            assert_eq!(
+                actual.archived_at, deployment.archived_at,
+                "archived_at should be preserved",
+            );
+
+            // removing never counts as recovery, so error_status/attempts/cooldown are preserved
+            assert_eq!(
+                actual.cooldown_ends_at, deployment.cooldown_ends_at,
+                "cooldown should be unchanged",
+            );
+
+            let expected = Deployment {
+                activity_status: DplActivity::Removing,
+                ..deployment.clone()
+            };
+            assert!(
+                expected == actual,
+                "expected:\n{expected:?}\n actual:\n{actual:?}\n",
+            );
+        }
+
+        // -- helpers
+        fn assert_success_cooldown(actual: &Deployment, deployment: &Deployment, recovered: bool) {
+            if recovered {
+                assert!(
+                    !actual.is_in_cooldown(),
+                    "cooldown should be cleared on recovery"
+                );
+            } else {
+                assert_eq!(
+                    actual.cooldown_ends_at, deployment.cooldown_ends_at,
+                    "cooldown should be unchanged when not recovering"
+                );
+            }
+        }
+
+        fn with_cooldown(deployments: Vec<Deployment>, cooldown: TimeDelta) -> Vec<Deployment> {
+            deployments
+                .into_iter()
+                .map(|mut d| {
+                    d.set_cooldown(cooldown);
+                    d
+                })
+                .collect()
+        }
+
+        fn with_attempts(deployments: Vec<Deployment>, attempts: u32) -> Vec<Deployment> {
+            deployments
+                .into_iter()
+                .map(|mut d| {
+                    d.attempts = attempts;
+                    d
+                })
+                .collect()
+        }
     }
 
     mod error_transitions {
         use super::*;
+
+        #[test]
+        fn error_transition() {
+            let retry_policy = RetryPolicy {
+                max_attempts: 5,
+                backoff: cooldown::Backoff {
+                    base_secs: 1,
+                    growth_factor: 2,
+                    max_secs: 60,
+                },
+            };
+
+            let attempt_counts = [
+                // no failed attempts
+                0,
+                // failed attempts not reached max
+                retry_policy.max_attempts - 2,
+                // failed attempts reached max
+                retry_policy.max_attempts - 1,
+                // failed attempts exceeding max
+                retry_policy.max_attempts + 1,
+            ];
+            let mut deployments = Vec::new();
+            for attempts in attempt_counts {
+                for mut deployment in all_status_combos() {
+                    deployment.attempts = attempts;
+                    deployments.push(deployment);
+                }
+            }
+
+            let flags = [(false, false), (false, true), (true, false), (true, true)];
+            for (network_err, bump_attempts) in flags {
+                for deployment in deployments.clone() {
+                    validate_error_transition(
+                        deployment,
+                        &retry_policy,
+                        &MockError::new(network_err),
+                        bump_attempts,
+                    );
+                }
+            }
+        }
 
         fn validate_error_transition(
             deployment: Deployment,
@@ -864,48 +906,6 @@ mod tests {
                 actual >= expected - TimeDelta::seconds(1),
                 "actual:\n{actual:?}\n expected:\n{expected:?}\n",
             );
-        }
-
-        #[test]
-        fn error_transition() {
-            let retry_policy = RetryPolicy {
-                max_attempts: 5,
-                backoff: cooldown::Backoff {
-                    base_secs: 1,
-                    growth_factor: 2,
-                    max_secs: 60,
-                },
-            };
-
-            let attempt_counts = [
-                // no failed attempts
-                0,
-                // failed attempts not reached max
-                retry_policy.max_attempts - 2,
-                // failed attempts reached max
-                retry_policy.max_attempts - 1,
-                // failed attempts exceeding max
-                retry_policy.max_attempts + 1,
-            ];
-            let mut deployments = Vec::new();
-            for attempts in attempt_counts {
-                for mut deployment in all_status_combos() {
-                    deployment.attempts = attempts;
-                    deployments.push(deployment);
-                }
-            }
-
-            let flags = [(false, false), (false, true), (true, false), (true, true)];
-            for (network_err, bump_attempts) in flags {
-                for deployment in deployments.clone() {
-                    validate_error_transition(
-                        deployment,
-                        &retry_policy,
-                        &MockError::new(network_err),
-                        bump_attempts,
-                    );
-                }
-            }
         }
     }
 
