@@ -175,7 +175,6 @@ pub mod deploy_func_success {
         let new_content = "{\"speed\": 4}".to_string();
         f.seed_cfg_inst(&cfg_inst, new_content.clone()).await;
 
-        // pre-populate the file with old content
         let file = filesys::File::new(&filepath);
         files::write_json(&file, &json!({"old": true}), WriteOptions::OVERWRITE_ATOMIC)
             .await
@@ -263,7 +262,6 @@ pub mod deploy_func_success {
 
         let deployment = f.new_queued(std::slice::from_ref(&cfg_inst));
 
-        // deploy twice
         f.deploy(&deployment).await.unwrap();
         f.deploy(&deployment).await.unwrap();
 
@@ -304,7 +302,6 @@ pub mod deploy_func_success {
         let content = "{\"nested\": true}".to_string();
         f.seed_cfg_inst(&cfg_inst, content.clone()).await;
 
-        // parent directories do not yet exist
         assert!(!f.temp_dir.path().join("a").exists());
 
         let deployment = f.new_queued(std::slice::from_ref(&cfg_inst));
@@ -320,11 +317,9 @@ pub mod deploy_func_success {
     async fn stale_backup_overwritten() {
         let f = Fixture::new().await;
 
-        // Pre-populate a.json with old content
         let a_path = f.temp_dir.path().join("a.json").display().to_string();
         test_files::seed(&filesys::File::new(&a_path), "old_a").await;
 
-        // Simulate a stale backup left by a prior interrupted deploy
         let stale_backup = f.temp_dir.path().join("miru.backup.a.json");
         test_files::seed(&filesys::File::new(&stale_backup), "stale_backup").await;
         assert!(stale_backup.exists());
@@ -338,13 +333,11 @@ pub mod deploy_func_success {
         let deployment = f.new_queued(std::slice::from_ref(&a_cfg));
         f.deploy(&deployment).await.unwrap();
 
-        // a.json should have new content
         let actual = files::read_string(&filesys::File::new(&a_path))
             .await
             .unwrap();
         assert_eq!(actual, "new_a");
 
-        // stale backup overwritten by snapshot then removed by cleanup_backups
         let leftover = detect_backup_files(f.temp_dir.dir()).await;
         assert!(
             leftover.is_empty(),
@@ -391,7 +384,6 @@ pub mod deploy_func_validation_errs {
     #[tokio::test]
     async fn missing_config_instance_returns_error() {
         let f = Fixture::new().await;
-        // deployment references a config instance ID that doesn't exist in the cache
         let deployment = Deployment {
             target_status: DplTarget::Deployed,
             config_instance_ids: vec!["nonexistent-id".to_string()],
@@ -411,7 +403,6 @@ pub mod deploy_func_validation_errs {
             filepath: f.fixture_path("test/filepath").await,
             ..Default::default()
         };
-        // seed the index but not content
         f.cfg_inst_index
             .write(
                 cfg_inst.id.clone(),
@@ -461,7 +452,6 @@ pub mod deploy_func_validation_errs {
         let f = Fixture::new().await;
 
         let base = f.temp_dir.path().display().to_string();
-        // These differ as raw strings but normalize to the same path
         let raw_a = format!("{base}/./config.json");
         let raw_b = format!("{base}/config.json");
         assert_ne!(raw_a, raw_b, "raw strings must differ for this test");
@@ -513,8 +503,7 @@ pub mod deploy_func_validation_errs {
     #[tokio::test]
     async fn rejects_parent_traversal_filepath() {
         let f = Fixture::new().await;
-        // Build a parent-traversal path rooted under the fixture temp dir so the
-        // resolved target cannot collide with a pre-existing system file.
+        // lint:allow(funccomment) — rooted in the temp dir so it can't hit a system file
         let base = f.temp_dir.path().display().to_string();
         let traversal_path = format!("{base}/myapp/../passwd");
         let cfg_inst = ConfigInstance {
@@ -539,7 +528,7 @@ pub mod deploy_func_validation_errs {
     }
 
     #[tokio::test]
-    async fn rejects_deployment_when_any_filepath_is_invalid() {
+    async fn rejects_invalid_filepath_after_valid_one() {
         let f = Fixture::new().await;
 
         let good_path = f.fixture_path("good.json").await;
@@ -554,8 +543,6 @@ pub mod deploy_func_validation_errs {
         f.seed_cfg_inst(&good_cfg, "good content".to_string()).await;
         f.seed_cfg_inst(&bad_cfg, "bad content".to_string()).await;
 
-        // good_cfg is first; if validation happened in-loop instead of as a
-        // pre-pass, good.json would be on disk after this call.
         let deployment = f.new_queued(&[good_cfg.clone(), bad_cfg.clone()]);
         let result = f.deploy(&deployment).await;
         assert!(
@@ -563,7 +550,6 @@ pub mod deploy_func_validation_errs {
             "expected PathNotAllowed, got {result:?}"
         );
 
-        // The pre-pass must reject the deployment BEFORE any write happens.
         assert!(
             !filesys::File::new(&good_path).exists(),
             "good.json should not exist — validate_cfg_insts must reject the deployment before any writes"
@@ -630,8 +616,6 @@ pub mod deploy_func_backup_errs {
         test_files::seed(&filesys::File::new(&a_path), "old_a").await;
         test_files::seed(&filesys::File::new(&b_path), "old_b").await;
 
-        // a.json and b.json snapshot, then c.json is a directory so its
-        // backup copy fails and the earlier writes roll back.
         let (c_dir, c_path) = create_subdir(&f, "c.json").await;
 
         let a_cfg = f.seed_new_cfg_inst(&a_path, "new_a").await;
@@ -645,7 +629,6 @@ pub mod deploy_func_backup_errs {
             "expected a backup copy failure, got {result:?}"
         );
 
-        // files should be unchanged
         let a_actual = files::read_string(&filesys::File::new(&a_path))
             .await
             .unwrap();
@@ -659,7 +642,6 @@ pub mod deploy_func_backup_errs {
             "directory destination must be left in place"
         );
 
-        // no backup files should remain
         assert_no_backup_files(f.temp_dir.dir()).await;
     }
 }
@@ -731,7 +713,6 @@ pub mod deploy_func_write_errs {
             .unwrap();
         assert_eq!(b_actual, "old_b");
 
-        // c should not exist
         assert!(
             !filesys::File::new(&c_path).exists(),
             "c.json should not exist under a file parent"
@@ -759,7 +740,6 @@ pub mod deploy_func_write_errs {
             "expected FileSysErr, got {result:?}"
         );
 
-        // first two destinations were created then rolled back via delete
         assert!(
             !filesys::File::new(&a_path).exists(),
             "a.json should have been removed by DidNotExist rollback"
@@ -768,13 +748,11 @@ pub mod deploy_func_write_errs {
             !filesys::File::new(&b_path).exists(),
             "b.json should have been removed by DidNotExist rollback"
         );
-        // third destination never existed
         assert!(
             !filesys::File::new(&c_path).exists(),
             "c.json should not exist under a file parent"
         );
 
-        // backups should not be leaked
         assert_no_backup_files(f.temp_dir.dir()).await;
     }
 
@@ -891,11 +869,9 @@ pub mod remove_func_success {
             filepath,
             ..Default::default()
         };
-        // seed the index only — no file on disk
         f.seed_cfg_inst(&ci, "{}".to_string()).await;
 
         let dpl = f.new_removing(std::slice::from_ref(&ci));
-        // should succeed even though file doesn't exist (File::delete is idempotent)
         f.remove(&dpl, &[]).await.unwrap();
     }
 
@@ -908,7 +884,6 @@ pub mod remove_func_success {
             config_instance_ids: vec![],
             ..Default::default()
         };
-        // nothing to remove — should succeed as a no-op
         f.remove(&dpl, &[]).await.unwrap();
     }
 
@@ -916,8 +891,7 @@ pub mod remove_func_success {
     async fn delete_error_is_propagated() {
         let f = Fixture::new().await;
 
-        // `remove_file` on a directory fails on every platform, so the dest
-        // stays in place and the error propagates.
+        // lint:allow(funccomment) — `remove_file` on a directory fails on every platform
         let dest_dir = f.temp_dir.subdir("config.json");
         dirs::create(&dest_dir).await.unwrap();
         let dest = filesys::File::new(dest_dir.path().clone());
@@ -952,7 +926,6 @@ pub mod remove_func_errs {
             filepath: f.temp_dir.path().join("missing.json").display().to_string(),
             ..Default::default()
         };
-        // do NOT seed the index — only reference the ID
         let dpl = f.new_removing(std::slice::from_ref(&ci));
         let result = f.remove(&dpl, &[]).await;
         assert!(
@@ -1003,7 +976,7 @@ pub mod remove_func_errs {
     }
 
     #[tokio::test]
-    async fn rejects_deployment_when_any_filepath_is_invalid() {
+    async fn rejects_invalid_filepath_after_valid_one() {
         let f = Fixture::new().await;
 
         let good_path = f.fixture_path("good.json").await;
@@ -1018,9 +991,6 @@ pub mod remove_func_errs {
         f.seed_cfg_inst(&good_cfg, "good content".to_string()).await;
         f.seed_cfg_inst(&bad_cfg, "bad content".to_string()).await;
 
-        // Create the good file up front. If validation happened in-loop rather
-        // than as a pre-pass, this file would be removed before the bad path is
-        // discovered.
         test_files::seed(&filesys::File::new(&good_path), "on_disk_before_remove").await;
 
         let deployment = f.new_removing(&[good_cfg, bad_cfg]);
@@ -1030,7 +1000,6 @@ pub mod remove_func_errs {
             "expected PathNotAllowed, got {result:?}"
         );
 
-        // The pre-pass must reject the deployment BEFORE any remove happens.
         assert!(
             filesys::File::new(&good_path).exists(),
             "good.json should still exist — validate_cfg_insts must reject before any deletes"

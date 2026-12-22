@@ -312,7 +312,6 @@ mod find_target_deployed {
     async fn failed_deployment_excluded() {
         let f = Fixture::new().await;
 
-        // target=Deployed but error_status=Failed -> excluded by find_target_deployed
         let mut dpl = make_deployment(
             "dpl-failed",
             DplTarget::Deployed,
@@ -323,9 +322,10 @@ mod find_target_deployed {
         f.seed_deployment(&dpl).await;
 
         let outcomes = f.apply().await.unwrap();
-        // find_target_deployed excludes Failed deployments, so None branch runs.
-        // apply_actionables also skips it (FSM next_action == None for failed).
-        assert!(outcomes.is_empty());
+        assert!(
+            outcomes.is_empty(),
+            "find_target_deployed should exclude a failed deployment"
+        );
     }
 
     #[tokio::test]
@@ -335,14 +335,12 @@ mod find_target_deployed {
         let ci = make_cfg_inst(f.fixture_path("healthy.json"));
         f.seed_cfg_inst(&ci, "healthy-content".into()).await;
 
-        // healthy: target=Deployed, activity=Queued -> should be picked and deployed
         let healthy = make_deployment(
             "dpl-healthy",
             DplTarget::Deployed,
             DplActivity::Queued,
             vec![ci.id.clone()],
         );
-        // failed: target=Deployed, error_status=Failed -> excluded by find_target_deployed
         let mut failed = make_deployment(
             "dpl-failed",
             DplTarget::Deployed,
@@ -355,8 +353,6 @@ mod find_target_deployed {
         f.seed_deployment(&failed).await;
 
         let outcomes = f.apply().await.unwrap();
-        // find_target_deployed sees only the healthy one (no conflict).
-        // The failed one is skipped by apply_actionables (FSM next_action == None).
         assert_eq!(outcomes.len(), 1);
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
@@ -415,7 +411,6 @@ mod deploy_success {
             }
         );
 
-        // verify file on disk
         let file = File::new(&ci.filepath);
         assert!(file.exists(), "deployed file should exist on disk");
         let content = files::read_string(&file).await.unwrap();
@@ -477,7 +472,6 @@ mod deploy_success {
         let ci = make_cfg_inst(f.fixture_path("re-deploy.json"));
         f.seed_cfg_inst(&ci, "re-deployed".into()).await;
 
-        // target=Deployed, activity=Archived -> FSM: Deploy
         let dpl = make_deployment(
             "dpl-redeploy",
             DplTarget::Deployed,
@@ -517,14 +511,11 @@ mod deploy_success {
         f.seed_cfg_inst(&ci_new_only, r#"{"file": "z"}"#.into())
             .await;
 
-        // deploy A with [old-only, shared]
         f.deploy("dpl-a", &[&ci_old_only, &ci_shared]).await;
 
-        // update shared content for deployment B
         f.seed_cfg_inst_content(&ci_shared, r#"{"file": "y-new"}"#.into())
             .await;
 
-        // deployment B wants [shared, new-only]; deployment A is being removed
         f.seed_for_deploy("dpl-b", &[&ci_shared, &ci_new_only])
             .await;
         f.seed_for_removal("dpl-a", &[&ci_old_only, &ci_shared])
@@ -537,17 +528,14 @@ mod deploy_success {
         let shared = File::new(&ci_shared.filepath);
         let new_only = File::new(&ci_new_only.filepath);
 
-        // old-only file deleted
         assert!(
             !old_only.path().exists(),
             "old-only file should be deleted after replacement"
         );
 
-        // shared file survives with updated content
         assert!(shared.path().exists(), "shared file should survive");
         assert_file_content(&ci_shared.filepath, r#"{"file": "y-new"}"#).await;
 
-        // new-only file created
         assert!(new_only.path().exists(), "new-only file should be created");
         assert_file_content(&ci_new_only.filepath, r#"{"file": "z"}"#).await;
     }
@@ -560,7 +548,6 @@ mod deploy_errors {
     async fn empty_config_instances() {
         let f = Fixture::new().await;
 
-        // to deploy
         let dpl = make_deployment(
             "dpl-empty",
             DplTarget::Deployed,
@@ -569,7 +556,6 @@ mod deploy_errors {
         );
         f.seed_deployment(&dpl).await;
 
-        // to remove -- used to ensure that deployment is not removed in errors
         f.seed_deployment(&make_deployment(
             "dpl-to-remove",
             DplTarget::Archived,
@@ -603,7 +589,6 @@ mod deploy_errors {
     async fn missing_config_instance_index_entry() {
         let f = Fixture::new().await;
 
-        // reference a cfg_inst ID that was never seeded
         let dpl = make_deployment(
             "dpl-missing-index-entry",
             DplTarget::Deployed,
@@ -612,7 +597,6 @@ mod deploy_errors {
         );
         f.seed_deployment(&dpl).await;
 
-        // to remove -- used to ensure that deployment is not removed in errors
         f.seed_deployment(&make_deployment(
             "dpl-to-remove",
             DplTarget::Archived,
@@ -621,10 +605,11 @@ mod deploy_errors {
         ))
         .await;
 
-        // apply returns Err because read_cfg_insts for the deployed_files list
-        // fails before any deployment is attempted
         let result = f.apply().await;
-        assert!(matches!(result, Err(DeployErr::CacheErr(_))));
+        assert!(
+            matches!(result, Err(DeployErr::CacheErr(_))),
+            "read_cfg_insts should fail before any deployment is attempted"
+        );
     }
 
     #[tokio::test]
@@ -632,7 +617,6 @@ mod deploy_errors {
         let f = Fixture::new().await;
 
         let ci = make_cfg_inst(f.fixture_path("test/filepath.json"));
-        // seed the index but NOT content
         f.seed_cfg_inst_index_only(&ci).await;
 
         let dpl = make_deployment(
@@ -643,7 +627,6 @@ mod deploy_errors {
         );
         f.seed_deployment(&dpl).await;
 
-        // to remove -- used to ensure that deployment is not removed in errors
         f.seed_deployment(&make_deployment(
             "dpl-to-remove",
             DplTarget::Archived,
@@ -674,7 +657,6 @@ mod deploy_errors {
     async fn deploy_error_preserves_old_deployment_files() {
         let f = Fixture::new().await;
 
-        // Deploy an old deployment with a real config instance file on disk
         let ci_old = make_cfg_inst(f.fixture_path("old-config.json"));
         f.seed_cfg_inst(&ci_old, r#"{"old": true}"#.into()).await;
 
@@ -686,20 +668,20 @@ mod deploy_errors {
             "old file should exist after initial deploy"
         );
 
-        // Seed a new deployment that will fail: index only, no content -> CacheErr
         let ci_new = make_cfg_inst(f.fixture_path("new-config.json"));
         f.seed_cfg_inst_index_only(&ci_new).await;
 
         f.seed_for_deploy("dpl-new", &[&ci_new]).await;
 
-        // Seed the old deployment as target=Archived, activity=Deployed for removal
         f.seed_for_removal("dpl-old", &[&ci_old]).await;
 
         let outcomes = f.apply().await.unwrap();
 
-        // Only the failing new deployment should produce an outcome; the old
-        // deployment's removal is skipped because the deploy phase errored.
-        assert_eq!(outcomes.len(), 1);
+        assert_eq!(
+            outcomes.len(),
+            1,
+            "the removal should be skipped because the deploy failed"
+        );
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
             ComparableOutcome {
@@ -715,7 +697,6 @@ mod deploy_errors {
         );
         assert!(matches!(outcomes[0].error, Some(DeployErr::CacheErr(_))));
 
-        // The old deployment's file must still exist on disk
         assert!(
             old_file.exists(),
             "old deployment file should survive when the new deploy fails"
@@ -741,7 +722,6 @@ mod deploy_errors {
         );
         f.seed_deployment(&dpl).await;
 
-        // to remove -- used to ensure that deployment is not removed in errors
         f.seed_deployment(&make_deployment(
             "dpl-to-remove",
             DplTarget::Archived,
@@ -785,7 +765,6 @@ mod deploy_errors {
         dpl.attempts = 3;
         f.seed_deployment(&dpl).await;
 
-        // to remove -- used to ensure that deployment is not removed in errors
         f.seed_deployment(&make_deployment(
             "dpl-to-remove",
             DplTarget::Archived,
@@ -827,7 +806,6 @@ mod deploy_errors {
         );
         f.seed_deployment(&dpl).await;
 
-        // to remove -- used to ensure that deployment is not removed in errors
         f.seed_deployment(&make_deployment(
             "dpl-to-remove",
             DplTarget::Archived,
@@ -866,10 +844,8 @@ mod deploy_errors {
     async fn archives_processed_on_deploy_failure() {
         let f = Fixture::new().await;
 
-        // Target deployment that will fail (no config instance content)
         f.seed_for_deploy("dpl-target", &[]).await;
 
-        // Old deployment needing archive: (Archived, Queued) → FSM: Archive
         f.seed_deployment(&make_deployment(
             "dpl-to-archive",
             DplTarget::Archived,
@@ -881,7 +857,6 @@ mod deploy_errors {
         let outcomes = f.apply().await.unwrap();
 
         assert_eq!(outcomes.len(), 2);
-        // First outcome: the failed target
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
             ComparableOutcome {
@@ -895,7 +870,6 @@ mod deploy_errors {
                 transitioned: true,
             }
         );
-        // Second outcome: the old deployment was archived
         assert_eq!(
             ComparableOutcome::from(&outcomes[1]),
             ComparableOutcome {
@@ -915,10 +889,8 @@ mod deploy_errors {
     async fn deploy_failure_blocks_removals_but_not_archives() {
         let f = Fixture::new().await;
 
-        // Target deployment that will fail (no config instance content)
         f.seed_for_deploy("dpl-target", &[]).await;
 
-        // Old deployment needing archive: (Archived, Queued) → FSM: Archive
         f.seed_deployment(&make_deployment(
             "dpl-to-archive",
             DplTarget::Archived,
@@ -927,14 +899,15 @@ mod deploy_errors {
         ))
         .await;
 
-        // Old deployment needing removal: (Archived, Deployed) → FSM: Remove
-        // This should be skipped because removals are unsafe when target failed
         f.seed_for_removal("dpl-to-remove", &[]).await;
 
         let outcomes = f.apply().await.unwrap();
 
-        // Only 2 outcomes: failed target + archived. Removal is skipped.
-        assert_eq!(outcomes.len(), 2);
+        assert_eq!(
+            outcomes.len(),
+            2,
+            "a removal is unsafe while the target has failed, so it should be skipped"
+        );
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
             ComparableOutcome {
@@ -967,11 +940,8 @@ mod deploy_errors {
     async fn waits_processed_on_deploy_failure() {
         let f = Fixture::new().await;
 
-        // Target deployment that will fail (no config instance content)
         f.seed_for_deploy("dpl-target", &[]).await;
 
-        // Deployment in cooldown: (Archived, Deployed) → FSM would be Remove,
-        // but set_cooldown makes it Wait
         let mut dpl_wait = make_deployment(
             "dpl-in-cooldown",
             DplTarget::Archived,
@@ -984,7 +954,6 @@ mod deploy_errors {
         let outcomes = f.apply().await.unwrap();
 
         assert_eq!(outcomes.len(), 2);
-        // First outcome: the failed target
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
             ComparableOutcome {
@@ -998,7 +967,6 @@ mod deploy_errors {
                 transitioned: true,
             }
         );
-        // Second outcome: the wait deployment is included with no transition
         assert_eq!(
             ComparableOutcome::from(&outcomes[1]),
             ComparableOutcome {
@@ -1025,10 +993,8 @@ mod remove_action {
         let ci = make_cfg_inst(f.fixture_path("remove-me.json"));
         f.seed_cfg_inst(&ci, r#"{"old": true}"#.into()).await;
 
-        // deploy first so file exists on disk
         f.deploy("dpl-deploy-first", &[&ci]).await;
 
-        // now mark it for removal: target=Archived, activity=Deployed -> FSM: Remove
         f.seed_for_removal("dpl-deploy-first", &[&ci]).await;
 
         let dest = File::new(&ci.filepath);
@@ -1062,7 +1028,6 @@ mod remove_action {
         let ci = make_cfg_inst(f.fixture_path("staged-remove.json"));
         f.seed_cfg_inst(&ci, r#"{"staged": true}"#.into()).await;
 
-        // deploy first so file exists on disk
         f.deploy("dpl-staged-remove", &[&ci]).await;
 
         let dest = File::new(&ci.filepath);
@@ -1071,7 +1036,6 @@ mod remove_action {
             "file should exist after initial deploy"
         );
 
-        // Re-seed as target=Staged, activity=Deployed -> FSM: Remove
         let dpl = make_deployment(
             "dpl-staged-remove",
             DplTarget::Staged,
@@ -1105,7 +1069,6 @@ mod remove_action {
     async fn empty_config_instances_is_noop() {
         let f = Fixture::new().await;
 
-        // target=Archived, activity=Deployed, no config instances -> FSM: Remove (no-op)
         let dpl = make_deployment(
             "dpl-empty",
             DplTarget::Archived,
@@ -1135,14 +1098,12 @@ mod remove_action {
     async fn remove_error_enters_retry() {
         let f = Fixture::new().await;
 
-        // cfg_inst with a relative filepath triggers PathNotAllowed in remove
         let ci = ConfigInstance {
             filepath: "relative/path.json".to_string(),
             ..Default::default()
         };
         f.seed_cfg_inst_index_only(&ci).await;
 
-        // target=Archived, activity=Deployed -> FSM: Remove
         let dpl = make_deployment(
             "dpl-remove-err",
             DplTarget::Archived,
@@ -1176,19 +1137,14 @@ mod remove_action {
     async fn dont_remove_protects_shared_files() {
         let f = Fixture::new().await;
 
-        // shared config instance used by both old and new deployment
         let ci_shared = make_cfg_inst(f.fixture_path("shared.json"));
         f.seed_cfg_inst(&ci_shared, r#"{"shared": true}"#.into())
             .await;
-        // config instance only in the old deployment
         let ci_old = make_cfg_inst(f.fixture_path("old-only.json"));
         f.seed_cfg_inst(&ci_old, r#"{"old": true}"#.into()).await;
 
-        // deploy old deployment first so both files exist on disk
         f.deploy("dpl-old", &[&ci_shared, &ci_old]).await;
 
-        // now: new deployment wants to be deployed (uses shared config),
-        // old deployment is being removed
         f.seed_for_deploy("dpl-new", &[&ci_shared]).await;
         f.seed_for_removal("dpl-old", &[&ci_shared, &ci_old]).await;
 
@@ -1198,7 +1154,6 @@ mod remove_action {
         let outcomes = f.apply().await.unwrap();
         assert_eq!(outcomes.len(), 2);
 
-        // new deployment should deploy successfully
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
             ComparableOutcome {
@@ -1213,7 +1168,6 @@ mod remove_action {
             }
         );
 
-        // old deployment should be archived
         assert_eq!(
             ComparableOutcome::from(&outcomes[1]),
             ComparableOutcome {
@@ -1228,12 +1182,10 @@ mod remove_action {
             }
         );
 
-        // shared file should survive (protected by dont_remove)
         assert!(
             shared_dest.path().exists(),
             "shared file should be protected from deletion"
         );
-        // old-only file should be deleted
         assert!(!old_dest.path().exists(), "old-only file should be deleted");
     }
 
@@ -1244,10 +1196,8 @@ mod remove_action {
         let ci = make_cfg_inst(f.fixture_path("removing.json"));
         f.seed_cfg_inst(&ci, r#"{"removing": true}"#.into()).await;
 
-        // deploy first so file exists on disk
         f.deploy("dpl-removing", &[&ci]).await;
 
-        // now set target=Archived, activity=Removing (already in removing state)
         let dpl = Deployment {
             id: "dpl-removing".to_string(),
             target_status: DplTarget::Archived,
@@ -1288,7 +1238,6 @@ mod remove_action {
         let ci = make_cfg_inst(f.fixture_path("remove-locked/config.json"));
         f.seed_cfg_inst(&ci, r#"{"locked": true}"#.into()).await;
 
-        // deploy first so file exists on disk
         f.deploy("dpl-remove-locked", &[&ci]).await;
 
         let dest = File::new(&ci.filepath);
@@ -1297,11 +1246,9 @@ mod remove_action {
             "file should exist after initial deploy"
         );
 
-        // Lock the parent directory so removal fails with access denied
         let parent_dir = dest.parent().unwrap();
         let _read_only = make_read_only(&parent_dir);
 
-        // Seed deployment as target=Archived, activity=Deployed for removal
         f.seed_for_removal("dpl-remove-locked", &[&ci]).await;
 
         let outcomes = f.apply().await.unwrap();
@@ -1321,7 +1268,6 @@ mod remove_action {
             }
         );
 
-        // File should still exist since removal failed
         assert!(
             dest.path().exists(),
             "file should still exist after permission-denied removal"
@@ -1456,15 +1402,12 @@ mod no_action {
     async fn non_actionable_deployments_skipped() {
         let f = Fixture::new().await;
 
-        // target=Staged, activity=Staged -> FSM: None (not actionable)
         let d1 = make_deployment("dpl-noop-1", DplTarget::Staged, DplActivity::Staged, vec![]);
         let d2 = make_deployment("dpl-noop-2", DplTarget::Staged, DplActivity::Staged, vec![]);
         f.seed_deployment(&d1).await;
         f.seed_deployment(&d2).await;
 
         let outcomes = f.apply().await.unwrap();
-        // Neither targets Deployed, so find_target_deployed returns None.
-        // apply_actionables filters out NextAction::None deployments.
         assert!(outcomes.is_empty());
     }
 
@@ -1475,7 +1418,6 @@ mod no_action {
         let ci = make_cfg_inst(f.fixture_path("already-deployed.json"));
         f.seed_cfg_inst(&ci, "content".into()).await;
 
-        // target=Deployed, activity=Deployed -> FSM: None (already at target)
         let dpl = make_deployment(
             "dpl-steady",
             DplTarget::Deployed,
@@ -1485,8 +1427,6 @@ mod no_action {
         f.seed_deployment(&dpl).await;
 
         let outcomes = f.apply().await.unwrap();
-        // find_target_deployed selects this deployment and passes it directly
-        // to apply_one, which returns a no-op outcome (transitioned: false).
         assert_eq!(outcomes.len(), 1);
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
@@ -1542,7 +1482,6 @@ mod wait_action {
     async fn actionable_in_cooldown() {
         let f = Fixture::new().await;
 
-        // target=Archived, activity=Deployed -> FSM: Remove, but in cooldown -> Wait
         let mut dpl = make_deployment(
             "dpl-wait-act",
             DplTarget::Archived,
@@ -1552,8 +1491,6 @@ mod wait_action {
         dpl.set_cooldown(TimeDelta::minutes(60));
         f.seed_deployment(&dpl).await;
 
-        // No deployment targets Deployed, so find_target_deployed returns None,
-        // and this goes through apply_actionables.
         let outcomes = f.apply().await.unwrap();
         assert_eq!(outcomes.len(), 1);
         assert_eq!(
@@ -1601,7 +1538,6 @@ mod ordering_and_composition {
 
         let outcomes = f.apply().await.unwrap();
         assert_eq!(outcomes.len(), 2);
-        // Ordering guarantee: deployed target always first
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
             ComparableOutcome {
@@ -1613,7 +1549,8 @@ mod ordering_and_composition {
                 has_wait: false,
                 in_cooldown: false,
                 transitioned: true,
-            }
+            },
+            "the deployed target should come first"
         );
         assert_eq!(
             ComparableOutcome::from(&outcomes[1]),
@@ -1644,7 +1581,6 @@ mod ordering_and_composition {
         let outcomes = f.apply().await.unwrap();
         assert_eq!(outcomes.len(), 3);
 
-        // Active is always first
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
             ComparableOutcome {
@@ -1660,7 +1596,7 @@ mod ordering_and_composition {
         );
 
         let stale_expected = ComparableOutcome {
-            id: String::new(), // checked separately per stale
+            id: String::new(),
             activity: DplActivity::Archived,
             error_status: DplErrStatus::None,
             attempts: 0,
@@ -1676,7 +1612,7 @@ mod ordering_and_composition {
         assert_eq!(stale_outcomes.len(), 2);
         for o in stale_outcomes {
             let mut actual = ComparableOutcome::from(o);
-            actual.id = String::new(); // normalize for comparison
+            actual.id = String::new();
             assert_eq!(actual, stale_expected);
         }
     }
@@ -1721,7 +1657,6 @@ mod file_rule_validation {
     async fn assert_rejected(f: &Fixture, new_file: &File, old_file: &File) {
         let outcomes = f.apply().await.unwrap();
 
-        // the old deployment's removal is skipped because the deploy errored
         assert_eq!(outcomes.len(), 1);
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
@@ -1762,7 +1697,6 @@ mod file_rule_validation {
     #[tokio::test]
     async fn duplicate_rule_id_rejects_deployment() {
         let f = Fixture::new().await;
-        // two release entries pointing at one stored rule repeat its ID
         let rule = make_file_rule("fr-1", "/logs/*.log");
         f.seed_release("rls-dup", &[rule.clone(), rule]).await;
         let (new_file, old_file) = seed_replacement(&f, "rls-dup").await;
@@ -1780,7 +1714,7 @@ mod file_rule_validation {
             DplActivity::Queued,
             vec![ci.id.clone()],
         );
-        // store the deployment without the release a sync would have stored
+        // lint:allow(funccomment) — a sync would also have stored the deployment's release
         f.deployments
             .write(dpl.id.clone(), dpl, |_, _| false, Overwrite::Allow)
             .await
