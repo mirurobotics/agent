@@ -33,6 +33,10 @@ fn main() {
 
     // When HEAD is tagged (release build), verify the tag matches Cargo.toml version.
     // Prevents releasing a binary that reports the wrong version.
+    check_release_tag();
+}
+
+fn check_release_tag() {
     let exact_tag = Command::new("git")
         .args(["describe", "--exact-match", "--tags", "HEAD"])
         .output()

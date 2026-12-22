@@ -284,6 +284,7 @@ impl MockClient {
         self.requests.lock().unwrap().clone()
     }
 
+    // lint:allow(funclen) — route table; one arm per endpoint
     fn match_route(method: &reqwest::Method, path: &str) -> Call {
         match (method, path) {
             (m, p) if *m == Method::POST && p == "/devices/provision" => Call::ProvisionDevice,
@@ -337,6 +338,7 @@ impl MockClient {
         }
     }
 
+    // lint:allow(funclen) — route dispatch table; one arm per Call variant
     fn handle_route(&self, call: &Call, path: &str) -> Result<String, HTTPErr> {
         match call {
             Call::ProvisionDevice => json(&(self.provision_device_fn)()?),

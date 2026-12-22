@@ -53,7 +53,6 @@ CI gates each directory under `daemon/src` on the coverage of its own files. The
 ## Linting
 
 - `rusttools.toml` configures the linter. Each rule in its `exclude` list comes off in its own PR once its findings are fixed. [rusttools' README](https://github.com/mirurobotics/rusttools#usage) says what each rule checks and where its `// lint:allow(<rule>)` marker goes.
-  Until `funclen` comes off `exclude`, keep production functions at 50 lines or fewer, or mark the exception with `// lint:allow(funclen)`.
 
 ## Common tasks
 
