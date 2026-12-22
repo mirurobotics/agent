@@ -260,7 +260,8 @@ pub mod run {
             SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess),
         ] {
             for _ in 0..10 {
-                p.assert_next_sleep(expected_sleep_secs, expected_sync_calls).await;
+                p.assert_next_sleep(expected_sleep_secs, expected_sync_calls)
+                    .await;
                 syncer_tx.send(event.clone()).unwrap();
             }
         }
@@ -286,7 +287,8 @@ pub mod run {
         let mut expected_sync_calls = 0; // only the first sync occurs
         for _ in 0..10 {
             expected_sync_calls += 1;
-            p.assert_next_sleep(expected_sleep_secs, expected_sync_calls).await;
+            p.assert_next_sleep(expected_sleep_secs, expected_sync_calls)
+                .await;
             syncer_tx
                 .send(SyncEvent::CooldownEnd(CooldownEnd::SyncFailure))
                 .unwrap();
