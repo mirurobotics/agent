@@ -20,7 +20,7 @@ use crate::queue::{NextAttempt, Persistence, RetryPolicy, Verdict};
 use chrono::{DateTime, TimeDelta, Utc};
 use tracing::{debug, error, info, warn};
 
-// The likeliest cause is storage credentials that expired mid-transfer, which a retry renews.
+// A failure this late is likely expired storage credentials, so it doesn't use up an attempt.
 const LONG_ATTEMPT: Duration = Duration::from_secs(30 * 60);
 
 #[derive(Clone, Debug)]

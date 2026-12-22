@@ -591,6 +591,7 @@ mod tests {
             assert_eq!(state.ledger.len(), 1);
         }
 
+        // Reading the old `collections` field as `rules` would give one rule another's ledger.
         #[tokio::test]
         async fn stale_collection_keyed_state_file_starts_fresh() {
             let dir = test_dirs::temp("testing").unwrap();

@@ -82,7 +82,6 @@ pub(crate) async fn content_md5(mut body: ByteStream) -> std::io::Result<String>
     Ok(base64::engine::general_purpose::STANDARD.encode(hasher.finalize()))
 }
 
-// Without create-only, a write retried after a lost success gets the 403 of a wrong-object token.
 #[derive(Debug)]
 pub(crate) struct GcsInterceptor {
     token: Token,
@@ -108,6 +107,7 @@ impl Intercept for GcsInterceptor {
 
 // How GCS treats `If-None-Match` on a write isn't documented.
 fn set_create_only(headers: &mut Headers) {
+    // The upload token can't overwrite, so a retry after a lost success would get a misleading 403.
     if headers.remove("if-none-match").is_some() {
         headers.insert("x-goog-if-generation-match", "0");
     }

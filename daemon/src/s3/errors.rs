@@ -232,6 +232,7 @@ where
 // The rest of the body is left out, since S3 can echo signed headers in it.
 fn error_explanation(resp: &HttpResponse) -> Option<String> {
     let body = std::str::from_utf8(resp.body().bytes()?).ok()?;
+    // Only `<Details>` names the principal and permission GCS denied, and the SDK doesn't parse it.
     let parts: Vec<&str> = ["Message", "Details"]
         .into_iter()
         .filter_map(|tag| xml_element(body, tag))

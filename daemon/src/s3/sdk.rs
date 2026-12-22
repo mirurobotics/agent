@@ -15,8 +15,10 @@ const STALL_GRACE: Duration = Duration::from_secs(60);
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(60);
 
+// Completing a large multipart upload can take minutes.
 pub(super) const COMPLETE_TIMEOUT: Duration = Duration::from_secs(600);
 
+// The abort is best-effort cleanup, so it gives up early.
 pub(super) const ABORT_TIMEOUT: Duration = Duration::from_secs(10);
 
 const MIN_UPLOAD_BYTES_PER_SEC: u64 = 64 * 1024;
