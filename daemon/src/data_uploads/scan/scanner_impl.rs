@@ -47,10 +47,7 @@ impl Default for ScannerArgs {
     }
 }
 
-/// Single-threaded scanner state and logic. [`Scanner`] runs it inside an
-/// actor so callers can share it across tasks.
-///
-/// [`Scanner`]: crate::data_uploads::scan::Scanner
+/// Single-threaded state and logic that `Scanner` runs inside an actor.
 pub struct ScannerImpl {
     scanners: HashMap<FileRuleID, RuleScanner>,
     deployed: HashSet<FileRuleID>,
@@ -295,10 +292,7 @@ mod tests {
     // external crates
     use chrono::{DateTime, Utc};
 
-    /// A controllable monotonic-ish clock for deterministic scanner tests. Holds the
-    /// current time as epoch seconds in a shared atomic so a test can step it
-    /// forward independently of wall-clock time. `now_fn()` produces the
-    /// `Fn() -> DateTime<Utc>` closure that the scanner's injected `now_fn` expects.
+    /// A clock that tests step forward independently of wall-clock time.
     #[derive(Clone)]
     pub struct Clock {
         secs: Arc<AtomicI64>,
@@ -364,9 +358,7 @@ mod tests {
         }
     }
 
-    /// A recording [`StableFileSink`]: captures every delivered
-    /// `(StableFile, FileRule)` pair for assertions after a tick. Clone-shared —
-    /// the scanner holds one handle, the test another.
+    /// Records every delivered pair; clones share the record.
     #[derive(Clone, Default)]
     pub struct RecordingSink {
         events: Arc<Mutex<Vec<(StableFile, FileRule)>>>,

@@ -34,10 +34,8 @@ async fn spawn() {
     let tmp = test_dirs::temp("testing").unwrap();
     let dir = tmp.subdir(PathBuf::from("cache"));
     let _ = TestCache::spawn(32, dir.clone(), 1000).await.unwrap();
-    // the directory should not exist yet
     assert!(dir.exists());
 
-    // spawn again should not fail
     let _ = TestCache::spawn(32, dir.clone(), 1000).await.unwrap();
 }
 
@@ -47,7 +45,6 @@ async fn prune_invalid_entries() {
     let dir = tmp.subdir(PathBuf::from("cache"));
     let (cache, _) = TestCache::spawn(32, dir.clone(), 10).await.unwrap();
 
-    // write invalid json files to files in the cache directory
     let invalid_json_file = dir.file("invalid.json");
     files::write_string(
         &invalid_json_file,
@@ -57,7 +54,6 @@ async fn prune_invalid_entries() {
     .await
     .unwrap();
 
-    // create 10 entries
     for i in 0..10 {
         let key = format!("key{i}");
         let value = format!("value{i}");
@@ -67,13 +63,10 @@ async fn prune_invalid_entries() {
             .unwrap();
     }
 
-    // prune the cache
     cache.prune().await.unwrap();
 
-    // invalid json file should be deleted
     assert!(!invalid_json_file.exists());
 
-    // the cache should still have all ten entries
     for i in 0..10 {
         let key = format!("key{i}");
         let value = cache.read(key).await.unwrap();

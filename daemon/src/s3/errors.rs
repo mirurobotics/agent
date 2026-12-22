@@ -138,8 +138,7 @@ crate::impl_error!(S3Err {
     FileSysErr,
 });
 
-/// Whether an `SdkError` carries an HTTP 404 (checked against the raw response
-/// status, so it works for any operation's service-error enum `E`).
+/// Checks the raw response status, so it works for any operation's error enum `E`.
 pub fn is_not_found<E>(err: &SdkError<E>) -> bool {
     status(err) == Some(HTTPCode::NOT_FOUND)
 }
@@ -150,16 +149,7 @@ pub fn status<E>(err: &SdkError<E>) -> Option<HTTPCode> {
     HTTPCode::from_u16(code).ok()
 }
 
-/// Maps the operation-agnostic `SdkError` variants into an `S3Err`.
-///
-/// Each S3 operation has its own service-error enum `E`. A not-found case can be
-/// *detected* generically with [`is_not_found`], but it must be *interpreted* and
-/// short-circuited by the caller before delegating here, because some callers
-/// treat a 404 as a success value (`Ok(false)`) that this `-> S3Err` signature
-/// cannot express. This helper only covers the variants that need no
-/// operation-specific knowledge: dispatch/timeout (network, unless our own
-/// request body failed), response and construction failures, and the
-/// service-error fallback.
+/// Callers handle [`is_not_found`] first, since some treat a 404 as a success.
 // lint:allow(funclen) — error mapping table; one arm per SdkError case
 pub fn map_sdk_err<E>(operation: &str, object: &Object, err: SdkError<E>) -> S3Err
 where
@@ -247,9 +237,7 @@ fn xml_element<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
     Some(text.trim())
 }
 
-/// Maps a local filesystem I/O error hit while streaming an object body
-/// (opening the source, creating the destination, or copying) into
-/// [`S3Err::LocalIoErr`].
+/// Maps a local I/O error hit while streaming an object body.
 pub fn map_body_io_err(operation: &str, obj: &Object, file: &File, err: std::io::Error) -> S3Err {
     S3Err::LocalIoErr(LocalIoErr {
         operation: operation.to_string(),
@@ -259,8 +247,7 @@ pub fn map_body_io_err(operation: &str, obj: &Object, file: &File, err: std::io:
     })
 }
 
-/// Maps an error reading the object body off the wire (connection reset, TLS
-/// drop, truncated body) into a retryable [`S3Err::ConnectionErr`].
+/// Maps an error reading the body off the wire to a retryable [`S3Err::ConnectionErr`].
 pub fn map_body_read_err(operation: &str, object: &Object, err: &ByteStreamError) -> S3Err {
     S3Err::ConnectionErr(ConnectionErr {
         object: object.clone(),

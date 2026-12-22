@@ -6,16 +6,14 @@ use crate::trace;
 // external crates
 use aws_sdk_s3::primitives::{ByteStream, Length};
 
-/// A local file to upload and its size when the upload started. The file is
-/// expected to stay unchanged until the upload is confirmed.
+/// The file is expected to stay unchanged until the upload is confirmed.
 pub struct Source {
     file: File,
     pub(crate) size: u64,
 }
 
 impl Source {
-    /// Sizes `file` for upload. A missing file is [`S3Err::FileSysErr`]; any
-    /// other metadata failure is [`S3Err::LocalIoErr`].
+    /// A missing file is [`S3Err::FileSysErr`]; any other failure is [`S3Err::LocalIoErr`].
     pub async fn open(file: File, dst: &Object) -> Result<Self, S3Err> {
         let metadata = tokio::fs::metadata(file.path()).await.map_err(|err| {
             if err.kind() == std::io::ErrorKind::NotFound {

@@ -15,16 +15,12 @@ use chrono::{DateTime, Utc};
 use tracing::{info, warn};
 use uuid::Uuid;
 
-/// What [`FileQueue::enqueue`] does when the snapshot write fails. Chosen once per
-/// queue, by what the queue promises the producers that fill it.
+/// What [`FileQueue::enqueue`] does when the snapshot write fails.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Persistence {
-    /// Keep the entry in memory and log the failure; the next successful
-    /// write saves it. For producers that never hear back, such as a scanner.
+    /// Keeps the entry in memory and logs, for producers that never hear back, such as a scanner.
     BestEffort,
-    /// Admit the entry only once the snapshot holding it is written; a failed
-    /// write rolls it back and is returned. For producers told their job is
-    /// safe, such as an HTTP caller answered 201.
+    /// Rolls the entry back and errors, for producers told their job is safe.
     Durable,
 }
 
@@ -35,14 +31,11 @@ pub enum NextAttempt<J: QueueJob> {
     Ready(QueueEntry<J>),
     /// The queue is empty.
     Empty,
-    /// Every queued entry is waiting out its backoff; the earliest is due
-    /// after this wait.
+    /// Every queued entry is waiting out its backoff; the earliest is due after this wait.
     Backoff(Duration),
 }
 
-/// In-memory job queue with an optional single-file snapshot. Workers select
-/// with `next_ready`, which leaves the entry queued, then settle it with `ack`
-/// or `retry`. Every mutation persists as its last act; selection never does.
+/// In-memory job queue whose every mutation persists as its last act; selection never does.
 pub struct FileQueue<J: QueueJob> {
     entries: VecDeque<QueueEntry<J>>,
     capacity: usize,
@@ -91,10 +84,7 @@ impl<J: QueueJob> FileQueue<J> {
             .count()
     }
 
-    /// Push a new job at the tail under a fresh id, which is returned. A full
-    /// queue rejects it with [`EnqueueErr::QueueFullErr`] and persists nothing.
-    /// A failed snapshot write is handled as the queue's [`Persistence`] says:
-    /// only a durable queue returns it, as [`EnqueueErr::FileSysErr`].
+    /// A full queue persists nothing; only a durable queue returns a write failure.
     pub async fn enqueue(&mut self, job: J) -> Result<Uuid, EnqueueErr> {
         self.verify_capacity(&job).await?;
         let id = Uuid::new_v4();
@@ -139,8 +129,7 @@ impl<J: QueueJob> FileQueue<J> {
         );
     }
 
-    /// Remove the entry with `id` once the worker is done with it. Unknown ids
-    /// are ignored.
+    /// Unknown ids are ignored.
     pub async fn ack(&mut self, id: Uuid) -> Option<QueueEntry<J>> {
         let entry = self.take(id)?;
         let _ = self.persist().await;
@@ -152,8 +141,7 @@ impl<J: QueueJob> FileQueue<J> {
         Some(entry)
     }
 
-    /// Move the entry with `id` to the tail with updated `attempts` and
-    /// `next_attempt_at`. Returns `false` for an unknown id.
+    /// Moves the entry to the tail; returns `false` for an unknown id.
     pub async fn retry(&mut self, id: Uuid, attempts: u32, next_attempt_at: DateTime<Utc>) -> bool {
         let Some(mut entry) = self.take(id) else {
             return false;
@@ -197,10 +185,7 @@ impl<J: QueueJob> FileQueue<J> {
         self.entries.remove(idx)
     }
 
-    /// The entry to attempt at `now`, or how long until one is due. When none
-    /// is due, any deadline beyond `horizon` (see
-    /// [`RetryPolicy::horizon`](super::RetryPolicy::horizon)) is first pulled
-    /// back to it, so a clock jump can't stall the queue.
+    /// Pulls deadlines beyond `horizon` back to it first, so a clock jump can't stall the queue.
     pub async fn next_attempt(
         &mut self,
         now: DateTime<Utc>,
@@ -252,10 +237,7 @@ impl<J: QueueJob> FileQueue<J> {
             .min()
     }
 
-    /// Pull every `next_attempt_at` strictly beyond `horizon` back to it, so no
-    /// entry can be deferred past a deadline the caller considers reachable.
-    /// A no-op when every deadline is already inside the horizon, so nothing
-    /// is persisted in that case.
+    /// Persists nothing when every deadline is already inside the horizon.
     pub async fn reset_invalid_deadlines(&mut self, horizon: DateTime<Utc>) {
         let mut reset = 0;
         for entry in self.entries.iter_mut() {

@@ -42,7 +42,6 @@ async fn test_init_installs_globally_and_rejects_reinstall() {
         "RUST_LOG was cleared, env filter should not be locked"
     );
 
-    // Happy path: reload_level should succeed on a non-locked filter.
     guard
         .reload_level(LogLevel::Debug)
         .expect("reload_level should succeed when not locked");

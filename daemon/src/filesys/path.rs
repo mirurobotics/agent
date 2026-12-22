@@ -64,17 +64,8 @@ pub trait PathExt {
     }
 }
 
-/// Source code was taken from path-clean crate
-/// https://github.com/danreeves/path-clean/blob/3876d7cb5367997bcda17ce165bf69c4f434cb93/src/lib.rs#L57
-///
-/// The core implementation. It performs the following, lexically:
-/// 1. Reduce multiple slashes to a single slash.
-/// 2. Eliminate `.` path name elements (the current directory).
-/// 3. Eliminate `..` path name elements (the parent directory) and the non-`.` non-`..`, element that precedes them.
-/// 4. Eliminate `..` elements that begin a rooted path, that is, replace `/..` by `/` at the beginning of a path.
-/// 5. Leave intact `..` elements that begin a non-rooted path.
-///
-/// If the result of this process is an empty string, return the string `"."`, representing the current directory.
+// From https://github.com/danreeves/path-clean/blob/3876d7cb5367997bcda17ce165bf69c4f434cb93/src/lib.rs#L57
+/// Resolves `..` lexically, without following symlinks; an empty result becomes `.`.
 pub fn clean<P>(path: P) -> PathBuf
 where
     P: AsRef<Path>,
