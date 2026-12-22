@@ -31,9 +31,9 @@ pub fn decode(token: &str) -> Result<Claims, CryptErr> {
     }
 
     let payload = base64::decode_string_url_safe_no_pad(parts[1])?;
-    let claims: Claims = serde_json::from_str(&payload).map_err(|e| {
+    let claims: Claims = serde_json::from_str(&payload).map_err(|err| {
         CryptErr::InvalidJWTPayloadErr(InvalidJWTPayloadFormatErr {
-            msg: e.to_string(),
+            msg: err.to_string(),
             trace: trace!(),
         })
     })?;

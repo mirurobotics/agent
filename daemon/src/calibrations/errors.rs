@@ -172,53 +172,53 @@ pub enum CalibrationsErr {
 
 /// A full queue becomes the calibration-specific 507.
 impl From<EnqueueErr> for CalibrationsErr {
-    fn from(e: EnqueueErr) -> Self {
-        match e {
+    fn from(err: EnqueueErr) -> Self {
+        match err {
             EnqueueErr::QueueFullErr(full) => Self::QueueFullErr(CalibrationBufferFullErr(full)),
-            EnqueueErr::FileSysErr(e) => Self::FileSysErr(e),
+            EnqueueErr::FileSysErr(err) => Self::FileSysErr(err),
         }
     }
 }
 
 impl From<FileSysErr> for CalibrationsErr {
-    fn from(e: FileSysErr) -> Self {
-        Self::FileSysErr(e)
+    fn from(err: FileSysErr) -> Self {
+        Self::FileSysErr(err)
     }
 }
 
 impl From<CalibrationTooLargeErr> for CalibrationsErr {
-    fn from(e: CalibrationTooLargeErr) -> Self {
-        Self::TooLargeErr(e)
+    fn from(err: CalibrationTooLargeErr) -> Self {
+        Self::TooLargeErr(err)
     }
 }
 
 impl From<CalibrationStoreFullErr> for CalibrationsErr {
-    fn from(e: CalibrationStoreFullErr) -> Self {
-        Self::StoreFullErr(e)
+    fn from(err: CalibrationStoreFullErr) -> Self {
+        Self::StoreFullErr(err)
     }
 }
 
 impl From<CalibrationNotFoundErr> for CalibrationsErr {
-    fn from(e: CalibrationNotFoundErr) -> Self {
-        Self::NotFoundErr(e)
+    fn from(err: CalibrationNotFoundErr) -> Self {
+        Self::NotFoundErr(err)
     }
 }
 
 impl From<ReportNotRecordedErr> for CalibrationsErr {
-    fn from(e: ReportNotRecordedErr) -> Self {
-        Self::ReportNotRecordedErr(e)
+    fn from(err: ReportNotRecordedErr) -> Self {
+        Self::ReportNotRecordedErr(err)
     }
 }
 
 impl From<HTTPErr> for CalibrationsErr {
-    fn from(e: HTTPErr) -> Self {
-        Self::HTTPErr(e)
+    fn from(err: HTTPErr) -> Self {
+        Self::HTTPErr(err)
     }
 }
 
 impl From<AuthnErr> for CalibrationsErr {
-    fn from(e: AuthnErr) -> Self {
-        Self::TokenErr(TokenErr(e))
+    fn from(err: AuthnErr) -> Self {
+        Self::TokenErr(TokenErr(err))
     }
 }
 

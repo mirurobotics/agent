@@ -76,20 +76,20 @@ pub enum AuthnErr {
 }
 
 impl From<crypt::CryptErr> for AuthnErr {
-    fn from(e: crypt::CryptErr) -> Self {
-        Self::CryptErr(e)
+    fn from(err: crypt::CryptErr) -> Self {
+        Self::CryptErr(err)
     }
 }
 
 impl From<filesys::FileSysErr> for AuthnErr {
-    fn from(e: filesys::FileSysErr) -> Self {
-        Self::FileSysErr(e)
+    fn from(err: filesys::FileSysErr) -> Self {
+        Self::FileSysErr(err)
     }
 }
 
 impl From<http::HTTPErr> for AuthnErr {
-    fn from(e: http::HTTPErr) -> Self {
-        Self::HTTPErr(e)
+    fn from(err: http::HTTPErr) -> Self {
+        Self::HTTPErr(err)
     }
 }
 

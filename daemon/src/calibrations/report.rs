@@ -79,7 +79,10 @@ impl From<backend_client::Calibration> for ReportMetadata {
             role: calibration.role_slug,
             aspect: calibration.aspect_slug,
             serial_number: calibration.serial_number,
-            reported_by: calibration.reported_by.flatten().map(|u| u.identifier),
+            reported_by: calibration
+                .reported_by
+                .flatten()
+                .map(|user| user.identifier),
             deployment_id: calibration.deployment_id,
             reported_at: parse_time(&calibration.reported_at, "reported_at"),
             invalidated_at: calibration
@@ -90,8 +93,8 @@ impl From<backend_client::Calibration> for ReportMetadata {
 }
 
 fn parse_time(value: &str, field: &str) -> DateTime<Utc> {
-    value.parse::<DateTime<Utc>>().unwrap_or_else(|e| {
-        error!("Error parsing {field}: {e}");
+    value.parse::<DateTime<Utc>>().unwrap_or_else(|err| {
+        error!("Error parsing {field}: {err}");
         DateTime::<Utc>::UNIX_EPOCH
     })
 }
@@ -108,10 +111,10 @@ pub(crate) async fn read_data(file: &File) -> Result<String, CalibrationsErr> {
     match files::read_string(file).await {
         Ok(data) => Ok(data),
         Err(FileSysErr::PathDoesNotExistErr(_)) => Err(invalid("the report file is missing")),
-        Err(FileSysErr::ConvertUTF8Err(e)) => {
-            Err(invalid(&format!("the report file is not UTF-8: {e}")))
+        Err(FileSysErr::ConvertUTF8Err(err)) => {
+            Err(invalid(&format!("the report file is not UTF-8: {err}")))
         }
-        Err(e) => Err(e.into()),
+        Err(err) => Err(err.into()),
     }
 }
 

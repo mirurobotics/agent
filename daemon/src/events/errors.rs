@@ -72,14 +72,14 @@ pub enum EventsErr {
 }
 
 impl From<std::io::Error> for EventsErr {
-    fn from(e: std::io::Error) -> Self {
-        Self::IoErr(IoErr(e))
+    fn from(err: std::io::Error) -> Self {
+        Self::IoErr(IoErr(err))
     }
 }
 
 impl From<serde_json::Error> for EventsErr {
-    fn from(e: serde_json::Error) -> Self {
-        Self::SerializationErr(SerializationErr(e))
+    fn from(err: serde_json::Error) -> Self {
+        Self::SerializationErr(SerializationErr(err))
     }
 }
 

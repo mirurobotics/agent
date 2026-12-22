@@ -41,9 +41,9 @@ pub async fn gen_key_pair(
     let key_pair = tokio::task::spawn_blocking(move || RsaKeyPair::generate(size))
         .await
         .expect("rsa keygen task panicked");
-    let key_pair = key_pair.map_err(|e| {
+    let key_pair = key_pair.map_err(|err| {
         CryptErr::GenerateRSAKeyPairErr(GenerateRSAKeyPairErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })?;
@@ -80,15 +80,15 @@ pub async fn gen_key_pair(
 }
 
 fn private_key_to_pem(key_pair: &RsaKeyPair) -> Result<String, CryptErr> {
-    let der = AsDer::<Pkcs8V1Der>::as_der(key_pair).map_err(|e| {
+    let der = AsDer::<Pkcs8V1Der>::as_der(key_pair).map_err(|err| {
         CryptErr::ConvertPrivateKeyToDERErr(ConvertPrivateKeyToDERErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })?;
-    pem_rfc7468::encode_string(PKCS8_LABEL, LineEnding::LF, der.as_ref()).map_err(|e| {
+    pem_rfc7468::encode_string(PKCS8_LABEL, LineEnding::LF, der.as_ref()).map_err(|err| {
         CryptErr::ConvertPrivateKeyToPEMErr(ConvertPrivateKeyToPEMErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })
@@ -96,9 +96,9 @@ fn private_key_to_pem(key_pair: &RsaKeyPair) -> Result<String, CryptErr> {
 
 fn public_key_to_pem(key_pair: &RsaKeyPair) -> Result<String, CryptErr> {
     let der = public_key_spki_der(key_pair.public_key())?;
-    pem_rfc7468::encode_string(SPKI_LABEL, LineEnding::LF, der.as_ref()).map_err(|e| {
+    pem_rfc7468::encode_string(SPKI_LABEL, LineEnding::LF, der.as_ref()).map_err(|err| {
         CryptErr::ConvertPublicKeyToPEMErr(ConvertPublicKeyToPEMErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })
@@ -121,9 +121,9 @@ fn private_key_from_der(label: &str, der: &[u8]) -> Result<RsaKeyPair, CryptErr>
         PKCS8_LABEL => RsaKeyPair::from_pkcs8(der),
         other => return Err(unsupported_pem_label(other)),
     };
-    parse.map_err(|e| {
+    parse.map_err(|err| {
         CryptErr::ParsePrivateKeyErr(ParsePrivateKeyErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })
@@ -182,9 +182,9 @@ async fn sign(
     let mut sig = vec![0u8; key_pair.public_modulus_len()];
     key_pair
         .sign(padding, &SystemRandom::new(), data, &mut sig)
-        .map_err(|e| {
+        .map_err(|err| {
             CryptErr::SignDataErr(SignDataErr {
-                source: e,
+                source: err,
                 trace: trace!(),
             })
         })?;
@@ -236,18 +236,18 @@ async fn verify(
 }
 
 fn public_key_spki_der(key: &PublicKey) -> Result<PublicKeyX509Der<'static>, CryptErr> {
-    AsDer::<PublicKeyX509Der>::as_der(key).map_err(|e| {
+    AsDer::<PublicKeyX509Der>::as_der(key).map_err(|err| {
         CryptErr::ConvertPublicKeyToDERErr(ConvertPublicKeyToDERErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })
 }
 
 fn public_key_from_spki_der(der: &[u8]) -> Result<PublicKey, CryptErr> {
-    PublicKey::from_der(der).map_err(|e| {
+    PublicKey::from_der(der).map_err(|err| {
         CryptErr::ParsePublicKeyErr(ParsePublicKeyErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })
@@ -270,9 +270,9 @@ fn unsupported_pem_label(label: &str) -> CryptErr {
 
 // `pem_rfc7468` rejects any bytes after the END line, where PEM files often have newlines.
 fn decode_pem(pem: &[u8]) -> Result<(&str, Vec<u8>), CryptErr> {
-    pem_rfc7468::decode_vec(trim_trailing_whitespace(pem)).map_err(|e| {
+    pem_rfc7468::decode_vec(trim_trailing_whitespace(pem)).map_err(|err| {
         CryptErr::DecodePEMErr(DecodePEMErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })

@@ -152,8 +152,8 @@ impl EventHub {
     }
 
     pub async fn try_publish(&self, event: EventArgs) {
-        if let Err(e) = self.publish(event).await {
-            error!("failed to publish event: {e}");
+        if let Err(err) = self.publish(event).await {
+            error!("failed to publish event: {err}");
         }
     }
 
@@ -167,15 +167,15 @@ impl EventHub {
         cmd: impl FnOnce(oneshot::Sender<R>) -> Command,
     ) -> Result<R, EventsErr> {
         let (send, recv) = oneshot::channel();
-        self.sender.send(cmd(send)).await.map_err(|e| {
+        self.sender.send(cmd(send)).await.map_err(|err| {
             EventsErr::SendActorMessageErr(SendActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })?;
-        recv.await.map_err(|e| {
+        recv.await.map_err(|err| {
             EventsErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })
