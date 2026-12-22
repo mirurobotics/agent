@@ -79,9 +79,11 @@ impl RuleScanner {
             let count = candidates.len();
             info!("scan: discovered {count} new candidate file(s)");
         }
-        self.state
-            .candidates
-            .extend(candidates.into_iter().map(|candidate| (candidate.file.clone(), candidate)));
+        self.state.candidates.extend(
+            candidates
+                .into_iter()
+                .map(|candidate| (candidate.file.clone(), candidate)),
+        );
         self.state.prune_ledger(&globbed, self.prune_threshold);
         Ok(())
     }
@@ -689,19 +691,31 @@ mod tests {
         #[tokio::test]
         async fn elapsed_at_boundary() {
             let case = case("w.mcap", 10).await;
-            assert!(has_stability_window_elapsed(&case.state, &case.cand, ts(1010)));
+            assert!(has_stability_window_elapsed(
+                &case.state,
+                &case.cand,
+                ts(1010)
+            ));
         }
 
         #[tokio::test]
         async fn not_elapsed_one_second_short() {
             let case = case("w.mcap", 10).await;
-            assert!(!has_stability_window_elapsed(&case.state, &case.cand, ts(1009)));
+            assert!(!has_stability_window_elapsed(
+                &case.state,
+                &case.cand,
+                ts(1009)
+            ));
         }
 
         #[tokio::test]
         async fn window_zero_at_first_timestamp() {
             let case = case("w.mcap", 0).await;
-            assert!(has_stability_window_elapsed(&case.state, &case.cand, ts(1000)));
+            assert!(has_stability_window_elapsed(
+                &case.state,
+                &case.cand,
+                ts(1000)
+            ));
         }
     }
 
@@ -815,7 +829,11 @@ mod tests {
         #[tokio::test]
         async fn previous_same_size_dedup() {
             let mut case = case("s.mcap", 0).await;
-            seed_ledger(&mut case.state, &case.file, stable_file(case.file.clone(), ts(900)));
+            seed_ledger(
+                &mut case.state,
+                &case.file,
+                stable_file(case.file.clone(), ts(900)),
+            );
             assert_already_in_ledger(
                 super::differs_from_previous(&case.state, &case.cand, &case.obs)
                     .await
@@ -888,7 +906,11 @@ mod tests {
         #[tokio::test]
         async fn previous_matching_digest_is_already_in_ledger() {
             let mut case = case("s.mcap", 0).await;
-            seed_ledger(&mut case.state, &case.file, stable_file(case.file.clone(), ts(900)));
+            seed_ledger(
+                &mut case.state,
+                &case.file,
+                stable_file(case.file.clone(), ts(900)),
+            );
             assert_already_in_ledger(
                 super::determine_stability(&case.state, &case.cand, &case.obs)
                     .await
@@ -923,7 +945,9 @@ mod tests {
         #[tokio::test]
         async fn not_yet_elapsed_waits() {
             let case = case("wait.mcap", 10).await;
-            let action = eval_candidate(&case.state, &case.cand, ts(1009)).await.unwrap();
+            let action = eval_candidate(&case.state, &case.cand, ts(1009))
+                .await
+                .unwrap();
             assert!(matches!(action, Outcome::WaitForStabilityWindow));
         }
 
@@ -933,7 +957,9 @@ mod tests {
         async fn deleted_file_is_unstable() {
             let case = case("gone.mcap", 10).await;
             files::delete(&case.file).await.unwrap();
-            let action = eval_candidate(&case.state, &case.cand, ts(1010)).await.unwrap();
+            let action = eval_candidate(&case.state, &case.cand, ts(1010))
+                .await
+                .unwrap();
             assert!(matches!(action, Outcome::Unstable));
         }
 

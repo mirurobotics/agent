@@ -91,7 +91,9 @@ pub async fn get(
 ) -> Result<Deployment, HTTPErr> {
     let query = QueryParams::new().expand(expansions);
     let url = path::url(client.base_url(), &["deployments", id])?;
-    let request = request::Params::get(&url).with_query(query).with_token(token);
+    let request = request::Params::get(&url)
+        .with_query(query)
+        .with_token(token);
     super::client::fetch(client, request).await
 }
 
