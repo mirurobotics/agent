@@ -121,9 +121,6 @@ pub mod routes {
             let (sender, _receiver) = mpsc::channel(1);
             let syncer = Arc::new(Syncer::new(sender));
 
-            // Backend mock server. Handlers that reach the cache-miss fallback
-            // hit this server; all routes respond with 404 so the raw
-            // RequestFailed error propagates through (HTTP 404 to clients).
             let backend_router = Router::new()
                 .route("/deployments/{id}", get(mock::not_found))
                 .route("/releases/{id}", get(mock::not_found))
@@ -235,7 +232,6 @@ pub mod routes {
             assert_eq!(status, StatusCode::OK);
 
             let actual: openapi::Device = serde_json::from_slice(&bytes).unwrap();
-            // default device has empty id and offline status
             assert_eq!(actual.status, openapi::DeviceStatus::DEVICE_STATUS_OFFLINE);
         }
 
@@ -243,9 +239,12 @@ pub mod routes {
         async fn sync_device_returns_500_when_syncer_channel_closed() {
             let fixture = Fixture::new("handler_sync_device").await;
 
-            // The syncer's receiver is dropped in the fixture, so sync will fail
             let (status, bytes) = fixture.post("/v0.2/device/sync").await;
-            assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+            assert_eq!(
+                status,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "sync should fail, since the fixture drops the syncer's receiver"
+            );
 
             let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
             assert_eq!(actual.error.code, "internal_server_error");
@@ -336,7 +335,6 @@ pub mod routes {
         async fn get_current_deployment_returns_404_when_queued() {
             let fixture = Fixture::new("handler_get_cur_dpl_404").await;
 
-            // Store a queued deployment (not deployed)
             let dpl = Deployment {
                 id: "dpl-queued".into(),
                 activity_status: DplActivity::Queued,
@@ -364,7 +362,6 @@ pub mod routes {
             let fixture = Fixture::new("handler_cur_route").await;
             let now = fixed_time();
 
-            // Store a deployment whose ID is literally "current"
             let dpl = Deployment {
                 id: "current".into(),
                 description: "named current".into(),
@@ -385,10 +382,12 @@ pub mod routes {
                 .await
                 .unwrap();
 
-            // GET /deployments/current should resolve via find_one("deployed")
-            // and return 404 (no deployed deployment), NOT the deployment named "current"
             let (status, _) = fixture.get("/v0.2/deployments/current").await;
-            assert_eq!(status, StatusCode::NOT_FOUND);
+            assert_eq!(
+                status,
+                StatusCode::NOT_FOUND,
+                "`current` should mean the deployed deployment, not one with that ID"
+            );
         }
     }
 
@@ -441,7 +440,6 @@ pub mod routes {
             let fixture = Fixture::new("handler_get_cur_rls").await;
             let now = fixed_time();
 
-            // Store a deployed deployment referencing rls-1
             let dpl = Deployment {
                 id: "dpl-1".into(),
                 activity_status: DplActivity::Deployed,
@@ -460,7 +458,6 @@ pub mod routes {
                 .await
                 .unwrap();
 
-            // Store the release
             let rls = Release {
                 id: "rls-1".into(),
                 version: "2.0.0".into(),
