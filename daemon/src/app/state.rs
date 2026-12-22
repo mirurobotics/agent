@@ -137,8 +137,6 @@ impl AppState {
         Ok((Arc::new(token_mngr), handle))
     }
 
-    /// The deleter and uploader are initialized before the scanner: the
-    /// scanner's stable-file sinks are built from their handles.
     async fn init_data_uploads(
         layout: &disk::Layout,
         http_client: Arc<http::Client>,
@@ -162,10 +160,7 @@ impl AppState {
         ))
     }
 
-    /// Spawn the scanner actor with an on-disk snapshot. A snapshot-file error
-    /// degrades to scanning without persistence (fail-open — a bad disk must
-    /// not brick config deployment); a spawn error fails boot, but no such
-    /// error path currently exists (`Scanner::spawn` cannot fail today).
+    // A snapshot-file error only costs persistence: a bad disk must not brick config deployment.
     async fn init_scanner(
         layout: &disk::Layout,
         sinks: Vec<Arc<dyn scan::StableFileSink>>,
@@ -194,10 +189,6 @@ impl AppState {
         Ok((Arc::new(scanner), handle))
     }
 
-    /// Spawn the deleter actor with an on-disk snapshot. A snapshot-file error
-    /// degrades to deleting without queue persistence (fail-open); a spawn
-    /// error fails boot, but no such error path currently exists
-    /// (`Deleter::spawn` cannot fail today).
     async fn init_deleter(
         layout: &disk::Layout,
     ) -> Result<(Arc<retention::Deleter>, tokio::task::JoinHandle<()>), server::ServerErr> {
@@ -224,12 +215,6 @@ impl AppState {
         Ok((Arc::new(deleter), handle))
     }
 
-    /// Spawn the uploader actor driving the live executor (credential mint → native SDK
-    /// transfer → confirm). The deleter handle receives a delete job whenever a
-    /// confirmed upload's retention requires the upload. A snapshot-file error
-    /// degrades to uploading without queue persistence (fail-open); a spawn
-    /// error fails boot, but no such error path currently exists
-    /// (`Uploader::spawn` cannot fail today).
     async fn init_uploader(
         layout: &disk::Layout,
         http_client: Arc<http::Client>,
@@ -268,8 +253,6 @@ impl AppState {
         Ok((Arc::new(uploader), handle))
     }
 
-    /// The latest calibrations store is initialized before the calibration
-    /// uploader, whose worker writes it.
     async fn init_calibrations(
         layout: &disk::Layout,
         http_client: Arc<http::Client>,
@@ -285,7 +268,6 @@ impl AppState {
         )
     }
 
-    /// Spawn the latest calibrations store's worker.
     fn init_latest_cals(
         layout: &disk::Layout,
     ) -> (calibrations::LatestStore, tokio::task::JoinHandle<()>) {
@@ -296,11 +278,7 @@ impl AppState {
         )
     }
 
-    /// Spawn the calibration uploader, which sends reports to Miru with the
-    /// token manager's token and writes them to the `latest` store. A
-    /// queue-file error degrades to a queue kept in memory (fail-open); the
-    /// report files a previous boot queued are kept for the next boot that
-    /// opens the queue file.
+    // Report files a previous boot queued are kept for the next boot that opens the queue file.
     async fn init_cal_uploader(
         layout: &disk::Layout,
         http_client: Arc<http::Client>,
@@ -390,7 +368,6 @@ impl AppState {
     }
 }
 
-/// The files the token manager signs and stores tokens with.
 struct AuthFiles {
     token: TokenFile,
     private_key: File,

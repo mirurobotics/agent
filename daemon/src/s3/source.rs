@@ -34,9 +34,6 @@ impl Source {
         })
     }
 
-    /// A request body that streams `len` bytes from `offset`. A retry reopens
-    /// the file. A file now shorter than the range is [`S3Err::LocalIoErr`]
-    /// before anything is read.
     pub(super) async fn read(
         &self,
         operation: &str,
@@ -53,8 +50,6 @@ impl Source {
             .map_err(|e| errors::map_body_io_err(operation, dst, &self.file, e.into()))
     }
 
-    /// The `Content-MD5` of `len` bytes from `offset` (see
-    /// [`gcs::content_md5`]), hashed in its own read of the range.
     pub(super) async fn content_md5(
         &self,
         operation: &str,

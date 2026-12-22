@@ -46,8 +46,6 @@ impl TryFrom<CreateCalibrationBody> for calibration::CreateParams {
     }
 }
 
-/// The format a request names, or `None` for one this agent doesn't know: a
-/// request with it is rejected, not defaulted to text.
 fn to_instance_format(format: device_server::InstanceFormat) -> Option<InstanceFormat> {
     match format {
         device_server::InstanceFormat::INSTANCE_FORMAT_JSON => Some(InstanceFormat::Json),
@@ -92,8 +90,7 @@ impl TryFrom<LatestCalibrationsQuery> for Filter {
     }
 }
 
-/// Rejects a `role` or `aspect`, which v0.3 removed, so a client that only
-/// changed the version fails instead of having it ignored.
+// A client that only changed the version must fail, not have these fields ignored.
 fn reject_v02_fields(has_role: bool, has_aspect: bool) -> Result<(), InvalidRequestErr> {
     for (field, is_set) in [("role", has_role), ("aspect", has_aspect)] {
         if is_set {

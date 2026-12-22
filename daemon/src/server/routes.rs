@@ -30,9 +30,7 @@ pub fn router(state: Arc<State>) -> Router {
     middleware(routes.with_state(state))
 }
 
-/// Authorization redaction, request tracing and the request body limit
-/// applied to every transport. Redaction runs outermost so trace spans never
-/// log a token.
+// Redaction runs outermost so trace spans never log a token.
 fn middleware(router: Router) -> Router {
     router.layer(
         ServiceBuilder::new()
@@ -51,8 +49,6 @@ fn middleware(router: Router) -> Router {
     )
 }
 
-/// Mark every Authorization header value sensitive so Debug output, including
-/// `TraceLayer` spans, prints `Sensitive` instead of the credential.
 async fn redact_authorization(mut req: Request, next: Next) -> Response {
     if let Entry::Occupied(mut entry) = req.headers_mut().entry(AUTHORIZATION) {
         for value in entry.iter_mut() {

@@ -199,8 +199,6 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         result
     }
 
-    /// Best-effort: failures are logged and never affect the sync result or its
-    /// cooldown.
     async fn sync_system_metadata(&self, token: &str) {
         let args = system_metadata::SyncArgs {
             http_client: self.http_client.as_ref(),

@@ -64,7 +64,6 @@ pub(crate) enum Command {
     },
 }
 
-/// Whether the run loop should keep going after handling a command or job.
 enum Flow {
     Continue,
     Shutdown,
@@ -114,9 +113,6 @@ where
         }
     }
 
-    /// Drive one executor attempt on `entry` to completion while staying
-    /// responsive to commands, then resolve the entry with its result and how
-    /// long it ran.
     async fn run_attempt(&mut self, entry: QueueEntry) -> Flow {
         let started = Instant::now();
         match self.attempt(&entry).await {
@@ -131,8 +127,6 @@ where
         }
     }
 
-    /// Prepares `entry`'s upload, saves its checkpoint on the job, then uploads
-    /// it. `None` if a shutdown cancelled the attempt.
     async fn attempt(&mut self, entry: &QueueEntry) -> Option<Result<(), UploadErr>> {
         let prepare = self.uploader.prepare(entry);
         let prepared = match self.run_until_shutdown(prepare).await? {
@@ -147,11 +141,7 @@ where
         self.run_until_shutdown(upload).await
     }
 
-    /// Sleep for `wait`, staying responsive to commands. Deliberately NOT
-    /// [`Self::run_until_shutdown`]: that helper keeps driving its future after
-    /// handling a command, but an enqueue here must return to the run loop
-    /// immediately so a newly eligible entry is re-evaluated rather than
-    /// waiting out the sleep.
+    // Returns after any command, so a newly eligible entry isn't left waiting out the sleep.
     async fn idle_wait(&mut self, wait: Duration) -> Flow {
         let sleep_fut = (self.sleep_fn)(wait);
         tokio::select! {
@@ -165,9 +155,6 @@ where
         }
     }
 
-    /// Run `fut` to completion while continuing to serve commands. Returns
-    /// `None` when a shutdown arrived (or all senders dropped), in which case
-    /// `fut` is dropped — cancelling an in-flight upload.
     async fn run_until_shutdown<T>(&mut self, fut: impl Future<Output = T>) -> Option<T> {
         tokio::pin!(fut);
         loop {

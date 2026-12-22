@@ -70,9 +70,6 @@ impl Default for SdkTransfer {
 }
 
 impl SdkTransfer {
-    /// Test-only constructor that injects a caller-provided HTTP client (e.g. a
-    /// `StaticReplayClient`) into both stores in place of the default HTTPS
-    /// connector, so tests serve canned responses without touching the network.
     #[cfg(test)]
     pub(crate) fn with_http_client(
         http_client: impl aws_sdk_s3::config::HttpClient + 'static,
@@ -83,7 +80,6 @@ impl SdkTransfer {
         }
     }
 
-    /// The S3 or GCS store for the vended credentials.
     fn store_for(&self, credentials: &UploadCredentials) -> Result<s3::Store, UploadErr> {
         match credentials.scheme {
             Scheme::S3 => {
@@ -106,13 +102,11 @@ impl SdkTransfer {
         }
     }
 
-    /// Builds the S3 store with this transfer's transport settings.
     fn s3_store(&self, cfg: s3::Config) -> s3::Store {
         let config = s3::aws::config(cfg, self.http_client.clone(), self.s3_force_path_style);
         s3::Store::new(s3::Options { config, gcs: false })
     }
 
-    /// Builds the GCS store with this transfer's transport settings.
     fn gcs_store(&self, token: s3::gcs::Token) -> s3::Store {
         let config = s3::gcs::config(token, self.http_client.clone());
         s3::Store::new(s3::Options { config, gcs: true })
@@ -149,7 +143,6 @@ impl ObjectTransfer for SdkTransfer {
     }
 }
 
-/// See [`ObjectTransfer::reuse_or_create_multipart`].
 async fn reuse_or_create_multipart(
     store: &s3::Store,
     checkpoint: &UploadCheckpoint,
@@ -178,8 +171,6 @@ async fn reuse_or_create_multipart(
     }))
 }
 
-/// Puts `file` at the upload's object, resuming `checkpoint.multipart` if it
-/// matches the file.
 async fn resume_or_put(
     store: &s3::Store,
     checkpoint: &UploadCheckpoint,
@@ -197,8 +188,6 @@ async fn resume_or_put(
     }
 }
 
-/// Maps vended S3 session credentials into an [`s3::Config`]. Kept separate so
-/// the credential→SDK mapping is unit-testable without a live transfer.
 fn s3_config(creds: &S3UploadCredentials) -> s3::Config {
     s3::Config {
         creds: s3::Credentials {
@@ -236,8 +225,6 @@ mod tests {
     use http_body_util::BodyExt;
     use serde_json::{json, Value};
 
-    /// Extracts the transfer layer's typed precondition failure from the single
-    /// `ExecutorErr` surface the actor sees.
     fn transfer_err(err: &UploadErr) -> &TransferErr {
         let UploadErr::ExecutorErr(e) = err else {
             panic!("expected ExecutorErr, got: {err:?}");
@@ -255,7 +242,6 @@ mod tests {
         })
     }
 
-    /// A full `UploadCredentials` for `scheme` with the given credential arms.
     fn credentials(scheme: &str, s3: Value, gcs: Value) -> UploadCredentials {
         serde_json::from_value(json!({
             "scheme": scheme,
@@ -266,8 +252,6 @@ mod tests {
         .unwrap()
     }
 
-    /// Writes `bytes` to a fresh temp file and returns the guard (kept alive so
-    /// the file is not deleted until the test drops it).
     async fn temp_file_with(bytes: &[u8]) -> test_files::TempFile {
         let tf = test_files::temp("upload-transfer-test").unwrap();
         files::write_bytes(tf.file(), bytes, WriteOptions::OVERWRITE_NONATOMIC)
@@ -276,14 +260,9 @@ mod tests {
         tf
     }
 
-    /// The path-style PutObject URI the S3 SDK emits for [`upload_checkpoint`]'s bucket
-    /// and key with the vended `us-east-1` region.
     const S3_PUT_URI: &str =
         "https://s3.us-east-1.amazonaws.com/my-bucket/logs/a.log?x-id=PutObject";
 
-    /// Builds an expected request (method + path-style URI, empty body) to match a
-    /// `ReplayEvent` against. Only the method and URI are meaningful; the streamed
-    /// body is not compared.
     fn s3_req(method: &str, uri: &str) -> http::Request<SdkBody> {
         http::Request::builder()
             .method(method)
@@ -292,8 +271,6 @@ mod tests {
             .unwrap()
     }
 
-    /// Builds a canned response with `status` and `body`, setting `content-length`
-    /// to match. Pass `&[]` for a bodyless 200 OK.
     fn s3_resp(status: u16, body: &[u8]) -> http::Response<SdkBody> {
         http::Response::builder()
             .status(status)
@@ -305,8 +282,6 @@ mod tests {
     const ACCESS_DENIED_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>REQ403</RequestId></Error>"#;
 
-    /// Canned S3 403 AccessDenied response carrying the XML `<Error>` document S3
-    /// returns for authorization failures.
     fn s3_access_denied_resp() -> http::Response<SdkBody> {
         http::Response::builder()
             .status(403)
@@ -315,8 +290,6 @@ mod tests {
             .unwrap()
     }
 
-    /// The path-style PutObject URI on GCS's XML API for [`upload_checkpoint`]'s
-    /// bucket and key.
     const GCS_PUT_URI: &str = "https://storage.googleapis.com/my-bucket/logs/a.log?x-id=PutObject";
 
     #[tokio::test]
@@ -529,7 +502,6 @@ mod tests {
         );
     }
 
-    /// Fails every request as a refused connection.
     #[derive(Clone, Debug)]
     struct Refused;
 
@@ -574,18 +546,14 @@ mod tests {
             MultipartCheckpoint, TransferMethod, UploadCheckpoint,
         };
 
-        /// One part plus 1 KiB, so the file splits into two parts.
         const SIZE: u64 = PART_SIZE + 1024;
         const S3_BASE: &str = "https://s3.us-east-1.amazonaws.com/my-bucket/logs/a.log";
         const GCS_BASE: &str = "https://storage.googleapis.com/my-bucket/logs/a.log";
 
-        /// A file of [`SIZE`] bytes.
         async fn two_part_file() -> test_files::TempFile {
             temp_file_with(&vec![7u8; SIZE as usize]).await
         }
 
-        /// The checkpoint with multipart upload `id` saved for a file of `size`
-        /// bytes, cut into [`PART_SIZE`] parts.
         fn saved(id: &str, size: u64) -> UploadCheckpoint {
             UploadCheckpoint {
                 multipart: Some(MultipartCheckpoint {
@@ -656,8 +624,6 @@ mod tests {
             )
         }
 
-        /// The responses to uploading a new two-part upload `id`: create, an
-        /// empty part listing, both parts, then complete.
         fn new_upload_resps(id: &str) -> Vec<http::Response<SdkBody>> {
             vec![
                 create_resp(id),
@@ -668,7 +634,6 @@ mod tests {
             ]
         }
 
-        /// Replays `responses` in order; requests are checked afterwards.
         fn replay(responses: Vec<http::Response<SdkBody>>) -> StaticReplayClient {
             StaticReplayClient::new(
                 responses
@@ -678,8 +643,6 @@ mod tests {
             )
         }
 
-        /// The `METHOD path?query` of each request the replay client saw,
-        /// relative to the object's URL.
         fn sent(replay: &StaticReplayClient) -> Vec<String> {
             replay
                 .actual_requests()
@@ -695,8 +658,6 @@ mod tests {
                 .collect()
         }
 
-        /// Prepares and transfers `file` over `replay` as an attempt does,
-        /// returning the result and the checkpoint it used.
         async fn run(
             creds: &UploadCredentials,
             replay: &StaticReplayClient,

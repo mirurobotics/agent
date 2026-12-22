@@ -268,10 +268,7 @@ impl<J: QueueJob> FileQueue<J> {
         warn!("{}: pulled {reset} deadline(s) back to {horizon}", J::LABEL);
     }
 
-    /// The sole writer to disk, called by every mutator as its last act. A
-    /// failed write is logged and returned. Only a durable `enqueue` acts on
-    /// the error; every other caller keeps the in-memory queue authoritative.
-    /// A queue without a snapshot file has nothing to write and always succeeds.
+    // Only a durable `enqueue` acts on the error; for other callers memory is authoritative.
     async fn persist(&mut self) -> Result<(), FileSysErr> {
         let Some(snapshot_file) = self.snapshot_file.as_mut() else {
             return Ok(());
@@ -289,22 +286,17 @@ impl<J: QueueJob> FileQueue<J> {
         result
     }
 
-    /// The queued jobs, oldest enqueue first (test observability only).
     #[cfg(test)]
     pub(crate) fn entries(&self) -> Vec<J> {
         self.entries.iter().map(|entry| entry.job.clone()).collect()
     }
 
-    /// The queued entries, oldest enqueue first (test observability only).
     #[cfg(test)]
     pub(crate) fn queue_entries(&self) -> Vec<QueueEntry<J>> {
         self.entries.iter().cloned().collect()
     }
 }
 
-/// The queue's behavior is covered by the integration suite. Only the two
-/// `#[cfg(test)]` accessors are covered here, since they are invisible outside
-/// the crate.
 #[cfg(test)]
 mod tests {
     // internal crates

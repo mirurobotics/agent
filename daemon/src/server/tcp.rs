@@ -62,7 +62,6 @@ pub fn serve(
     tokio::task::spawn(run(listener, router, shutdown_signal))
 }
 
-/// The shared router behind the bearer check, behind the loopback check.
 fn router(state: Arc<State>, port: u16, token: Arc<BearerToken>) -> Router {
     routes::router(state)
         .layer(middleware::from_fn(move |req, next| {
@@ -89,11 +88,7 @@ async fn run(
         })
 }
 
-/// Reject requests that aren't addressed to this listener's loopback URL.
-/// The host (URI authority, else the Host header) must be `127.0.0.1:<port>`
-/// or `localhost:<port>`, which stops DNS rebinding. An Origin header, when
-/// present, must be that same loopback URL, which stops a cross-site page
-/// from sending a request the browser would give a loopback Host.
+// The host check stops DNS rebinding; the origin check stops cross-site pages.
 async fn check_loopback(port: u16, req: Request, next: Next) -> Response {
     let host = extract_host(&req);
     if !host_allowed(host, port) {
@@ -129,7 +124,6 @@ fn extract_origin(req: &Request) -> Option<&str> {
         .and_then(|value| value.to_str().ok())
 }
 
-/// A missing Origin is allowed. A present Origin must be this listener's loopback URL.
 fn origin_allowed(origin: Option<&str>, port: u16) -> bool {
     match origin {
         None => true,

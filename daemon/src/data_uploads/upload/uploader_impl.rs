@@ -20,9 +20,7 @@ use crate::queue::{NextAttempt, Persistence, RetryPolicy, Verdict};
 use chrono::{DateTime, TimeDelta, Utc};
 use tracing::{debug, error, info, warn};
 
-/// A non-terminal failure after an attempt this long doesn't count toward the
-/// attempt budget. Its likeliest cause is storage credentials that expired
-/// mid-transfer, and the retry resumes the upload with fresh ones.
+// A non-terminal failure this late is likely expired credentials, so it doesn't use up an attempt.
 const LONG_ATTEMPT: Duration = Duration::from_secs(30 * 60);
 
 #[derive(Clone, Debug)]
@@ -97,15 +95,12 @@ where
         self.queue.len()
     }
 
-    /// The entry to attempt now, or how long until one is eligible.
     pub(crate) async fn next_attempt(&mut self) -> NextAttempt<Job> {
         let now = (self.now_fn)();
         let horizon = self.options.retry.horizon(now);
         self.queue.next_attempt(now, horizon).await
     }
 
-    /// The first step of an attempt on `entry`, built from clones so the
-    /// worker can serve commands while it runs.
     pub(crate) fn prepare(
         &self,
         entry: &QueueEntry,
@@ -116,7 +111,6 @@ where
         async move { executor.prepare(&job).await }
     }
 
-    /// The second step, which uploads what [`Self::prepare`] prepared.
     pub(crate) fn upload(
         &self,
         entry: &QueueEntry,
@@ -127,7 +121,6 @@ where
         async move { executor.upload(&job, &prepared).await }
     }
 
-    /// Saves `checkpoint` on the queued job, for the next attempt to continue.
     pub(crate) async fn save_checkpoint(
         &mut self,
         entry: &QueueEntry,
@@ -149,8 +142,6 @@ where
         }
     }
 
-    /// Settle `entry` with the result of its attempt, which ran for `ran_for`:
-    /// ack it on success or when it is dropped, otherwise retry it at the tail.
     pub(crate) async fn finish_attempt(
         &mut self,
         mut entry: QueueEntry,
@@ -168,10 +159,7 @@ where
         }
     }
 
-    /// Enqueues the delete job for a confirmed upload whose retention requires
-    /// the upload. Retention that does not require it was already enqueued at
-    /// stability by the retention sink, so enqueueing here too would book a
-    /// second delete-queue slot and hash the file twice.
+    // The retention sink already enqueued files whose retention doesn't require the upload.
     async fn enqueue_delete_job(&mut self, entry: &QueueEntry) {
         let Some(retention) = &entry.job.retention else {
             return;
@@ -200,9 +188,6 @@ where
         }
     }
 
-    /// Settle a failed attempt as the retry policy says. Network connection
-    /// errors, and non-terminal failures after a [`LONG_ATTEMPT`], don't count
-    /// toward the attempt budget; any other failure does.
     async fn handle_failure(&mut self, mut entry: QueueEntry, err: UploadErr, ran_for: Duration) {
         let verdict = self.failure_verdict(&entry, &err, ran_for);
         match verdict {
@@ -245,8 +230,6 @@ where
         }
     }
 
-    /// Retry `entry` at the tail once `wait_secs` have passed, recording its
-    /// attempt count.
     async fn retry_after(&mut self, entry: &QueueEntry, wait_secs: i64) {
         let file = &entry.job.file;
         let attempts = entry.attempts;
@@ -258,8 +241,6 @@ where
         self.queue.retry(entry.id, attempts, next_attempt_at).await;
     }
 
-    /// A network error logs at debug, since it repeats every `base_secs` while
-    /// the device is offline; any other failure logs at warn.
     fn log_failure(entry: &QueueEntry, err: &UploadErr) {
         if err.is_network_conn_err() {
             Self::log_network_conn_err(entry, err);

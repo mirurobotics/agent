@@ -30,8 +30,6 @@ pub struct EventsQuery {
     pub types: Option<String>,
 }
 
-/// The SSE stream of events, each one's data built by the Device API
-/// version's `to_sse_data`.
 pub(crate) async fn event_stream(
     state: Arc<State>,
     params: EventsQuery,

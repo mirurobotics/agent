@@ -51,15 +51,10 @@ pub struct DeleterImpl {
     backoff: cooldown::Backoff,
 }
 
-/// Outcome of considering one queued job during a sweep.
 enum SweepOutcome {
-    /// The sweep could not resolve the job; consumes one attempt.
     Failed,
-    /// File was deleted; drop the job.
     Deleted,
-    /// File is already gone; drop the job.
     AlreadyGone,
-    /// On-disk identity no longer matches the tagged file; drop without deleting.
     Changed,
 }
 
@@ -108,8 +103,6 @@ impl DeleterImpl {
         Ok(())
     }
 
-    /// Counted failures bump the attempt budget. Drop when the budget is
-    /// exhausted; otherwise stamp the growing backoff and requeue at the tail.
     async fn handle_counted_failure(&mut self, mut entry: QueueEntry, now: DateTime<Utc>) {
         entry.attempts += 1;
         if entry.attempts >= self.attempts {
@@ -129,9 +122,6 @@ impl DeleterImpl {
             .await;
     }
 
-    /// Consider one selected job: delete only when the on-disk file still
-    /// matches the tagged size/mtime/digest. Readiness is the queue's concern
-    /// — a job that is not due is never selected.
     async fn sweep_entry(entry: &Job) -> SweepOutcome {
         let metadata = match Self::stat_file(entry).await {
             Ok(metadata) => metadata,
@@ -269,8 +259,6 @@ mod tests {
     }
 
     // =============================== TEST HELPERS ================================= //
-    /// A real on-disk temp file holding `contents`; the returned guard deletes
-    /// it on drop.
     async fn temp_file(contents: &[u8]) -> test_files::TempFile {
         let tmp = test_files::temp("delete-sweep-test").unwrap();
         files::write_bytes(tmp.file(), contents, WriteOptions::OVERWRITE_NONATOMIC)
@@ -279,8 +267,6 @@ mod tests {
         tmp
     }
 
-    /// A `Job` for `file` whose size/mtime/digest reflect the file's
-    /// current on-disk state.
     async fn make_job(file: &File, observed_secs: i64, ttl_secs: u64) -> Job {
         let observed_at = DateTime::from_timestamp(observed_secs, 0).unwrap();
         Job {
@@ -296,17 +282,12 @@ mod tests {
         }
     }
 
-    /// A zero-length backoff: a counted failure is retryable immediately, so a
-    /// test can drive successive attempts without stepping the clock. The
-    /// backoff's own growth is pinned separately, in `mod backoff`.
     const NO_BACKOFF: cooldown::Backoff = cooldown::Backoff {
         base_secs: 0,
         growth_factor: 2,
         max_secs: 0,
     };
 
-    /// A deleter with the injected clock, default capacity, no persistence,
-    /// and no backoff.
     fn deleter(clock: &Clock) -> DeleterImpl {
         DeleterImpl::new(DeleterArgs {
             now_fn: Arc::new(clock.now_fn()),
@@ -315,22 +296,16 @@ mod tests {
         })
     }
 
-    /// A persistence handle for the snapshot at `file`.
     async fn snapshot_file(file: &File) -> DeleteQueueSnapshotFile {
         DeleteQueueSnapshotFile::new_with_default(file.clone(), DeleteQueueSnapshot::default())
             .await
             .unwrap()
     }
 
-    /// Epoch seconds as a `DateTime<Utc>`.
     fn at(secs: i64) -> DateTime<Utc> {
         DateTime::from_timestamp(secs, 0).unwrap()
     }
 
-    /// A `Job` for a path whose stat cannot succeed. The recorded
-    /// size/digest/mtime are never compared: the sweep fails at the stat step
-    /// before any identity check runs. `make_job` is unusable here — its
-    /// `files::size`/`files::sha256` calls would fail in setup.
     fn wedged_job(file: File) -> Job {
         let at = DateTime::from_timestamp(1000, 0).unwrap();
         Job {
@@ -851,16 +826,12 @@ mod tests {
     mod backoff {
         use super::*;
 
-        /// The backoff every test in this module runs under: 10s, doubling,
-        /// capped at 40s — small enough to step a test clock over.
         const BACKOFF: cooldown::Backoff = cooldown::Backoff {
             base_secs: 10,
             growth_factor: 2,
             max_secs: 40,
         };
 
-        /// A deleter on `clock` that backs off under [`BACKOFF`], persisting to
-        /// `state_path` when one is given.
         async fn backoff_deleter(clock: &Clock, state_path: Option<&File>) -> DeleterImpl {
             let snapshot_file = match state_path {
                 Some(path) => Some(snapshot_file(path).await),
@@ -948,9 +919,6 @@ mod tests {
             );
         }
 
-        /// The sweep's loop budget comes from `count_ready` and its pops from
-        /// `next_ready`; a deferred entry must be invisible to both or the two
-        /// desynchronize.
         #[tokio::test]
         async fn count_and_next_ready_agree_on_a_deferred_entry() {
             let dir = test_dirs::temp("delete-backoff-agree").unwrap();

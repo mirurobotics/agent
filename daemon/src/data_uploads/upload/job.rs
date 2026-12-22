@@ -38,7 +38,6 @@ pub struct UploadCheckpoint {
 }
 
 impl UploadCheckpoint {
-    /// The upload's physical bucket and object key.
     pub(crate) fn object(&self) -> s3::Object {
         s3::Object {
             bucket: self.bucket_name.clone(),
@@ -46,8 +45,6 @@ impl UploadCheckpoint {
         }
     }
 
-    /// The saved multipart upload, if it was started for a file of `src`'s size
-    /// with the part size this agent picks.
     pub(crate) fn resumable_multipart(&self, src: &s3::Source) -> Option<&MultipartCheckpoint> {
         let multipart = self.multipart.as_ref()?;
         let part_size = s3::Store::part_size_for(src.size);

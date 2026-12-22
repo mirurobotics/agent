@@ -6,8 +6,6 @@ use crate::authn::{errors::*, issue::issue_token, token::Token, token_mngr::Toke
 use crate::filesys::{file::File, path::PathExt};
 use crate::http;
 
-/// Single-threaded token manager state and logic. Owned by the token manager
-/// [`Worker`](crate::authn::token_mngr::Worker), which serializes access to it.
 pub(crate) struct TokenManagerImpl<HTTPClientT: http::ClientI> {
     http_client: Arc<HTTPClientT>,
     token_file: TokenFile,

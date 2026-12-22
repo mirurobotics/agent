@@ -37,7 +37,6 @@ use base64::Engine;
 use md5::{Digest, Md5};
 use secrecy::{ExposeSecret, SecretString};
 
-/// GCS's XML API endpoint.
 const ENDPOINT: &str = "https://storage.googleapis.com";
 
 const AMZ_META: &str = "x-amz-meta-";
@@ -75,8 +74,6 @@ pub fn config(token: Token, http_client: SharedHttpClient) -> aws_sdk_s3::Config
         .build()
 }
 
-/// Base64 MD5 of `body`, for the `Content-MD5` header. Hashes a frame at a
-/// time, so the body is never held in memory.
 pub(crate) async fn content_md5(mut body: ByteStream) -> std::io::Result<String> {
     let mut hasher = Md5::new();
     while let Some(frame) = body.try_next().await? {
@@ -85,16 +82,6 @@ pub(crate) async fn content_md5(mut body: ByteStream) -> std::io::Result<String>
     Ok(base64::engine::general_purpose::STANDARD.encode(hasher.finalize()))
 }
 
-/// Sets the bearer token and GCS metadata header names on each attempt, right
-/// before it is sent, and sends the store's create-only writes with
-/// `x-goog-if-generation-match: 0`.
-///
-/// The upload token has `roles/storage.objectCreator`, which can't overwrite,
-/// and can't read the object to check it. Without create-only, a write retried
-/// after a lost success response gets the same 403 as a token for the wrong
-/// object. With it, GCS answers an existing object with 412 instead, and the
-/// store treats that as done: object keys are per upload, GCS only creates the
-/// object once the whole upload completes, and every part was MD5-checked.
 #[derive(Debug)]
 pub(crate) struct GcsInterceptor {
     token: Token,
@@ -118,16 +105,14 @@ impl Intercept for GcsInterceptor {
     }
 }
 
-/// Swaps the store's create-only `If-None-Match: *` for GCS's own
-/// precondition, since how GCS treats `If-None-Match` on a write isn't
-/// documented.
+// How GCS treats `If-None-Match` on a write isn't documented.
 fn set_create_only(headers: &mut Headers) {
+    // The upload token can't overwrite, so without this a retry after a lost success gets a 403.
     if headers.remove("if-none-match").is_some() {
         headers.insert("x-goog-if-generation-match", "0");
     }
 }
 
-/// Renames each `x-amz-meta-*` header to `x-goog-meta-*`.
 fn rename_amz_metadata(headers: &mut Headers) -> Result<(), BoxError> {
     let renames: Vec<(String, String, String)> = headers
         .iter()
@@ -147,7 +132,6 @@ fn rename_amz_metadata(headers: &mut Headers) -> Result<(), BoxError> {
     Ok(())
 }
 
-/// Sets `Authorization: Bearer <token>`.
 fn set_bearer(headers: &mut Headers, token: &Token) -> Result<(), BoxError> {
     let bearer = format!("Bearer {}", token.0.expose_secret());
     // The error names no value, so the token can't reach logs through it.
@@ -157,7 +141,6 @@ fn set_bearer(headers: &mut Headers, token: &Token) -> Result<(), BoxError> {
     Ok(())
 }
 
-/// Retries any HTTP 429 as throttling, whatever error code GCS gives it.
 #[derive(Debug)]
 pub(crate) struct TooManyRequests;
 
@@ -191,8 +174,6 @@ mod tests {
     use aws_smithy_http_client::test_util::{ReplayEvent, StaticReplayClient};
     use aws_smithy_types::body::SdkBody;
 
-    /// Base64 MD5 of `bytes`, hashed in memory: what `Content-MD5` should
-    /// carry for them.
     fn md5_of(bytes: &[u8]) -> String {
         base64::engine::general_purpose::STANDARD.encode(Md5::digest(bytes))
     }
@@ -265,13 +246,11 @@ mod tests {
         resp_xml(200, &xml)
     }
 
-    /// A PutObject of `small.bin` that succeeds.
     fn put_ok() -> Vec<ReplayEvent> {
         let put = req("PUT", "small.bin?x-id=PutObject");
         vec![ReplayEvent::new(put, resp(200, &[]))]
     }
 
-    /// A two-part multipart upload of `big.bin` that succeeds.
     fn multipart_ok() -> Vec<ReplayEvent> {
         vec![
             ReplayEvent::new(req("POST", "big.bin?uploads"), create_resp()),
@@ -281,9 +260,6 @@ mod tests {
         ]
     }
 
-    /// Puts a small file (one PutObject) and then a big one (a two-part
-    /// multipart upload) through a GCS store, and returns the client that
-    /// recorded the requests.
     async fn put_small_and_big(metadata: &HashMap<String, String>) -> StaticReplayClient {
         let mut events = put_ok();
         events.extend(multipart_ok());

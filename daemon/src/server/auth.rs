@@ -17,8 +17,6 @@ use axum::{
 use secrecy::{ExposeSecret, SecretString};
 use tracing::warn;
 
-/// Number of random bytes in a token; base64url without padding encodes them
-/// as 43 header-safe characters.
 const TOKEN_BYTES: usize = 32;
 
 /// Bearer token that TCP clients of the local device API must present. Debug
@@ -61,8 +59,6 @@ pub async fn check_bearer(token: Arc<BearerToken>, req: Request, next: Next) -> 
     next.run(req).await
 }
 
-/// The scheme matches case-insensitively; the credentials compare in constant
-/// time.
 fn authorized(req: &Request, token: &BearerToken) -> bool {
     let Some(value) = req.headers().get(header::AUTHORIZATION) else {
         return false;

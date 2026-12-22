@@ -208,12 +208,7 @@ async fn pull_cfg_inst_content<HTTPClientT: http::ClientI>(
         .map_err(SyncErr::from)
 }
 
-/// Converts a backend deployment into an agent-side model, merges it with any
-/// cached version, and writes it to storage.
-///
-/// The dirty-flag closure keeps the entry dirty if a prior push attempt failed,
-/// ensuring the next push phase retries the update even though the pull just
-/// overwrote the value.
+// An entry whose push failed stays dirty, so the next push phase retries it.
 async fn store_deployment(
     storage: &disk::Deployments,
     backend_dpl: backend_client::Deployment,
@@ -236,25 +231,7 @@ async fn store_deployment(
         .map_err(SyncErr::from)
 }
 
-/// Extracts and caches the expanded release, its file rules, and its
-/// git_commit from a backend deployment before the deployment itself is stored
-/// (which only keeps the release_id reference).
-///
-/// File rules ride on the expanded release: the syncer always requests
-/// `expand=release.file_rules`, so once a release is present a missing
-/// `file_rules` array is a contract violation and surfaces as a hard error
-/// (mirroring the `config_instances` expansion). The extraction sits before the
-/// git_commit early-return so a release lacking a git commit still triggers the
-/// required rule check.
-///
-/// Uses `write_if_absent` because releases, file rules, and git_commits are
-/// immutable on the backend — once created, their fields never change. Skipping
-/// writes for already-cached entries avoids unnecessary I/O on every sync cycle.
-///
-/// The file rule ids are linked onto the domain Release (mirroring how
-/// `config_instance_ids` are linked onto Deployment) so downstream consumers can
-/// resolve the active rule set by traversal rather than scanning the whole
-/// append-only file-rules store.
+// Releases, file rules and git commits never change once created, so cached ones are kept.
 async fn store_expanded_release(
     storage: &Storage<'_>,
     backend_dpl: &backend_client::Deployment,
@@ -432,7 +409,6 @@ async fn push_deployment<HTTPClientT: http::ClientI>(
 }
 
 // ================================== HELPERS ====================================== //
-/// Runs `f` on every item, a bounded number at a time, and gathers every error.
 async fn run_bounded<T, F, Fut>(items: Vec<T>, f: F) -> Result<(), SyncErr>
 where
     F: FnMut(T) -> Fut,

@@ -77,9 +77,6 @@ impl Store {
         Ok(page.is_some())
     }
 
-    /// Walks [`Self::part_plan`] in order. For each part number present in
-    /// `landed`, reuses that [`CompletedPart`]; otherwise uploads the range.
-    /// Pass an empty map to upload every part (the fresh-upload path).
     async fn upload_parts(
         &self,
         src: &Source,
@@ -101,8 +98,6 @@ impl Store {
         Ok(parts)
     }
 
-    /// Lists every part already uploaded for `upload_id`, following pagination,
-    /// keyed by part number for reuse by [`Self::upload_parts`].
     async fn list_parts(
         &self,
         obj: &Object,
@@ -144,9 +139,6 @@ impl Store {
         }
     }
 
-    /// Fetches one page of [`Self::list_parts`], resuming after `marker` when given.
-    /// `Ok(None)` if S3 reports the upload no longer exists (404 / NoSuchUpload);
-    /// [`Self::list_parts`] turns that into [`S3Err::NoSuchUploadErr`].
     async fn list_parts_page(
         &self,
         obj: &Object,
@@ -170,10 +162,6 @@ impl Store {
         }
     }
 
-    /// Picks a part size that keeps the part count within S3's 10,000-part limit. Uses
-    /// the fixed [`PART_SIZE`] until a file is large enough to need more than 10,000
-    /// such parts, then grows the part size to `ceil(size / 10_000)` (never below the 5
-    /// MiB floor).
     pub(crate) fn part_size_for(size: u64) -> u64 {
         if size.div_ceil(PART_SIZE) <= MAX_PARTS {
             PART_SIZE
@@ -182,10 +170,6 @@ impl Store {
         }
     }
 
-    /// The `(1-based part number, byte offset, byte length)` of each part for an
-    /// object of `size` bytes. Every byte is covered exactly once; the final part
-    /// carries the remainder. Uses [`Self::part_size_for`] to pick the part size,
-    /// so the plan always fits within S3's 10,000-part limit.
     fn part_plan(size: u64) -> Vec<(i32, u64, u64)> {
         let part_size = Self::part_size_for(size);
         let mut plan = Vec::new();
@@ -226,10 +210,6 @@ impl Store {
         Ok(upload_id)
     }
 
-    /// Uploads every part and completes the multipart upload. Split out from
-    /// [`Self::put_multipart`] so a single `?` early-return path funnels through
-    /// one abort site: any failure here propagates as one `Err` that
-    /// `put_multipart` catches to issue a best-effort abort.
     async fn exec_multipart_upload(
         &self,
         src: &Source,
@@ -242,9 +222,6 @@ impl Store {
         self.complete_multipart_upload(dst, upload_id, &parts).await
     }
 
-    /// Uploads `len` bytes of `src` from `offset` as one part, streamed from the
-    /// file, and returns the [`CompletedPart`] describing it.
-    /// `InvalidResponseErr` if the response omits the ETag.
     async fn upload_part(
         &self,
         src: &Source,
@@ -280,8 +257,6 @@ impl Store {
             .build())
     }
 
-    /// Completes a multipart upload from the `(part_number, etag)` pairs of the
-    /// landed parts.
     async fn complete_multipart_upload(
         &self,
         obj: &Object,
@@ -307,8 +282,6 @@ impl Store {
         Self::finish_write("complete_multipart_upload", obj, result)
     }
 
-    /// Aborts an in-progress multipart upload so S3 releases its parts. Returns a
-    /// `Result` so callers decide whether to treat the abort as best-effort.
     async fn abort_multipart_upload(&self, obj: &Object, upload_id: &str) -> Result<(), S3Err> {
         self.client
             .abort_multipart_upload()
@@ -513,8 +486,6 @@ mod tests {
         )
     }
 
-    /// Asserts the last recorded request's CompleteMultipartUpload manifest lists
-    /// each `(part_number, etag)` in the given order.
     fn assert_complete_manifest(replay: &StaticReplayClient, parts: &[(i32, &str)]) {
         let requests = replay.actual_requests().collect::<Vec<_>>();
         let body = requests
@@ -894,8 +865,6 @@ mod tests {
         const NO_SUCH_UPLOAD_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Error><Code>NoSuchUpload</Code><Message>The specified upload does not exist.</Message></Error>"#;
 
-        /// Canned `ListPartsResult` XML for `parts` (`(number, etag, size)`), optionally
-        /// truncated with a `NextPartNumberMarker`.
         fn list_parts_xml(parts: &[(i32, &str, u64)], next_marker: Option<i32>) -> String {
             let mut body = String::from(
                 r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -937,8 +906,6 @@ mod tests {
             )
         }
 
-        /// The `part-number-marker` follow-up page the SDK emits for a truncated
-        /// listing (query order mirrors the real SDK output).
         fn list_parts_page2_query() -> String {
             format!("big.bin?x-id=ListParts&part-number-marker=1&uploadId={UPLOAD_ID}")
         }
@@ -947,8 +914,6 @@ mod tests {
             shape("GET", &list_parts_page2_query())
         }
 
-        /// A two-part source file (8 MiB + 1 KiB ⇒ parts `(1, 0, 8 MiB)` and
-        /// `(2, 8 MiB, 1 KiB)`).
         async fn two_part_file() -> test_files::TempFile {
             const PART_SIZE: u64 = 8 * 1024 * 1024;
             let bytes = vec![7u8; (PART_SIZE + 1024) as usize];
@@ -1210,8 +1175,6 @@ mod tests {
         }
     }
 
-    /// Size-based routing in [`Store::put`]: small files take the single
-    /// `PutObject` path; larger-than-`PART_SIZE` files take the multipart path.
     mod routing {
         use super::*;
 
