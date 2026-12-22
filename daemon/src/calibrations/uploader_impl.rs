@@ -366,7 +366,8 @@ mod tests {
     }
 
     async fn preloaded(fixture: &Fixture, slugs: &[&str]) -> Vec<Uuid> {
-        let mut queue = Queue::from_snapshot(1000, fixture.snapshot_file().await, Persistence::Durable);
+        let mut queue =
+            Queue::from_snapshot(1000, fixture.snapshot_file().await, Persistence::Durable);
         let mut ids = Vec::with_capacity(slugs.len());
         for slug in slugs {
             let report = report(slug);
@@ -514,7 +515,10 @@ mod tests {
         let mut uploader = fixture.uploader().await;
         let invalidation = invalidation_at(received_at());
 
-        let id = uploader.enqueue_invalidation(invalidation.clone()).await.unwrap();
+        let id = uploader
+            .enqueue_invalidation(invalidation.clone())
+            .await
+            .unwrap();
 
         let job = Job::Invalidation(invalidation);
         let entry = QueueEntry {
@@ -601,7 +605,8 @@ mod tests {
         let fixture = Fixture::new();
         let ids = preloaded(&fixture, &["a"]).await;
         // a deadline a clock jump left far beyond the 1 h cap
-        let mut queue = Queue::from_snapshot(1000, fixture.snapshot_file().await, Persistence::Durable);
+        let mut queue =
+            Queue::from_snapshot(1000, fixture.snapshot_file().await, Persistence::Durable);
         let far = received_at() + TimeDelta::days(30);
         assert!(queue.retry(ids[0], 1, far).await);
         let mut uploader = fixture.uploader().await;
@@ -680,7 +685,10 @@ mod tests {
         let fixture = Fixture::new();
         let mut uploader = fixture.uploader().await;
         let invalidation = invalidation_at(received_at());
-        uploader.enqueue_invalidation(invalidation.clone()).await.unwrap();
+        uploader
+            .enqueue_invalidation(invalidation.clone())
+            .await
+            .unwrap();
 
         run_next_attempt(&mut uploader).await;
 
@@ -696,7 +704,8 @@ mod tests {
         fixture.sender.push(Step::NotRecorded);
         fixture.sender.push(Step::NotRecorded);
         let mut uploader = fixture.uploader().await;
-        uploader.enqueue_invalidation(invalidation_at(received_at()))
+        uploader
+            .enqueue_invalidation(invalidation_at(received_at()))
             .await
             .unwrap();
 
