@@ -862,7 +862,6 @@ mod tests {
         }
 
         async fn two_part_file() -> test_files::TempFile {
-            const PART_SIZE: u64 = 8 * 1024 * 1024;
             let bytes = vec![7u8; (PART_SIZE + 1024) as usize];
             temp_file_with(&bytes).await
         }
