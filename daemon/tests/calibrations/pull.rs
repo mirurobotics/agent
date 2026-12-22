@@ -317,8 +317,11 @@ async fn pull_until_success_does_not_count_network_errors() {
 
     pull_until_success(&fx).await;
 
-    // lint:allow(funccomment) — a failure after a network error waits the first backoff
-    assert_eq!(gaps(&times)[2..], [10, 10].map(Duration::from_secs));
+    assert_eq!(
+        gaps(&times)[2..],
+        [10, 10].map(Duration::from_secs),
+        "a failure after a network error should wait the first backoff"
+    );
 }
 
 #[tokio::test(start_paused = true)]

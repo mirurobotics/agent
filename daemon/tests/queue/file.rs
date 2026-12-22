@@ -18,8 +18,8 @@
 use std::time::Duration;
 
 // internal crates
-use crate::test_utils::filesys::dirs as test_dirs;
-use miru_daemon::filesys::{dirs, files, Dir, File, PathExt, WriteOptions};
+use crate::test_utils::filesys::{dirs as test_dirs, files as test_files};
+use miru_daemon::filesys::{files, File, WriteOptions};
 use miru_daemon::queue::{
     EnqueueErr, FileQueue, NextAttempt, Persistence, QueueEntry, QueueJob, QueueSnapshot,
     QueueSnapshotFile,
@@ -297,9 +297,7 @@ pub mod cases {
                 Persistence::BestEffort,
             );
 
-            // lint:allow(funccomment) — a directory at the snapshot path makes writes fail
-            files::delete(&path).await.unwrap();
-            dirs::create(&Dir::new(path.path().clone())).await.unwrap();
+            test_files::block_with_dir(&path).await;
 
             enqueue(&mut queue, make("a.log")).await;
             assert_eq!(queue.len(), 1);
@@ -332,9 +330,7 @@ pub mod cases {
             let mut queue = durable_queue::<J>(&path).await;
             enqueue(&mut queue, make("a.log")).await;
 
-            // lint:allow(funccomment) — a directory at the snapshot path makes writes fail
-            files::delete(&path).await.unwrap();
-            dirs::create(&Dir::new(path.path().clone())).await.unwrap();
+            test_files::block_with_dir(&path).await;
 
             let err = queue.enqueue(make("b.log")).await.unwrap_err();
             assert!(matches!(err, EnqueueErr::FileSysErr(_)), "{err:?}");
@@ -380,8 +376,11 @@ pub mod cases {
             assert_eq!(drain(&mut queue).await, jobs(make, &["ready_1", "ready_2"]));
 
             assert!(queue.next_ready(now()).is_none());
-            // lint:allow(funccomment) — an entry is eligible at exactly its deadline
-            assert_eq!(queue.next_ready(deadline).unwrap().job, make("waiting"));
+            assert_eq!(
+                queue.next_ready(deadline).unwrap().job,
+                make("waiting"),
+                "an entry should be ready at exactly its deadline"
+            );
         }
 
         pub async fn is_none_when_empty<J: QueueJob>(_make: fn(&str) -> J) {
@@ -422,9 +421,7 @@ pub mod cases {
             enqueue(&mut queue, make("a.log")).await;
             let id = queue.next_ready(now()).unwrap().id;
 
-            // lint:allow(funccomment) — a directory at the snapshot path makes writes fail
-            files::delete(&path).await.unwrap();
-            dirs::create(&Dir::new(path.path().clone())).await.unwrap();
+            test_files::block_with_dir(&path).await;
 
             assert!(queue.ack(id).await.is_some());
             assert!(queue.is_empty());
@@ -697,11 +694,11 @@ pub mod cases {
             }
             assert_eq!(queue.earliest_next_attempt(), Some(t1));
 
-            // lint:allow(funccomment) — an entry with no deadline counts as MIN_UTC
             enqueue(&mut queue, make("c.log")).await;
             assert_eq!(
                 queue.earliest_next_attempt(),
-                Some(DateTime::<Utc>::MIN_UTC)
+                Some(DateTime::<Utc>::MIN_UTC),
+                "an entry with no deadline should count as MIN_UTC"
             );
         }
     }
@@ -787,12 +784,12 @@ pub mod cases {
             let in_flight = queue.next_ready(now()).unwrap();
             assert_eq!(in_flight.job, make("a.log"));
 
-            // lint:allow(funccomment) — its persist is a write made while `a` is in flight
             enqueue(&mut queue, make("c.log")).await;
 
             assert_eq!(
                 on_disk::<J>(&path).await,
-                jobs(make, &["a.log", "b.log", "c.log"])
+                jobs(make, &["a.log", "b.log", "c.log"]),
+                "a write made while `a` is in flight should keep it on disk"
             );
 
             queue.ack(in_flight.id).await.unwrap();

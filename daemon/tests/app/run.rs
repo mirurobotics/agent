@@ -169,15 +169,7 @@ async fn tcp_port_in_use_does_not_abort_startup() {
 #[tokio::test]
 async fn discovery_write_failure_does_not_abort_startup() {
     let (_dir, layout) = activated_layout().await;
-    // lint:allow(funccomment) — a file at the discovery directory's path makes the write fail
-    let parent = layout.device_api().parent().unwrap();
-    files::write_string(
-        &filesys::File::new(parent.path().clone()),
-        "x",
-        WriteOptions::default(),
-    )
-    .await
-    .unwrap();
+    test_dirs::block_with_file(&layout.device_api().parent().unwrap()).await;
 
     let agent = spawn_run(options(&layout, lifecycle(), Some(0)));
     agent.stop().await.unwrap();

@@ -114,7 +114,6 @@ async fn happy_path_creates_transfers_confirms() {
 #[tokio::test]
 async fn unknown_status_proceeds_like_pending() {
     let client = Arc::new(MockClient::default());
-    // lint:allow(funccomment) — a newer backend's unknown status deserializes to this
     client.set_create_upload(|| Ok(response_with_status(UploadStatus::UploadStatusUnknown)));
     let transfer = MockObjectTransfer::new();
     let executor = LiveExecutor::new(client.clone(), token_manager(), transfer.clone());
@@ -292,7 +291,6 @@ fn new_upl_request_sends_mtime_with_device_offset() {
         file,
         size: 42,
         digest: "sha256:abc".to_string(),
-        // lint:allow(funccomment) — 01:30 UTC is 20:30 the evening before in New York
         mtime: Utc.with_ymd_and_hms(2026, 1, 15, 1, 30, 0).unwrap(),
         first_observed_at: Utc.with_ymd_and_hms(2026, 1, 15, 1, 31, 0).unwrap(),
         last_observed_at: Utc.with_ymd_and_hms(2026, 1, 15, 1, 32, 0).unwrap(),

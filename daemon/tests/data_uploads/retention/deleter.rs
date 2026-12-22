@@ -109,16 +109,16 @@ async fn enqueue_after_shutdown_errors() {
 #[tokio::test]
 async fn wedged_job_is_given_up_on_through_the_actor() {
     let dir = test_dirs::temp("delete-actor-wedged").unwrap();
+    let no_backoff = cooldown::Backoff {
+        base_secs: 0,
+        growth_factor: 2,
+        max_secs: 0,
+    };
     let (deleter, handle) = Deleter::spawn(
         16,
         DeleterArgs {
             attempts: 2,
-            // lint:allow(funccomment) — zero backoff lets the second sweep reach the failed entry
-            backoff: cooldown::Backoff {
-                base_secs: 0,
-                growth_factor: 2,
-                max_secs: 0,
-            },
+            backoff: no_backoff,
             ..DeleterArgs::default()
         },
     )

@@ -176,7 +176,6 @@ mod live {
 
         let mut stream = events_svc::subscribe(&hub, Some(0), None).await.unwrap();
 
-        // lint:allow(funccomment) — the broadcast receiver made by subscribe captures it
         hub.publish(make_event("c")).await.unwrap();
 
         let items = collect_n(&mut stream, 4, Duration::from_millis(500)).await;
@@ -259,7 +258,6 @@ mod error {
 
         let mut stream = events_svc::subscribe(&hub, None, None).await.unwrap();
 
-        // lint:allow(funccomment) — this overflows the broadcast buffer of 2
         for i in 0..10 {
             hub.publish(make_event(&format!("flood-{i}")))
                 .await

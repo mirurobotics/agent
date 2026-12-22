@@ -149,7 +149,6 @@ async fn failed_upload_moves_on_to_next_job() {
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
-    // lint:allow(funccomment) — B queues while A is in flight, so it precedes A's requeue
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
     release_tx.send(scripted_err()).unwrap();
     for _ in 0..2 {
@@ -158,7 +157,11 @@ async fn failed_upload_moves_on_to_next_job() {
 
     timed(uploader.shutdown()).await.unwrap();
     timed(handle).await.unwrap();
-    assert_eq!(mock.recorded_calls(), vec![job_a.clone(), job_b, job_a]);
+    assert_eq!(
+        mock.recorded_calls(),
+        vec![job_a.clone(), job_b, job_a],
+        "B was queued during A's attempt, so it should run before A's requeue"
+    );
 }
 
 #[tokio::test]
@@ -307,10 +310,10 @@ async fn network_failure_uses_flat_cooldown() {
 
     timed(uploader.shutdown()).await.unwrap();
     timed(handle).await.unwrap();
-    // lint:allow(funccomment) — a growing backoff would be [1s, 2s]
     assert_eq!(
         *sleeps.lock().unwrap(),
-        vec![Duration::from_secs(1), Duration::from_secs(1)]
+        vec![Duration::from_secs(1), Duration::from_secs(1)],
+        "a network failure should wait the flat base period, not [1s, 2s]"
     );
 }
 
@@ -328,7 +331,6 @@ async fn network_failure_requeues_at_tail() {
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
-    // lint:allow(funccomment) — B queues while A is in flight, so it precedes A's requeue
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
     release_tx.send(scripted_network_err()).unwrap();
     for _ in 0..2 {
@@ -337,13 +339,16 @@ async fn network_failure_requeues_at_tail() {
 
     timed(uploader.shutdown()).await.unwrap();
     timed(handle).await.unwrap();
-    assert_eq!(mock.recorded_calls(), vec![job_a.clone(), job_b, job_a]);
+    assert_eq!(
+        mock.recorded_calls(),
+        vec![job_a.clone(), job_b, job_a],
+        "B was queued during A's attempt, so it should run before A's requeue"
+    );
 }
 
 #[tokio::test]
 async fn network_failures_do_not_consume_attempt_budget() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
-    // lint:allow(funccomment) — the two network failures must not count toward the budget
     for step in [
         MockStep::Err,
         MockStep::NetworkErr,
@@ -383,9 +388,9 @@ async fn network_failures_do_not_consume_attempt_budget() {
 #[tokio::test(start_paused = true)]
 async fn long_failures_do_not_consume_attempt_budget() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
-    // lint:allow(funccomment) — two attempts run 30 min and don't count; the third does
-    let long = Duration::from_secs(30 * 60);
-    let runs = [long, long, long - Duration::from_secs(1)];
+    let uncounted = Duration::from_secs(30 * 60);
+    let counted = uncounted - Duration::from_secs(1);
+    let runs = [uncounted, uncounted, counted];
     let mut releases = Vec::new();
     for _ in runs {
         let (release_tx, release_rx) = oneshot::channel();
@@ -428,7 +433,6 @@ async fn network_failure_past_max_job_age_drops_job() {
     mock.push_step(MockStep::Ok);
     let (uploader, handle, _sleeps) =
         spawn_with_test_clock(mock.clone(), UploaderOptions::default());
-    // lint:allow(funccomment) — the network exemption ends at the age backstop
     let mut job_a = make_job("a.log");
     job_a.first_observed_at = Utc::now() - TimeDelta::days(8);
     let job_b = make_job("b.log");
@@ -478,7 +482,6 @@ async fn shutdown_during_in_flight_upload_returns_promptly() {
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
 
-    // lint:allow(funccomment) — never released: shutdown must drop the in-flight future
     timeout(Duration::from_secs(1), uploader.shutdown())
         .await
         .expect("shutdown timed out awaiting the in-flight upload")
@@ -522,7 +525,6 @@ async fn in_flight_job_holds_its_capacity_slot() {
 async fn shutdown_during_backoff_sleep_returns_promptly() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     mock.push_step(MockStep::Err);
-    // lint:allow(funccomment) — never completes: shutdown must interrupt the idle wait
     let (uploader, handle) = Uploader::spawn(
         16,
         mock.clone(),
@@ -555,7 +557,6 @@ async fn waiting_job_is_skipped_and_enqueue_wakes_idle_wait() {
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
-    // lint:allow(funccomment) — the frozen clock never reaches A's deadline
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
     assert_eq!(timed(uploader.len()).await.unwrap(), 1);
@@ -577,7 +578,6 @@ async fn worker_exits_when_handles_dropped_during_idle_wait() {
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
 
-    // lint:allow(funccomment) — the worker is idle until A's backoff deadline
     drop(uploader);
     timed(handle).await.unwrap();
 }
@@ -618,7 +618,6 @@ async fn command_pending_at_shutdown_returns_receive_err() {
     let (mock, _started_rx) = MockUploadExecutor::new();
     let (uploader, handle) = spawn_uploader(mock.clone());
 
-    // lint:allow(funccomment) — the worker must shut down with nowhere to send its reply
     let mut shutdown_fut = Box::pin(uploader.shutdown());
     std::future::poll_fn(|cx| {
         assert!(shutdown_fut.as_mut().poll(cx).is_pending());
@@ -759,7 +758,6 @@ mod retention_producer {
 
         timed(uploader.shutdown()).await.unwrap();
         timed(handle).await.unwrap();
-        // lint:allow(funccomment) — no sleeps ran, so the clock still holds the confirm time
         let confirmed_at = *clock.lock().unwrap();
         assert_eq!(
             deleter.recorded_calls(),
@@ -1152,7 +1150,6 @@ mod durability {
     async fn deadline_past_max_backoff_pulled_back_before_sleep() {
         let dir = test_dirs::temp("uploader_stranded").unwrap();
         let path = dir.to_dir().file("upload_queue.json");
-        // lint:allow(funccomment) — past the 1h maximum backoff, so only a clock step sets it
         seed(&path, Utc::now() + TimeDelta::hours(48)).await;
         let (mock, mut started_rx) = MockUploadExecutor::new();
         mock.push_step(MockStep::Ok);

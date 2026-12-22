@@ -428,12 +428,7 @@ mod needs_upgrade {
     #[tokio::test]
     async fn returns_true_when_read_errors() {
         let (layout, _tmp) = prepare_layout("needs_upgrade_read_err").await;
-        // lint:allow(funccomment) — `exists()` is true for a directory, so reading the marker fails
-        dirs::create(&miru_daemon::filesys::Dir::new(
-            layout.agent_version().path().clone(),
-        ))
-        .await
-        .unwrap();
+        test_files::block_with_dir(&layout.agent_version()).await;
         assert!(needs_upgrade(&layout, "v1.0.0").await);
     }
 }
@@ -497,12 +492,7 @@ mod reconcile_impl {
     #[tokio::test]
     async fn returns_storage_err_when_reset_fails() {
         let (layout, _tmp) = prepare_layout("reconcile_impl_reset_fail").await;
-        // lint:allow(funccomment) — a directory at the device.json path makes its write fail
-        dirs::create(&miru_daemon::filesys::Dir::new(
-            layout.device().path().clone(),
-        ))
-        .await
-        .unwrap();
+        test_files::block_with_dir(&layout.device()).await;
 
         let mock = make_mock_client(backend_device("dvc_ri4", "reset_fail"));
         let err = reconcile_impl(mock.as_ref(), &layout, "v1.0.0")
@@ -533,11 +523,14 @@ mod reconcile_impl {
             other => panic!("expected UpgradeErr::HTTPErr, got {other:?}"),
         }
 
-        // lint:allow(funccomment) — the marker is written before update_device runs
         let marker = disk::agent_version::read(&layout.agent_version())
             .await
             .unwrap();
-        assert_eq!(marker, Some(version.to_string()));
+        assert_eq!(
+            marker,
+            Some(version.to_string()),
+            "the marker should be written before update_device runs"
+        );
     }
 
     #[tokio::test]

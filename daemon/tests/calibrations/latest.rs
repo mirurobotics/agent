@@ -281,11 +281,7 @@ async fn role_and_aspect_are_part_of_the_key() {
 async fn put_changes_nothing_if_content_is_unwritable() {
     let f = Fixture::new().await;
     let arm = reported("arm", None, None);
-    // lint:allow(funccomment) — a regular file sits where the contents directory should be
-    let blocker = File::new(f.layout.contents().path().clone());
-    files::write_string(&blocker, "x", WriteOptions::OVERWRITE_ATOMIC)
-        .await
-        .unwrap();
+    test_dirs::block_with_file(&f.layout.contents()).await;
 
     let err = f.store.put(arm, DATA).await.unwrap_err();
 
@@ -463,7 +459,6 @@ async fn list_filters_by_component_role_and_aspect() {
             },
             &matched,
         ),
-        // lint:allow(funccomment) — `None` matches an entry without the slug
         (
             Filter {
                 role: vec![None],
@@ -694,8 +689,9 @@ async fn commands_after_shutdown_fail() {
     let f = Fixture::new().await;
     let (store, handle) = f.spawn();
     store.shutdown().await.unwrap();
-    // lint:allow(funccomment) — joining means the worker has dropped its receiver
-    handle.await.unwrap();
+    handle
+        .await
+        .expect("the worker should exit and drop its receiver");
     let arm = reported("arm", None, None);
 
     let errs = [
@@ -736,8 +732,10 @@ async fn a_caller_giving_up_does_not_stop_the_store() {
     let arm = reported("arm", None, None);
     let filter = Filter::default();
 
-    // lint:allow(funccomment) — one poll sends the command, then the reply is abandoned
-    assert!(f.store.list(&filter).now_or_never().is_none());
+    assert!(
+        f.store.list(&filter).now_or_never().is_none(),
+        "one poll should send the command without waiting for its reply"
+    );
 
     put_all(&f.store, &[&arm]).await;
     assert_eq!(f.entries().await, [arm]);

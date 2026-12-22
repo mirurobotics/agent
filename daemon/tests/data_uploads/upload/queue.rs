@@ -10,7 +10,7 @@
 
 // internal crates
 use crate::queue::file::queue_suite;
-use crate::test_utils::filesys::{abs_path, dirs as test_dirs};
+use crate::test_utils::filesys::{abs_path, dirs as test_dirs, files as test_files};
 use miru_daemon::data_uploads::upload::{Job, Queue, QueueEntry, QueueSnapshot, QueueSnapshotFile};
 use miru_daemon::filesys::{files, File, WriteOptions};
 use miru_daemon::queue::{Persistence, QueueJob};
@@ -154,18 +154,16 @@ mod wire {
             }],
         };
 
-        // lint:allow(funccomment) — agents from before backoff never wrote this field
-        let mut value = serde_json::to_value(&snapshot).unwrap();
-        for entry in value["entries"].as_array_mut().unwrap() {
+        let mut pre_backoff_snapshot = serde_json::to_value(&snapshot).unwrap();
+        for entry in pre_backoff_snapshot["entries"].as_array_mut().unwrap() {
             entry.as_object_mut().unwrap().remove("next_attempt_at");
         }
-        files::write_string(&path, &value.to_string(), WriteOptions::OVERWRITE_ATOMIC)
-            .await
-            .unwrap();
+        test_files::seed(&path, &pre_backoff_snapshot.to_string()).await;
 
-        // lint:allow(funccomment) — a failed deserialization would start an empty queue
         let queue = Queue::from_snapshot(8, open(&path).await, Persistence::BestEffort);
-        let entry = queue.next_ready(Utc::now()).unwrap();
+        let entry = queue
+            .next_ready(Utc::now())
+            .expect("a snapshot that fails to parse would start an empty queue");
         assert_eq!(entry.attempts, 2);
         assert_eq!(entry.next_attempt_at, None);
     }

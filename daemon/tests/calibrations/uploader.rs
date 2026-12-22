@@ -284,11 +284,7 @@ async fn a_failed_store_write_queues_nothing() {
     let (_hold, hang) = oneshot::channel();
     h.sender.push(Step::Hang(hang));
     h.spawn().await;
-    // lint:allow(funccomment) — a regular file sits where the contents directory should be
-    let blocker = File::new(h.latest_layout.contents().path().clone());
-    files::write_string(&blocker, "x", WriteOptions::OVERWRITE_ATOMIC)
-        .await
-        .unwrap();
+    test_dirs::block_with_file(&h.latest_layout.contents()).await;
 
     let err = guard(h.uploader().report(report("a"))).await.unwrap_err();
 
@@ -433,11 +429,14 @@ async fn shutdown_mid_upload_keeps_the_report_for_replay() {
     h.stop().await;
 
     assert_eq!(h.queued_on_disk().await, 1);
-    // lint:allow(funccomment) — the control plane records a repeated report_id once
     h.spawn().await;
     h.await_drained(&["a", "a"]).await;
     let id = report("a").metadata.report_id;
-    assert_eq!(h.sender.report_ids(), [id, id]);
+    assert_eq!(
+        h.sender.report_ids(),
+        [id, id],
+        "a resend should keep its report_id so the control plane records it once"
+    );
 }
 
 #[tokio::test]
@@ -482,8 +481,10 @@ async fn a_caller_giving_up_does_not_stop_the_uploader() {
     let mut h = Harness::new();
     h.spawn().await;
 
-    // lint:allow(funccomment) — one poll sends the command, then the reply is abandoned
-    assert!(h.uploader().num_queued_uploads().now_or_never().is_none());
+    assert!(
+        h.uploader().num_queued_uploads().now_or_never().is_none(),
+        "one poll should send the command without waiting for its reply"
+    );
 
     h.report("a").await;
     h.await_drained(&["a"]).await;

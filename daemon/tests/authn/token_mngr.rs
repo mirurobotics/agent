@@ -301,10 +301,12 @@ pub mod refresh_token {
         };
         let (dir, token_mngr, worker_handle) = setup_with_rsa(mock_client).await;
 
-        // lint:allow(funccomment) — the refresh uses the token cached in memory
         files::delete(&dir.file("token.json")).await.unwrap();
 
-        token_mngr.refresh_token().await.unwrap();
+        token_mngr
+            .refresh_token()
+            .await
+            .expect("the refresh should use the token in memory");
         let token = token_mngr.get_token().await.unwrap();
         assert_eq!(token.token, "token");
         assert_eq!(token.expires_at, expires_at);

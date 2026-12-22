@@ -254,7 +254,6 @@ pub mod run {
         syncer.set_subscribe_fail(true);
         let (mut handle, shutdown_tx) = spawn_bridge(scanner.clone(), syncer, stores);
 
-        // lint:allow(funccomment) — the worker waits for shutdown after a failed subscription
         assert!(
             tokio::time::timeout(Duration::from_millis(50), &mut handle)
                 .await
@@ -286,7 +285,6 @@ pub mod run {
 
         wait_until(|| scanner.clear_rules_calls() == 1).await;
 
-        // lint:allow(funccomment) — with no senders left, the event stream ends
         syncer.drop_transmitter();
         assert!(
             tokio::time::timeout(Duration::from_millis(50), &mut handle)

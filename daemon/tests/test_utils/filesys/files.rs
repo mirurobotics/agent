@@ -1,8 +1,9 @@
 // internal crates
 use miru_daemon::filesys::{
+    dirs,
     errors::{CreateTmpFileErr, FileSysErr},
-    files::write_string,
-    File, WriteOptions,
+    files::{delete, write_string},
+    Dir, File, PathExt, WriteOptions,
 };
 use miru_daemon::trace;
 
@@ -53,4 +54,9 @@ pub(crate) async fn seed(file: &File, contents: &str) {
     write_string(file, contents, WriteOptions::OVERWRITE_ATOMIC)
         .await
         .unwrap();
+}
+
+pub async fn block_with_dir(file: &File) {
+    delete(file).await.unwrap();
+    dirs::create(&Dir::new(file.path().clone())).await.unwrap();
 }
