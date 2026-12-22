@@ -43,11 +43,11 @@ impl BackendHost {
         Self::check_host_only(raw)?;
 
         let (host, port) = match raw.rsplit_once(':') {
-            Some((h, p)) => (
-                h,
+            Some((host, port)) => (
+                host,
                 Some(
-                    p.parse::<u16>()
-                        .map_err(|e| format!("invalid port in `{raw}`: {e}"))?,
+                    port.parse::<u16>()
+                        .map_err(|err| format!("invalid port in `{raw}`: {err}"))?,
                 ),
             ),
             None => (raw, None),
@@ -60,7 +60,7 @@ impl BackendHost {
         }
 
         let formatted = match port {
-            Some(p) => format!("{host}:{p}"),
+            Some(port) => format!("{host}:{port}"),
             None => host.to_string(),
         };
 

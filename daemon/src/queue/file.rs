@@ -85,7 +85,7 @@ impl<J: QueueJob> FileQueue<J> {
     }
 
     fn is_ready(entry: &QueueEntry<J>, now: DateTime<Utc>) -> bool {
-        entry.job.ready_at() <= now && entry.next_attempt_at.is_none_or(|at| at <= now)
+        entry.job.ready_at() <= now && entry.next_attempt_at.is_none_or(|attempt_at| attempt_at <= now)
     }
 
     /// The queued entries, oldest enqueue first. Never mutates or persists.
@@ -243,8 +243,8 @@ impl<J: QueueJob> FileQueue<J> {
             return NextAttempt::Empty;
         }
         self.reset_invalid_deadlines(horizon).await;
-        let wait = self.earliest_next_attempt().map_or(Duration::ZERO, |at| {
-            (at - now).to_std().unwrap_or(Duration::ZERO)
+        let wait = self.earliest_next_attempt().map_or(Duration::ZERO, |attempt_at| {
+            (attempt_at - now).to_std().unwrap_or(Duration::ZERO)
         });
         NextAttempt::Backoff(wait)
     }
@@ -256,7 +256,7 @@ impl<J: QueueJob> FileQueue<J> {
     pub async fn reset_invalid_deadlines(&mut self, horizon: DateTime<Utc>) {
         let mut reset = 0;
         for entry in self.entries.iter_mut() {
-            if entry.next_attempt_at.is_some_and(|at| at > horizon) {
+            if entry.next_attempt_at.is_some_and(|attempt_at| attempt_at > horizon) {
                 entry.next_attempt_at = Some(horizon);
                 reset += 1;
             }

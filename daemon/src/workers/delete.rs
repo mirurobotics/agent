@@ -56,16 +56,16 @@ async fn run_impl<F, Fut, DeleterT: DeleterExt>(
 
     // drive an initial sweep immediately, then on a fixed cadence, so entries
     // that came due while the agent was down are processed promptly on restart
-    if let Err(e) = deleter.sweep().await {
-        error!("delete: initial sweep failed: {e:?}");
+    if let Err(err) = deleter.sweep().await {
+        error!("delete: initial sweep failed: {err:?}");
     }
 
     let interval = Duration::from_secs(options.sweep_interval_secs.max(0) as u64);
     loop {
         debug!("delete: sleeping {interval:?} until next sweep");
         sleep_fn(interval).await;
-        if let Err(e) = deleter.sweep().await {
-            error!("delete: sweep failed, continuing: {e:?}");
+        if let Err(err) = deleter.sweep().await {
+            error!("delete: sweep failed, continuing: {err:?}");
         }
     }
 }

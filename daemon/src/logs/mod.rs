@@ -94,7 +94,7 @@ impl LoggingGuard {
         let new_filter = EnvFilter::new(level.to_string());
         self.reload_handle
             .reload(new_filter)
-            .map_err(|e| LogsErr::ReloadFailed(e.to_string()))?;
+            .map_err(|err| LogsErr::ReloadFailed(err.to_string()))?;
         Ok(())
     }
 
@@ -115,7 +115,7 @@ pub fn build_layers(
 
     // respect RUST_LOG environment variable if set, otherwise use provided log level
     let (env_filter, env_filter_locked) = match EnvFilter::try_from_default_env() {
-        Ok(f) => (f, true),
+        Ok(env_filter) => (env_filter, true),
         Err(_) => (EnvFilter::new(options.log_level.to_string()), false),
     };
 

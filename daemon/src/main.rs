@@ -42,8 +42,8 @@ fn main() {
     // enable ANSI color on the Windows console before any provisioning output
     display::enable_ansi();
 
-    if let Err(e) = privilege::verify_effective_user("miru") {
-        eprintln!("miru-agent: {e}");
+    if let Err(err) = privilege::verify_effective_user("miru") {
+        eprintln!("miru-agent: {err}");
         std::process::exit(1);
     }
 
@@ -102,8 +102,8 @@ async fn run_provision(args: cli::ProvisionArgs) -> Result<backend_client::Devic
         provision::provision(&http_client, &layout, &settings, &token, args.device_name).await;
 
     drop(_guard);
-    if let Err(e) = dirs::delete(&tmp_dir).await {
-        eprintln!("failed to clean up provision log dir: {e}");
+    if let Err(err) = dirs::delete(&tmp_dir).await {
+        eprintln!("failed to clean up provision log dir: {err}");
     }
 
     result
@@ -118,9 +118,9 @@ fn handle_provision_result(result: Result<backend_client::Device, ProvisionErr>)
             );
             println!("{}", display::format_info(msg.as_str()));
         }
-        Err(e) => {
-            error!("Provisioning failed: {:?}", e);
-            println!("An error occurred during provisioning.\n\nError: {e}\n");
+        Err(err) => {
+            error!("Provisioning failed: {:?}", err);
+            println!("An error occurred during provisioning.\n\nError: {err}\n");
             std::process::exit(1);
         }
     }
@@ -147,8 +147,8 @@ async fn run_reprovision(
     let result = reprovision::reprovision(&http_client, &layout, &settings, &token).await;
 
     drop(_guard);
-    if let Err(e) = dirs::delete(&tmp_dir).await {
-        eprintln!("failed to clean up reprovision log dir: {e}");
+    if let Err(err) = dirs::delete(&tmp_dir).await {
+        eprintln!("failed to clean up reprovision log dir: {err}");
     }
 
     result
@@ -163,9 +163,9 @@ fn handle_reprovision_result(result: Result<backend_client::Device, ProvisionErr
             );
             println!("{}", display::format_info(msg.as_str()));
         }
-        Err(e) => {
-            error!("Reprovisioning failed: {:?}", e);
-            println!("An error occurred during reprovisioning.\n\nError: {e}\n");
+        Err(err) => {
+            error!("Reprovisioning failed: {:?}", err);
+            println!("An error occurred during reprovisioning.\n\nError: {err}\n");
             std::process::exit(1);
         }
     }
@@ -195,8 +195,8 @@ async fn run_agent_in_foreground() -> RunOutcome {
 
 #[cfg(windows)]
 fn run_agent_as_windows_service() {
-    if let Err(e) = windows::scm::dispatch(ffi_service_main) {
-        eprintln!("miru-agent: {e}");
+    if let Err(err) = windows::scm::dispatch(ffi_service_main) {
+        eprintln!("miru-agent: {err}");
         std::process::exit(1);
     }
 }
@@ -230,10 +230,10 @@ async fn run_agent(log_options: logs::Options, latch: Latch) -> RunOutcome {
     // initialize logging early so reconciliation and pre-settings activity are
     // observable. The level is reloaded once settings are read below.
     let log_guard = match logs::init(log_options) {
-        Ok(g) => g,
-        Err(e) => {
+        Ok(guard) => guard,
+        Err(err) => {
             // tracing is not yet installed if init failed, so use eprintln!
-            eprintln!("Failed to initialize logging: {e}");
+            eprintln!("Failed to initialize logging: {err}");
             return RunOutcome::Failed;
         }
     };
@@ -254,8 +254,8 @@ async fn run_agent(log_options: logs::Options, latch: Latch) -> RunOutcome {
     };
 
     // apply the configured log level to the running subscriber
-    if let Err(e) = log_guard.reload_level(settings.log_level.clone()) {
-        tracing::warn!("Failed to apply settings.log_level to running logger: {e}");
+    if let Err(err) = log_guard.reload_level(settings.log_level.clone()) {
+        tracing::warn!("Failed to apply settings.log_level to running logger: {err}");
     }
 
     // run the server
@@ -263,8 +263,8 @@ async fn run_agent(log_options: logs::Options, latch: Latch) -> RunOutcome {
     info!("Running the server with options: {:?}", options);
     match run(options, latch.wait()).await {
         Ok(()) => RunOutcome::Completed,
-        Err(e) => {
-            error!("Failed to run the server: {e}");
+        Err(err) => {
+            error!("Failed to run the server: {err}");
             RunOutcome::Failed
         }
     }
@@ -277,17 +277,17 @@ enum AfterReconcile {
 
 async fn reconcile_agent_version(layout: &disk::Layout, latch: &Latch) -> AfterReconcile {
     let client = match http::Client::new(&get_bootstrap_backend_host().await.as_url()) {
-        Ok(c) => c,
-        Err(e) => {
-            error!("upgrade: failed to construct http client: {e}");
+        Ok(client) => client,
+        Err(err) => {
+            error!("upgrade: failed to construct http client: {err}");
             return AfterReconcile::Exit(RunOutcome::Failed);
         }
     };
     match upgrade::reconcile(layout, &client, version::VERSION, tokio::time::sleep, latch).await {
         Ok(upgrade::Reconcile::Ready(_)) => AfterReconcile::Continue,
         Ok(upgrade::Reconcile::Stopped) => AfterReconcile::Exit(RunOutcome::Completed),
-        Err(e) => {
-            error!("upgrade: failed to reconcile daemon package version: {e}");
+        Err(err) => {
+            error!("upgrade: failed to reconcile daemon package version: {err}");
             AfterReconcile::Exit(RunOutcome::Failed)
         }
     }
@@ -297,8 +297,8 @@ async fn read_settings(layout: &disk::Layout) -> Option<disk::Settings> {
     let settings_file = layout.settings();
     match files::read_json::<disk::Settings>(&settings_file).await {
         Ok(settings) => Some(settings),
-        Err(e) => {
-            error!("Unable to read settings file: {}", e);
+        Err(err) => {
+            error!("Unable to read settings file: {}", err);
             None
         }
     }

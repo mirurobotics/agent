@@ -44,8 +44,8 @@ async fn run_impl<ScannerT: ScannerExt, SyncerT: SyncerExt>(
 
     let mut subscriber = match syncer.subscribe().await {
         Ok(subscriber) => subscriber,
-        Err(e) => {
-            error!("sync-scan bridge: error subscribing to syncer events: {e:?}; idling until shutdown");
+        Err(err) => {
+            error!("sync-scan bridge: error subscribing to syncer events: {err:?}; idling until shutdown");
             return idle_forever().await;
         }
     };
@@ -82,25 +82,25 @@ async fn resolve_and_push<ScannerT: ScannerExt>(scanner: &ScannerT, storage: &St
             .map_err(disk_err_to_scan_err);
     match result {
         Ok(Some((deployment, rules))) => {
-            if let Err(e) = scanner.update_rules(deployment, rules).await {
-                error!("sync-scan bridge: failed to update scanner rules: {e:?}");
+            if let Err(err) = scanner.update_rules(deployment, rules).await {
+                error!("sync-scan bridge: failed to update scanner rules: {err:?}");
             }
         }
         Ok(None) => {
-            if let Err(e) = scanner.clear_rules().await {
-                error!("sync-scan bridge: failed to clear scanner rules: {e:?}");
+            if let Err(err) = scanner.clear_rules().await {
+                error!("sync-scan bridge: failed to clear scanner rules: {err:?}");
             }
         }
-        Err(e) => {
-            error!("sync-scan bridge: failed to resolve active file rules: {e:?}");
+        Err(err) => {
+            error!("sync-scan bridge: failed to resolve active file rules: {err:?}");
         }
     }
 }
 
-fn disk_err_to_scan_err(e: disk::DiskErr) -> ScanErr {
-    match e {
-        disk::DiskErr::CacheErr(c) => ScanErr::CacheErr(c),
-        disk::DiskErr::FileSysErr(f) => ScanErr::FileSysErr(f),
+fn disk_err_to_scan_err(err: disk::DiskErr) -> ScanErr {
+    match err {
+        disk::DiskErr::CacheErr(cache_err) => ScanErr::CacheErr(cache_err),
+        disk::DiskErr::FileSysErr(filesys_err) => ScanErr::FileSysErr(filesys_err),
         other => ScanErr::InternalError(crate::data_uploads::scan::errors::InternalError {
             message: format!("unexpected disk error resolving file rules: {other:?}"),
             trace: crate::trace!(),

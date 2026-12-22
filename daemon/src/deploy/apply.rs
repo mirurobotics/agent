@@ -48,7 +48,7 @@ pub async fn apply(args: &Args<'_>) -> Result<Vec<Outcome>, DeployErr> {
             )
             .await?
             .iter()
-            .map(|ci| filesys::File::new(&ci.filepath))
+            .map(|cfg_inst| filesys::File::new(&cfg_inst.filepath))
             .collect();
 
             let outcome = apply_one(args, target_deployed.clone(), &[]).await;
@@ -73,7 +73,7 @@ pub async fn apply(args: &Args<'_>) -> Result<Vec<Outcome>, DeployErr> {
 
 async fn read_deployments(storage: &disk::Deployments) -> Result<Categorized, DeployErr> {
     let target_deployed = find_target_deployed(storage).await?;
-    let tgt_dpl_id = target_deployed.as_ref().map(|d| d.id.clone());
+    let tgt_dpl_id = target_deployed.as_ref().map(|deployment| deployment.id.clone());
 
     let mut categorized = Categorized {
         none: Vec::new(),
@@ -84,7 +84,7 @@ async fn read_deployments(storage: &disk::Deployments) -> Result<Categorized, De
     };
 
     let deployments = storage
-        .find_where(move |d| fsm::next_action(d) != fsm::NextAction::None)
+        .find_where(move |deployment| fsm::next_action(deployment) != fsm::NextAction::None)
         .await?;
 
     for dpl in deployments.into_iter() {
@@ -136,14 +136,14 @@ async fn find_target_deployed(
     storage: &disk::Deployments,
 ) -> Result<Option<models::Deployment>, DeployErr> {
     let target_deployed = storage
-        .find_where(|d| {
-            d.target_status == models::DplTarget::Deployed
-                && d.error_status != models::DplErrStatus::Failed
+        .find_where(|deployment| {
+            deployment.target_status == models::DplTarget::Deployed
+                && deployment.error_status != models::DplErrStatus::Failed
         })
         .await?;
     if target_deployed.len() > 1 {
         return Err(ConflictingDeploymentsErr {
-            ids: target_deployed.iter().map(|d| d.id.clone()).collect(),
+            ids: target_deployed.iter().map(|deployment| deployment.id.clone()).collect(),
             trace: trace!(),
         }
         .into());
@@ -258,7 +258,7 @@ async fn deploy(
 
     let result = match validate_file_rules(storage, &deployment).await {
         Ok(()) => dpl_filesys::deploy(&storage.cfg_insts, &deployment).await,
-        Err(e) => Err(e),
+        Err(err) => Err(err),
     };
     match result {
         Ok(()) => {
@@ -271,8 +271,8 @@ async fn deploy(
                 transitioned: true,
             }
         }
-        Err(e) => {
-            let deployment = fsm::error(deployment, &opts.retry_policy, &e, true);
+        Err(err) => {
+            let deployment = fsm::error(deployment, &opts.retry_policy, &err, true);
             if let Err(write_e) = store_dpl(storage.deployments, &deployment).await {
                 error!(
                     "failed to update deployment {} after error: {write_e}",
@@ -283,7 +283,7 @@ async fn deploy(
             Outcome {
                 deployment,
                 wait,
-                error: Some(e),
+                error: Some(err),
                 transitioned: true,
             }
         }
@@ -297,9 +297,9 @@ async fn validate_file_rules(
 ) -> Result<(), DeployErr> {
     let rules =
         disk::file_rules_for_deployment(storage.releases, storage.file_rules, deployment).await?;
-    validate_rules(&rules).map_err(|e| InvalidFileRulesErr {
+    validate_rules(&rules).map_err(|err| InvalidFileRulesErr {
         deployment_id: deployment.id.clone(),
-        reason: e.to_string(),
+        reason: err.to_string(),
         trace: trace!(),
     })?;
     Ok(())
@@ -364,8 +364,8 @@ async fn remove(
                 transitioned: true,
             }
         }
-        Err(e) => {
-            let deployment = fsm::error(deployment, &opts.retry_policy, &e, true);
+        Err(err) => {
+            let deployment = fsm::error(deployment, &opts.retry_policy, &err, true);
             if let Err(write_e) = store_dpl(storage.deployments, &deployment).await {
                 error!(
                     "failed to update deployment {} after error: {write_e}",
@@ -376,7 +376,7 @@ async fn remove(
             Outcome {
                 deployment,
                 wait,
-                error: Some(e),
+                error: Some(err),
                 transitioned: true,
             }
         }

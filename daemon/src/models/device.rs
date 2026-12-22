@@ -75,7 +75,7 @@ impl<'de> Deserialize<'de> for Device {
         D: serde::Deserializer<'de>,
     {
         let result = DeserializeAgent::deserialize(deserializer)
-            .inspect_err(|e| error!("Error deserializing agent: {}", e))?;
+            .inspect_err(|err| error!("Error deserializing agent: {}", err))?;
 
         let default = Device::default();
 
