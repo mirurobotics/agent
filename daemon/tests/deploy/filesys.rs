@@ -64,6 +64,15 @@ impl Fixture {
             .unwrap();
     }
 
+    async fn seed_new_cfg_inst(&self, filepath: &str, content: &str) -> ConfigInstance {
+        let cfg_inst = ConfigInstance {
+            filepath: filepath.to_string(),
+            ..Default::default()
+        };
+        self.seed_cfg_inst(&cfg_inst, content.to_string()).await;
+        cfg_inst
+    }
+
     fn new_queued(&self, cfg_insts: &[ConfigInstance]) -> Deployment {
         Deployment {
             target_status: DplTarget::Deployed,
@@ -109,6 +118,14 @@ impl Fixture {
     ) -> Result<(), DeployErr> {
         remove(&self.storage_ref(), deployment, keeps).await
     }
+}
+
+async fn assert_no_backup_files(dir: &filesys::Dir) {
+    let leftover = detect_backup_files(dir).await;
+    assert!(
+        leftover.is_empty(),
+        "expected no miru.backup.* siblings, found {leftover:?}"
+    );
 }
 
 /// Returns the entries in `dir` whose filename starts with the literal
@@ -232,11 +249,7 @@ pub mod deploy_func_success {
             .unwrap();
         assert_eq!(b_actual, "new_b");
 
-        let leftover = detect_backup_files(f.temp_dir.dir()).await;
-        assert!(
-            leftover.is_empty(),
-            "expected no .miru-backup-* siblings, found {leftover:?}"
-        );
+        assert_no_backup_files(f.temp_dir.dir()).await;
     }
 
     #[tokio::test]
@@ -630,21 +643,9 @@ pub mod deploy_func_backup_errs {
         // backup copy fails and the earlier writes roll back.
         let (c_dir, c_path) = create_subdir(&f, "c.json").await;
 
-        let a_cfg = ConfigInstance {
-            filepath: a_path.clone(),
-            ..Default::default()
-        };
-        let b_cfg = ConfigInstance {
-            filepath: b_path.clone(),
-            ..Default::default()
-        };
-        let c_cfg = ConfigInstance {
-            filepath: c_path.clone(),
-            ..Default::default()
-        };
-        f.seed_cfg_inst(&a_cfg, "new_a".to_string()).await;
-        f.seed_cfg_inst(&b_cfg, "new_b".to_string()).await;
-        f.seed_cfg_inst(&c_cfg, "new_c".to_string()).await;
+        let a_cfg = f.seed_new_cfg_inst(&a_path, "new_a").await;
+        let b_cfg = f.seed_new_cfg_inst(&b_path, "new_b").await;
+        let c_cfg = f.seed_new_cfg_inst(&c_path, "new_c").await;
 
         let deployment = f.new_queued(&[a_cfg, b_cfg, c_cfg]);
         let result = f.deploy(&deployment).await;
@@ -668,11 +669,7 @@ pub mod deploy_func_backup_errs {
         );
 
         // no backup files should remain
-        let leftover = detect_backup_files(f.temp_dir.dir()).await;
-        assert!(
-            leftover.is_empty(),
-            "expected no miru.backup.* siblings in temp_dir root, found {leftover:?}"
-        );
+        assert_no_backup_files(f.temp_dir.dir()).await;
     }
 }
 
@@ -709,11 +706,7 @@ pub mod deploy_func_write_errs {
             "file should not exist under a file parent"
         );
 
-        let leftover = detect_backup_files(f.temp_dir.dir()).await;
-        assert!(
-            leftover.is_empty(),
-            "expected no .miru-backup-* siblings, found {leftover:?}"
-        );
+        assert_no_backup_files(f.temp_dir.dir()).await;
     }
 
     #[tokio::test]
@@ -727,21 +720,9 @@ pub mod deploy_func_write_errs {
 
         let c_path = create_parent_as_file(&f, "locked", "c.json").await;
 
-        let a_cfg = ConfigInstance {
-            filepath: a_path.clone(),
-            ..Default::default()
-        };
-        let b_cfg = ConfigInstance {
-            filepath: b_path.clone(),
-            ..Default::default()
-        };
-        let c_cfg = ConfigInstance {
-            filepath: c_path.clone(),
-            ..Default::default()
-        };
-        f.seed_cfg_inst(&a_cfg, "new_a".to_string()).await;
-        f.seed_cfg_inst(&b_cfg, "new_b".to_string()).await;
-        f.seed_cfg_inst(&c_cfg, "new_c".to_string()).await;
+        let a_cfg = f.seed_new_cfg_inst(&a_path, "new_a").await;
+        let b_cfg = f.seed_new_cfg_inst(&b_path, "new_b").await;
+        let c_cfg = f.seed_new_cfg_inst(&c_path, "new_c").await;
 
         let deployment = f.new_queued(&[a_cfg, b_cfg, c_cfg]);
         let result = f.deploy(&deployment).await;
@@ -765,11 +746,7 @@ pub mod deploy_func_write_errs {
             "c.json should not exist under a file parent"
         );
 
-        let leftover = detect_backup_files(f.temp_dir.dir()).await;
-        assert!(
-            leftover.is_empty(),
-            "expected no .miru-backup-* siblings, found {leftover:?}"
-        );
+        assert_no_backup_files(f.temp_dir.dir()).await;
     }
 
     #[tokio::test]
@@ -780,21 +757,9 @@ pub mod deploy_func_write_errs {
         let b_path = f.temp_dir.file("b.json").path().display().to_string();
         let c_path = create_parent_as_file(&f, "locked", "c.json").await;
 
-        let a_cfg = ConfigInstance {
-            filepath: a_path.clone(),
-            ..Default::default()
-        };
-        let b_cfg = ConfigInstance {
-            filepath: b_path.clone(),
-            ..Default::default()
-        };
-        let c_cfg = ConfigInstance {
-            filepath: c_path.clone(),
-            ..Default::default()
-        };
-        f.seed_cfg_inst(&a_cfg, "new_a".to_string()).await;
-        f.seed_cfg_inst(&b_cfg, "new_b".to_string()).await;
-        f.seed_cfg_inst(&c_cfg, "new_c".to_string()).await;
+        let a_cfg = f.seed_new_cfg_inst(&a_path, "new_a").await;
+        let b_cfg = f.seed_new_cfg_inst(&b_path, "new_b").await;
+        let c_cfg = f.seed_new_cfg_inst(&c_path, "new_c").await;
 
         let deployment = f.new_queued(&[a_cfg, b_cfg, c_cfg]);
         let result = f.deploy(&deployment).await;
@@ -819,11 +784,7 @@ pub mod deploy_func_write_errs {
         );
 
         // backups should not be leaked
-        let leftover = detect_backup_files(f.temp_dir.dir()).await;
-        assert!(
-            leftover.is_empty(),
-            "expected no .miru-backup-* siblings, found {leftover:?}"
-        );
+        assert_no_backup_files(f.temp_dir.dir()).await;
     }
 
     #[tokio::test]
@@ -836,21 +797,9 @@ pub mod deploy_func_write_errs {
         let b_path = f.temp_dir.file("b.json").path().display().to_string();
         let c_path = create_parent_as_file(&f, "locked", "c.json").await;
 
-        let a_cfg = ConfigInstance {
-            filepath: a_path.clone(),
-            ..Default::default()
-        };
-        let b_cfg = ConfigInstance {
-            filepath: b_path.clone(),
-            ..Default::default()
-        };
-        let c_cfg = ConfigInstance {
-            filepath: c_path.clone(),
-            ..Default::default()
-        };
-        f.seed_cfg_inst(&a_cfg, "new_a".to_string()).await;
-        f.seed_cfg_inst(&b_cfg, "new_b".to_string()).await;
-        f.seed_cfg_inst(&c_cfg, "new_c".to_string()).await;
+        let a_cfg = f.seed_new_cfg_inst(&a_path, "new_a").await;
+        let b_cfg = f.seed_new_cfg_inst(&b_path, "new_b").await;
+        let c_cfg = f.seed_new_cfg_inst(&c_path, "new_c").await;
 
         let deployment = f.new_queued(&[a_cfg, b_cfg, c_cfg]);
         let result = f.deploy(&deployment).await;
@@ -874,11 +823,7 @@ pub mod deploy_func_write_errs {
             "c.json should not exist under a file parent"
         );
 
-        let leftover = detect_backup_files(f.temp_dir.dir()).await;
-        assert!(
-            leftover.is_empty(),
-            "expected no .miru-backup-* siblings, found {leftover:?}"
-        );
+        assert_no_backup_files(f.temp_dir.dir()).await;
     }
 }
 

@@ -32,8 +32,12 @@ pub fn next_action(deployment: &models::Deployment) -> NextAction {
     }
 
     // determine the next action
-    match deployment.target_status {
-        models::DplTarget::Staged => match deployment.activity_status {
+    action_for(deployment.target_status, deployment.activity_status)
+}
+
+fn action_for(target: models::DplTarget, activity: models::DplActivity) -> NextAction {
+    match target {
+        models::DplTarget::Staged => match activity {
             models::DplActivity::Drifted => NextAction::None,
             models::DplActivity::Staged => NextAction::None,
             models::DplActivity::Queued => NextAction::Archive,
@@ -41,7 +45,7 @@ pub fn next_action(deployment: &models::Deployment) -> NextAction {
             models::DplActivity::Removing => NextAction::Remove,
             models::DplActivity::Archived => NextAction::None,
         },
-        models::DplTarget::Deployed => match deployment.activity_status {
+        models::DplTarget::Deployed => match activity {
             models::DplActivity::Drifted => NextAction::None,
             models::DplActivity::Staged => NextAction::None,
             models::DplActivity::Queued => NextAction::Deploy,
@@ -49,7 +53,7 @@ pub fn next_action(deployment: &models::Deployment) -> NextAction {
             models::DplActivity::Removing => NextAction::Deploy,
             models::DplActivity::Archived => NextAction::Deploy,
         },
-        models::DplTarget::Archived => match deployment.activity_status {
+        models::DplTarget::Archived => match activity {
             models::DplActivity::Drifted => NextAction::Archive,
             models::DplActivity::Staged => NextAction::Archive,
             models::DplActivity::Queued => NextAction::Archive,
@@ -144,11 +148,15 @@ fn has_recovered(deployment: &models::Deployment, new_activity: models::DplActiv
     }
 
     // check if the new activity status matches the deployment's target status
-    match deployment.target_status {
+    is_target_satisfied(deployment.target_status, new_activity)
+}
+
+fn is_target_satisfied(target: models::DplTarget, activity: models::DplActivity) -> bool {
+    match target {
         models::DplTarget::Staged => {
             // for staged, we're satisfied with the deployment being in other states as
             // long as it is not deployed.
-            match new_activity {
+            match activity {
                 models::DplActivity::Drifted => true,
                 models::DplActivity::Staged => true,
                 models::DplActivity::Queued => true,
@@ -157,7 +165,7 @@ fn has_recovered(deployment: &models::Deployment, new_activity: models::DplActiv
                 models::DplActivity::Archived => true,
             }
         }
-        models::DplTarget::Deployed => match new_activity {
+        models::DplTarget::Deployed => match activity {
             models::DplActivity::Drifted => false,
             models::DplActivity::Staged => false,
             models::DplActivity::Queued => false,
@@ -165,7 +173,7 @@ fn has_recovered(deployment: &models::Deployment, new_activity: models::DplActiv
             models::DplActivity::Removing => false,
             models::DplActivity::Archived => false,
         },
-        models::DplTarget::Archived => match new_activity {
+        models::DplTarget::Archived => match activity {
             models::DplActivity::Drifted => false,
             models::DplActivity::Staged => false,
             models::DplActivity::Queued => false,
@@ -478,16 +486,7 @@ mod tests {
                 .collect()
         }
 
-        // --- deploy transition ---
-        fn validate_deploy_transition(deployment: Deployment, expected_err_status: DplErrStatus) {
-            let before = Utc::now();
-            let actual = deploy(deployment.clone());
-            let after = Utc::now();
-
-            let recovered = deployment.error_status == DplErrStatus::Retrying
-                && expected_err_status == DplErrStatus::None;
-
-            // verify cooldown behavior
+        fn assert_success_cooldown(actual: &Deployment, deployment: &Deployment, recovered: bool) {
             if recovered {
                 assert!(
                     !actual.is_in_cooldown(),
@@ -499,6 +498,19 @@ mod tests {
                     "cooldown should be unchanged when not recovering"
                 );
             }
+        }
+
+        // --- deploy transition ---
+        fn validate_deploy_transition(deployment: Deployment, expected_err_status: DplErrStatus) {
+            let before = Utc::now();
+            let actual = deploy(deployment.clone());
+            let after = Utc::now();
+
+            let recovered = deployment.error_status == DplErrStatus::Retrying
+                && expected_err_status == DplErrStatus::None;
+
+            // verify cooldown behavior
+            assert_success_cooldown(&actual, &deployment, recovered);
 
             // verify timestamps: deployed_at is always freshly set; archived_at is
             // an independent watermark preserved from the input (never cleared).
@@ -609,17 +621,7 @@ mod tests {
                 && expected_err_status == DplErrStatus::None;
 
             // verify cooldown behavior
-            if recovered {
-                assert!(
-                    !actual.is_in_cooldown(),
-                    "cooldown should be cleared on recovery"
-                );
-            } else {
-                assert_eq!(
-                    actual.cooldown_ends_at, deployment.cooldown_ends_at,
-                    "cooldown should be unchanged when not recovering"
-                );
-            }
+            assert_success_cooldown(&actual, &deployment, recovered);
 
             // verify timestamps: archived_at is always freshly set; deployed_at is
             // an independent watermark preserved from the input (never cleared).
@@ -836,18 +838,7 @@ mod tests {
             let now = Utc::now();
             let cd = cooldown::calc(&retry_policy.backoff, attempts);
             let expected_ends_at = now + TimeDelta::seconds(cd);
-            assert!(
-                actual.cooldown_ends_at <= expected_ends_at,
-                "actual:\n{:?}\n expected:\n{:?}\n",
-                actual.cooldown_ends_at,
-                expected_ends_at
-            );
-            assert!(
-                actual.cooldown_ends_at >= expected_ends_at - TimeDelta::seconds(1),
-                "actual:\n{:?}\n expected:\n{:?}\n",
-                actual.cooldown_ends_at,
-                expected_ends_at
-            );
+            assert_cooldown_ends_near(actual.cooldown_ends_at, expected_ends_at);
 
             let expected = Deployment {
                 error_status: expected_err_status,
@@ -858,6 +849,20 @@ mod tests {
             assert!(
                 expected == actual,
                 "expected:\n{expected:?}\n actual:\n{actual:?}\n",
+            );
+        }
+
+        fn assert_cooldown_ends_near(
+            actual: chrono::DateTime<Utc>,
+            expected: chrono::DateTime<Utc>,
+        ) {
+            assert!(
+                actual <= expected,
+                "actual:\n{actual:?}\n expected:\n{expected:?}\n",
+            );
+            assert!(
+                actual >= expected - TimeDelta::seconds(1),
+                "actual:\n{actual:?}\n expected:\n{expected:?}\n",
             );
         }
 

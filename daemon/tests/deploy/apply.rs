@@ -121,6 +121,18 @@ impl Fixture {
             .unwrap();
     }
 
+    async fn seed_for_deploy(&self, id: &str, cfg_insts: &[&ConfigInstance]) {
+        let ids = cfg_insts.iter().map(|c| c.id.clone()).collect();
+        let dpl = make_deployment(id, DplTarget::Deployed, DplActivity::Queued, ids);
+        self.seed_deployment(&dpl).await;
+    }
+
+    async fn seed_for_removal(&self, id: &str, cfg_insts: &[&ConfigInstance]) {
+        let ids = cfg_insts.iter().map(|c| c.id.clone()).collect();
+        let dpl = make_deployment(id, DplTarget::Archived, DplActivity::Deployed, ids);
+        self.seed_deployment(&dpl).await;
+    }
+
     /// Store `release_id` with `rules` as its file rule set.
     async fn seed_release(&self, release_id: &str, rules: &[FileRule]) {
         let release = Release {
@@ -167,6 +179,11 @@ impl Fixture {
             opts: &opts,
         };
         apply(&args).await
+    }
+
+    async fn deploy(&self, id: &str, cfg_insts: &[&ConfigInstance]) {
+        self.seed_for_deploy(id, cfg_insts).await;
+        self.apply().await.unwrap();
     }
 
     async fn apply_with_retry_policy(
@@ -245,6 +262,11 @@ impl From<&Outcome> for ComparableOutcome {
             transitioned: o.transitioned,
         }
     }
+}
+
+async fn assert_file_content(filepath: &str, expected: &str) {
+    let content = files::read_string(&File::new(filepath)).await.unwrap();
+    assert_eq!(content, expected);
 }
 
 // ================================= TESTS ======================================= //
@@ -449,22 +471,10 @@ mod deploy_success {
             }
         );
 
-        assert_eq!(
-            files::read_string(&File::new(&ci1.filepath)).await.unwrap(),
-            "content-a"
-        );
-        assert_eq!(
-            files::read_string(&File::new(&ci2.filepath)).await.unwrap(),
-            "content-b"
-        );
-        assert_eq!(
-            files::read_string(&File::new(&ci3.filepath)).await.unwrap(),
-            "content-c"
-        );
-        assert_eq!(
-            files::read_string(&File::new(&ci4.filepath)).await.unwrap(),
-            "content-d"
-        );
+        assert_file_content(&ci1.filepath, "content-a").await;
+        assert_file_content(&ci2.filepath, "content-b").await;
+        assert_file_content(&ci3.filepath, "content-c").await;
+        assert_file_content(&ci4.filepath, "content-d").await;
     }
 
     #[tokio::test]
@@ -520,34 +530,17 @@ mod deploy_success {
             .await;
 
         // deploy A with [old-only, shared]
-        let dpl_a = make_deployment(
-            "dpl-a",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![ci_old_only.id.clone(), ci_shared.id.clone()],
-        );
-        f.seed_deployment(&dpl_a).await;
-        f.apply().await.unwrap();
+        f.deploy("dpl-a", &[&ci_old_only, &ci_shared]).await;
 
         // update shared content for deployment B
         f.seed_cfg_inst_content(&ci_shared, r#"{"file": "y-new"}"#.into())
             .await;
 
         // deployment B wants [shared, new-only]; deployment A is being removed
-        let dpl_b = make_deployment(
-            "dpl-b",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![ci_shared.id.clone(), ci_new_only.id.clone()],
-        );
-        let dpl_a_remove = make_deployment(
-            "dpl-a",
-            DplTarget::Archived,
-            DplActivity::Deployed,
-            vec![ci_old_only.id.clone(), ci_shared.id.clone()],
-        );
-        f.seed_deployment(&dpl_b).await;
-        f.seed_deployment(&dpl_a_remove).await;
+        f.seed_for_deploy("dpl-b", &[&ci_shared, &ci_new_only])
+            .await;
+        f.seed_for_removal("dpl-a", &[&ci_old_only, &ci_shared])
+            .await;
 
         let outcomes = f.apply().await.unwrap();
         assert_eq!(outcomes.len(), 2);
@@ -564,13 +557,11 @@ mod deploy_success {
 
         // shared file survives with updated content
         assert!(shared.path().exists(), "shared file should survive");
-        let content = files::read_string(&shared).await.unwrap();
-        assert_eq!(content, r#"{"file": "y-new"}"#);
+        assert_file_content(&ci_shared.filepath, r#"{"file": "y-new"}"#).await;
 
         // new-only file created
         assert!(new_only.path().exists(), "new-only file should be created");
-        let content = files::read_string(&new_only).await.unwrap();
-        assert_eq!(content, r#"{"file": "z"}"#);
+        assert_file_content(&ci_new_only.filepath, r#"{"file": "z"}"#).await;
     }
 }
 
@@ -699,14 +690,7 @@ mod deploy_errors {
         let ci_old = make_cfg_inst(f.fixture_path("old-config.json"));
         f.seed_cfg_inst(&ci_old, r#"{"old": true}"#.into()).await;
 
-        let dpl_old = make_deployment(
-            "dpl-old",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![ci_old.id.clone()],
-        );
-        f.seed_deployment(&dpl_old).await;
-        f.apply().await.unwrap();
+        f.deploy("dpl-old", &[&ci_old]).await;
 
         let old_file = File::new(&ci_old.filepath);
         assert!(
@@ -718,22 +702,10 @@ mod deploy_errors {
         let ci_new = make_cfg_inst(f.fixture_path("new-config.json"));
         f.seed_cfg_inst_index_only(&ci_new).await;
 
-        let dpl_new = make_deployment(
-            "dpl-new",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![ci_new.id.clone()],
-        );
-        f.seed_deployment(&dpl_new).await;
+        f.seed_for_deploy("dpl-new", &[&ci_new]).await;
 
         // Seed the old deployment as target=Archived, activity=Deployed for removal
-        let dpl_old_remove = make_deployment(
-            "dpl-old",
-            DplTarget::Archived,
-            DplActivity::Deployed,
-            vec![ci_old.id.clone()],
-        );
-        f.seed_deployment(&dpl_old_remove).await;
+        f.seed_for_removal("dpl-old", &[&ci_old]).await;
 
         let outcomes = f.apply().await.unwrap();
 
@@ -962,13 +934,7 @@ mod deploy_errors {
         let f = Fixture::new().await;
 
         // Target deployment that will fail (no config instance content)
-        let dpl = make_deployment(
-            "dpl-target",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![],
-        );
-        f.seed_deployment(&dpl).await;
+        f.seed_for_deploy("dpl-target", &[]).await;
 
         // Old deployment needing archive: (Archived, Queued) → FSM: Archive
         f.seed_deployment(&make_deployment(
@@ -981,13 +947,7 @@ mod deploy_errors {
 
         // Old deployment needing removal: (Archived, Deployed) → FSM: Remove
         // This should be skipped because removals are unsafe when target failed
-        f.seed_deployment(&make_deployment(
-            "dpl-to-remove",
-            DplTarget::Archived,
-            DplActivity::Deployed,
-            vec![],
-        ))
-        .await;
+        f.seed_for_removal("dpl-to-remove", &[]).await;
 
         let outcomes = f.apply().await.unwrap();
 
@@ -1090,23 +1050,10 @@ mod remove_action {
         f.seed_cfg_inst(&ci, r#"{"old": true}"#.into()).await;
 
         // deploy first so file exists on disk
-        let deploy_dpl = make_deployment(
-            "dpl-deploy-first",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![ci.id.clone()],
-        );
-        f.seed_deployment(&deploy_dpl).await;
-        f.apply().await.unwrap();
+        f.deploy("dpl-deploy-first", &[&ci]).await;
 
         // now mark it for removal: target=Archived, activity=Deployed -> FSM: Remove
-        let dpl = make_deployment(
-            "dpl-deploy-first",
-            DplTarget::Archived,
-            DplActivity::Deployed,
-            vec![ci.id.clone()],
-        );
-        f.seed_deployment(&dpl).await;
+        f.seed_for_removal("dpl-deploy-first", &[&ci]).await;
 
         let dest = File::new(&ci.filepath);
         assert!(dest.path().exists(), "file should exist before removal");
@@ -1140,14 +1087,7 @@ mod remove_action {
         f.seed_cfg_inst(&ci, r#"{"staged": true}"#.into()).await;
 
         // deploy first so file exists on disk
-        let deploy_dpl = make_deployment(
-            "dpl-staged-remove",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![ci.id.clone()],
-        );
-        f.seed_deployment(&deploy_dpl).await;
-        f.apply().await.unwrap();
+        f.deploy("dpl-staged-remove", &[&ci]).await;
 
         let dest = File::new(&ci.filepath);
         assert!(
@@ -1269,31 +1209,12 @@ mod remove_action {
         f.seed_cfg_inst(&ci_old, r#"{"old": true}"#.into()).await;
 
         // deploy old deployment first so both files exist on disk
-        let old_deploy = make_deployment(
-            "dpl-old",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![ci_shared.id.clone(), ci_old.id.clone()],
-        );
-        f.seed_deployment(&old_deploy).await;
-        f.apply().await.unwrap();
+        f.deploy("dpl-old", &[&ci_shared, &ci_old]).await;
 
         // now: new deployment wants to be deployed (uses shared config),
         // old deployment is being removed
-        let new_dpl = make_deployment(
-            "dpl-new",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![ci_shared.id.clone()],
-        );
-        let old_dpl = make_deployment(
-            "dpl-old",
-            DplTarget::Archived,
-            DplActivity::Deployed,
-            vec![ci_shared.id.clone(), ci_old.id.clone()],
-        );
-        f.seed_deployment(&new_dpl).await;
-        f.seed_deployment(&old_dpl).await;
+        f.seed_for_deploy("dpl-new", &[&ci_shared]).await;
+        f.seed_for_removal("dpl-old", &[&ci_shared, &ci_old]).await;
 
         let shared_dest = File::new(&ci_shared.filepath);
         let old_dest = File::new(&ci_old.filepath);
@@ -1348,14 +1269,7 @@ mod remove_action {
         f.seed_cfg_inst(&ci, r#"{"removing": true}"#.into()).await;
 
         // deploy first so file exists on disk
-        let deploy_dpl = make_deployment(
-            "dpl-removing",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![ci.id.clone()],
-        );
-        f.seed_deployment(&deploy_dpl).await;
-        f.apply().await.unwrap();
+        f.deploy("dpl-removing", &[&ci]).await;
 
         // now set target=Archived, activity=Removing (already in removing state)
         let dpl = Deployment {
@@ -1399,14 +1313,7 @@ mod remove_action {
         f.seed_cfg_inst(&ci, r#"{"locked": true}"#.into()).await;
 
         // deploy first so file exists on disk
-        let deploy_dpl = make_deployment(
-            "dpl-remove-locked",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![ci.id.clone()],
-        );
-        f.seed_deployment(&deploy_dpl).await;
-        f.apply().await.unwrap();
+        f.deploy("dpl-remove-locked", &[&ci]).await;
 
         let dest = File::new(&ci.filepath);
         assert!(
@@ -1419,13 +1326,7 @@ mod remove_action {
         let _read_only = make_read_only(&parent_dir);
 
         // Seed deployment as target=Archived, activity=Deployed for removal
-        let dpl = make_deployment(
-            "dpl-remove-locked",
-            DplTarget::Archived,
-            DplActivity::Deployed,
-            vec![ci.id.clone()],
-        );
-        f.seed_deployment(&dpl).await;
+        f.seed_for_removal("dpl-remove-locked", &[&ci]).await;
 
         let outcomes = f.apply().await.unwrap();
 
@@ -1760,28 +1661,9 @@ mod ordering_and_composition {
         let ci = make_cfg_inst(f.fixture_path("active.json"));
         f.seed_cfg_inst(&ci, "active-content".into()).await;
 
-        let active = make_deployment(
-            "active",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![ci.id.clone()],
-        );
-        let stale1 = make_deployment(
-            "stale-1",
-            DplTarget::Archived,
-            DplActivity::Deployed,
-            vec![],
-        );
-        let stale2 = make_deployment(
-            "stale-2",
-            DplTarget::Archived,
-            DplActivity::Deployed,
-            vec![],
-        );
-
-        for d in [&active, &stale1, &stale2] {
-            f.seed_deployment(d).await;
-        }
+        f.seed_for_deploy("active", &[&ci]).await;
+        f.seed_for_removal("stale-1", &[]).await;
+        f.seed_for_removal("stale-2", &[]).await;
 
         let outcomes = f.apply().await.unwrap();
         assert_eq!(outcomes.len(), 3);
