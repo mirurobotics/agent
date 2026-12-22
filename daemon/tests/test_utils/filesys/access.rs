@@ -2,17 +2,12 @@
 pub use self::os::Denied;
 use miru_daemon::filesys::{Dir, File, PathExt};
 
-/// Denies this process read access to `file` until the returned guard drops,
-/// on every OS. Only reading is guaranteed to fail; the file can still be
-/// inspected. Bind the guard to a named variable, since `let _ =` drops it at
-/// once.
+/// Denies only reads, until the guard drops; bind it to a named variable, not `let _ =`.
 pub fn make_unreadable(file: &File) -> Denied {
     Denied::new(file.path(), Access::Read)
 }
 
-/// Denies this process creating, renaming or deleting entries in `dir` until
-/// the returned guard drops, on every OS. Existing entries can still be read.
-/// Bind the guard to a named variable, since `let _ =` drops it at once.
+/// Holds until the guard drops, so bind it to a named variable: `let _ =` drops it at once.
 pub fn make_read_only(dir: &Dir) -> Denied {
     Denied::new(dir.path(), Access::Write)
 }

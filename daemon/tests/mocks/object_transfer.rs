@@ -13,14 +13,7 @@ use miru_daemon::filesys::File;
 /// One recorded `transfer` call's arguments.
 pub type TransferCall = (UploadCredentials, UploadCheckpoint, File);
 
-/// Scripted [`ObjectTransfer`] test double. `reuse_or_create_multipart` returns
-/// the multipart upload given to [`Self::set_multipart`], or else the one on the
-/// checkpoint, or else [`TransferMethod::SinglePart`], and fails after
-/// [`Self::fail_multipart`]. Each `transfer` call pops the next scripted result
-/// (an empty script defaults to `Ok`) and records the call's arguments. Clones
-/// share the script and the recorded calls, so a test keeps one clone for
-/// assertions after moving the other into a `LiveExecutor` (which owns its
-/// transfer).
+/// Follows scripted results, where an empty script succeeds; clones share script and calls.
 #[derive(Clone, Default)]
 pub struct MockObjectTransfer {
     multipart: Arc<Mutex<Option<MultipartCheckpoint>>>,

@@ -52,8 +52,7 @@ impl StubBackend {
         *self.file_rule_result.lock().unwrap() = Some(r);
         self
     }
-    /// Runs `hook` at the start of every fetch, e.g. to change cache state between
-    /// a service's cache read and its cache write.
+    /// Lets a test change cache state between a service's cache read and its cache write.
     pub fn before_fetch<F, Fut>(mut self, hook: F) -> Self
     where
         F: Fn() -> Fut + Send + Sync + 'static,

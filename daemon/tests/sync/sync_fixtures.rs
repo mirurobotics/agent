@@ -27,8 +27,7 @@ pub fn make_cfg_inst(args: CfgInstArgs) -> backend_api::models::ConfigInstance {
     }
 }
 
-/// Builds a queued deployment with an expanded, rule-less release, as the
-/// backend returns it.
+/// Expands the release without file rules, as the control plane returns it.
 pub fn make_deployment(id: &str, cfg_inst_args: Vec<CfgInstArgs>) -> BackendDeployment {
     let cfg_insts: Vec<_> = cfg_inst_args.into_iter().map(make_cfg_inst).collect();
     let release_id = format!("{id}_rel");
@@ -90,8 +89,7 @@ pub fn make_backend_file_rule(id: &str) -> BaseFileRule {
     }
 }
 
-/// Builds a deployment whose expanded release carries file rules with the
-/// given ids (file rules ride on `release.file_rules` in the contract).
+/// File rules ride on `release.file_rules` in the contract.
 pub fn make_dpl_with_file_rules(
     id: &str,
     cfg_inst_args: Vec<CfgInstArgs>,
@@ -221,10 +219,6 @@ impl StateAssert {
         );
     }
 
-    /// Assert state after a successful sync:
-    /// - `last_attempted_sync_at` and `last_synced_at` within the window
-    /// - `cooldown_ends_at` within the window shifted by `cooldown`
-    /// - `err_streak` equals the given value
     pub fn assert_success(&self, state: &State, cooldown: TimeDelta, err_streak: u32) {
         self.assert_between(state.last_attempted_sync_at, TimeDelta::zero());
         self.assert_between(state.last_synced_at, TimeDelta::zero());
@@ -232,11 +226,7 @@ impl StateAssert {
         assert_eq!(state.err_streak, err_streak);
     }
 
-    /// Assert state after a failed sync (last_synced_at unchanged at UNIX_EPOCH):
-    /// - `last_attempted_sync_at` within the window
-    /// - `last_synced_at` == UNIX_EPOCH
-    /// - `cooldown_ends_at` within the window shifted by `cooldown`
-    /// - `err_streak` equals the given value
+    /// `last_synced_at` stays at UNIX_EPOCH.
     pub fn assert_failed(&self, state: &State, cooldown: TimeDelta, err_streak: u32) {
         self.assert_between(state.last_attempted_sync_at, TimeDelta::zero());
         assert_eq!(state.last_synced_at, DateTime::<Utc>::UNIX_EPOCH);

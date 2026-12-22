@@ -65,8 +65,6 @@ pub fn response_metadata() -> HashMap<String, String> {
     HashMap::from([("device_id".to_string(), "dvc_1".to_string())])
 }
 
-/// A `POST /uploads` response for upload `upl_1` (destination
-/// `my-bucket`/`logs/a.log`, s3 credentials) in the given `status`.
 pub fn response_with_status(status: UploadStatus) -> UploadWithCredentials {
     UploadWithCredentials {
         upload: Box::new(Upload {

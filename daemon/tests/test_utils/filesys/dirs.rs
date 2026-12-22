@@ -5,8 +5,7 @@ use miru_daemon::filesys::{
 };
 use miru_daemon::trace;
 
-/// RAII temp directory. Owns a `tempfile::TempDir` (Drop deletes the
-/// dir) plus our `Dir` handle; the directory lives exactly as long as this value.
+/// The directory is deleted when this value drops.
 #[derive(Debug)]
 pub struct TempDir {
     _guard: tempfile::TempDir,

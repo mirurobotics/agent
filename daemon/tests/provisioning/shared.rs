@@ -62,8 +62,7 @@ impl Env {
         }
     }
 
-    /// Run a provision with a mock that returns `new_device(DEVICE_ID, name)`.
-    /// Used as a setup helper to seed an already-provisioned state.
+    /// Seeds an already-provisioned state.
     pub async fn seed_provision(&self, name: impl Into<String>) {
         let name = name.into();
         provision::provision(

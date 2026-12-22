@@ -31,8 +31,7 @@ use uuid::Uuid;
 
 pub const DEFAULT_CAPACITY: usize = 4096;
 
-/// The instant every test selects at. Both job factories produce jobs that are
-/// due at it.
+/// Both job factories produce jobs that are due at this instant.
 pub fn now() -> DateTime<Utc> {
     DateTime::from_timestamp(2000, 0).unwrap()
 }
@@ -95,15 +94,7 @@ fn temp_path(name: &str) -> (test_dirs::TempDir, File) {
 }
 
 // ============================== GENERIC CASES ==================================== //
-/// The case bodies, grouped by the queue method under test. Each case is named
-/// exactly what its generated `#[tokio::test]` is called, and takes one of two
-/// uniform signatures:
-///
-/// - disk-backed: `(tmp: &str, make: fn(&str) -> J)` — `tmp` names the temp dir
-/// - in-memory: `(make: fn(&str) -> J)`
-///
-/// [`super::queue_suite`] lists each group's two sublists and emits a matching
-/// `mod` of wrappers.
+/// Each case is named after its generated test; [`super::queue_suite`] lists them.
 pub mod cases {
     use super::*;
 
@@ -765,18 +756,7 @@ pub mod cases {
     pub mod durability {
         use super::*;
 
-        /// A persist landing between an entry's selection and its resolution
-        /// must not write the selected entry out of the snapshot. Stronger than
-        /// [`super::next_ready::keeps_entry_on_disk_until_ack`], which
-        /// only pins that selection itself does not write: here an unrelated
-        /// mutation does the writing while the entry is in flight.
-        ///
-        /// This is exercised at the `FileQueue` level because neither worker's run
-        /// loop can currently interleave a command with in-flight work — each
-        /// awaits the work to completion inside its match arm — so the
-        /// interleaving is performed directly on the queue. The test exists so
-        /// that making a run loop responsive to shutdown via `select!` cannot
-        /// silently reintroduce the loss.
+        /// Covers another mutation persisting mid-selection, which no worker does yet.
         pub async fn persist_keeps_in_flight_entry<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
             let (_dir, path) = temp_path(tmp);
             let mut queue = FileQueue::<J>::from_snapshot(
@@ -808,10 +788,7 @@ pub mod cases {
 }
 
 // ============================== THE SUITE MACRO ================================== //
-/// Emits one `mod` per named group, holding one `#[tokio::test]` per named
-/// case. Within a group, `disk` cases are called with `($tmp, $make)` and `mem`
-/// cases with `($make)`; either list may be empty. Each generated test is named
-/// exactly after the case it calls, under a module named after its group.
+/// Emits one `mod` per group; `disk` cases take `($tmp, $make)` and `mem` cases `($make)`.
 macro_rules! queue_suite_emit {
     (
         $make:expr, $tmp:literal,
@@ -844,11 +821,7 @@ macro_rules! queue_suite_emit {
 }
 pub(crate) use queue_suite_emit;
 
-/// Instantiates the whole generic queue suite for one job type.
-///
-/// `$make` is the job factory (`fn(&str) -> J`) and `$tmp` is the temp-dir name
-/// the disk-backed cases allocate under. Invoked once per worker, from that
-/// worker's own test file.
+/// Runs the generic queue suite for one job type; invoke once per worker's test file.
 macro_rules! queue_suite {
     ($make:expr, $tmp:literal) => {
         $crate::queue::file::queue_suite_emit! {

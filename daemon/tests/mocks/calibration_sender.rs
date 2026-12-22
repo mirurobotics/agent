@@ -18,20 +18,17 @@ pub enum Step {
     Ok,
     /// Miru rejects the report for good (HTTP 422).
     Terminal,
-    /// The control plane hasn't recorded the report an invalidation names
-    /// (HTTP 404).
+    /// The control plane hasn't recorded the report an invalidation names (HTTP 404).
     NotRecorded,
     /// Miru fails (HTTP 500).
     Server,
     /// Miru can't be reached.
     Network,
-    /// Wait for the receiver (or its sender to drop), then succeed. The test
-    /// holds the sender, so it controls when the in-flight send finishes.
+    /// Succeeds once the test sends or drops the sender.
     Hang(oneshot::Receiver<()>),
 }
 
-/// A scripted [`Sender`]. Both calls take the next step; an empty script
-/// succeeds.
+/// Both calls take the next step; an empty script succeeds.
 pub struct MockCalibrationSender {
     script: Mutex<VecDeque<Step>>,
     sent: Mutex<Vec<Report>>,
@@ -40,8 +37,7 @@ pub struct MockCalibrationSender {
 }
 
 impl MockCalibrationSender {
-    /// The mock and a receiver signalled at the start of every call, after
-    /// the call is recorded.
+    /// The receiver is signalled at the start of every call, after the call is recorded.
     pub fn new() -> (Arc<Self>, mpsc::UnboundedReceiver<()>) {
         let (started_tx, started_rx) = mpsc::unbounded_channel();
         let mock = Self {
