@@ -55,8 +55,6 @@ async fn list_latest<HTTPClientT: http::ClientI>(
     .await
 }
 
-/// Put `calibration` into `store` unless `stored` has its key as new or newer.
-/// Returns whether it was put.
 async fn pull_one<HTTPClientT: http::ClientI>(
     store: &LatestStore,
     stored: &[ReportMetadata],

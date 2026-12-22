@@ -28,8 +28,7 @@ use windows_service::service_control_handler::{
 use windows_service::service_dispatcher;
 use windows_sys::Win32::Foundation::ERROR_FAILED_SERVICE_CONTROLLER_CONNECT;
 
-/// Name the service is registered under; must match the installer's
-/// `ServiceInstall Name`.
+// Must match the installer's `ServiceInstall Name`.
 const SERVICE_NAME: &str = "miru-agent";
 
 /// Blocks the calling thread until the service stops. `service_main` is the
@@ -74,14 +73,11 @@ pub fn run(body: impl FnOnce(Latch) -> RunOutcome) {
     }
 }
 
-/// SCM control callback. Runs on the SCM's handler thread: synchronous, no
-/// awaits, no locks held. STOP and SHUTDOWN trip `latch` only; status stays
-/// `Running` until [`run_lifecycle`] reports `StopPending` after `body`
-/// returns, so a long in-flight reset is not charged against the wait hint.
-/// INTERROGATE is acknowledged; everything else is unimplemented.
+// Runs on the SCM's handler thread, so it must not block.
 fn handle_control(control: ServiceControl, latch: &Latch) -> ServiceControlHandlerResult {
     match control {
         ServiceControl::Stop | ServiceControl::Shutdown => {
+            // Status stays `Running` until the body ends, so a long reset isn't timed.
             latch.trigger();
             ServiceControlHandlerResult::NoError
         }
@@ -90,10 +86,6 @@ fn handle_control(control: ServiceControl, latch: &Latch) -> ServiceControlHandl
     }
 }
 
-/// Reports `StartPending` then `Running`, runs `body`, then always attempts
-/// both `StopPending` and `Stopped` (carrying the body's exit code). A report
-/// failure before `Running` skips the body; the first error encountered is
-/// returned.
 fn run_lifecycle<S: StatusSink>(sink: &S, body: impl FnOnce() -> RunOutcome) -> Result<(), ScmErr> {
     sink.report(status(
         ServiceState::StartPending,
@@ -106,9 +98,6 @@ fn run_lifecycle<S: StatusSink>(sink: &S, body: impl FnOnce() -> RunOutcome) -> 
     stop_pending.and(stopped)
 }
 
-/// Builds the status report for `state`: an own-process service that accepts
-/// STOP and SHUTDOWN only while `Running`, with a 30s wait hint on the
-/// pending states and no wait hint otherwise.
 fn status(state: ServiceState, exit_code: ServiceExitCode) -> ServiceStatus {
     const PENDING_WAIT_HINT: Duration = Duration::from_secs(30);
 
@@ -132,7 +121,6 @@ fn status(state: ServiceState, exit_code: ServiceExitCode) -> ServiceStatus {
     }
 }
 
-/// Maps the body's outcome to the exit code reported with `Stopped`.
 fn exit_code(outcome: RunOutcome) -> ServiceExitCode {
     match outcome {
         RunOutcome::Completed => ServiceExitCode::NO_ERROR,
@@ -140,8 +128,6 @@ fn exit_code(outcome: RunOutcome) -> ServiceExitCode {
     }
 }
 
-/// Destination for service status reports: the real [`ServiceStatusHandle`]
-/// in production, a recording fake in tests.
 trait StatusSink {
     fn report(&self, status: ServiceStatus) -> Result<(), ScmErr>;
 }
@@ -174,8 +160,6 @@ mod tests {
     };
     use windows_service::service_control_handler::ServiceControlHandlerResult;
 
-    /// Records every successful report; reports for `fail_on` fail without being
-    /// recorded.
     #[derive(Default)]
     struct RecordingSink {
         reported: RefCell<Vec<ServiceStatus>>,

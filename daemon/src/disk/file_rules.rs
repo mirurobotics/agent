@@ -48,7 +48,6 @@ mod tests {
     use crate::test_utils::filesys::dirs as test_dirs;
 
     // =============================== TEST HELPERS ================================= //
-    /// Build a FileRule from Default with only the source fields set.
     fn rule_with(id: &str, glob: &str, window_secs: i64) -> FileRule {
         FileRule {
             id: id.to_string(),
@@ -60,7 +59,6 @@ mod tests {
         }
     }
 
-    /// The set of resolved rule ids, order-independent.
     fn ids(rules: &[FileRule]) -> BTreeSet<String> {
         rules.iter().map(|r| r.id.clone()).collect()
     }
@@ -93,8 +91,6 @@ mod tests {
             }
         }
 
-        /// Seed a Deployed deployment -> release -> file rule bodies so the
-        /// deployment-scoped traversal resolves to the given rules.
         async fn seed_deployed(&self, dpl_id: &str, release_id: &str, rules: &[FileRule]) {
             let rule_ids = rules.iter().map(|rule| rule.id.clone()).collect::<Vec<_>>();
             self.seed_deployment(dpl_id, DplActivity::Deployed, release_id)

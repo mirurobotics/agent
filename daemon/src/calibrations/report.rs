@@ -50,8 +50,7 @@ pub struct ReportMetadata {
 }
 
 impl ReportMetadata {
-    /// The component the control plane files this report under: the
-    /// component, role and aspect joined with `-`, skipping missing or empty ones.
+    // The component the control plane files this report under.
     pub(crate) fn key(&self) -> String {
         let parts = [
             Some(self.component.as_str()),
@@ -66,8 +65,6 @@ impl ReportMetadata {
         parts.join("-")
     }
 
-    /// Whether `self` is for `other`'s key and was reported at the same time
-    /// or later, so a merge keeps it over `other`.
     pub(crate) fn is_as_new_as(&self, other: &ReportMetadata) -> bool {
         self.key() == other.key() && self.reported_at >= other.reported_at
     }
@@ -99,19 +96,14 @@ fn parse_time(value: &str, field: &str) -> DateTime<Utc> {
     })
 }
 
-/// The file holding the data of the report queued as `entry_id`.
 pub(crate) fn report_file(reports: &Dir, entry_id: Uuid) -> File {
     reports.file(&report_file_name(entry_id))
 }
 
-/// The name of the file holding the data of the report queued as `entry_id`.
 pub(crate) fn report_file_name(entry_id: Uuid) -> String {
     entry_id.hyphenated().to_string()
 }
 
-/// The data in report `file`. A missing file or one that isn't UTF-8 can
-/// never be sent, so either is a terminal [`InvalidReportErr`]; any other
-/// read error is returned as is.
 pub(crate) async fn read_data(file: &File) -> Result<String, CalibrationsErr> {
     match files::read_string(file).await {
         Ok(data) => Ok(data),
@@ -140,7 +132,6 @@ mod tests {
     use chrono::TimeDelta;
     use uuid::Uuid;
 
-    /// `metadata` reported `secs` later, as another report.
     fn reported_after(metadata: &ReportMetadata, secs: i64) -> ReportMetadata {
         ReportMetadata {
             report_id: Uuid::new_v4(),

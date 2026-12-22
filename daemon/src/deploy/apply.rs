@@ -290,9 +290,7 @@ async fn deploy(
     }
 }
 
-/// Rejects a deployment whose release carries an invalid file rule set, before
-/// any config instance is written. The sync stores a deployment's release and
-/// rules before applying it, so a missing release is an error.
+// The sync stores a deployment's release before applying it, so a missing one is an error.
 async fn validate_file_rules(
     storage: &Storage<'_>,
     deployment: &models::Deployment,

@@ -88,8 +88,7 @@ where
         info!("calibrations: uploader shutdown complete");
     }
 
-    /// Upload the report queued as `entry` and settle it. A shutdown
-    /// mid-upload leaves the report queued, to be re-sent on the next boot.
+    // A shutdown mid-upload leaves the report queued, to be sent again on the next boot.
     async fn run_attempt(&mut self, entry: QueueEntry) -> Flow {
         let upload = self.uploader.attempt(&entry);
         let Some(result) = self.serve_until(upload).await else {
@@ -99,9 +98,6 @@ where
         Flow::Continue
     }
 
-    /// Queue `report`, then write it to the latest store. A failed store
-    /// write removes the queued report, so on error nothing is queued or
-    /// stored.
     async fn enqueue_report(&mut self, report: Report) -> Result<(), CalibrationsErr> {
         let id = self.uploader.enqueue_report(&report).await?;
         if let Err(e) = self.latest.put(report.metadata, &report.data).await {
@@ -111,9 +107,7 @@ where
         Ok(())
     }
 
-    /// Queue the upload of `invalidation`, then mark its report's entry invalid.
-    /// The upload is what counts, so a failed store write keeps it queued, and
-    /// an entry a newer report replaced is skipped.
+    // The upload is what counts, so a failed store write keeps it queued.
     async fn invalidate(&mut self, invalidation: Invalidation) -> Result<(), CalibrationsErr> {
         let (report_id, invalidated_at) = (invalidation.report_id, invalidation.invalidated_at);
         self.uploader.enqueue_invalidation(invalidation).await?;
@@ -126,8 +120,6 @@ where
         }
     }
 
-    /// Drive `fut` to completion while serving commands, so intake never
-    /// waits on Miru. `None` when a shutdown arrived; `fut` is then dropped.
     async fn serve_until<T>(&mut self, fut: impl Future<Output = T>) -> Option<T> {
         tokio::pin!(fut);
         loop {
@@ -143,10 +135,6 @@ where
         }
     }
 
-    /// Wait `wait` for the earliest report to come due, or serve one command,
-    /// whichever comes first, as `data_uploads::upload` does. Either way the
-    /// run loop then re-evaluates the queue, so a new report is considered at
-    /// once. Commands take priority over a sleep that ends at the same time.
     async fn back_off(&mut self, wait: Duration) -> Flow {
         let sleep = (self.sleep_fn)(wait);
         tokio::select! {
@@ -156,13 +144,11 @@ where
         }
     }
 
-    /// Wait for a command with nothing ready to send.
     async fn idle(&mut self) -> Flow {
         let cmd = self.receiver.recv().await;
         self.handle(cmd).await
     }
 
-    /// Serve `cmd`. Every handle dropping counts as a shutdown.
     async fn handle(&mut self, cmd: Option<Command>) -> Flow {
         let Some(cmd) = cmd else {
             return Flow::Shutdown;

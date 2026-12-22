@@ -19,13 +19,10 @@ use secrecy::ExposeSecret;
 /// sizes in the type system instead of passing raw bit counts.
 pub use aws_lc_rs::rsa::KeySize;
 
-/// PEM armor label for PKCS#1 `RSAPrivateKey` — what every device provisioned
-/// before the aws-lc-rs migration has on disk. Read-only; never written anymore.
+// Devices provisioned before the aws-lc-rs migration have PKCS#1 keys on disk.
 const PKCS1_LABEL: &str = "RSA PRIVATE KEY";
-/// PEM armor label for PKCS#8 `PrivateKeyInfo` — what `gen_key_pair` writes.
 const PKCS8_LABEL: &str = "PRIVATE KEY";
-/// PEM armor label for SPKI `SubjectPublicKeyInfo` — the only public-key format
-/// read or written. The backend stores this PEM verbatim at (re)provision.
+// The control plane stores this PEM verbatim.
 const SPKI_LABEL: &str = "PUBLIC KEY";
 
 /// Generate an RSA key pair and write the private key (PKCS#8, mode 600) and
@@ -88,8 +85,6 @@ pub async fn gen_key_pair(
     Ok(())
 }
 
-/// Encode the private key as PKCS#8 PEM. The intermediate DER buffer zeroizes on
-/// drop; the returned PEM `String` is written to disk immediately by the caller.
 fn private_key_to_pem(key_pair: &RsaKeyPair) -> Result<String, CryptErr> {
     let der = AsDer::<Pkcs8V1Der>::as_der(key_pair).map_err(|e| {
         CryptErr::ConvertPrivateKeyToDERErr(ConvertPrivateKeyToDERErr {
@@ -105,7 +100,6 @@ fn private_key_to_pem(key_pair: &RsaKeyPair) -> Result<String, CryptErr> {
     })
 }
 
-/// Encode the public key as SPKI PEM.
 fn public_key_to_pem(key_pair: &RsaKeyPair) -> Result<String, CryptErr> {
     let der = public_key_spki_der(key_pair.public_key())?;
     pem_rfc7468::encode_string(SPKI_LABEL, LineEnding::LF, der.as_ref()).map_err(|e| {
@@ -122,15 +116,11 @@ pub async fn read_private_key(private_key_file: &filesys::File) -> Result<RsaKey
     parse_private_key_pem(private_key_pem.expose_secret())
 }
 
-/// Parse a PEM private key, dispatching on the armor label: PKCS#1 (pre-migration
-/// keys on device disks) or PKCS#8 (what `gen_key_pair` writes). This matches the
-/// dual-format acceptance of the previous OpenSSL generic reader.
 fn parse_private_key_pem(pem: &[u8]) -> Result<RsaKeyPair, CryptErr> {
     let (label, der) = decode_pem(pem)?;
     private_key_from_der(label, &der)
 }
 
-/// PKCS#1 (`RSA PRIVATE KEY`) or PKCS#8 (`PRIVATE KEY`).
 fn private_key_from_der(label: &str, der: &[u8]) -> Result<RsaKeyPair, CryptErr> {
     let parse = match label {
         PKCS1_LABEL => RsaKeyPair::from_der(der),
@@ -151,7 +141,6 @@ pub async fn read_public_key(public_key_file: &filesys::File) -> Result<PublicKe
     parse_public_key_pem(&public_key_pem)
 }
 
-/// Parse a PEM public key. SPKI armor only.
 fn parse_public_key_pem(pem: &[u8]) -> Result<PublicKey, CryptErr> {
     public_key_from_spki_der(&decode_spki_pem(pem)?)
 }
@@ -239,8 +228,6 @@ pub async fn verify_rs512(
     .await
 }
 
-/// Verify a signature with the given algorithm. Returns `Ok(false)` on an
-/// invalid signature; `Err` only for key/file problems.
 async fn verify(
     public_key_file: &filesys::File,
     data: &[u8],
@@ -273,7 +260,6 @@ fn public_key_from_spki_der(der: &[u8]) -> Result<PublicKey, CryptErr> {
     })
 }
 
-/// SPKI DER from a public-key PEM. Label must be [`SPKI_LABEL`].
 fn decode_spki_pem(pem: &[u8]) -> Result<Vec<u8>, CryptErr> {
     let (label, der) = decode_pem(pem)?;
     if label != SPKI_LABEL {
@@ -289,9 +275,7 @@ fn unsupported_pem_label(label: &str) -> CryptErr {
     })
 }
 
-/// Decode PEM to `(label, der)`, trimming trailing ASCII whitespace first:
-/// `pem_rfc7468` rejects any bytes after the END line, but PEM files commonly
-/// end with extra newlines.
+// `pem_rfc7468` rejects any bytes after the END line, where PEM files often have newlines.
 fn decode_pem(pem: &[u8]) -> Result<(&str, Vec<u8>), CryptErr> {
     pem_rfc7468::decode_vec(trim_trailing_whitespace(pem)).map_err(|e| {
         CryptErr::DecodePEMErr(DecodePEMErr {

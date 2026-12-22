@@ -7,7 +7,7 @@ use crate::trace;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-/// The longest reason the control plane accepts, in characters.
+// The longest reason the control plane accepts.
 const MAX_REASON_CHARS: usize = 512;
 
 /// What a device app asks to invalidate, and why.
@@ -43,8 +43,7 @@ pub async fn invalidate(
     })
 }
 
-/// Reject a reason the control plane would refuse, so the device never keeps
-/// an invalidation that can't be uploaded.
+// The device must never keep an invalidation the control plane would refuse.
 fn verify_reason(reason: &str) -> Result<(), InvalidReasonErr> {
     if !reason.trim().is_empty() && reason.chars().count() <= MAX_REASON_CHARS {
         return Ok(());
@@ -55,7 +54,6 @@ fn verify_reason(reason: &str) -> Result<(), InvalidReasonErr> {
     })
 }
 
-/// `component`'s latest entry, if `report_id` is unset or names it.
 async fn resolve_latest_entry(
     latest_cals: &LatestStore,
     component: String,
@@ -87,7 +85,6 @@ mod tests {
     // external crates
     use uuid::Uuid;
 
-    /// A latest store under its own temp dir holding the `arm` report.
     async fn store_with_arm() -> (test_dirs::TempDir, LatestStore, Report) {
         let dir = test_dirs::temp("resolve_latest_entry").unwrap();
         let store = latest_store(&dir, latest::DEFAULT_CAPACITY).await;

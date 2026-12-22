@@ -6,8 +6,7 @@ use crate::cooldown;
 
 const MAX_RETRIES: u32 = 2; // up to 3 total attempts
 
-/// Computes the retry delay with jitter, using subsecond nanos to avoid
-/// adding a rand dependency. Not cryptographic, just enough to spread retries.
+// Subsecond nanos avoid a rand dependency; this only has to spread retries.
 fn retry_delay_ms() -> u64 {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

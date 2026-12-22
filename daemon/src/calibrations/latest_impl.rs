@@ -17,11 +17,9 @@ use serde::{Deserialize, Serialize};
 use tracing::{error, warn};
 use uuid::Uuid;
 
-/// The entries, one per key.
 type Index = Vec<ReportMetadata>;
 
-/// `index.json`. An object, as `queue.json` is, so a field for the whole store
-/// can be added without a reader for two shapes.
+// An object, as `queue.json` is, so a field for the whole store can be added.
 #[derive(Default, Deserialize, Serialize)]
 struct IndexFile {
     entries: Index,
@@ -47,13 +45,6 @@ impl Filter {
     }
 }
 
-/// The newest calibration for each component, role and aspect: one entry per
-/// key in `index.json`, and each entry's data in its own file under `contents/`,
-/// named by its `report_id`. A report replaces its key's entry, and a new key
-/// past the capacity is rejected rather than evicting another.
-/// [`LatestStore`]'s worker owns it, so it is the store's only writer.
-///
-/// [`LatestStore`]: crate::calibrations::LatestStore
 pub(crate) struct LatestStoreImpl {
     index: File,
     contents: Dir,
@@ -61,7 +52,6 @@ pub(crate) struct LatestStoreImpl {
 }
 
 impl LatestStoreImpl {
-    /// The store in `layout`, holding at most `capacity` keys.
     pub(crate) fn new(layout: LatestCalsLayout, capacity: usize) -> Self {
         Self {
             index: layout.index(),
@@ -70,7 +60,6 @@ impl LatestStoreImpl {
         }
     }
 
-    /// Make `metadata` its key's entry, with `data` as its content.
     pub(crate) async fn put(
         &self,
         metadata: ReportMetadata,
@@ -80,8 +69,6 @@ impl LatestStoreImpl {
         self.put_impl(index, metadata, data).await
     }
 
-    /// Put `metadata` unless its key's entry was reported at the same time or
-    /// later. Returns whether it was put.
     pub(crate) async fn put_if_newer(
         &self,
         metadata: ReportMetadata,
@@ -95,7 +82,6 @@ impl LatestStoreImpl {
         Ok(true)
     }
 
-    /// Put `metadata` into `index`, which the caller just read, and write both.
     async fn put_impl(
         &self,
         mut index: Index,
@@ -117,7 +103,6 @@ impl LatestStoreImpl {
         Ok(())
     }
 
-    /// The entries `filter` matches, ordered by key.
     pub(crate) async fn list(
         &self,
         filter: &Filter,
@@ -128,7 +113,6 @@ impl LatestStoreImpl {
         Ok(entries)
     }
 
-    /// The entry for `report_id`, with its data.
     pub(crate) async fn get(&self, report_id: Uuid) -> Result<Report, CalibrationsErr> {
         let index = self.read_index().await?;
         let Some(entry) = index.into_iter().find(|m| m.report_id == report_id) else {
@@ -143,8 +127,6 @@ impl LatestStoreImpl {
         }
     }
 
-    /// Mark the entry for `report_id` invalid at `invalidated_at`, unless it
-    /// already is, and return the entry.
     pub(crate) async fn invalidate(
         &self,
         report_id: Uuid,
@@ -163,12 +145,10 @@ impl LatestStoreImpl {
         Ok(entry)
     }
 
-    /// The index, which is empty until the first put writes it.
     async fn read_index(&self) -> Result<Index, CalibrationsErr> {
         Ok(removed_duplicates(self.read_index_file().await?))
     }
 
-    /// The index as written, which can hold more than one entry per key.
     async fn read_index_file(&self) -> Result<Index, CalibrationsErr> {
         match files::read_json_with_retry::<IndexFile>(&self.index).await {
             Err(FileSysErr::PathDoesNotExistErr(_)) => Ok(Index::new()),
@@ -194,10 +174,7 @@ impl LatestStoreImpl {
         files::delete_or_warn(&self.content_file(report_id)).await;
     }
 
-    /// Delete the content no entry names, which a crash or a failed write or
-    /// delete leaves. It reads the index as written, so content stays while
-    /// any entry names it, even one a read drops. If the index can't be read,
-    /// nothing is deleted.
+    // Reads the index as written, so content stays while any entry names it, even one a read drops.
     pub(crate) async fn prune_orphaned_contents(&self) {
         let index = match self.read_index_file().await {
             Ok(index) => index,
@@ -214,16 +191,13 @@ impl LatestStoreImpl {
     }
 }
 
-/// Remove and return the entry with `metadata`'s key, if there is one.
 fn take_entry(index: &mut Index, metadata: &ReportMetadata) -> Option<ReportMetadata> {
     let key = metadata.key();
     let slot = index.iter().position(|m| m.key() == key)?;
     Some(index.swap_remove(slot))
 }
 
-/// The newest entry for each key. An agent that keyed the store by component,
-/// role and aspect can have left more than one, such as `arm` with role `left`
-/// and `arm-left`. The next write of the index leaves out the dropped ones.
+// An agent that keyed the store by component, role and aspect can have left duplicates.
 fn removed_duplicates(mut index: Index) -> Index {
     // stable, so on a tie the entry listed first stays
     index.sort_by_key(|entry| Reverse(entry.reported_at));
@@ -232,12 +206,10 @@ fn removed_duplicates(mut index: Index) -> Index {
     index
 }
 
-/// Whether `value` is one of `values`, where an empty list matches any value.
 fn matches<T: PartialEq>(values: &[T], value: &T) -> bool {
     values.is_empty() || values.contains(value)
 }
 
-/// Reject a new key once the store holds `capacity` keys.
 fn check_capacity(size: usize, capacity: usize) -> Result<(), CalibrationsErr> {
     if size < capacity {
         return Ok(());
@@ -269,7 +241,6 @@ mod tests {
     use chrono::TimeDelta;
     use uuid::Uuid;
 
-    /// Another report for `metadata`'s key, differing in every other field.
     fn same_key(metadata: &ReportMetadata) -> ReportMetadata {
         ReportMetadata {
             report_id: Uuid::new_v4(),
@@ -282,8 +253,6 @@ mod tests {
         }
     }
 
-    /// `arm` with role `left`, and the same key reported as `arm-left` a
-    /// second later.
     fn duplicate_keys() -> (ReportMetadata, ReportMetadata) {
         let split = reported("arm", Some("left"), None);
         let joined = ReportMetadata {

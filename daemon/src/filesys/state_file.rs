@@ -72,14 +72,11 @@ where
         }
     }
 
-    /// [`Self::new`], reading with [`files::read_json_with_retry`].
     async fn new_with_retry(file: &File) -> Result<Self, FileSysErr> {
         let state = files::read_json_with_retry::<ContentT>(file).await?;
         Ok(Self::from_state(file.clone(), state))
     }
 
-    /// Copies `file` to a uniquely named `.corrupt-<uuid>` sibling, keeping
-    /// its permissions.
     async fn copy_aside(file: &File) -> Result<File, FileSysErr> {
         let aside = file.parent()?.file(&format!(
             "{}.corrupt-{}",

@@ -17,7 +17,6 @@ pub enum Job {
 }
 
 impl Job {
-    /// When the job was queued. Its age counts from here.
     pub(crate) fn queued_at(&self) -> DateTime<Utc> {
         match self {
             Job::Report(report) => report.reported_at,
