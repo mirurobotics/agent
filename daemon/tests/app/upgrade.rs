@@ -53,6 +53,16 @@ fn make_mock_client(device: backend_client::Device) -> Arc<MockClient> {
     })
 }
 
+fn backend_device(id: &str, name: &str) -> backend_client::Device {
+    backend_client::Device {
+        id: id.to_string(),
+        name: name.to_string(),
+        agent_version: Some("v0.0.0".to_string()),
+        session_id: "ses_1".to_string(),
+        ..backend_client::Device::default()
+    }
+}
+
 type PublicKey = String;
 type PrivateKey = String;
 
@@ -82,16 +92,6 @@ async fn seed_upgrade_state(layout: &Layout) {
     .await;
 }
 
-fn backend_device(id: &str, name: &str) -> backend_client::Device {
-    backend_client::Device {
-        id: id.to_string(),
-        name: name.to_string(),
-        agent_version: Some("v0.0.0".to_string()),
-        session_id: "ses_1".to_string(),
-        ..backend_client::Device::default()
-    }
-}
-
 async fn read_upgrade_state(layout: &Layout) -> Vec<String> {
     let mut state = Vec::new();
     for file in [
@@ -112,6 +112,13 @@ async fn no_sleep(_: StdDuration) {}
 // ============================ TESTS ============================ //
 mod reconcile {
     use super::*;
+
+    fn ready(result: Result<Reconcile, UpgradeErr>) -> Outcome {
+        match result.unwrap() {
+            Reconcile::Ready(outcome) => outcome,
+            Reconcile::Stopped => panic!("expected Ready"),
+        }
+    }
 
     #[tokio::test]
     async fn is_noop_when_marker_matches() {
@@ -399,13 +406,6 @@ mod reconcile {
             Err(UpgradeErr::FileSysErr(FileSysErr::PathDoesNotExistErr(_)))
         ));
         assert!(mock.requests().is_empty());
-    }
-
-    fn ready(result: Result<Reconcile, UpgradeErr>) -> Outcome {
-        match result.unwrap() {
-            Reconcile::Ready(outcome) => outcome,
-            Reconcile::Stopped => panic!("expected Ready"),
-        }
     }
 }
 
