@@ -828,7 +828,7 @@ pub mod apply_failure {
         let err = fixture.sync().await.unwrap_err();
         let has_conflict = matches!(
             &err,
-            SyncErr::SyncErrors(failures) if failures.errors.iter().any(|err|
+            SyncErr::SyncErrors(sync_errs) if sync_errs.errors.iter().any(|err|
                 matches!(err, SyncErr::DeployErr(deploy_err) if matches!(deploy_err.as_ref(), DeployErr::ConflictingDeployments(_)))
             )
         );
@@ -845,7 +845,9 @@ pub mod apply_failure {
         fixture
             .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        fixture.http_client.set_get_cfg_inst_content(|_id| Err(app_err()));
+        fixture
+            .http_client
+            .set_get_cfg_inst_content(|_id| Err(app_err()));
 
         fixture.sync().await.unwrap_err();
 
@@ -1064,7 +1066,9 @@ mod push_failure {
         fixture
             .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        fixture.http_client.set_update_deployment(|| Err(network_err()));
+        fixture
+            .http_client
+            .set_update_deployment(|| Err(network_err()));
 
         fixture.sync().await.unwrap_err();
 
@@ -1087,7 +1091,9 @@ mod push_failure {
         fixture
             .http_client
             .set_list_all_deployments(move || Ok(dpls.clone()));
-        fixture.http_client.set_update_deployment(|| Err(network_err()));
+        fixture
+            .http_client
+            .set_update_deployment(|| Err(network_err()));
 
         let start = tokio::time::Instant::now();
         fixture.sync().await.unwrap_err();
@@ -1257,7 +1263,9 @@ mod cross_phase {
             .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
-        fixture.http_client.set_get_cfg_inst_content(|_id| Err(app_err()));
+        fixture
+            .http_client
+            .set_get_cfg_inst_content(|_id| Err(app_err()));
 
         fixture.sync().await.unwrap_err();
 
@@ -1495,7 +1503,10 @@ mod event_emission {
         let events = fixture.event_hub.replay_after(0).await.unwrap();
         assert_eq!(events.len(), 2, "should emit 2 events");
 
-        let types: Vec<&str> = events.iter().map(|event| event.event_type.as_str()).collect();
+        let types: Vec<&str> = events
+            .iter()
+            .map(|event| event.event_type.as_str())
+            .collect();
         assert!(
             types.contains(&DEPLOYMENT_DEPLOYED),
             "should contain deployed event"
