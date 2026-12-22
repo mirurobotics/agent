@@ -32,13 +32,6 @@ fn authn_err() -> AuthnErr {
     })
 }
 
-fn cache_err() -> CacheErr {
-    CacheErr::CacheElementNotFound(CacheElementNotFound {
-        msg: "cache miss".to_string(),
-        trace: miru_daemon::trace!(),
-    })
-}
-
 fn calibrations_err() -> CalibrationsErr {
     CalibrationsErr::TooLargeErr(CalibrationTooLargeErr {
         report_bytes: 200,
@@ -75,6 +68,13 @@ fn service_err() -> ServiceErr {
 
 fn storage_err() -> DiskErr {
     DiskErr::CacheErr(cache_err())
+}
+
+fn cache_err() -> CacheErr {
+    CacheErr::CacheElementNotFound(CacheElementNotFound {
+        msg: "cache miss".to_string(),
+        trace: miru_daemon::trace!(),
+    })
 }
 
 fn events_err() -> EventsErr {

@@ -79,6 +79,25 @@ pub mod device_response {
 pub mod sync_device_response {
     use super::*;
 
+    #[test]
+    fn converts_state_not_in_cooldown() {
+        let epoch = DateTime::<Utc>::UNIX_EPOCH;
+        let wire_code = openapi::SyncDeviceResult::SYNC_DEVICE_RESULT_SUCCESS;
+
+        let sdk: openapi::SyncDeviceResponse = (&outcome(SyncCode::Success, epoch)).into();
+        assert_eq!(sdk, expected(wire_code, epoch, false));
+    }
+
+    #[test]
+    fn converts_state_in_cooldown() {
+        let cooldown_ends_at = Utc::now() + Duration::days(1);
+        let wire_code = openapi::SyncDeviceResult::SYNC_DEVICE_RESULT_IN_COOLDOWN;
+
+        let sdk: openapi::SyncDeviceResponse =
+            (&outcome(SyncCode::InCooldown, cooldown_ends_at)).into();
+        assert_eq!(sdk, expected(wire_code, cooldown_ends_at, true));
+    }
+
     fn outcome(code: SyncCode, cooldown_ends_at: DateTime<Utc>) -> SyncOutcome {
         let t = fixed_time();
         SyncOutcome {
@@ -107,25 +126,6 @@ pub mod sync_device_response {
             in_cooldown,
             cooldown_ends_at: cooldown_ends_at.to_rfc3339(),
         }
-    }
-
-    #[test]
-    fn converts_state_not_in_cooldown() {
-        let epoch = DateTime::<Utc>::UNIX_EPOCH;
-        let wire_code = openapi::SyncDeviceResult::SYNC_DEVICE_RESULT_SUCCESS;
-
-        let sdk: openapi::SyncDeviceResponse = (&outcome(SyncCode::Success, epoch)).into();
-        assert_eq!(sdk, expected(wire_code, epoch, false));
-    }
-
-    #[test]
-    fn converts_state_in_cooldown() {
-        let cooldown_ends_at = Utc::now() + Duration::days(1);
-        let wire_code = openapi::SyncDeviceResult::SYNC_DEVICE_RESULT_IN_COOLDOWN;
-
-        let sdk: openapi::SyncDeviceResponse =
-            (&outcome(SyncCode::InCooldown, cooldown_ends_at)).into();
-        assert_eq!(sdk, expected(wire_code, cooldown_ends_at, true));
     }
 }
 
@@ -353,36 +353,6 @@ pub mod release_response {
 pub mod file_rule_response {
     use super::*;
 
-    fn upload() -> FileRuleUpload {
-        FileRuleUpload {
-            upload_collection_id: "uc-1".into(),
-            upload_collection_name: "logs".into(),
-            bucket_id: "bkt-1".into(),
-            bucket_name: "fleet-logs".into(),
-            path: "robots/".into(),
-            timezone: UploadTimezone::Device,
-            bundle: Some(vec!["robot".into()]),
-        }
-    }
-
-    fn rule(upload: Option<FileRuleUpload>, retention: Option<FileRuleRetention>) -> FileRule {
-        let t = fixed_time();
-        FileRule {
-            id: "fr-1".into(),
-            name: "logs".into(),
-            digest: "digest-1".into(),
-            os: miru_daemon::models::Os::Windows,
-            source: FileRuleSource {
-                glob: "/var/log/app/*.log".into(),
-                stability_window_secs: 30,
-            },
-            upload,
-            retention,
-            created_at: t,
-            updated_at: t,
-        }
-    }
-
     #[test]
     fn converts_upload_rule_with_retention() {
         let t = fixed_time();
@@ -481,6 +451,18 @@ pub mod file_rule_response {
             .is_none());
     }
 
+    fn upload() -> FileRuleUpload {
+        FileRuleUpload {
+            upload_collection_id: "uc-1".into(),
+            upload_collection_name: "logs".into(),
+            bucket_id: "bkt-1".into(),
+            bucket_name: "fleet-logs".into(),
+            path: "robots/".into(),
+            timezone: UploadTimezone::Device,
+            bundle: Some(vec!["robot".into()]),
+        }
+    }
+
     #[test]
     fn saturates_ttl_secs_above_i64_max() {
         let rule = rule(
@@ -493,6 +475,24 @@ pub mod file_rule_response {
 
         let sdk: openapi::BaseFileRule = (&rule).into();
         assert_eq!(sdk.retention.unwrap().ttl_secs, i64::MAX);
+    }
+
+    fn rule(upload: Option<FileRuleUpload>, retention: Option<FileRuleRetention>) -> FileRule {
+        let t = fixed_time();
+        FileRule {
+            id: "fr-1".into(),
+            name: "logs".into(),
+            digest: "digest-1".into(),
+            os: miru_daemon::models::Os::Windows,
+            source: FileRuleSource {
+                glob: "/var/log/app/*.log".into(),
+                stability_window_secs: 30,
+            },
+            upload,
+            retention,
+            created_at: t,
+            updated_at: t,
+        }
     }
 }
 
@@ -532,26 +532,6 @@ pub mod event_response {
     use super::*;
     use miru_daemon::events::errors::EventsErr;
     use miru_daemon::events::model::{Event, EventArgs};
-
-    fn stored(id: i64, args: EventArgs) -> Event {
-        Event {
-            id,
-            event_type: args.event_type,
-            occurred_at: fixed_time(),
-            data: args.data,
-        }
-    }
-
-    fn deployment() -> Deployment {
-        Deployment {
-            id: "dpl-1".into(),
-            release_id: "rls-1".into(),
-            activity_status: DplActivity::Deployed,
-            error_status: DplErrStatus::None,
-            target_status: DplTarget::Deployed,
-            ..Default::default()
-        }
-    }
 
     #[test]
     fn converts_deployed_event() {
@@ -631,6 +611,26 @@ pub mod event_response {
         assert_eq!(sdk, expected);
     }
 
+    fn stored(id: i64, args: EventArgs) -> Event {
+        Event {
+            id,
+            event_type: args.event_type,
+            occurred_at: fixed_time(),
+            data: args.data,
+        }
+    }
+
+    fn deployment() -> Deployment {
+        Deployment {
+            id: "dpl-1".into(),
+            release_id: "rls-1".into(),
+            activity_status: DplActivity::Deployed,
+            error_status: DplErrStatus::None,
+            target_status: DplTarget::Deployed,
+            ..Default::default()
+        }
+    }
+
     #[test]
     fn rejects_unknown_event_type() {
         let event = Event {
@@ -673,21 +673,6 @@ pub mod latest_calibrations_response {
     use miru_daemon::models::InstanceFormat;
     use miru_daemon::server::v02::response::latest_calibrations;
 
-    fn metadata(report_id: Uuid) -> ReportMetadata {
-        ReportMetadata {
-            report_id,
-            component: "arm".into(),
-            format: InstanceFormat::Yaml,
-            role: Some("left".into()),
-            aspect: None,
-            serial_number: Some("SN-1".into()),
-            reported_by: Some("Ada Lovelace".into()),
-            deployment_id: Some("dpl_1".into()),
-            reported_at: fixed_time(),
-            invalidated_at: None,
-        }
-    }
-
     #[test]
     fn converts_report_metadata() {
         let report_id = Uuid::new_v4();
@@ -717,5 +702,20 @@ pub mod latest_calibrations_response {
         let calibrations = response.calibrations;
         let ids: Vec<Uuid> = calibrations.iter().map(|c| c.report_id).collect();
         assert_eq!(ids, [first, second]);
+    }
+
+    fn metadata(report_id: Uuid) -> ReportMetadata {
+        ReportMetadata {
+            report_id,
+            component: "arm".into(),
+            format: InstanceFormat::Yaml,
+            role: Some("left".into()),
+            aspect: None,
+            serial_number: Some("SN-1".into()),
+            reported_by: Some("Ada Lovelace".into()),
+            deployment_id: Some("dpl_1".into()),
+            reported_at: fixed_time(),
+            invalidated_at: None,
+        }
     }
 }
