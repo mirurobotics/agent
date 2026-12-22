@@ -55,7 +55,7 @@ mod tests {
     }
 
     fn ids(rules: &[FileRule]) -> BTreeSet<String> {
-        rules.iter().map(|r| r.id.clone()).collect()
+        rules.iter().map(|rule| rule.id.clone()).collect()
     }
 
     struct Stores {
@@ -166,9 +166,9 @@ mod tests {
         #[tokio::test]
         async fn resolves_active_set() {
             let stores = Stores::new().await;
-            let r1 = rule_with("r1", "/none/*.mcap", 0);
-            let r2 = rule_with("r2", "/none/*.mcap", 0);
-            stores.seed_deployed("dpl", "rel", &[r1, r2]).await;
+            let rule1 = rule_with("r1", "/none/*.mcap", 0);
+            let rule2 = rule_with("r2", "/none/*.mcap", 0);
+            stores.seed_deployed("dpl", "rel", &[rule1, rule2]).await;
 
             let deployed = stores.find_deployed().await.unwrap().expect("deployed");
             let rules = stores.file_rules_for_deployment(&deployed).await.unwrap();
@@ -183,10 +183,10 @@ mod tests {
         #[tokio::test]
         async fn stale_rule_not_acted_on() {
             let stores = Stores::new().await;
-            let r1 = rule_with("r1", "/none/*.mcap", 0);
+            let rule1 = rule_with("r1", "/none/*.mcap", 0);
             // release references only r1, but r2's body also lives in the store.
             stores
-                .seed_deployed("dpl", "rel", std::slice::from_ref(&r1))
+                .seed_deployed("dpl", "rel", std::slice::from_ref(&rule1))
                 .await;
             stores
                 .file_rules
@@ -208,14 +208,14 @@ mod tests {
         #[tokio::test]
         async fn missing_rule_body_errors() {
             let stores = Stores::new().await;
-            let r1 = rule_with("r1", "/none/*.mcap", 0);
-            let r2 = rule_with("r2", "/none/*.mcap", 0);
+            let rule1 = rule_with("r1", "/none/*.mcap", 0);
+            let rule2 = rule_with("r2", "/none/*.mcap", 0);
             stores
                 .seed_deployment("dpl", DplActivity::Deployed, "rel")
                 .await;
-            let rule_ids = [r1.id.clone(), r2.id.clone()];
+            let rule_ids = [rule1.id.clone(), rule2.id.clone()];
             stores.seed_release("rel", &rule_ids).await;
-            stores.put_rule(r1).await;
+            stores.put_rule(rule1).await;
 
             let deployed = stores.find_deployed().await.unwrap().expect("deployed");
             let err = stores
@@ -258,9 +258,9 @@ mod tests {
         #[tokio::test]
         async fn release_store_shutdown_errors() {
             let stores = Stores::new().await;
-            let r1 = rule_with("r1", "/none/*.mcap", 0);
+            let rule1 = rule_with("r1", "/none/*.mcap", 0);
             stores
-                .seed_deployed("dpl", "rel", std::slice::from_ref(&r1))
+                .seed_deployed("dpl", "rel", std::slice::from_ref(&rule1))
                 .await;
             let deployed = stores.find_deployed().await.unwrap().expect("deployed");
             stores.releases.shutdown().await.unwrap();
@@ -276,9 +276,9 @@ mod tests {
         #[tokio::test]
         async fn rule_store_shutdown_errors() {
             let stores = Stores::new().await;
-            let r1 = rule_with("r1", "/none/*.mcap", 0);
+            let rule1 = rule_with("r1", "/none/*.mcap", 0);
             stores
-                .seed_deployed("dpl", "rel", std::slice::from_ref(&r1))
+                .seed_deployed("dpl", "rel", std::slice::from_ref(&rule1))
                 .await;
             let deployed = stores.find_deployed().await.unwrap().expect("deployed");
             stores.file_rules.shutdown().await.unwrap();
@@ -299,9 +299,9 @@ mod tests {
         #[tokio::test]
         async fn deployed_resolves_to_rules() {
             let stores = Stores::new().await;
-            let r1 = rule_with("r1", "/none/*.mcap", 0);
-            let r2 = rule_with("r2", "/none/*.mcap", 0);
-            stores.seed_deployed("dpl", "rel", &[r1, r2]).await;
+            let rule1 = rule_with("r1", "/none/*.mcap", 0);
+            let rule2 = rule_with("r2", "/none/*.mcap", 0);
+            stores.seed_deployed("dpl", "rel", &[rule1, rule2]).await;
 
             let (deployment, rules) = stores
                 .file_rules_for_deployed()
@@ -332,15 +332,15 @@ mod tests {
         #[tokio::test]
         async fn missing_body_errors() {
             let stores = Stores::new().await;
-            let r1 = rule_with("r1", "/none/*.mcap", 0);
-            let r2 = rule_with("r2", "/none/*.mcap", 0);
+            let rule1 = rule_with("r1", "/none/*.mcap", 0);
+            let rule2 = rule_with("r2", "/none/*.mcap", 0);
             stores
                 .seed_deployment("dpl", DplActivity::Deployed, "rel")
                 .await;
             stores
-                .seed_release("rel", &[r1.id.clone(), r2.id.clone()])
+                .seed_release("rel", &[rule1.id.clone(), rule2.id.clone()])
                 .await;
-            stores.put_rule(r1).await;
+            stores.put_rule(rule1).await;
 
             let err = stores.file_rules_for_deployed().await.unwrap_err();
             assert!(matches!(err, crate::disk::DiskErr::CacheErr(_)));

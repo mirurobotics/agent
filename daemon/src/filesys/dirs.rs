@@ -26,9 +26,9 @@ pub fn home() -> Result<Dir, FileSysErr> {
 }
 
 pub fn current() -> Result<Dir, FileSysErr> {
-    let current_dir = std::env::current_dir().map_err(|e| {
+    let current_dir = std::env::current_dir().map_err(|err| {
         FileSysErr::UnknownCurrentDirErr(UnknownCurrentDirErr {
-            source: Box::new(e),
+            source: Box::new(err),
             trace: trace!(),
         })
     })?;
@@ -39,9 +39,9 @@ pub async fn create_temp(prefix: &str) -> Result<Dir, FileSysErr> {
     let temp_dir = tempfile::Builder::new()
         .prefix(prefix)
         .tempdir()
-        .map_err(|e| {
+        .map_err(|err| {
             FileSysErr::CreateTmpDirErr(CreateTmpDirErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })?;
@@ -53,7 +53,7 @@ pub async fn create_temp(prefix: &str) -> Result<Dir, FileSysErr> {
 pub async fn create(dir: &Dir) -> Result<(), FileSysErr> {
     tokio::fs::create_dir_all(dir.path())
         .await
-        .map_err(|e| create_dir_err(dir.clone(), e))?;
+        .map_err(|err| create_dir_err(dir.clone(), err))?;
     Ok(())
 }
 
@@ -66,8 +66,8 @@ pub async fn create_if_absent(dir: &Dir) -> Result<(), FileSysErr> {
 pub async fn delete(dir: &Dir) -> Result<(), FileSysErr> {
     match tokio::fs::remove_dir_all(dir.path()).await {
         Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(delete_dir_err(dir.clone(), e)),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(delete_dir_err(dir.clone(), err)),
     }
 }
 
@@ -75,12 +75,12 @@ pub async fn subdirs(dir: &Dir) -> Result<Vec<Dir>, FileSysErr> {
     let mut dirs = Vec::new();
     let mut entries = tokio::fs::read_dir(dir.path())
         .await
-        .map_err(|e| read_dir_err(dir.clone(), e))?;
+        .map_err(|err| read_dir_err(dir.clone(), err))?;
 
     while let Some(entry) = entries
         .next_entry()
         .await
-        .map_err(|e| read_dir_err(dir.clone(), e))?
+        .map_err(|err| read_dir_err(dir.clone(), err))?
     {
         if entry.path().is_dir() {
             dirs.push(Dir::new(entry.path()));
@@ -93,12 +93,12 @@ pub async fn files(dir: &Dir) -> Result<Vec<File>, FileSysErr> {
     let mut files = Vec::new();
     let mut entries = tokio::fs::read_dir(dir.path())
         .await
-        .map_err(|e| read_dir_err(dir.clone(), e))?;
+        .map_err(|err| read_dir_err(dir.clone(), err))?;
 
     while let Some(entry) = entries
         .next_entry()
         .await
-        .map_err(|e| read_dir_err(dir.clone(), e))?
+        .map_err(|err| read_dir_err(dir.clone(), err))?
     {
         if entry.path().is_file() {
             files.push(File::new(entry.path()));
@@ -115,8 +115,8 @@ pub async fn delete_files_except(dir: &Dir, kept: &HashSet<String>) {
     }
     let listing = match files(dir).await {
         Ok(listing) => listing,
-        Err(e) => {
-            warn!("failed to list {dir}: {e}");
+        Err(err) => {
+            warn!("failed to list {dir}: {err}");
             return;
         }
     };
@@ -132,13 +132,13 @@ pub async fn delete_files_except(dir: &Dir, kept: &HashSet<String>) {
 pub async fn is_empty(dir: &Dir) -> Result<bool, FileSysErr> {
     let mut entries = match tokio::fs::read_dir(dir.path()).await {
         Ok(entries) => entries,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(e) => return Err(read_dir_err(dir.clone(), e)),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(err) => return Err(read_dir_err(dir.clone(), err)),
     };
     let has_entry = entries
         .next_entry()
         .await
-        .map_err(|e| read_dir_err(dir.clone(), e))?;
+        .map_err(|err| read_dir_err(dir.clone(), err))?;
     Ok(has_entry.is_none())
 }
 
@@ -160,9 +160,9 @@ pub async fn delete_if_empty_recursive(dir: &Dir) -> Result<(), FileSysErr> {
         // attempt to remove the directory (only succeeds if empty).
         match tokio::fs::remove_dir(item.dir.path()).await {
             Ok(()) => continue,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(e) if is_not_empty_err(&e) => {}
-            Err(e) => return Err(delete_dir_err(item.dir.clone(), e)),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(err) if is_not_empty_err(&err) => {}
+            Err(err) => return Err(delete_dir_err(item.dir.clone(), err)),
         }
 
         // not empty, but we've already seen it — skip
@@ -187,15 +187,15 @@ pub async fn delete_if_empty_recursive(dir: &Dir) -> Result<(), FileSysErr> {
     // final attempt on self after children have been processed
     match tokio::fs::remove_dir(dir.path()).await {
         Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) if is_not_empty_err(&e) => {}
-        Err(e) => return Err(delete_dir_err(dir.clone(), e)),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) if is_not_empty_err(&err) => {}
+        Err(err) => return Err(delete_dir_err(dir.clone(), err)),
     }
     Ok(())
 }
 
-fn is_not_empty_err(e: &std::io::Error) -> bool {
-    e.kind() == std::io::ErrorKind::DirectoryNotEmpty
+fn is_not_empty_err(err: &std::io::Error) -> bool {
+    err.kind() == std::io::ErrorKind::DirectoryNotEmpty
 }
 
 /// Set the directory permissions using octal
@@ -206,15 +206,15 @@ pub async fn set_permissions(
 ) -> Result<(), FileSysErr> {
     tokio::fs::set_permissions(dir.path(), permissions)
         .await
-        .map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
+        .map_err(|err| {
+            if err.kind() == std::io::ErrorKind::NotFound {
                 FileSysErr::PathDoesNotExistErr(PathDoesNotExistErr {
                     path: dir.path().clone(),
                     trace: trace!(),
                 })
             } else {
                 FileSysErr::SetDirPermissionsErr(SetDirPermissionsErr {
-                    source: Box::new(e),
+                    source: Box::new(err),
                     dir: dir.clone(),
                     trace: trace!(),
                 })
@@ -228,8 +228,8 @@ pub async fn permissions(dir: &Dir) -> Result<std::fs::Permissions, FileSysErr> 
 }
 
 async fn metadata(dir: &Dir) -> Result<std::fs::Metadata, FileSysErr> {
-    tokio::fs::metadata(dir.path()).await.map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
+    tokio::fs::metadata(dir.path()).await.map_err(|err| {
+        if err.kind() == std::io::ErrorKind::NotFound {
             FileSysErr::PathDoesNotExistErr(PathDoesNotExistErr {
                 path: dir.path().clone(),
                 trace: trace!(),
@@ -237,7 +237,7 @@ async fn metadata(dir: &Dir) -> Result<std::fs::Metadata, FileSysErr> {
         } else {
             FileSysErr::DirMetadataErr(DirMetadataErr {
                 dir: dir.clone(),
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         }
@@ -265,7 +265,7 @@ pub async fn move_to(dir: &Dir, dest_dir: &Dir, overwrite: Overwrite) -> Result<
 async fn rename_to(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysErr> {
     tokio::fs::rename(dir.path(), dest_dir.path())
         .await
-        .map_err(|e| move_dir_err(dir.clone(), dest_dir.clone(), e))?;
+        .map_err(|err| move_dir_err(dir.clone(), dest_dir.clone(), err))?;
     Ok(())
 }
 
@@ -286,20 +286,20 @@ async fn move_to_with_overwrite(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSys
     // step 1: atomically move dest -> trash
     tokio::fs::rename(dest_dir.path(), trash_dir.path())
         .await
-        .map_err(|e| move_dir_err(dest_dir.clone(), trash_dir.clone(), e))?;
+        .map_err(|err| move_dir_err(dest_dir.clone(), trash_dir.clone(), err))?;
 
     // step 2: atomically move self -> dest
     match tokio::fs::rename(dir.path(), dest_dir.path()).await {
         Ok(()) => {
             // step 3: clean up trash (best-effort)
-            if let Err(e) = delete(&trash_dir).await {
-                debug_assert!(false, "failed to delete trash directory: {e}");
-                warn!("failed to delete trash directory: {e}");
+            if let Err(err) = delete(&trash_dir).await {
+                debug_assert!(false, "failed to delete trash directory: {err}");
+                warn!("failed to delete trash directory: {err}");
             }
             Ok(())
         }
         // rollback: restore dest from trash and report rollback failures explicitly
-        Err(e) => Err(rollback_move(dir, dest_dir, trash_dir, e).await),
+        Err(err) => Err(rollback_move(dir, dest_dir, trash_dir, err).await),
     }
 }
 
@@ -307,11 +307,11 @@ async fn rollback_move(
     src_dir: &Dir,
     dest_dir: &Dir,
     trash_dir: Dir,
-    e: std::io::Error,
+    move_err: std::io::Error,
 ) -> FileSysErr {
     match tokio::fs::rename(trash_dir.path(), dest_dir.path()).await {
         // rollback succeeded — dest is restored, trash no longer exists
-        Ok(()) => move_dir_err(src_dir.clone(), dest_dir.clone(), e),
+        Ok(()) => move_dir_err(src_dir.clone(), dest_dir.clone(), move_err),
         // rollback failed — trash still holds the original dest contents
         Err(rollback_err) => {
             let cleanup_source = match delete(&trash_dir).await {
@@ -319,7 +319,7 @@ async fn rollback_move(
                 _ => None,
             };
             FileSysErr::MoveDirRollbackErr(MoveDirRollbackErr {
-                primary_source: Box::new(e),
+                primary_source: Box::new(move_err),
                 rollback_source: Box::new(rollback_err),
                 cleanup_source,
                 src_dir: src_dir.clone(),
@@ -331,39 +331,39 @@ async fn rollback_move(
     }
 }
 
-fn read_dir_err(dir: Dir, e: std::io::Error) -> FileSysErr {
+fn read_dir_err(dir: Dir, err: std::io::Error) -> FileSysErr {
     FileSysErr::ReadDirErr(ReadDirErr {
-        source: Box::new(e),
+        source: Box::new(err),
         dir,
         trace: trace!(),
     })
 }
 
-fn create_dir_err(dir: Dir, e: std::io::Error) -> FileSysErr {
+fn create_dir_err(dir: Dir, err: std::io::Error) -> FileSysErr {
     FileSysErr::CreateDirErr(CreateDirErr {
-        source: Box::new(e),
+        source: Box::new(err),
         dir,
         trace: trace!(),
     })
 }
 
-fn delete_dir_err(dir: Dir, e: std::io::Error) -> FileSysErr {
+fn delete_dir_err(dir: Dir, err: std::io::Error) -> FileSysErr {
     FileSysErr::DeleteDirErr(DeleteDirErr {
-        source: Box::new(e),
+        source: Box::new(err),
         dir,
         trace: trace!(),
     })
 }
 
-fn move_dir_err(src_dir: Dir, dest_dir: Dir, e: std::io::Error) -> FileSysErr {
-    if e.kind() == std::io::ErrorKind::NotFound {
+fn move_dir_err(src_dir: Dir, dest_dir: Dir, err: std::io::Error) -> FileSysErr {
+    if err.kind() == std::io::ErrorKind::NotFound {
         FileSysErr::PathDoesNotExistErr(PathDoesNotExistErr {
             path: src_dir.path().clone(),
             trace: trace!(),
         })
     } else {
         FileSysErr::MoveDirErr(MoveDirErr {
-            source: Box::new(e),
+            source: Box::new(err),
             src_dir,
             dest_dir,
             trace: trace!(),
