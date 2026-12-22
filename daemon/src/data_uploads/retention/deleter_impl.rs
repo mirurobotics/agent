@@ -885,13 +885,13 @@ mod tests {
                 .unwrap();
 
             // 10, 20, 40, then pinned at the 40s cap.
-            let mut seconds = 1000;
+            let mut next_attempt_secs = 1000;
             for wait in [10, 20, 40, 40, 40] {
                 deleter.sweep().await.unwrap();
-                seconds += wait;
+                next_attempt_secs += wait;
                 assert_eq!(
                     deleter.queue.queue_entries()[0].next_attempt_at,
-                    Some(DateTime::from_timestamp(seconds, 0).unwrap()),
+                    Some(DateTime::from_timestamp(next_attempt_secs, 0).unwrap()),
                     "after a {wait}s wait"
                 );
                 clock.advance(wait);
