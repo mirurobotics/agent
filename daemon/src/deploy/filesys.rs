@@ -214,6 +214,21 @@ pub async fn remove(
     remove_cfg_insts(&cfg_insts, keeps).await
 }
 
+async fn remove_cfg_insts(
+    cfg_insts: &[models::ConfigInstance],
+    keeps: &[filesys::File],
+) -> Result<(), DeployErr> {
+    for cfg_inst in cfg_insts {
+        let dest = filesys::File::new(&cfg_inst.filepath);
+        if keeps.contains(&dest) {
+            continue;
+        }
+        files::delete(&dest).await?;
+    }
+    Ok(())
+}
+
+// ================================= HELPERS ======================================= //
 async fn read_cfg_insts(
     storage: &disk::CfgInsts,
     ids: &[String],
@@ -266,20 +281,6 @@ fn validate_filepath(file: &filesys::File) -> Result<(), DeployErr> {
         }));
     }
 
-    Ok(())
-}
-
-async fn remove_cfg_insts(
-    cfg_insts: &[models::ConfigInstance],
-    keeps: &[filesys::File],
-) -> Result<(), DeployErr> {
-    for cfg_inst in cfg_insts {
-        let dest = filesys::File::new(&cfg_inst.filepath);
-        if keeps.contains(&dest) {
-            continue;
-        }
-        files::delete(&dest).await?;
-    }
     Ok(())
 }
 

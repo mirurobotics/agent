@@ -369,18 +369,6 @@ async fn remove(
     }
 }
 
-fn remaining_cooldown(deployment: &models::Deployment) -> Option<chrono::TimeDelta> {
-    if deployment.is_in_cooldown() {
-        let remaining = deployment
-            .cooldown_ends_at
-            .signed_duration_since(Utc::now())
-            .max(chrono::TimeDelta::zero());
-        Some(remaining)
-    } else {
-        None
-    }
-}
-
 // ================================= ARCHIVE ======================================= //
 async fn archive(deployments: &disk::Deployments, deployment: models::Deployment) -> Outcome {
     debug_assert_eq!(fsm::next_action(&deployment), fsm::NextAction::Archive);
@@ -409,4 +397,16 @@ async fn store_dpl(
         )
         .await
         .map_err(DeployErr::from)
+}
+
+fn remaining_cooldown(deployment: &models::Deployment) -> Option<chrono::TimeDelta> {
+    if deployment.is_in_cooldown() {
+        let remaining = deployment
+            .cooldown_ends_at
+            .signed_duration_since(Utc::now())
+            .max(chrono::TimeDelta::zero());
+        Some(remaining)
+    } else {
+        None
+    }
 }
