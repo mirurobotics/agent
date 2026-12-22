@@ -18,7 +18,7 @@ pub struct CreateCalibrationBody {
     pub aspect: Option<serde_json::Value>,
 }
 
-/// Checks the request's shape only; the control plane judges the rest.
+/// Checks the request's shape and rejects v0.2's fields; the control plane judges the rest.
 impl TryFrom<CreateCalibrationBody> for calibration::CreateParams {
     type Error = InvalidRequestErr;
 
