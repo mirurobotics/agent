@@ -60,10 +60,10 @@ async fn activates_after_n_cycles() {
     let layout_for_sleep = Layout::new(dir.to_dir());
 
     let sleep_fn = move |_: StdDuration| {
-        let n = counter.fetch_add(1, Ordering::SeqCst);
+        let call_index = counter.fetch_add(1, Ordering::SeqCst);
         let layout = layout_for_sleep.clone();
         async move {
-            if n + 1 == activate_after {
+            if call_index + 1 == activate_after {
                 let auth = layout.auth();
                 test_files::seed(&auth.private_key(), "private").await;
                 test_files::seed(&auth.public_key(), "public").await;
@@ -94,10 +94,10 @@ async fn shutdown_during_wait_returns_shutdown_requested() {
     let tx_for_sleep = shutdown_tx.clone();
 
     let sleep_fn = move |_: StdDuration| {
-        let n = counter.fetch_add(1, Ordering::SeqCst);
+        let call_index = counter.fetch_add(1, Ordering::SeqCst);
         let tx = tx_for_sleep.clone();
         async move {
-            if n + 1 == 5 {
+            if call_index + 1 == 5 {
                 if let Some(tx) = tx.lock().await.take() {
                     let _ = tx.send(());
                 }
