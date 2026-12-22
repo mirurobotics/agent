@@ -13,15 +13,6 @@ use serde::Deserialize;
 pub mod handle {
     use super::*;
 
-    fn router() -> Router {
-        Router::new()
-            .route("/ok", get(mock::hello))
-            .route("/empty", get(mock::empty))
-            .route("/not-found", get(mock::not_found))
-            .route("/server-error", get(mock::internal_server_error))
-            .route("/unauthorized", get(mock::unauthorized))
-    }
-
     #[tokio::test]
     async fn ok_returns_body_text() {
         let server = mock::run_server(router()).await;
@@ -85,14 +76,19 @@ pub mod handle {
             other => panic!("expected RequestFailed, got: {other:?}"),
         }
     }
+
+    fn router() -> Router {
+        Router::new()
+            .route("/ok", get(mock::hello))
+            .route("/empty", get(mock::empty))
+            .route("/not-found", get(mock::not_found))
+            .route("/server-error", get(mock::internal_server_error))
+            .route("/unauthorized", get(mock::unauthorized))
+    }
 }
 
 pub mod parse_json {
     use super::*;
-
-    fn meta() -> miru_daemon::http::request::Meta {
-        Params::get("http://test/parse").meta().unwrap()
-    }
 
     #[test]
     fn valid_json_deserializes() {
@@ -130,5 +126,9 @@ pub mod parse_json {
     fn empty_string_returns_error() {
         let result = response::parse_json::<serde_json::Value>(String::new(), meta());
         assert!(matches!(result, Err(HTTPErr::UnmarshalJSONErr(_))));
+    }
+
+    fn meta() -> miru_daemon::http::request::Meta {
+        Params::get("http://test/parse").meta().unwrap()
     }
 }

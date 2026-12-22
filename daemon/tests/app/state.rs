@@ -38,17 +38,22 @@ struct TestEnv {
 }
 
 impl TestEnv {
+    async fn valid() -> Self {
+        let env = Self::new();
+        env.write_keys().await;
+        env.write_device(&Device::default()).await;
+        env
+    }
+
     fn new() -> Self {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
         Self { _dir: dir, layout }
     }
 
-    async fn valid() -> Self {
-        let env = Self::new();
-        env.write_keys().await;
-        env.write_device(&Device::default()).await;
-        env
+    async fn write_keys(&self) {
+        self.write_private_key().await;
+        self.write_public_key().await;
     }
 
     async fn write_private_key(&self) {
@@ -69,11 +74,6 @@ impl TestEnv {
         )
         .await
         .unwrap();
-    }
-
-    async fn write_keys(&self) {
-        self.write_private_key().await;
-        self.write_public_key().await;
     }
 
     async fn write_device(&self, device: &Device) {
