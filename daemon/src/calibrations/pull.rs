@@ -113,7 +113,9 @@ pub async fn pull_latest_until_success<HTTPClientT, TokenManagerT>(
         } else {
             failures = failures.saturating_add(1);
             let wait = cooldown::calc(&backoff, failures - 1);
-            warn!("calibrations: unable to pull the latest calibrations, retrying in {wait}s: {err}");
+            warn!(
+                "calibrations: unable to pull the latest calibrations, retrying in {wait}s: {err}"
+            );
             wait
         };
         tokio::time::sleep(Duration::from_secs(wait as u64)).await;

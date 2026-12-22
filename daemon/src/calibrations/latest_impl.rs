@@ -97,7 +97,7 @@ impl LatestStoreImpl {
         index.push(metadata);
         self.write_index(index).await?;
         // the same report put again shares its content file, so keep it
-        if let Some(replaced) = replaced.filter(|metadata| metadata.report_id != report_id) {
+        if let Some(replaced) = replaced.filter(|entry| entry.report_id != report_id) {
             self.delete_content(replaced.report_id).await;
         }
         Ok(())

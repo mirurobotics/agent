@@ -270,7 +270,9 @@ impl Uploader {
             })
         })?;
         recv.await.map_err(|err| {
-            error!("calibrations: failed to receive the {operation} response from the uploader: {err}");
+            error!(
+                "calibrations: failed to receive the {operation} response from the uploader: {err}"
+            );
             CalibrationsErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
                 source: Box::new(err),
                 trace: trace!(),

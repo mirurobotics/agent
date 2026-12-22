@@ -116,7 +116,9 @@ impl EventArgs {
             activity_status: deployment.activity_status,
             error_status: deployment.error_status,
             target_status: deployment.target_status,
-            deployed_at: deployment.deployed_at.map(|timestamp| timestamp.to_rfc3339()),
+            deployed_at: deployment
+                .deployed_at
+                .map(|timestamp| timestamp.to_rfc3339()),
         }))
     }
 
@@ -128,7 +130,9 @@ impl EventArgs {
             activity_status: deployment.activity_status,
             error_status: deployment.error_status,
             target_status: deployment.target_status,
-            archived_at: deployment.archived_at.map(|timestamp| timestamp.to_rfc3339()),
+            archived_at: deployment
+                .archived_at
+                .map(|timestamp| timestamp.to_rfc3339()),
         }))
     }
 }

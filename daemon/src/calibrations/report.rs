@@ -79,7 +79,10 @@ impl From<backend_client::Calibration> for ReportMetadata {
             role: calibration.role_slug,
             aspect: calibration.aspect_slug,
             serial_number: calibration.serial_number,
-            reported_by: calibration.reported_by.flatten().map(|principal| principal.identifier),
+            reported_by: calibration
+                .reported_by
+                .flatten()
+                .map(|user| user.identifier),
             deployment_id: calibration.deployment_id,
             reported_at: parse_time(&calibration.reported_at, "reported_at"),
             invalidated_at: calibration

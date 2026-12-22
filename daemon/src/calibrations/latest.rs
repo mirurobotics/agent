@@ -211,7 +211,9 @@ impl LatestStore {
     ) -> Result<R, CalibrationsErr> {
         let (send, recv) = oneshot::channel();
         self.sender.send(make_cmd(send)).await.map_err(|err| {
-            error!("calibrations: failed to send the {operation} command to the latest store: {err}");
+            error!(
+                "calibrations: failed to send the {operation} command to the latest store: {err}"
+            );
             CalibrationsErr::SendActorMessageErr(SendActorMessageErr {
                 source: Box::new(err),
                 trace: trace!(),
