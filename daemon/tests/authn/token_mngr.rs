@@ -239,7 +239,6 @@ pub mod refresh_token {
             }),
             ..Default::default()
         };
-        // uses dummy key — signing will fail
         let (_dir, token_mngr, worker_handle) = setup(mock_client).await;
 
         let result = token_mngr.refresh_token().await.unwrap_err();
@@ -302,7 +301,7 @@ pub mod refresh_token {
         };
         let (dir, token_mngr, worker_handle) = setup_with_rsa(mock_client).await;
 
-        // delete the token file — refresh should still work (cached in memory)
+        // lint:allow(funccomment) — the refresh uses the token cached in memory
         files::delete(&dir.file("token.json")).await.unwrap();
 
         token_mngr.refresh_token().await.unwrap();

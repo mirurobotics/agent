@@ -108,7 +108,7 @@ fn spawn_run(options: AppOptions) -> RunningAgent {
 impl RunningAgent {
     // run() polls the signal only after init() finishes, so Ok means startup completed.
     async fn stop(self) -> Result<(), ServerErr> {
-        // the send fails only when run already returned an init error
+        // lint:allow(funccomment) — the send fails only when run already returned an init error
         let _ = self.shutdown.send(());
         tokio::time::timeout(HANG_GUARD, self.handle)
             .await
@@ -149,7 +149,6 @@ async fn invalid_app_state_initialization() {
         .await
         .unwrap_err();
 
-    // the stale file goes before the failing init step
     assert!(!layout.device_api().exists());
 }
 
@@ -160,11 +159,9 @@ async fn tcp_port_in_use_does_not_abort_startup() {
     write_stale_discovery_file(&layout).await;
     let (_taken, port) = tcp::bind(0).await.unwrap();
 
-    // the bind fails and the agent keeps running
     let agent = spawn_run(options(&layout, lifecycle(), Some(port)));
     agent.stop().await.unwrap();
 
-    // no server wrote a fresh file, so the stale one stays removed
     assert!(!layout.device_api().exists());
 }
 
@@ -172,7 +169,7 @@ async fn tcp_port_in_use_does_not_abort_startup() {
 #[tokio::test]
 async fn discovery_write_failure_does_not_abort_startup() {
     let (_dir, layout) = activated_layout().await;
-    // a file where the discovery directory should be makes the write fail
+    // lint:allow(funccomment) — a file at the discovery directory's path makes the write fail
     let parent = layout.device_api().parent().unwrap();
     files::write_string(
         &filesys::File::new(parent.path().clone()),
@@ -182,7 +179,6 @@ async fn discovery_write_failure_does_not_abort_startup() {
     .await
     .unwrap();
 
-    // the tcp server fails to start and the agent keeps running
     let agent = spawn_run(options(&layout, lifecycle(), Some(0)));
     agent.stop().await.unwrap();
 }
@@ -194,7 +190,6 @@ async fn tcp_requires_bearer_and_cleans_up_discovery_file() {
     let discovery_file = layout.device_api();
     let agent = spawn_run(options(&layout, lifecycle(), Some(0)));
 
-    // the discovery file appears once the tcp server is serving
     wait_for_file(&discovery_file).await;
     let discovery: Value = files::read_json(&discovery_file).await.unwrap();
     let port = discovery["port"].as_u64().unwrap();
@@ -230,8 +225,7 @@ async fn shutdown_signal_received() {
     let (_dir, layout) = activated_layout().await;
     let agent = spawn_run(options(&layout, lifecycle(), None));
 
-    // Best-effort wait for the agent to start. The oneshot channel buffers
-    // the signal, so the test stays correct even if startup takes longer.
+    // lint:allow(funccomment) — the oneshot buffers the signal, so a slower start is fine
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(
         !agent.handle.is_finished(),

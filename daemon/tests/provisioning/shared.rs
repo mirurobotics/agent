@@ -78,7 +78,6 @@ impl Env {
     }
 
     pub async fn cleanup(self) {
-        // The `TempDir` guard deletes the directory when dropped here.
         drop(self);
     }
 }

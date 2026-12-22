@@ -165,8 +165,7 @@ mod mint_jwt {
         assert_eq!("RS512", header["alg"]);
         assert_eq!("JWT", header["typ"]);
 
-        // kid is the SHA-256 of DER PKIX SPKI bytes as 64-char lowercase hex.
-        // The backend uses this to look up the enrolled device.
+        // lint:allow(funccomment) — kid is the SHA-256 of the DER public key in lowercase hex
         let kid = header["kid"].as_str().unwrap();
         let public_key = rsa::read_public_key(&public_key_file).await.unwrap();
         let expected_kid = rsa::fingerprint(&public_key).unwrap();

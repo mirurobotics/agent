@@ -138,7 +138,6 @@ pub mod cases {
             let mut queue =
                 FileQueue::<J>::from_snapshot(2, open::<J>(&path).await, Persistence::BestEffort);
             assert_eq!(queue.len(), 3);
-            // the over-capacity backlog accepts nothing new until it drains
             assert!(queue.enqueue(make("d.log")).await.is_err());
 
             assert_eq!(
@@ -174,7 +173,6 @@ pub mod cases {
             let entry = queue.next_ready(now()).unwrap();
             assert_eq!(entry.attempts, 0);
             assert_eq!(entry.next_attempt_at, None);
-            // the minted id is a working handle for ack
             assert!(queue.ack(entry.id).await.is_some());
             assert!(queue.is_empty());
         }
@@ -299,7 +297,7 @@ pub mod cases {
                 Persistence::BestEffort,
             );
 
-            // make the snapshot path unwritable: a DIRECTORY now sits there.
+            // lint:allow(funccomment) — a directory at the snapshot path makes writes fail
             files::delete(&path).await.unwrap();
             dirs::create(&Dir::new(path.path().clone())).await.unwrap();
 
@@ -334,7 +332,7 @@ pub mod cases {
             let mut queue = durable_queue::<J>(&path).await;
             enqueue(&mut queue, make("a.log")).await;
 
-            // make the snapshot path unwritable: a DIRECTORY now sits there.
+            // lint:allow(funccomment) — a directory at the snapshot path makes writes fail
             files::delete(&path).await.unwrap();
             dirs::create(&Dir::new(path.path().clone())).await.unwrap();
 
@@ -379,11 +377,10 @@ pub mod cases {
             enqueue(&mut queue, make("ready_1")).await;
             enqueue(&mut queue, make("ready_2")).await;
 
-            // skipping the ineligible head does not disturb FIFO among the remainder
             assert_eq!(drain(&mut queue).await, jobs(make, &["ready_1", "ready_2"]));
 
             assert!(queue.next_ready(now()).is_none());
-            // the deadline itself is eligible: the comparison is inclusive
+            // lint:allow(funccomment) — an entry is eligible at exactly its deadline
             assert_eq!(queue.next_ready(deadline).unwrap().job, make("waiting"));
         }
 
@@ -425,7 +422,7 @@ pub mod cases {
             enqueue(&mut queue, make("a.log")).await;
             let id = queue.next_ready(now()).unwrap().id;
 
-            // make the snapshot path unwritable: a DIRECTORY now sits there.
+            // lint:allow(funccomment) — a directory at the snapshot path makes writes fail
             files::delete(&path).await.unwrap();
             dirs::create(&Dir::new(path.path().clone())).await.unwrap();
 
@@ -700,7 +697,7 @@ pub mod cases {
             }
             assert_eq!(queue.earliest_next_attempt(), Some(t1));
 
-            // an entry with no deadline counts as MIN_UTC
+            // lint:allow(funccomment) — an entry with no deadline counts as MIN_UTC
             enqueue(&mut queue, make("c.log")).await;
             assert_eq!(
                 queue.earliest_next_attempt(),
@@ -787,12 +784,10 @@ pub mod cases {
             enqueue(&mut queue, make("a.log")).await;
             enqueue(&mut queue, make("b.log")).await;
 
-            // the worker selects `a` and holds it: this is the in-flight state.
             let in_flight = queue.next_ready(now()).unwrap();
             assert_eq!(in_flight.job, make("a.log"));
 
-            // an enqueue serviced mid-flight. Its persist is the write a `select!`
-            // driven run loop would perform while `a` is still being worked.
+            // lint:allow(funccomment) — its persist is a write made while `a` is in flight
             enqueue(&mut queue, make("c.log")).await;
 
             assert_eq!(
@@ -800,7 +795,6 @@ pub mod cases {
                 jobs(make, &["a.log", "b.log", "c.log"])
             );
 
-            // `a` leaves disk only when the worker resolves it.
             queue.ack(in_flight.id).await.unwrap();
             assert_eq!(on_disk::<J>(&path).await, jobs(make, &["b.log", "c.log"]));
         }

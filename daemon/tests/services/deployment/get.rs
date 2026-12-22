@@ -121,7 +121,6 @@ pub mod get_deployment_fallback {
         assert_eq!(result, expected);
         assert_eq!(stub.deployment_calls(), 1);
 
-        // Second call with PanicBackend must succeed (proves cache).
         let result2 = dpl_svc::get(&dpl_stor, &PanicBackend, "dpl_1".to_string())
             .await
             .unwrap();
@@ -210,9 +209,6 @@ pub mod get_deployment_fallback {
     #[tokio::test]
     async fn cache_miss_backend_missing_cfg_insts_is_sync_err() {
         let (_dir, dpl_stor) = setup("fb_dpl_missing_cfg_insts").await;
-        // Backend returns a deployment without the expanded config_instances
-        // field — the service must surface this as SyncErr::CfgInstsNotExpanded
-        // (matching the syncer's contract-violation handling).
         let backend_dpl = backend_client::Deployment {
             id: "dpl_1".to_string(),
             description: "test".to_string(),
@@ -239,30 +235,24 @@ pub mod dirty_flag_predicate {
     async fn cache_deployment_preserves_dirty_flag_on_overwrite() {
         let (_dir, dpl_stor) = setup("dirty_flag_predicate").await;
 
-        // 1. Seed a dirty entry by writing with a closure that always returns true.
         seed(&dpl_stor, "dpl_1", true).await;
         assert!(
             is_dirty(&dpl_stor, "dpl_1").await,
             "seeded entry should be dirty"
         );
 
-        // 2. Overwrite using the production predicate.
-        //    Since old entry is dirty, the new entry should also be dirty.
         overwrite(&dpl_stor, "dpl_1").await;
         assert!(
             is_dirty(&dpl_stor, "dpl_1").await,
             "dirty flag should be preserved when old entry was dirty"
         );
 
-        // 3. Test the inverse: write a non-dirty entry, then overwrite with
-        //    the production predicate. The dirty flag should remain false.
         seed(&dpl_stor, "dpl_2", false).await;
         assert!(
             !is_dirty(&dpl_stor, "dpl_2").await,
             "seeded entry should not be dirty"
         );
 
-        // Overwrite with production predicate — old is not dirty, so new should not be either.
         overwrite(&dpl_stor, "dpl_2").await;
         assert!(
             !is_dirty(&dpl_stor, "dpl_2").await,

@@ -126,7 +126,7 @@ pub mod reprovision_fn {
     async fn a_failed_calibrations_delete_fails_reprovision() {
         let env = Env::new("reprovision-test").await;
         env.seed_provision("initial").await;
-        // a file where the calibrations dir belongs can't be deleted as a dir
+        // lint:allow(funccomment) — a file at the calibrations path can't be deleted as a dir
         let cals_root = File::new(env.layout.calibrations().root.path().clone());
         files::write_string(&cals_root, "not a dir", WriteOptions::OVERWRITE_ATOMIC)
             .await

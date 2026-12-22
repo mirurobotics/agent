@@ -232,7 +232,6 @@ async fn startup_prunes_orphaned_report_files() {
 
     h.spawn().await;
 
-    // the worker prunes before it starts the first upload
     h.await_started().await;
     assert!(!orphan.exists());
     assert!(h.report_file(ids[0]).exists());
@@ -271,7 +270,6 @@ async fn intake_is_served_during_an_upload() {
     h.report("a").await;
     h.await_started().await;
 
-    // the send of "a" is still in flight
     h.report("b").await;
     assert_eq!(h.num_queued_uploads().await, 2);
 
@@ -282,11 +280,11 @@ async fn intake_is_served_during_an_upload() {
 #[tokio::test]
 async fn a_failed_store_write_queues_nothing() {
     let mut h = Harness::new();
-    // a report left queued would hang here rather than upload and leave
+    // lint:allow(funccomment) — a report left queued would hang here
     let (_hold, hang) = oneshot::channel();
     h.sender.push(Step::Hang(hang));
     h.spawn().await;
-    // a regular file where the latest contents directory should be
+    // lint:allow(funccomment) — a regular file sits where the contents directory should be
     let blocker = File::new(h.latest_layout.contents().path().clone());
     files::write_string(&blocker, "x", WriteOptions::OVERWRITE_ATOMIC)
         .await
@@ -435,8 +433,7 @@ async fn shutdown_mid_upload_keeps_the_report_for_replay() {
     h.stop().await;
 
     assert_eq!(h.queued_on_disk().await, 1);
-    // the next boot sends it again with the same report_id, so Miru records it
-    // once
+    // lint:allow(funccomment) — the control plane records a repeated report_id once
     h.spawn().await;
     h.await_drained(&["a", "a"]).await;
     let id = report("a").metadata.report_id;
@@ -485,7 +482,7 @@ async fn a_caller_giving_up_does_not_stop_the_uploader() {
     let mut h = Harness::new();
     h.spawn().await;
 
-    // polled once: the command is sent, then its reply is abandoned
+    // lint:allow(funccomment) — one poll sends the command, then the reply is abandoned
     assert!(h.uploader().num_queued_uploads().now_or_never().is_none());
 
     h.report("a").await;

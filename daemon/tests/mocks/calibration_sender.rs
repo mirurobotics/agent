@@ -81,7 +81,7 @@ impl MockCalibrationSender {
 
     async fn play_next_step(&self) -> Result<(), CalibrationsErr> {
         let step = self.script.lock().unwrap().pop_front();
-        // the guard is dropped: never hold a std Mutex across an await
+        // lint:allow(funccomment) — never hold a std Mutex guard across an await
         let _ = self.started_tx.send(());
         match step {
             None | Some(Step::Ok) => Ok(()),

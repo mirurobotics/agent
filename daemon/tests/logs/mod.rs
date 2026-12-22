@@ -35,7 +35,6 @@ fn test_log_level_ordering() {
     assert!(LogLevel::Info < LogLevel::Warn);
     assert!(LogLevel::Warn < LogLevel::Error);
 
-    // sorting should produce Trace..Error order
     let mut levels = vec![
         LogLevel::Error,
         LogLevel::Trace,
@@ -140,9 +139,7 @@ impl<'a> fmt::MakeWriter<'a> for CapturingWriter {
 
 #[test]
 fn test_reload_level_changes_filter() {
-    // Build a fresh subscriber with a captured-buffer writer and install it
-    // thread-locally via `set_default`. This is hermetic against any global
-    // subscriber installed by other tests.
+    // lint:allow(funccomment) — a thread-local subscriber is isolated from global ones
     let buf: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
     let writer = CapturingWriter(buf.clone());
 
@@ -186,8 +183,6 @@ fn test_logs_err_reload_failed_display() {
 
 #[test]
 fn test_logs_err_uses_default_error_trait() {
-    // LogsErr only implements Error to opt into the project's error machinery;
-    // it relies on the trait defaults.
     let err = LogsErr::ReloadFailed("anything".to_string());
     assert_error(
         &err,
@@ -248,13 +243,10 @@ async fn test_build_layers_stdout_debug() {
     };
     let (layer, _worker, handle, _locked) = logs::build_layers(options).unwrap();
 
-    // Reload handle is well-formed: swapping the inner filter should succeed.
     handle
         .reload(EnvFilter::new("warn"))
         .expect("reload on freshly-built handle should succeed");
 
-    // Attaching the composite via `with_default` (thread-local install) must
-    // not panic and must accept emission of an event at the active level.
     let subscriber = Registry::default().with(layer);
     tracing::subscriber::with_default(subscriber, || {
         tracing::warn!("hello from build_layers stdout test");
@@ -342,14 +334,7 @@ async fn test_build_layers_uses_options_when_rust_log_unset() {
 #[tokio::test]
 #[serial(rust_log)]
 async fn test_build_layers_reload_handle_changes_filter() {
-    // We need to exercise emission semantics through the reload handle that
-    // build_layers returns. The composite contains the file fmt-layer, which
-    // writes to a non-blocking worker — capturing those bytes is awkward, so
-    // instead we attach the build_layers composite alongside an additional
-    // CapturingWriter fmt layer at the same Registry. The capturing layer has
-    // no env filter of its own; it inherits the reload-handle filter from the
-    // composite via Registry composition. That gives us a single source of
-    // truth for whether the reload took effect.
+    // lint:allow(funccomment) — the capturing layer inherits the reload handle's filter
     let _guard = RustLogGuard::cleared();
 
     let (_tmp, log_dir) = build_layers_tempdir("miru_test_build_layers_reload").await;

@@ -104,7 +104,6 @@ mod replay {
 
         let mut stream = events_svc::subscribe(&hub, None, None).await.unwrap();
 
-        // No items should be available (only historical events exist)
         let items = collect_n(&mut stream, 1, Duration::from_millis(200)).await;
         assert!(
             items.is_empty(),
@@ -150,15 +149,12 @@ mod live {
     async fn replay_then_live_delivers_all_without_duplicates() {
         let (_dir, hub) = make_hub("svc_sub_dedup").await;
 
-        // Publish 3 events before subscribing
         hub.publish(make_event("a")).await.unwrap();
         hub.publish(make_event("b")).await.unwrap();
         hub.publish(make_event("c")).await.unwrap();
 
-        // Subscribe with cursor=0 replays all 3
         let mut stream = events_svc::subscribe(&hub, Some(0), None).await.unwrap();
 
-        // Publish a 4th event live
         hub.publish(make_event("d")).await.unwrap();
 
         let items = collect_n(&mut stream, 5, Duration::from_millis(500)).await;
@@ -175,18 +171,14 @@ mod live {
     async fn post_subscribe_publish_is_captured_by_live_stream() {
         let (_dir, hub) = make_hub("svc_sub_gap").await;
 
-        // Publish 2 events
         hub.publish(make_event("a")).await.unwrap();
         hub.publish(make_event("b")).await.unwrap();
 
-        // Subscribe with cursor=0 — internally subscribes to broadcast THEN replays
         let mut stream = events_svc::subscribe(&hub, Some(0), None).await.unwrap();
 
-        // Publish event 3 after subscribe call but before consuming the stream.
-        // The broadcast receiver (created inside subscribe) captures it.
+        // lint:allow(funccomment) — the broadcast receiver made by subscribe captures it
         hub.publish(make_event("c")).await.unwrap();
 
-        // replay yields [1, 2], live yields [3] (chain is deterministic)
         let items = collect_n(&mut stream, 4, Duration::from_millis(500)).await;
         let ids: Vec<i64> = items.iter().map(|e| e.id).collect();
         assert_eq!(
@@ -265,17 +257,15 @@ mod error {
         };
         let (hub, _handle) = EventHub::spawn(log_file, opts).await.unwrap();
 
-        // Subscribe first, then flood the broadcast channel
         let mut stream = events_svc::subscribe(&hub, None, None).await.unwrap();
 
-        // Publish many events rapidly — will overflow the broadcast buffer (cap=2)
+        // lint:allow(funccomment) — this overflows the broadcast buffer of 2
         for i in 0..10 {
             hub.publish(make_event(&format!("flood-{i}")))
                 .await
                 .unwrap();
         }
 
-        // Stream should terminate (return None) rather than delivering all events
         let items = collect_n(&mut stream, 10, Duration::from_millis(500)).await;
         assert!(
             items.len() < 10,

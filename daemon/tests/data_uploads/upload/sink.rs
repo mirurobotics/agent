@@ -118,7 +118,6 @@ async fn stable_file_becomes_upload_job() {
 
     let jobs = harness.await_uploads(1).await;
     assert_eq!(jobs.len(), 1);
-    // retention comes from the rule, not the (retention-less) stable file
     let expected = Job {
         file: stable.file,
         size: stable.size,
@@ -148,9 +147,7 @@ async fn retention_only_stable_file_becomes_no_job() {
         .await;
     harness.deliver(uploaded.clone(), &upload_rule()).await;
 
-    // Exactly one job is driven, and it is the upload-bearing one. Awaiting one
-    // upload also orders the assertion after both deliveries were processed
-    // (the retention-only delivery completed before the second was made).
+    // lint:allow(funccomment) — awaiting one upload also orders both deliveries
     let jobs = harness.await_uploads(1).await;
     assert_eq!(jobs.len(), 1);
     assert_eq!(jobs[0].file, uploaded.file);
@@ -183,7 +180,6 @@ async fn enqueue_failure_is_swallowed() {
     let stable = stable_file("orphan.log", "dpl_1", "rule_1");
     harness.deliver(stable, &upload_rule()).await;
 
-    // nothing was driven and nothing panicked.
     assert!(harness.executor.recorded_calls().is_empty());
     within(harness.uploader_handle).await.unwrap();
 }

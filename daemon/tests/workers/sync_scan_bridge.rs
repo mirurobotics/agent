@@ -235,10 +235,8 @@ pub mod run {
         let syncer = Arc::new(MockSyncer::default());
         let (handle, shutdown_tx) = spawn_bridge(scanner.clone(), syncer.clone(), stores.clone());
 
-        // let the startup seed run so the worker is in its event loop.
         wait_until(|| scanner.update_rules_calls().len() == 1).await;
 
-        // fire shutdown; run() must return and the task must complete.
         shutdown_tx.send(()).unwrap();
         tokio::time::timeout(Duration::from_secs(5), handle)
             .await
@@ -256,8 +254,7 @@ pub mod run {
         syncer.set_subscribe_fail(true);
         let (mut handle, shutdown_tx) = spawn_bridge(scanner.clone(), syncer, stores);
 
-        // the worker parks on the failed subscription without returning or
-        // touching the scanner.
+        // lint:allow(funccomment) — the worker waits for shutdown after a failed subscription
         assert!(
             tokio::time::timeout(Duration::from_millis(50), &mut handle)
                 .await
@@ -267,7 +264,6 @@ pub mod run {
         assert_eq!(scanner.update_rules_calls().len(), 0);
         assert_eq!(scanner.clear_rules_calls(), 0);
 
-        // shutdown still exits the worker.
         shutdown_tx.send(()).unwrap();
         tokio::time::timeout(Duration::from_secs(5), handle)
             .await
@@ -284,16 +280,13 @@ pub mod run {
 
         let scanner = Arc::new(MockScanner::default());
         let syncer = Arc::new(MockSyncer::default());
-        // keep `stores` alive: dropping it would delete the temp dir out from
-        // under the worker's startup disk read.
+        // lint:allow(funccomment) — dropping `stores` would delete the worker's temp dir
         let (mut handle, shutdown_tx) =
             spawn_bridge(scanner.clone(), syncer.clone(), stores.clone());
 
-        // let the startup resolve run so the worker is in its event loop.
         wait_until(|| scanner.clear_rules_calls() == 1).await;
 
-        // drop the last sender: the event stream ends and the worker parks
-        // instead of returning.
+        // lint:allow(funccomment) — with no senders left, the event stream ends
         syncer.drop_transmitter();
         assert!(
             tokio::time::timeout(Duration::from_millis(50), &mut handle)
@@ -302,7 +295,6 @@ pub mod run {
             "worker returned instead of idling after the stream ended"
         );
 
-        // shutdown still exits the worker.
         shutdown_tx.send(()).unwrap();
         tokio::time::timeout(Duration::from_secs(5), handle)
             .await
@@ -353,15 +345,12 @@ pub mod run_impl {
         )
         .await;
 
-        // startup seed resolves to [r1].
         let payload = await_nth_update_rules(&b.scanner, 1).await;
         assert_eq!(rule_ids(&payload), rule_id_set(["r1"]));
 
-        // add r2's body and point the release at [r1, r2].
         b.stores.put_rule("r2", "/none/*.mcap").await;
         b.stores.set_release_rules("rel", &["r1", "r2"]).await;
 
-        // fire a SyncSuccess event; the worker re-resolves and pushes [r1, r2].
         fire_sync_success(&b.syncer);
         let payload = await_nth_update_rules(&b.scanner, 2).await;
         assert_eq!(rule_ids(&payload), rule_id_set(["r1", "r2"]));
@@ -387,7 +376,6 @@ pub mod resolve_and_push {
         wait_until(|| b.scanner.clear_rules_calls() == 1).await;
         assert_eq!(b.scanner.update_rules_calls().len(), 0);
 
-        // SyncSuccess clears again.
         fire_sync_success(&b.syncer);
         wait_until(|| b.scanner.clear_rules_calls() == 2).await;
         assert_eq!(b.scanner.update_rules_calls().len(), 0);
@@ -397,7 +385,6 @@ pub mod resolve_and_push {
     #[tokio::test]
     async fn resolve_error_worker_survives() {
         let stores = Arc::new(Stores::new().await);
-        // Reference a missing release to force a resolve error.
         stores
             .deployments
             .write_if_absent(
@@ -420,16 +407,13 @@ pub mod resolve_and_push {
         )
         .await;
 
-        // The failed resolve does not change scanner rules.
         wait_until(|| true).await;
         assert_eq!(b.scanner.update_rules_calls().len(), 0);
         assert_eq!(b.scanner.clear_rules_calls(), 0);
 
-        // Repair the release and verify the worker handles another sync.
         b.stores.put_rule("r1", "/none/*.mcap").await;
         b.stores.set_release_rules("absent", &["r1"]).await;
-        // the worker may not have subscribed yet, and a send before it
-        // subscribes is never seen, so keep firing until it reacts
+        // lint:allow(funccomment) — an event sent before the worker subscribes is never seen
         wait_until(|| {
             fire_sync_success(&b.syncer);
             !b.scanner.update_rules_calls().is_empty()
@@ -449,7 +433,6 @@ pub mod resolve_and_push {
             .await;
 
         let scanner = Arc::new(MockScanner::default());
-        // Fail the startup update.
         scanner.set_update_rules(|| {
             Err(ScanErr::InternalError(
                 miru_daemon::data_uploads::scan::errors::InternalError {
@@ -460,10 +443,8 @@ pub mod resolve_and_push {
         });
         let b = Bridge::start(stores, scanner, Arc::new(MockSyncer::default())).await;
 
-        // The failed update is recorded.
         wait_until(|| b.scanner.update_rules_calls().len() == 1).await;
 
-        // Recover and handle another sync.
         b.scanner.set_update_rules(|| Ok(()));
         fire_sync_success(&b.syncer);
         wait_until(|| b.scanner.update_rules_calls().len() == 2).await;
@@ -476,7 +457,6 @@ pub mod resolve_and_push {
         stores.seed_queued("dpl", "rel").await;
 
         let scanner = Arc::new(MockScanner::default());
-        // Fail the startup clear.
         scanner.set_clear_rules(|| {
             Err(ScanErr::InternalError(
                 miru_daemon::data_uploads::scan::errors::InternalError {
@@ -487,10 +467,8 @@ pub mod resolve_and_push {
         });
         let b = Bridge::start(stores, scanner, Arc::new(MockSyncer::default())).await;
 
-        // The failed clear is recorded.
         wait_until(|| b.scanner.clear_rules_calls() == 1).await;
 
-        // Recover and handle another sync.
         b.scanner.set_clear_rules(|| Ok(()));
         fire_sync_success(&b.syncer);
         wait_until(|| b.scanner.clear_rules_calls() == 2).await;

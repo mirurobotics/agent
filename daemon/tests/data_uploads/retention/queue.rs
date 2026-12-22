@@ -52,14 +52,13 @@ async fn a_job_whose_ttl_has_not_elapsed_is_not_ready() {
     enqueue(&mut queue, retention_job_with_ttl("waiting", 5000)).await;
     enqueue(&mut queue, retention_job_with_ttl("due", 500)).await;
 
-    // ready_at is inclusive: "due" is ready at exactly `now`
+    // lint:allow(funccomment) — a job is due at exactly its `ready_at`
     assert_eq!(queue.count_ready(now()), 1);
     assert_eq!(
         queue.next_ready(now()).unwrap().job,
         retention_job_with_ttl("due", 500)
     );
 
-    // the waiting job becomes ready once its TTL elapses
     assert_eq!(queue.count_ready(now() + TimeDelta::hours(2)), 2);
 }
 

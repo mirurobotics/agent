@@ -83,8 +83,7 @@ mod os {
         pub(super) fn new(path: &Path, access: Access) -> Self {
             let rights: &[&str] = match access {
                 Access::Read => &["(RD)"],
-                // Direct entries also inherit a deny on delete, since an entry's
-                // own delete right lets it be deleted despite the directory's deny.
+                // lint:allow(funccomment) — an entry's own delete right would let it be deleted anyway
                 Access::Write => &["(WD,AD,DC)", "(OI)(CI)(NP)(IO)(DE)"],
             };
             let mut args = vec!["/deny".to_string()];
