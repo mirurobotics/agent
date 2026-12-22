@@ -10,19 +10,14 @@ use nix::errno::Errno;
 #[cfg(unix)]
 use nix::unistd::{Gid, Uid, User};
 
-/// Windows stub: effective-user verification is a Unix concept (the `miru`
-/// passwd user created by the .deb). On Windows the service account and NTFS
-/// ACLs configured by the installer own this concern; warn and continue.
+/// On Windows the installer's service account and NTFS ACLs own this check, so only warn.
 #[cfg(windows)]
 pub fn verify_effective_user(_name: &str) -> Result<(), PrivilegeErr> {
     tracing::warn!("effective-user verification is not supported on windows; skipping");
     Ok(())
 }
 
-/// Verify that the current effective user matches `name`. Returns
-/// `Ok(())` on match. Returns `WrongUser` if euid or egid does not match,
-/// `UserNotFound` if `name` has no passwd entry, or `Syscall` if the
-/// passwd lookup itself fails.
+/// Fails unless both euid and egid match the passwd entry for `name`.
 #[cfg(unix)]
 pub fn verify_effective_user(name: &str) -> Result<(), PrivilegeErr> {
     let user = lookup_user(name)?;

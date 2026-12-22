@@ -3,8 +3,7 @@ use crate::disk::errors::DiskErr;
 use crate::filesys::{self, files, PathExt, WriteOptions};
 use crate::models::SystemMetadata;
 
-/// Read the cached device system metadata, or `Ok(None)` when the cache file
-/// does not yet exist. Mirrors [`crate::disk::agent_version::read`] but JSON-typed.
+/// Returns `Ok(None)` when the cache file does not yet exist.
 pub async fn read(file: &filesys::File) -> Result<Option<SystemMetadata>, DiskErr> {
     if !file.exists() {
         return Ok(None);

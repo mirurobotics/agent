@@ -31,10 +31,7 @@ use windows_sys::Win32::Foundation::ERROR_FAILED_SERVICE_CONTROLLER_CONNECT;
 // Must match the installer's `ServiceInstall Name`.
 const SERVICE_NAME: &str = "miru-agent";
 
-/// Blocks the calling thread until the service stops. `service_main` is the
-/// `extern "system"` thunk from [`windows_service::define_windows_service`].
-/// Fails with [`ScmErr::NotLaunchedByScm`] when the process was not started
-/// by the SCM.
+/// Blocks until the service stops; fails when the process was not started by the SCM.
 pub fn dispatch(service_main: extern "system" fn(u32, *mut *mut u16)) -> Result<(), ScmErr> {
     match service_dispatcher::start(SERVICE_NAME, service_main) {
         Ok(()) => Ok(()),

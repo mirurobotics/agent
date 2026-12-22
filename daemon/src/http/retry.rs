@@ -21,8 +21,7 @@ fn retry_delay_from_nanos(nanos: u64) -> u64 {
     BASE_MS + (nanos % JITTER_MS)
 }
 
-/// Retries an async operation up to 3 times on network connection errors.
-/// Non-network errors (4xx, 5xx, decode, application) fail immediately.
+/// Tries up to 3 times on network connection errors; any other error fails immediately.
 pub async fn with_retry<F, Fut, T, E>(f: F) -> Result<T, E>
 where
     F: Fn() -> Fut,

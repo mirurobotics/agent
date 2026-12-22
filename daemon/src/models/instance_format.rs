@@ -38,8 +38,7 @@ impl_status_enum!(
 );
 
 impl InstanceFormat {
-    /// The media type served for content in this format, the same types Miru's
-    /// content downloads send.
+    /// The same types the control plane's content downloads send.
     pub fn media_type(&self) -> &'static str {
         match self {
             Self::Json => "application/json",

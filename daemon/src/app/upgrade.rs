@@ -30,11 +30,7 @@ pub enum Reconcile {
     Stopped,
 }
 
-/// Reconcile on-disk state with the running version. No-op if the marker matches;
-/// otherwise wipes per-version state and rebootstraps from the backend. Retries
-/// network failures until successful or shutdown is requested. Returns
-/// [`Reconcile::Stopped`] on shutdown, but always finishes an active attempt
-/// before stopping so that persistence is never interrupted.
+/// On shutdown, finishes an active attempt before stopping so persistence is never interrupted.
 pub async fn reconcile<F, Fut, HTTPClientT: ClientI>(
     layout: &Layout,
     http_client: &HTTPClientT,
