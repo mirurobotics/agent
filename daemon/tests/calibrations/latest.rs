@@ -330,7 +330,11 @@ async fn put_if_newer_puts_a_new_key_or_a_later_report() {
     let leg = reported("leg", None, None);
     put_all(&fixture.store, &[&old]).await;
 
-    assert!(fixture.store.put_if_newer(later.clone(), DATA).await.unwrap());
+    assert!(fixture
+        .store
+        .put_if_newer(later.clone(), DATA)
+        .await
+        .unwrap());
     assert!(fixture.store.put_if_newer(leg.clone(), DATA).await.unwrap());
 
     assert_eq!(fixture.entries().await, [later, leg]);
@@ -533,7 +537,9 @@ async fn get_is_not_found_when_its_content_file_is_missing() {
     let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
     put_all(&fixture.store, &[&arm]).await;
-    files::delete(&fixture.content_file(arm.report_id)).await.unwrap();
+    files::delete(&fixture.content_file(arm.report_id))
+        .await
+        .unwrap();
 
     let err = fixture.store.get(arm.report_id).await.unwrap_err();
 
@@ -560,7 +566,12 @@ async fn invalidate_marks_the_entry_and_returns_it() {
     };
     assert_eq!(invalidated, expected);
     assert_eq!(
-        fixture.reopen().await.list(&Filter::default()).await.unwrap(),
+        fixture
+            .reopen()
+            .await
+            .list(&Filter::default())
+            .await
+            .unwrap(),
         [expected]
     );
 }
@@ -607,7 +618,8 @@ async fn a_newer_report_replaces_an_invalidated_entry() {
     let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
     put_all(&fixture.store, &[&arm]).await;
-    fixture.store
+    fixture
+        .store
         .invalidate(arm.report_id, received_at())
         .await
         .unwrap();
@@ -628,10 +640,15 @@ async fn a_corrupt_index_fails_every_call() {
 
     let errs = [
         fixture.store.put(arm.clone(), DATA).await.unwrap_err(),
-        fixture.store.put_if_newer(arm.clone(), DATA).await.unwrap_err(),
+        fixture
+            .store
+            .put_if_newer(arm.clone(), DATA)
+            .await
+            .unwrap_err(),
         fixture.store.list(&Filter::default()).await.unwrap_err(),
         fixture.store.get(arm.report_id).await.unwrap_err(),
-        fixture.store
+        fixture
+            .store
             .invalidate(arm.report_id, received_at())
             .await
             .unwrap_err(),
