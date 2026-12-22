@@ -47,20 +47,9 @@ pub mod fingerprint {
 
     #[tokio::test]
     async fn success_deterministic_for_known_key() {
-        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let private_key_file = filesys::File::new(crypt_dir.path().join("private_key.pem"));
-        let public_key_file = filesys::File::new(crypt_dir.path().join("public_key.pem"));
+        let keys = temp_key_pair().await;
 
-        rsa::gen_key_pair(
-            rsa::KeySize::Rsa2048,
-            &private_key_file,
-            &public_key_file,
-            Overwrite::Allow,
-        )
-        .await
-        .unwrap();
-
-        let public_key = rsa::read_public_key(&public_key_file).await.unwrap();
+        let public_key = rsa::read_public_key(&keys.public_key).await.unwrap();
         let fp_a = fingerprint(&public_key).unwrap();
         let fp_b = fingerprint(&public_key).unwrap();
 
@@ -200,24 +189,10 @@ pub mod gen_key_pair {
     #[cfg(unix)]
     #[tokio::test]
     async fn file_permissions() {
-        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let private_key_path = crypt_dir.path().join("private_key.pem");
-        let public_key_path = crypt_dir.path().join("public_key.pem");
+        let keys = temp_key_pair().await;
 
-        let private_key_file = filesys::File::new(private_key_path.clone());
-        let public_key_file = filesys::File::new(public_key_path.clone());
-
-        rsa::gen_key_pair(
-            rsa::KeySize::Rsa2048,
-            &private_key_file,
-            &public_key_file,
-            Overwrite::Allow,
-        )
-        .await
-        .unwrap();
-
-        let private_perms = files::permissions(&private_key_file).await.unwrap();
-        let public_perms = files::permissions(&public_key_file).await.unwrap();
+        let private_perms = files::permissions(&keys.private_key).await.unwrap();
+        let public_perms = files::permissions(&keys.public_key).await.unwrap();
         assert_eq!(
             private_perms.mode() & 0o777,
             0o600,
@@ -232,31 +207,20 @@ pub mod gen_key_pair {
 
     #[tokio::test]
     async fn writes_pkcs8_private_and_spki_public_pem() {
-        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let private_key_file = filesys::File::new(crypt_dir.path().join("private_key.pem"));
-        let public_key_file = filesys::File::new(crypt_dir.path().join("public_key.pem"));
-
-        rsa::gen_key_pair(
-            rsa::KeySize::Rsa2048,
-            &private_key_file,
-            &public_key_file,
-            Overwrite::Allow,
-        )
-        .await
-        .unwrap();
+        let keys = temp_key_pair().await;
 
         // New private keys are PKCS#8 (the aws-lc-rs migration's write-format
         // flip; pre-migration keys are PKCS#1 and remain readable). Public keys
         // stay SPKI: the backend stores that PEM verbatim.
-        let private_pem = files::read_string(&private_key_file).await.unwrap();
+        let private_pem = files::read_string(&keys.private_key).await.unwrap();
         assert!(private_pem.starts_with("-----BEGIN PRIVATE KEY-----"));
-        let public_pem = files::read_string(&public_key_file).await.unwrap();
+        let public_pem = files::read_string(&keys.public_key).await.unwrap();
         assert!(public_pem.starts_with("-----BEGIN PUBLIC KEY-----"));
 
         // Full round trip on the freshly written pair: read → sign → verify.
         let data = b"pkcs8 round trip";
-        let signature = rsa::sign_rs256(&private_key_file, data).await.unwrap();
-        assert!(rsa::verify_rs256(&public_key_file, data, &signature)
+        let signature = rsa::sign_rs256(&keys.private_key, data).await.unwrap();
+        assert!(rsa::verify_rs256(&keys.public_key, data, &signature)
             .await
             .unwrap());
     }
@@ -267,25 +231,18 @@ pub mod read_private_key {
 
     #[tokio::test]
     async fn success() {
-        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let private_key_path = crypt_dir.path().join("private_key.pem");
-        let public_key_path = crypt_dir.path().join("public_key.pem");
-
-        let private_key_file = filesys::File::new(private_key_path.clone());
-        let public_key_file = filesys::File::new(public_key_path.clone());
-        files::delete(&private_key_file).await.unwrap();
-        files::delete(&public_key_file).await.unwrap();
+        let keys = key_files();
 
         rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
-            &private_key_file,
-            &public_key_file,
+            &keys.private_key,
+            &keys.public_key,
             Overwrite::Allow,
         )
         .await
         .unwrap();
 
-        let result = rsa::read_private_key(&private_key_file).await;
+        let result = rsa::read_private_key(&keys.private_key).await;
         assert!(result.is_ok());
     }
 
@@ -361,25 +318,18 @@ pub mod read_public_key {
 
     #[tokio::test]
     async fn success() {
-        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let private_key_path = crypt_dir.path().join("private_key.pem");
-        let public_key_path = crypt_dir.path().join("public_key.pem");
-
-        let private_key_file = filesys::File::new(private_key_path.clone());
-        let public_key_file = filesys::File::new(public_key_path.clone());
-        files::delete(&private_key_file).await.unwrap();
-        files::delete(&public_key_file).await.unwrap();
+        let keys = key_files();
 
         rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
-            &private_key_file,
-            &public_key_file,
+            &keys.private_key,
+            &keys.public_key,
             Overwrite::Allow,
         )
         .await
         .unwrap();
 
-        let result = rsa::read_public_key(&public_key_file).await;
+        let result = rsa::read_public_key(&keys.public_key).await;
         assert!(result.is_ok());
     }
 
