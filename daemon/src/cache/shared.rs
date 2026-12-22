@@ -379,15 +379,15 @@ where
         cmd: impl FnOnce(oneshot::Sender<R>) -> Command<K, V>,
     ) -> Result<R, CacheErr> {
         let (send, recv) = oneshot::channel();
-        self.sender.send(cmd(send)).await.map_err(|e| {
+        self.sender.send(cmd(send)).await.map_err(|err| {
             CacheErr::SendActorMessageErr(SendActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })?;
-        recv.await.map_err(|e| {
+        recv.await.map_err(|err| {
             CacheErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })

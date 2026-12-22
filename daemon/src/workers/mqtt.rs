@@ -136,8 +136,8 @@ async fn init_state<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
     // subscribe to syncer events
     let syncer_subscriber = match syncer.subscribe().await {
         Ok(subscriber) => Some(subscriber),
-        Err(e) => {
-            error!("error subscribing to syncer events: {e:?}; disabling event subscription");
+        Err(err) => {
+            error!("error subscribing to syncer events: {err:?}; disabling event subscription");
             None
         }
     };
@@ -180,8 +180,8 @@ pub async fn handle_syncer_event<ClientT: ClientI>(
         Ok(_) => {
             info!("successfully published device sync to backend");
         }
-        Err(e) => {
-            error!("error publishing device sync: {e:?}");
+        Err(err) => {
+            error!("error publishing device sync: {err:?}");
         }
     }
 }
@@ -201,10 +201,10 @@ async fn handle_poll_result<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
                 handle_event(&event, &state.client, syncer, &device.id, device_stor).await;
             state
         }
-        Err(e) => {
+        Err(err) => {
             handle_error(
                 state,
-                e,
+                err,
                 device,
                 token_mngr,
                 &options.broker_address,
@@ -238,8 +238,8 @@ pub async fn handle_event<ClientT: ClientI, SyncerT: SyncerExt>(
             // Re-subscribe on every successful (re)connect. rumqttc auto-reconnects
             // internally without replaying subscribes, and the broker may have
             // discarded session state, so we must restate our subscriptions here.
-            if let Err(e) = mqtt::device::subscribe_all(mqtt_client, device_id).await {
-                error!("error subscribing to device topic: {e:?}");
+            if let Err(err) = mqtt::device::subscribe_all(mqtt_client, device_id).await {
+                error!("error subscribing to device topic: {err:?}");
             };
         }
         // update the device connection status on successful disconnections
@@ -283,16 +283,16 @@ async fn handle_publish<ClientT: ClientI, SyncerT: SyncerExt>(
 async fn handle_sync_event<SyncerT: SyncerExt>(publish: &Publish, syncer: &SyncerT) {
     let is_synced = match serde_json::from_slice::<SyncDevice>(&publish.payload) {
         Ok(sync_req) => sync_req.is_synced,
-        Err(e) => {
-            error!("error deserializing sync request: {e:?}");
+        Err(err) => {
+            error!("error deserializing sync request: {err:?}");
             false
         }
     };
     if is_synced {
         return;
     }
-    if let Err(e) = syncer.sync_if_not_in_cooldown().await {
-        error!("error syncing device: {e:?}");
+    if let Err(err) = syncer.sync_if_not_in_cooldown().await {
+        error!("error syncing device: {err:?}");
     }
 }
 
@@ -305,13 +305,13 @@ async fn handle_ping_event<ClientT: ClientI>(publish: &Publish, client: &ClientT
             );
             ping.message_id
         }
-        Err(e) => {
-            error!("error deserializing ping request: {e:?}");
+        Err(err) => {
+            error!("error deserializing ping request: {err:?}");
             return;
         }
     };
-    if let Err(e) = mqtt::device::publish_pong(client, device_id, message_id).await {
-        error!("error publishing ping response: {e:?}");
+    if let Err(err) = mqtt::device::publish_pong(client, device_id, message_id).await {
+        error!("error publishing ping response: {err:?}");
     } else {
         info!("successfully published ping response");
     }
@@ -325,13 +325,13 @@ pub struct State {
 
 pub async fn handle_error<TokenManagerT: TokenManagerExt>(
     mut state: State,
-    e: MQTTError,
+    err: MQTTError,
     device: &models::Device,
     token_mngr: &TokenManagerT,
     broker_address: &ConnectAddress,
     device_stor: &disk::Device,
 ) -> State {
-    state.err_streak = if e.is_network_conn_err() {
+    state.err_streak = if err.is_network_conn_err() {
         // don't increment the error streak on network connection errors
         state.err_streak
     } else {
@@ -342,11 +342,11 @@ pub async fn handle_error<TokenManagerT: TokenManagerExt>(
     mark_device_offline(device_stor).await;
 
     // auth error -> refresh token and reinitialize the mqtt client
-    if e.is_authentication_error() {
-        error!("authentication error while polling backend for sync command via mqtt: {e:?}");
+    if err.is_authentication_error() {
+        error!("authentication error while polling backend for sync command via mqtt: {err:?}");
         info!("attempting to refresh token");
-        if let Err(e) = token_mngr.refresh_token().await {
-            error!("error refreshing token for backend sync worker: {e:?}");
+        if let Err(err) = token_mngr.refresh_token().await {
+            error!("error refreshing token for backend sync worker: {err:?}");
         }
         let (mqtt_client, eventloop) = init_client(
             &device.id,
@@ -360,12 +360,12 @@ pub async fn handle_error<TokenManagerT: TokenManagerExt>(
         state
     }
     // network connection error -> ignore
-    else if e.is_network_conn_err() {
-        debug!("network connection error while polling backend for sync command via mqtt: {e:?}");
+    else if err.is_network_conn_err() {
+        debug!("network connection error while polling backend for sync command via mqtt: {err:?}");
         state
     // other errors -> log
     } else {
-        error!("error polling backend for sync command via mqtt: {e:?}");
+        error!("error polling backend for sync command via mqtt: {err:?}");
         state
     }
 }
@@ -393,8 +393,8 @@ async fn init_client<TokenManagerT: TokenManagerExt>(
     let (mqtt_client, eventloop) = mqtt::Client::new(&options);
 
     // subscribe to device synchronization updates
-    if let Err(e) = mqtt::device::subscribe_all(&mqtt_client, device_id).await {
-        error!("error subscribing to device topic: {e:?}");
+    if let Err(err) = mqtt::device::subscribe_all(&mqtt_client, device_id).await {
+        error!("error subscribing to device topic: {err:?}");
     };
 
     (mqtt_client, eventloop)
