@@ -59,6 +59,36 @@ impl Default for SdkTransfer {
     }
 }
 
+impl ObjectTransfer for SdkTransfer {
+    async fn reuse_or_create_multipart(
+        &self,
+        credentials: &UploadCredentials,
+        checkpoint: &UploadCheckpoint,
+        file: &File,
+    ) -> Result<TransferMethod, UploadErr> {
+        let store = self.store_for(credentials)?;
+        reuse_or_create_multipart(&store, checkpoint, file)
+            .await
+            .map_err(classified_executor_err)
+    }
+
+    async fn transfer(
+        &self,
+        credentials: &UploadCredentials,
+        checkpoint: &UploadCheckpoint,
+        file: &File,
+    ) -> Result<(), UploadErr> {
+        info!(
+            "upload: transferring file {} via scheme {:?} to bucket {} key {}",
+            file, credentials.scheme, checkpoint.bucket_name, checkpoint.object_key
+        );
+        let store = self.store_for(credentials)?;
+        resume_or_put(&store, checkpoint, file)
+            .await
+            .map_err(classified_executor_err)
+    }
+}
+
 impl SdkTransfer {
     #[cfg(test)]
     pub(crate) fn with_http_client(
@@ -100,36 +130,6 @@ impl SdkTransfer {
     fn gcs_store(&self, token: s3::gcs::Token) -> s3::Store {
         let config = s3::gcs::config(token, self.http_client.clone());
         s3::Store::new(s3::Options { config, gcs: true })
-    }
-}
-
-impl ObjectTransfer for SdkTransfer {
-    async fn reuse_or_create_multipart(
-        &self,
-        credentials: &UploadCredentials,
-        checkpoint: &UploadCheckpoint,
-        file: &File,
-    ) -> Result<TransferMethod, UploadErr> {
-        let store = self.store_for(credentials)?;
-        reuse_or_create_multipart(&store, checkpoint, file)
-            .await
-            .map_err(classified_executor_err)
-    }
-
-    async fn transfer(
-        &self,
-        credentials: &UploadCredentials,
-        checkpoint: &UploadCheckpoint,
-        file: &File,
-    ) -> Result<(), UploadErr> {
-        info!(
-            "upload: transferring file {} via scheme {:?} to bucket {} key {}",
-            file, credentials.scheme, checkpoint.bucket_name, checkpoint.object_key
-        );
-        let store = self.store_for(credentials)?;
-        resume_or_put(&store, checkpoint, file)
-            .await
-            .map_err(classified_executor_err)
     }
 }
 
@@ -215,70 +215,11 @@ mod tests {
     use http_body_util::BodyExt;
     use serde_json::{json, Value};
 
-    fn transfer_err(err: &UploadErr) -> &TransferErr {
-        let UploadErr::ExecutorErr(err) = err else {
-            panic!("expected ExecutorErr, got: {err:?}");
-        };
-        err.source
-            .downcast_ref::<TransferErr>()
-            .unwrap_or_else(|| panic!("expected TransferErr source, got: {:?}", err.source))
-    }
-
-    fn gcs_credentials_json(access_token: &str) -> Value {
-        json!({
-            "scheme": "gcs",
-            "access_token": access_token,
-            "expires_at": "2021-01-01T01:00:00Z"
-        })
-    }
-
-    fn credentials(scheme: &str, s3_creds: Value, gcs: Value) -> UploadCredentials {
-        serde_json::from_value(json!({
-            "scheme": scheme,
-            "s3_credentials": s3_creds,
-            "gcs_credentials": gcs,
-            "expires_at": "2021-01-01T01:00:00Z"
-        }))
-        .unwrap()
-    }
-
-    async fn temp_file_with(bytes: &[u8]) -> test_files::TempFile {
-        let temp_file = test_files::temp("upload-transfer-test").unwrap();
-        files::write_bytes(temp_file.file(), bytes, WriteOptions::OVERWRITE_NONATOMIC)
-            .await
-            .unwrap();
-        temp_file
-    }
-
     const S3_PUT_URI: &str =
         "https://s3.us-east-1.amazonaws.com/my-bucket/logs/a.log?x-id=PutObject";
 
-    fn s3_req(method: &str, uri: &str) -> http::Request<SdkBody> {
-        http::Request::builder()
-            .method(method)
-            .uri(uri)
-            .body(SdkBody::empty())
-            .unwrap()
-    }
-
-    fn s3_resp(status: u16, body: &[u8]) -> http::Response<SdkBody> {
-        http::Response::builder()
-            .status(status)
-            .header("content-length", body.len().to_string())
-            .body(SdkBody::from(body.to_vec()))
-            .unwrap()
-    }
-
     const ACCESS_DENIED_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>REQ403</RequestId></Error>"#;
-
-    fn s3_access_denied_resp() -> http::Response<SdkBody> {
-        http::Response::builder()
-            .status(403)
-            .header("content-type", "application/xml")
-            .body(SdkBody::from(ACCESS_DENIED_XML.to_string()))
-            .unwrap()
-    }
 
     const GCS_PUT_URI: &str = "https://storage.googleapis.com/my-bucket/logs/a.log?x-id=PutObject";
 
@@ -513,6 +454,65 @@ mod tests {
         assert!(!err.is_terminal());
     }
 
+    fn credentials(scheme: &str, s3_creds: Value, gcs: Value) -> UploadCredentials {
+        serde_json::from_value(json!({
+            "scheme": scheme,
+            "s3_credentials": s3_creds,
+            "gcs_credentials": gcs,
+            "expires_at": "2021-01-01T01:00:00Z"
+        }))
+        .unwrap()
+    }
+
+    fn gcs_credentials_json(access_token: &str) -> Value {
+        json!({
+            "scheme": "gcs",
+            "access_token": access_token,
+            "expires_at": "2021-01-01T01:00:00Z"
+        })
+    }
+
+    fn s3_req(method: &str, uri: &str) -> http::Request<SdkBody> {
+        http::Request::builder()
+            .method(method)
+            .uri(uri)
+            .body(SdkBody::empty())
+            .unwrap()
+    }
+
+    fn s3_resp(status: u16, body: &[u8]) -> http::Response<SdkBody> {
+        http::Response::builder()
+            .status(status)
+            .header("content-length", body.len().to_string())
+            .body(SdkBody::from(body.to_vec()))
+            .unwrap()
+    }
+
+    fn s3_access_denied_resp() -> http::Response<SdkBody> {
+        http::Response::builder()
+            .status(403)
+            .header("content-type", "application/xml")
+            .body(SdkBody::from(ACCESS_DENIED_XML.to_string()))
+            .unwrap()
+    }
+
+    async fn temp_file_with(bytes: &[u8]) -> test_files::TempFile {
+        let temp_file = test_files::temp("upload-transfer-test").unwrap();
+        files::write_bytes(temp_file.file(), bytes, WriteOptions::OVERWRITE_NONATOMIC)
+            .await
+            .unwrap();
+        temp_file
+    }
+
+    fn transfer_err(err: &UploadErr) -> &TransferErr {
+        let UploadErr::ExecutorErr(err) = err else {
+            panic!("expected ExecutorErr, got: {err:?}");
+        };
+        err.source
+            .downcast_ref::<TransferErr>()
+            .unwrap_or_else(|| panic!("expected TransferErr source, got: {:?}", err.source))
+    }
+
     // Preparing a saved or new multipart upload, then resuming it.
     mod resume {
         // internal crates
@@ -525,131 +525,6 @@ mod tests {
         const SIZE: u64 = PART_SIZE + 1024;
         const S3_BASE: &str = "https://s3.us-east-1.amazonaws.com/my-bucket/logs/a.log";
         const GCS_BASE: &str = "https://storage.googleapis.com/my-bucket/logs/a.log";
-
-        async fn two_part_file() -> test_files::TempFile {
-            temp_file_with(&vec![7u8; SIZE as usize]).await
-        }
-
-        fn saved(id: &str, size: u64) -> UploadCheckpoint {
-            UploadCheckpoint {
-                multipart: Some(MultipartCheckpoint {
-                    multipart_upload_id: id.to_string(),
-                    size,
-                    part_size: PART_SIZE,
-                }),
-                ..upload_checkpoint()
-            }
-        }
-
-        fn s3() -> UploadCredentials {
-            credentials("s3", s3_credentials_json(), Value::Null)
-        }
-
-        fn gcs() -> UploadCredentials {
-            credentials("gcs", Value::Null, gcs_credentials_json("vended-token"))
-        }
-
-        fn xml(status: u16, body: &str) -> http::Response<SdkBody> {
-            http::Response::builder()
-                .status(status)
-                .header("content-type", "application/xml")
-                .body(SdkBody::from(body.to_string()))
-                .unwrap()
-        }
-
-        fn create_resp(id: &str) -> http::Response<SdkBody> {
-            xml(
-                200,
-                &format!(
-                    "<InitiateMultipartUploadResult><Bucket>my-bucket</Bucket>\
-                     <Key>logs/a.log</Key><UploadId>{id}</UploadId>\
-                     </InitiateMultipartUploadResult>"
-                ),
-            )
-        }
-
-        fn part_resp(etag: &str) -> http::Response<SdkBody> {
-            http::Response::builder()
-                .status(200)
-                .header("ETag", etag)
-                .body(SdkBody::empty())
-                .unwrap()
-        }
-
-        fn complete_resp() -> http::Response<SdkBody> {
-            xml(
-                200,
-                "<CompleteMultipartUploadResult><Bucket>my-bucket</Bucket>\
-                 <Key>logs/a.log</Key><ETag>\"final\"</ETag></CompleteMultipartUploadResult>",
-            )
-        }
-
-        fn list_resp(landed: &[(i32, &str)]) -> http::Response<SdkBody> {
-            let parts: String = landed
-                .iter()
-                .map(|(number, etag)| {
-                    format!("<Part><PartNumber>{number}</PartNumber><ETag>{etag}</ETag><Size>1</Size></Part>")
-                })
-                .collect();
-            xml(
-                200,
-                &format!(
-                    "<ListPartsResult><Bucket>my-bucket</Bucket><Key>logs/a.log</Key>\
-                     <IsTruncated>false</IsTruncated>{parts}</ListPartsResult>"
-                ),
-            )
-        }
-
-        fn new_upload_resps(id: &str) -> Vec<http::Response<SdkBody>> {
-            vec![
-                create_resp(id),
-                list_resp(&[]),
-                part_resp("\"e1\""),
-                part_resp("\"e2\""),
-                complete_resp(),
-            ]
-        }
-
-        fn replay(responses: Vec<http::Response<SdkBody>>) -> StaticReplayClient {
-            StaticReplayClient::new(
-                responses
-                    .into_iter()
-                    .map(|resp| ReplayEvent::new(s3_req("GET", S3_BASE), resp))
-                    .collect(),
-            )
-        }
-
-        fn sent(replay: &StaticReplayClient) -> Vec<String> {
-            replay
-                .actual_requests()
-                .map(|request| {
-                    let uri = request.uri().to_string();
-                    let rest = uri
-                        .strip_prefix(S3_BASE)
-                        .or_else(|| uri.strip_prefix(GCS_BASE))
-                        .unwrap_or(&uri)
-                        .to_string();
-                    format!("{} {rest}", request.method())
-                })
-                .collect()
-        }
-
-        async fn run(
-            creds: &UploadCredentials,
-            replay: &StaticReplayClient,
-            file: &File,
-            mut checkpoint: UploadCheckpoint,
-        ) -> (Result<(), UploadErr>, UploadCheckpoint) {
-            let transfer = SdkTransfer::with_http_client(replay.clone());
-            if let Ok(TransferMethod::Multipart(multipart)) = transfer
-                .reuse_or_create_multipart(creds, &checkpoint, file)
-                .await
-            {
-                checkpoint.multipart = Some(multipart);
-            }
-            let result = transfer.transfer(creds, &checkpoint, file).await;
-            (result, checkpoint)
-        }
 
         #[tokio::test]
         async fn new_upload_is_prepared_then_uploaded() {
@@ -815,6 +690,131 @@ mod tests {
                     "POST ?uploadId=mpu_2",
                 ]
             );
+        }
+
+        fn s3() -> UploadCredentials {
+            credentials("s3", s3_credentials_json(), Value::Null)
+        }
+
+        fn gcs() -> UploadCredentials {
+            credentials("gcs", Value::Null, gcs_credentials_json("vended-token"))
+        }
+
+        fn new_upload_resps(id: &str) -> Vec<http::Response<SdkBody>> {
+            vec![
+                create_resp(id),
+                list_resp(&[]),
+                part_resp("\"e1\""),
+                part_resp("\"e2\""),
+                complete_resp(),
+            ]
+        }
+
+        async fn run(
+            creds: &UploadCredentials,
+            replay: &StaticReplayClient,
+            file: &File,
+            mut checkpoint: UploadCheckpoint,
+        ) -> (Result<(), UploadErr>, UploadCheckpoint) {
+            let transfer = SdkTransfer::with_http_client(replay.clone());
+            if let Ok(TransferMethod::Multipart(multipart)) = transfer
+                .reuse_or_create_multipart(creds, &checkpoint, file)
+                .await
+            {
+                checkpoint.multipart = Some(multipart);
+            }
+            let result = transfer.transfer(creds, &checkpoint, file).await;
+            (result, checkpoint)
+        }
+
+        fn saved(id: &str, size: u64) -> UploadCheckpoint {
+            UploadCheckpoint {
+                multipart: Some(MultipartCheckpoint {
+                    multipart_upload_id: id.to_string(),
+                    size,
+                    part_size: PART_SIZE,
+                }),
+                ..upload_checkpoint()
+            }
+        }
+
+        fn sent(replay: &StaticReplayClient) -> Vec<String> {
+            replay
+                .actual_requests()
+                .map(|request| {
+                    let uri = request.uri().to_string();
+                    let rest = uri
+                        .strip_prefix(S3_BASE)
+                        .or_else(|| uri.strip_prefix(GCS_BASE))
+                        .unwrap_or(&uri)
+                        .to_string();
+                    format!("{} {rest}", request.method())
+                })
+                .collect()
+        }
+
+        fn replay(responses: Vec<http::Response<SdkBody>>) -> StaticReplayClient {
+            StaticReplayClient::new(
+                responses
+                    .into_iter()
+                    .map(|resp| ReplayEvent::new(s3_req("GET", S3_BASE), resp))
+                    .collect(),
+            )
+        }
+
+        fn list_resp(landed: &[(i32, &str)]) -> http::Response<SdkBody> {
+            let parts: String = landed
+                .iter()
+                .map(|(number, etag)| {
+                    format!("<Part><PartNumber>{number}</PartNumber><ETag>{etag}</ETag><Size>1</Size></Part>")
+                })
+                .collect();
+            xml(
+                200,
+                &format!(
+                    "<ListPartsResult><Bucket>my-bucket</Bucket><Key>logs/a.log</Key>\
+                     <IsTruncated>false</IsTruncated>{parts}</ListPartsResult>"
+                ),
+            )
+        }
+
+        fn part_resp(etag: &str) -> http::Response<SdkBody> {
+            http::Response::builder()
+                .status(200)
+                .header("ETag", etag)
+                .body(SdkBody::empty())
+                .unwrap()
+        }
+
+        fn complete_resp() -> http::Response<SdkBody> {
+            xml(
+                200,
+                "<CompleteMultipartUploadResult><Bucket>my-bucket</Bucket>\
+                 <Key>logs/a.log</Key><ETag>\"final\"</ETag></CompleteMultipartUploadResult>",
+            )
+        }
+
+        fn create_resp(id: &str) -> http::Response<SdkBody> {
+            xml(
+                200,
+                &format!(
+                    "<InitiateMultipartUploadResult><Bucket>my-bucket</Bucket>\
+                     <Key>logs/a.log</Key><UploadId>{id}</UploadId>\
+                     </InitiateMultipartUploadResult>"
+                ),
+            )
+        }
+
+        fn xml(status: u16, body: &str) -> http::Response<SdkBody> {
+            http::Response::builder()
+                .status(status)
+                .header("content-type", "application/xml")
+                .body(SdkBody::from(body.to_string()))
+                .unwrap()
+        }
+
+        async fn two_part_file() -> test_files::TempFile {
+            temp_file_with(&vec![7u8; SIZE as usize]).await
         }
     }
 }
