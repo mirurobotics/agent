@@ -243,90 +243,65 @@ pub mod dirty_flag_predicate {
     #[tokio::test]
     async fn cache_deployment_preserves_dirty_flag_on_overwrite() {
         let (_dir, dpl_stor) = setup("dirty_flag_predicate").await;
-        let dpl = make_deployment("dpl_1", DplActivity::Deployed);
 
         // 1. Seed a dirty entry by writing with a closure that always returns true.
-        dpl_stor
-            .write(
-                "dpl_1".to_string(),
-                dpl.clone(),
-                |_, _| true,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
-
-        // Verify the entry is dirty.
-        let entry = dpl_stor
-            .read_entry_optional("dpl_1".to_string())
-            .await
-            .unwrap()
-            .expect("entry should exist");
-        assert!(entry.is_dirty, "seeded entry should be dirty");
+        seed(&dpl_stor, "dpl_1", true).await;
+        assert!(
+            is_dirty(&dpl_stor, "dpl_1").await,
+            "seeded entry should be dirty"
+        );
 
         // 2. Overwrite using the production predicate.
         //    Since old entry is dirty, the new entry should also be dirty.
-        let dpl_updated = make_deployment("dpl_1", DplActivity::Deployed);
-        dpl_stor
-            .write(
-                "dpl_1".to_string(),
-                dpl_updated,
-                |old, _| old.is_some_and(|e| e.is_dirty),
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
-
-        let entry = dpl_stor
-            .read_entry_optional("dpl_1".to_string())
-            .await
-            .unwrap()
-            .expect("entry should exist after overwrite");
+        overwrite(&dpl_stor, "dpl_1").await;
         assert!(
-            entry.is_dirty,
+            is_dirty(&dpl_stor, "dpl_1").await,
             "dirty flag should be preserved when old entry was dirty"
         );
 
         // 3. Test the inverse: write a non-dirty entry, then overwrite with
         //    the production predicate. The dirty flag should remain false.
-        let dpl_clean = make_deployment("dpl_2", DplActivity::Deployed);
-        dpl_stor
-            .write(
-                "dpl_2".to_string(),
-                dpl_clean.clone(),
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
-
-        let entry = dpl_stor
-            .read_entry_optional("dpl_2".to_string())
-            .await
-            .unwrap()
-            .expect("clean entry should exist");
-        assert!(!entry.is_dirty, "seeded entry should not be dirty");
+        seed(&dpl_stor, "dpl_2", false).await;
+        assert!(
+            !is_dirty(&dpl_stor, "dpl_2").await,
+            "seeded entry should not be dirty"
+        );
 
         // Overwrite with production predicate — old is not dirty, so new should not be either.
-        let dpl_clean_updated = make_deployment("dpl_2", DplActivity::Deployed);
+        overwrite(&dpl_stor, "dpl_2").await;
+        assert!(
+            !is_dirty(&dpl_stor, "dpl_2").await,
+            "dirty flag should remain false when old entry was not dirty"
+        );
+    }
+
+    async fn seed(dpl_stor: &Deployments, id: &str, is_dirty: bool) {
+        let dpl = make_deployment(id, DplActivity::Deployed);
+        dpl_stor
+            .write(id.to_string(), dpl, move |_, _| is_dirty, Overwrite::Allow)
+            .await
+            .unwrap();
+    }
+
+    async fn is_dirty(dpl_stor: &Deployments, id: &str) -> bool {
+        dpl_stor
+            .read_entry_optional(id.to_string())
+            .await
+            .unwrap()
+            .expect("entry should exist")
+            .is_dirty
+    }
+
+    async fn overwrite(dpl_stor: &Deployments, id: &str) {
+        let dpl = make_deployment(id, DplActivity::Deployed);
         dpl_stor
             .write(
-                "dpl_2".to_string(),
-                dpl_clean_updated,
+                id.to_string(),
+                dpl,
                 |old, _| old.is_some_and(|e| e.is_dirty),
                 Overwrite::Allow,
             )
             .await
             .unwrap();
-
-        let entry = dpl_stor
-            .read_entry_optional("dpl_2".to_string())
-            .await
-            .unwrap()
-            .expect("clean entry should exist after overwrite");
-        assert!(
-            !entry.is_dirty,
-            "dirty flag should remain false when old entry was not dirty"
-        );
     }
 }

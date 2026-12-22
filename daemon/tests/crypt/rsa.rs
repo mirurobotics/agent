@@ -86,137 +86,117 @@ pub mod gen_key_pair {
 
     #[tokio::test]
     async fn success_doesnt_exist_overwrite_true() {
-        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let private_key_path = crypt_dir.path().join("private_key.pem");
-        let public_key_path = crypt_dir.path().join("public_key.pem");
-
-        let private_key_file = filesys::File::new(private_key_path.clone());
-        let public_key_file = filesys::File::new(public_key_path.clone());
-
-        files::delete(&private_key_file).await.unwrap();
-        files::delete(&public_key_file).await.unwrap();
+        let keys = absent_key_files().await;
 
         let result = rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
-            &private_key_file,
-            &public_key_file,
+            &keys.private_key,
+            &keys.public_key,
             Overwrite::Allow,
         )
         .await;
         assert!(result.is_ok());
 
-        assert!(private_key_file.exists());
-        assert!(public_key_file.exists());
+        assert!(keys.private_key.exists());
+        assert!(keys.public_key.exists());
+    }
+
+    struct KeyFiles {
+        _dir: test_dirs::TempDir,
+        private_key: filesys::File,
+        public_key: filesys::File,
+    }
+
+    async fn absent_key_files() -> KeyFiles {
+        let dir = test_dirs::temp("crypt_rsa_test").unwrap();
+        let private_key = dir.file("private_key.pem");
+        let public_key = dir.file("public_key.pem");
+        files::delete(&private_key).await.unwrap();
+        files::delete(&public_key).await.unwrap();
+        KeyFiles {
+            _dir: dir,
+            private_key,
+            public_key,
+        }
     }
 
     #[tokio::test]
     async fn success_doesnt_exist_overwrite_false() {
-        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let private_key_path = crypt_dir.path().join("private_key.pem");
-        let public_key_path = crypt_dir.path().join("public_key.pem");
-
-        let private_key_file = filesys::File::new(private_key_path.clone());
-        let public_key_file = filesys::File::new(public_key_path.clone());
-        files::delete(&private_key_file).await.unwrap();
-        files::delete(&public_key_file).await.unwrap();
+        let keys = absent_key_files().await;
 
         let result = rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
-            &private_key_file,
-            &public_key_file,
+            &keys.private_key,
+            &keys.public_key,
             Overwrite::Deny,
         )
         .await;
         assert!(result.is_ok());
 
-        assert!(private_key_file.exists());
-        assert!(public_key_file.exists());
+        assert!(keys.private_key.exists());
+        assert!(keys.public_key.exists());
     }
 
     #[tokio::test]
     async fn success_existing_files_overwrite_true() {
-        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let private_key_path = crypt_dir.path().join("private_key.pem");
-        let public_key_path = crypt_dir.path().join("public_key.pem");
-
-        let private_key_file = filesys::File::new(private_key_path.clone());
-        let public_key_file = filesys::File::new(public_key_path.clone());
-        files::delete(&private_key_file).await.unwrap();
-        files::delete(&public_key_file).await.unwrap();
+        let keys = absent_key_files().await;
 
         // public key file exists
-        files::write_bytes(&public_key_file, &[4, 4], WriteOptions::OVERWRITE_NONATOMIC)
-            .await
-            .unwrap();
+        write_stub(&keys.public_key).await;
         rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
-            &private_key_file,
-            &public_key_file,
+            &keys.private_key,
+            &keys.public_key,
             Overwrite::Allow,
         )
         .await
         .unwrap();
-        assert!(public_key_file.exists());
+        assert!(keys.public_key.exists());
 
         // private key file exists
-        files::delete(&private_key_file).await.unwrap();
-        files::delete(&public_key_file).await.unwrap();
-        files::write_bytes(
-            &private_key_file,
-            &[4, 4],
-            WriteOptions::OVERWRITE_NONATOMIC,
-        )
-        .await
-        .unwrap();
+        files::delete(&keys.private_key).await.unwrap();
+        files::delete(&keys.public_key).await.unwrap();
+        write_stub(&keys.private_key).await;
         rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
-            &private_key_file,
-            &public_key_file,
+            &keys.private_key,
+            &keys.public_key,
             Overwrite::Deny,
         )
         .await
         .unwrap_err();
 
-        assert!(private_key_file.exists());
+        assert!(keys.private_key.exists());
+    }
+
+    async fn write_stub(file: &filesys::File) {
+        files::write_bytes(file, &[4, 4], WriteOptions::OVERWRITE_NONATOMIC)
+            .await
+            .unwrap();
     }
 
     #[tokio::test]
     async fn failure_existing_files_overwrite_false() {
-        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let private_key_path = crypt_dir.path().join("private_key.pem");
-        let public_key_path = crypt_dir.path().join("public_key.pem");
-
-        let private_key_file = filesys::File::new(private_key_path.clone());
-        let public_key_file = filesys::File::new(public_key_path.clone());
-        files::delete(&private_key_file).await.unwrap();
-        files::delete(&public_key_file).await.unwrap();
+        let keys = absent_key_files().await;
 
         // public key file exists
-        files::write_bytes(&public_key_file, &[4, 4], WriteOptions::OVERWRITE_NONATOMIC)
-            .await
-            .unwrap();
+        write_stub(&keys.public_key).await;
         rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
-            &private_key_file,
-            &public_key_file,
+            &keys.private_key,
+            &keys.public_key,
             Overwrite::Deny,
         )
         .await
         .unwrap_err();
-        files::delete(&public_key_file).await.unwrap();
+        files::delete(&keys.public_key).await.unwrap();
 
         // private key file exists
-        files::write_bytes(
-            &private_key_file,
-            &[4, 4],
-            WriteOptions::OVERWRITE_NONATOMIC,
-        )
-        .await
-        .unwrap();
+        write_stub(&keys.private_key).await;
         rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
-            &private_key_file,
-            &public_key_file,
+            &keys.private_key,
+            &keys.public_key,
             Overwrite::Deny,
         )
         .await
