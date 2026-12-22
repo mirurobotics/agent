@@ -7,7 +7,7 @@ use backend_api::models::{
     DeploymentList, Device, Error as ApiError, ErrorResponse, GitCommit as BackendGitCommit,
     Release as BackendRelease, TokenResponse, Upload, UploadCredentials, UploadWithCredentials,
 };
-use miru_daemon::http::{self, request::Params, HTTPErr};
+use miru_daemon::http::{self, errors::MockErr, request::Params, HTTPErr};
 
 // external crates
 use axum::http::StatusCode;
@@ -52,6 +52,19 @@ pub struct CapturedRequest {
     pub query: Vec<(String, String)>,
     pub body: Option<String>,
     pub token: Option<String>,
+}
+
+// ================================ MOCK ERRORS ==================================== //
+pub fn network_err() -> HTTPErr {
+    HTTPErr::MockErr(MockErr {
+        is_network_conn_err: true,
+    })
+}
+
+pub fn app_err() -> HTTPErr {
+    HTTPErr::MockErr(MockErr {
+        is_network_conn_err: false,
+    })
 }
 
 // ================================ MOCK CLIENT ==================================== //

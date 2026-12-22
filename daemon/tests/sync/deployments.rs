@@ -10,13 +10,12 @@ use miru_daemon::disk::{
 };
 use miru_daemon::events::hub::{EventHub, SpawnOptions};
 use miru_daemon::filesys::{Overwrite, PathExt};
-use miru_daemon::http::errors::*;
 use miru_daemon::models::{self, DplActivity, DplErrStatus, DplTarget};
 use miru_daemon::sync::deployments::{sync, SyncArgs};
 use miru_daemon::sync::SyncErr;
 
 // test crates
-use crate::mocks::http_client::{Call, CapturedRequest, MockClient};
+use crate::mocks::http_client::{app_err, network_err, Call, CapturedRequest, MockClient};
 use crate::sync::helpers::*;
 use backend_api::models::{
     Deployment as BackendDeployment, DeploymentActivityStatus as BackendActivityStatus,
@@ -141,12 +140,6 @@ fn push_bodies(requests: &[CapturedRequest]) -> Vec<UpdateDeploymentRequest> {
                 .expect("push body should deserialize as UpdateDeploymentRequest")
         })
         .collect()
-}
-
-fn http_err(is_network_conn_err: bool) -> HTTPErr {
-    HTTPErr::MockErr(MockErr {
-        is_network_conn_err,
-    })
 }
 
 fn cfg_inst_args(f: &Fixture, ids: &[&str]) -> Vec<CfgInstArgs> {
@@ -438,7 +431,7 @@ mod pull_success {
         f.http_client.set_list_all_deployments(move || {
             let n = call_count.fetch_add(1, Ordering::SeqCst);
             if n < 2 {
-                Err(http_err(true))
+                Err(network_err())
             } else {
                 Ok(vec![backend_dep.clone()])
             }
@@ -456,8 +449,7 @@ mod pull_success {
     #[tokio::test]
     async fn pull_deployments_no_retry_on_app_error() {
         let f = Fixture::new("sync_retry_no_app").await;
-        f.http_client
-            .set_list_all_deployments(|| Err(http_err(false)));
+        f.http_client.set_list_all_deployments(|| Err(app_err()));
 
         f.sync().await.unwrap_err();
         assert_eq!(f.http_client.call_count(Call::ListDeployments), 1);
@@ -470,7 +462,7 @@ mod pull_success {
     async fn pull_deployments_exhausts_retries() {
         let f = Fixture::new("sync_retry_exhaust").await;
         f.http_client
-            .set_list_all_deployments(|| Err(http_err(true)));
+            .set_list_all_deployments(|| Err(network_err()));
 
         let result = f.sync().await;
         assert!(result.is_err());
@@ -539,7 +531,7 @@ mod pull_failure {
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
         f.http_client.set_get_cfg_inst_content(|id| match id {
-            "cfg_inst_1" => Err(http_err(false)),
+            "cfg_inst_1" => Err(app_err()),
             "cfg_inst_2" => Ok("success content".to_string()),
             other => panic!("unexpected config instance id: {other}"),
         });
@@ -569,8 +561,7 @@ mod pull_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client
-            .set_get_cfg_inst_content(|_id| Err(http_err(false)));
+        f.http_client.set_get_cfg_inst_content(|_id| Err(app_err()));
 
         let err = f.sync().await.unwrap_err();
 
@@ -613,7 +604,7 @@ mod pull_failure {
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
         f.http_client
-            .set_get_cfg_inst_content(|_id| Err(http_err(true)));
+            .set_get_cfg_inst_content(|_id| Err(network_err()));
 
         let start = tokio::time::Instant::now();
         f.sync().await.unwrap_err();
@@ -638,8 +629,7 @@ mod pull_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client
-            .set_get_cfg_inst_content(|_id| Err(http_err(false)));
+        f.http_client.set_get_cfg_inst_content(|_id| Err(app_err()));
 
         let err = f.sync().await.unwrap_err();
         assert!(
@@ -662,7 +652,7 @@ mod pull_failure {
         f.http_client
             .set_list_all_deployments(move || Ok(vec![dpl_1.clone(), dpl_2.clone()]));
         f.http_client.set_get_cfg_inst_content(|id| match id {
-            "cfg_inst_a" => Err(http_err(false)),
+            "cfg_inst_a" => Err(app_err()),
             "cfg_inst_b" => Ok("b content".to_string()),
             other => panic!("unexpected config instance id: {other}"),
         });
@@ -690,7 +680,7 @@ mod pull_failure {
             let n = call_count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             if n == 0 {
                 // won't be retried since non-network error
-                Err(http_err(false))
+                Err(app_err())
             } else {
                 Ok("recovered content".to_string())
             }
@@ -737,8 +727,7 @@ mod pull_failure {
             .unwrap();
 
         // list deployments fails (non-network, so no retry)
-        f.http_client
-            .set_list_all_deployments(|| Err(http_err(false)));
+        f.http_client.set_list_all_deployments(|| Err(app_err()));
         f.http_client
             .set_get_cfg_inst_content(|_id| Ok("fetched content".to_string()));
 
@@ -903,8 +892,7 @@ pub mod apply_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client
-            .set_get_cfg_inst_content(|_id| Err(http_err(false)));
+        f.http_client.set_get_cfg_inst_content(|_id| Err(app_err()));
 
         f.sync().await.unwrap_err();
 
@@ -1011,7 +999,7 @@ mod push_success {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_update_deployment(|| Err(http_err(false)));
+        f.http_client.set_update_deployment(|| Err(app_err()));
 
         // first sync: push fails, dirty flag should remain
         f.sync().await.unwrap_err();
@@ -1071,7 +1059,7 @@ mod push_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_update_deployment(|| Err(http_err(false)));
+        f.http_client.set_update_deployment(|| Err(app_err()));
 
         let err = f.sync().await.unwrap_err();
         assert!(
@@ -1091,7 +1079,7 @@ mod push_failure {
         f.http_client.set_update_deployment(move || {
             let n = push_count.fetch_add(1, Ordering::SeqCst);
             if n < 2 {
-                Err(http_err(true))
+                Err(network_err())
             } else {
                 Ok(BackendDeployment::default())
             }
@@ -1109,7 +1097,7 @@ mod push_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_update_deployment(|| Err(http_err(false)));
+        f.http_client.set_update_deployment(|| Err(app_err()));
 
         f.sync().await.unwrap_err();
 
@@ -1127,7 +1115,7 @@ mod push_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_update_deployment(|| Err(http_err(true)));
+        f.http_client.set_update_deployment(|| Err(network_err()));
 
         f.sync().await.unwrap_err();
 
@@ -1150,7 +1138,7 @@ mod push_failure {
         ];
         f.http_client
             .set_list_all_deployments(move || Ok(dpls.clone()));
-        f.http_client.set_update_deployment(|| Err(http_err(true)));
+        f.http_client.set_update_deployment(|| Err(network_err()));
 
         let start = tokio::time::Instant::now();
         f.sync().await.unwrap_err();
@@ -1218,7 +1206,7 @@ mod push_failure {
         http_client.set_update_deployment(move || {
             let n = push_count.fetch_add(1, Ordering::SeqCst);
             if n == 0 {
-                Err(http_err(false))
+                Err(app_err())
             } else {
                 Ok(BackendDeployment::default())
             }
@@ -1336,8 +1324,7 @@ mod cross_phase {
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
         // content fetch fails (non-network error, so no retry)
-        f.http_client
-            .set_get_cfg_inst_content(|_id| Err(http_err(false)));
+        f.http_client.set_get_cfg_inst_content(|_id| Err(app_err()));
 
         f.sync().await.unwrap_err();
 
