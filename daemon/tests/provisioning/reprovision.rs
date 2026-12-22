@@ -4,8 +4,7 @@ use super::shared::{
     StorageSnapshot,
 };
 use crate::mocks::http_client as mock;
-use crate::test_utils::calibrations::report;
-use crate::test_utils::filesys::dirs as test_dirs;
+use crate::test_utils::{calibrations::report, filesys::dirs as test_dirs};
 use miru_daemon::calibrations::{latest, Filter, LatestStore, ReportMetadata};
 use miru_daemon::disk::Layout;
 use miru_daemon::filesys::{files, PathExt, WriteOptions};
