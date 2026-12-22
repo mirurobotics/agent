@@ -43,10 +43,7 @@ pub(crate) async fn event_stream(
 
     let sse_stream = stream.filter_map(move |event| to_sse_event(&event, to_sse_data));
 
-    // Emit an immediate heartbeat comment so clients get a byte on the wire as
-    // soon as the connection is established, even when no event is ready yet.
-    // The periodic KeepAlive below only fires after an idle interval, leaving
-    // an otherwise silent gap at the start of the stream.
+    // lint:allow(funccomment) — KeepAlive alone sends nothing until its first idle interval
     let initial_heartbeat = tokio_stream::once(Ok::<_, Infallible>(
         SseEvent::default().comment("heartbeat"),
     ));

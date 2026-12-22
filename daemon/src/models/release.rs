@@ -70,7 +70,7 @@ impl<'de> Deserialize<'de> for Release {
             id: String,
             version: String,
             git_commit_id: Option<String>,
-            // releases cached before os existed have none
+            // lint:allow(funccomment) — releases cached before os existed have none
             #[serde(default)]
             os: Option<Os>,
             created_at: Option<DateTime<Utc>>,

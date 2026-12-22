@@ -23,13 +23,11 @@ pub(crate) async fn serve(
 ) -> Result<JoinHandle<Result<(), ServerErr>>, ServerErr> {
     let app = routes::router(state);
 
-    // obtain the unix socket file listener
     let listener = acquire_unix_socket_listener(socket_file, async move {
         create_unix_socket_listener(socket_file).await
     })
     .await?;
 
-    // serve with graceful shutdown
     let server_handle = tokio::task::spawn(async move {
         axum::serve(listener, app)
             .with_graceful_shutdown(shutdown_signal)
@@ -61,10 +59,10 @@ async fn acquire_unix_socket_listener(
             })
         })?;
         if listen_fds >= 1 {
-            // FD#3 is the first one
-            let raw_fd: RawFd = 3;
+            let first_systemd_fd: RawFd = 3;
             // SAFETY: fd=3 was handed to us by systemd
-            let std_listener = unsafe { std::os::unix::net::UnixListener::from_raw_fd(raw_fd) };
+            let std_listener =
+                unsafe { std::os::unix::net::UnixListener::from_raw_fd(first_systemd_fd) };
             std_listener.set_nonblocking(true).map_err(|err| {
                 ServerErr::BindUnixSocketErr(BindUnixSocketErr {
                     socket_file: socket_file.clone(),

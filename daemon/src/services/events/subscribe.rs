@@ -15,7 +15,7 @@ pub async fn subscribe(
     cursor: Option<i64>,
     filter: Option<EventTypeFilter>,
 ) -> Result<impl tokio_stream::Stream<Item = Event> + Send, ServiceErr> {
-    // subscribe BEFORE replay to prevent gaps
+    // lint:allow(funccomment) — subscribing before the replay leaves no gap
     let broadcast_rx = event_hub.subscribe();
 
     let replays = match cursor {
@@ -32,7 +32,6 @@ pub async fn subscribe(
                 warn!("SSE client fell behind the event broadcast buffer, closing connection so it can reconnect and replay missed events: {err}");
             })
         })
-        // cut the stream off if the result is not vali
         .take_while(|result| result.is_ok())
         .filter_map(|result| result.ok())
         .filter(move |event| event.id > last_replayed_id);

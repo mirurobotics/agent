@@ -60,12 +60,7 @@ impl Client {
                 mqtt_options.set_transport(Transport::Tcp);
             }
             Protocol::SSL => {
-                // Use native-tls (OpenSSL on Linux) rather than rustls to avoid
-                // pulling in rustls-webpki 0.102.x (RUSTSEC-2026-0098 /
-                // RUSTSEC-2026-0099). `TlsConfiguration::Native` defers to
-                // `native_tls::TlsConnector::new()` inside rumqttc, which loads
-                // the system trust store — matching the prior rustls-native-certs
-                // behaviour.
+                // lint:allow(funccomment) — rustls pulls in RUSTSEC-2026-0098 and RUSTSEC-2026-0099
                 mqtt_options.set_transport(Transport::tls_with_config(TlsConfiguration::Native));
             }
         }
@@ -149,7 +144,6 @@ impl ClientI for Client {
 pub async fn poll(eventloop: &mut EventLoop) -> Result<Event, MQTTError> {
     eventloop.poll().await.map_err(|err| {
         match err {
-            // poor network connection errors
             rumqttc::ConnectionError::NetworkTimeout
             | rumqttc::ConnectionError::Io(_)
             | rumqttc::ConnectionError::MqttState(rumqttc::StateError::AwaitPingResp)
@@ -161,7 +155,6 @@ pub async fn poll(eventloop: &mut EventLoop) -> Result<Event, MQTTError> {
                 })
             }
 
-            // mqtt broker rejected the authentication
             rumqttc::ConnectionError::ConnectionRefused(_) => {
                 MQTTError::AuthenticationErr(AuthenticationErr {
                     source: err,
@@ -169,7 +162,6 @@ pub async fn poll(eventloop: &mut EventLoop) -> Result<Event, MQTTError> {
                 })
             }
 
-            // all other errors
             _ => MQTTError::PollErr(PollErr {
                 source: err,
                 trace: trace!(),
