@@ -88,11 +88,11 @@ pub fn test_bytes(len: usize) -> Vec<u8> {
 }
 
 async fn temp_file_with(bytes: &[u8]) -> test_files::TempFile {
-    let tf = test_files::temp("upload-test").unwrap();
-    files::write_bytes(tf.file(), bytes, WriteOptions::OVERWRITE_NONATOMIC)
+    let temp_file = test_files::temp("upload-test").unwrap();
+    files::write_bytes(temp_file.file(), bytes, WriteOptions::OVERWRITE_NONATOMIC)
         .await
         .unwrap();
-    tf
+    temp_file
 }
 
 /// Single-part and multipart uploads store the exact bytes and the metadata.

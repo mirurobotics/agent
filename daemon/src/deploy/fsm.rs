@@ -188,20 +188,20 @@ fn is_target_satisfied(target: models::DplTarget, activity: models::DplActivity)
 pub fn error(
     mut deployment: models::Deployment,
     retry_policy: &RetryPolicy,
-    e: &impl Error,
+    err: &impl Error,
     bump_attempts: bool,
 ) -> models::Deployment {
     let patch = get_error_updates(
         &deployment,
-        bump_attempts && should_bump_attempts(e),
+        bump_attempts && should_bump_attempts(err),
         retry_policy,
     );
     deployment.patch(patch);
     deployment
 }
 
-fn should_bump_attempts(e: &impl Error) -> bool {
-    !e.is_network_conn_err()
+fn should_bump_attempts(err: &impl Error) -> bool {
+    !err.is_network_conn_err()
 }
 
 fn get_error_updates(
@@ -793,9 +793,9 @@ mod tests {
         fn with_cooldown(deployments: Vec<Deployment>, cooldown: TimeDelta) -> Vec<Deployment> {
             deployments
                 .into_iter()
-                .map(|mut d| {
-                    d.set_cooldown(cooldown);
-                    d
+                .map(|mut deployment| {
+                    deployment.set_cooldown(cooldown);
+                    deployment
                 })
                 .collect()
         }
@@ -803,9 +803,9 @@ mod tests {
         fn with_attempts(deployments: Vec<Deployment>, attempts: u32) -> Vec<Deployment> {
             deployments
                 .into_iter()
-                .map(|mut d| {
-                    d.attempts = attempts;
-                    d
+                .map(|mut deployment| {
+                    deployment.attempts = attempts;
+                    deployment
                 })
                 .collect()
         }
@@ -859,10 +859,10 @@ mod tests {
         fn validate_error_transition(
             deployment: Deployment,
             retry_policy: &RetryPolicy,
-            e: &impl Error,
+            err: &impl Error,
             bump_attempts: bool,
         ) {
-            let attempts = if bump_attempts && !e.is_network_conn_err() {
+            let attempts = if bump_attempts && !err.is_network_conn_err() {
                 deployment.attempts + 1
             } else {
                 deployment.attempts
@@ -874,12 +874,12 @@ mod tests {
             } else {
                 DplErrStatus::Retrying
             };
-            let actual = error(deployment.clone(), retry_policy, e, bump_attempts);
+            let actual = error(deployment.clone(), retry_policy, err, bump_attempts);
 
             // check the cooldown
             let now = Utc::now();
-            let cd = cooldown::calc(&retry_policy.backoff, attempts);
-            let expected_ends_at = now + TimeDelta::seconds(cd);
+            let cooldown = cooldown::calc(&retry_policy.backoff, attempts);
+            let expected_ends_at = now + TimeDelta::seconds(cooldown);
             assert_cooldown_ends_near(actual.cooldown_ends_at, expected_ends_at);
 
             let expected = Deployment {
@@ -926,12 +926,12 @@ mod tests {
                     });
                 }
             }
-            for d in deployments {
-                let err = d.error_status;
-                let target = d.target_status;
+            for deployment in deployments {
+                let err = deployment.error_status;
+                let target = deployment.target_status;
                 for activity in DplActivity::variants() {
                     assert!(
-                        !has_recovered(&d, activity),
+                        !has_recovered(&deployment, activity),
                         "expected false for error={err:?}, target={target:?}, activity={activity:?}",
                     );
                 }
@@ -1050,13 +1050,13 @@ mod tests {
             ];
 
             for case in table {
-                let d = Deployment {
+                let deployment = Deployment {
                     error_status: DplErrStatus::Retrying,
                     target_status: case.target,
                     ..Default::default()
                 };
                 assert_eq!(
-                    has_recovered(&d, case.new_activity),
+                    has_recovered(&deployment, case.new_activity),
                     case.recovered,
                     "target={:?}, new_activity={:?}: expected {}",
                     case.target,
