@@ -17,7 +17,7 @@ fn retry_delay_ms() -> u64 {
 
 fn retry_delay_from_nanos(nanos: u64) -> u64 {
     const BASE_MS: u64 = 500;
-    const JITTER_MS: u64 = 500; // delay = base + [0, jitter)
+    const JITTER_MS: u64 = 500;
     BASE_MS + (nanos % JITTER_MS)
 }
 

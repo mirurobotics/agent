@@ -63,8 +63,6 @@ pub fn config(token: Token, http_client: SharedHttpClient) -> aws_sdk_s3::Config
         .force_path_style(true)
         .request_checksum_calculation(RequestChecksumCalculation::WhenRequired)
         .response_checksum_validation(ResponseChecksumValidation::WhenRequired)
-        // No credentials provider: the SDK signs nothing and the interceptor
-        // adds the bearer header.
         .allow_no_auth()
         .interceptor(GcsInterceptor { token })
         .retry_classifier(TooManyRequests)
@@ -104,7 +102,7 @@ impl Intercept for GcsInterceptor {
 
 // How GCS treats `If-None-Match` on a write isn't documented.
 fn set_create_only(headers: &mut Headers) {
-    // The upload token can't overwrite, so without this a retry after a lost success gets a 403.
+    // lint:allow(funccomment) — without this, a retry after a lost success gets a 403
     if headers.remove("if-none-match").is_some() {
         headers.insert("x-goog-if-generation-match", "0");
     }
@@ -131,7 +129,7 @@ fn rename_amz_metadata(headers: &mut Headers) -> Result<(), BoxError> {
 
 fn set_bearer(headers: &mut Headers, token: &Token) -> Result<(), BoxError> {
     let bearer = format!("Bearer {}", token.0.expose_secret());
-    // The error names no value, so the token can't reach logs through it.
+    // lint:allow(funccomment) — the error names no value, so the token can't reach logs
     headers
         .try_insert("authorization", bearer)
         .map_err(|_| BoxError::from("GCS bearer token is not a valid header value"))?;
@@ -315,16 +313,18 @@ mod tests {
                 uri("small.bin?x-id=PutObject")
             );
             let headers = requests[0].headers();
-            // No SigV4 and no SDK checksums, which GCS doesn't take.
-            assert_eq!(headers.get("x-amz-date"), None);
-            assert_eq!(headers.get("content-encoding"), None);
+            assert_eq!(headers.get("x-amz-date"), None, "SigV4 header sent to GCS");
+            assert_eq!(
+                headers.get("content-encoding"),
+                None,
+                "chunked encoding sent to GCS"
+            );
             assert!(
                 !headers
                     .iter()
                     .any(|(name, _)| name.starts_with("x-amz-checksum")),
                 "SDK checksum header sent to GCS"
             );
-            // Streamed in frames, but with a length: GCS gets no chunked encoding.
             assert_eq!(headers.get("content-length"), Some("65536"));
             assert_eq!(recorded_payload(requests[0]).await, bytes);
         }
@@ -395,8 +395,6 @@ mod tests {
         async fn writes_are_create_only() {
             let replay = put_small_and_big(&HashMap::new()).await;
 
-            // PutObject and CompleteMultipartUpload write the object; create and
-            // the parts don't.
             let precondition = replay
                 .actual_requests()
                 .map(|request| {
@@ -407,18 +405,23 @@ mod tests {
                 })
                 .collect::<Vec<_>>();
             let zero = Some("0".to_string());
-            assert_eq!(precondition, vec![zero.clone(), None, None, None, zero]);
-            // GCS gets its own precondition instead of the store's.
-            assert!(replay
-                .actual_requests()
-                .all(|request| request.headers().get("if-none-match").is_none()));
+            assert_eq!(
+                precondition,
+                vec![zero.clone(), None, None, None, zero],
+                "only PutObject and CompleteMultipartUpload write the object"
+            );
+            assert!(
+                replay
+                    .actual_requests()
+                    .all(|request| request.headers().get("if-none-match").is_none()),
+                "the S3 precondition was sent to GCS"
+            );
         }
 
         #[tokio::test]
         async fn renames_amz_metadata_to_goog() {
             let replay = put_small_and_big(&metadata()).await;
 
-            // The PutObject and the multipart create carry the metadata.
             let requests = replay.actual_requests().collect::<Vec<_>>();
             for request in [requests[0], requests[1]] {
                 assert_eq!(
@@ -445,8 +448,6 @@ mod tests {
 
         #[tokio::test]
         async fn unsendable_token_fails_before_sending() {
-            // Token::new refuses this; built directly to check the interceptor's
-            // own failure.
             let replay = StaticReplayClient::new(vec![]);
             let token = Token(SecretString::from("bad\ntoken"));
             let http_client = SharedHttpClient::new(replay.clone());
@@ -462,8 +463,10 @@ mod tests {
                 .unwrap_err();
 
             assert!(!format!("{err:?}").contains("bad\ntoken"), "token leaked");
-            // A network error, which the uploader would retry without counting.
-            assert!(matches!(err, S3Err::ConnectionErr(_)));
+            assert!(
+                matches!(err, S3Err::ConnectionErr(_)),
+                "the uploader retries a network error without counting it"
+            );
             assert_eq!(replay.actual_requests().count(), 0);
         }
     }
@@ -501,8 +504,6 @@ mod tests {
 
         #[tokio::test]
         async fn existing_object_counts_as_uploaded() {
-            // A retry after a lost success: the object is already there, so the
-            // create-only write gets 412.
             let replay = StaticReplayClient::new(vec![
                 ReplayEvent::new(
                     req("PUT", "small.bin?x-id=PutObject"),
@@ -527,19 +528,19 @@ mod tests {
 
             assert!(put.is_ok(), "{put:?}");
             assert!(multipart.is_ok(), "{multipart:?}");
-            // The earlier upload created the object, so this one's parts are
-            // aborted rather than left behind.
             let methods: Vec<_> = replay
                 .actual_requests()
                 .map(|request| request.method().to_string())
                 .collect();
-            assert_eq!(methods, ["PUT", "POST", "PUT", "PUT", "POST", "DELETE"]);
+            assert_eq!(
+                methods,
+                ["PUT", "POST", "PUT", "PUT", "POST", "DELETE"],
+                "the leftover parts should be aborted"
+            );
         }
 
         #[tokio::test]
         async fn resumed_upload_of_an_existing_object_is_aborted() {
-            // An earlier attempt stored the object, so completing gets 412 and
-            // this upload is aborted.
             let listed = format!(
                 r#"<?xml version="1.0" encoding="UTF-8"?>
 <ListPartsResult><Bucket>{BUCKET}</Bucket><Key>big.bin</Key><UploadId>{UPLOAD_ID}</UploadId><IsTruncated>false</IsTruncated><Part><PartNumber>1</PartNumber><ETag>"e1"</ETag></Part><Part><PartNumber>2</PartNumber><ETag>"e2"</ETag></Part></ListPartsResult>"#
@@ -568,8 +569,6 @@ mod tests {
 
         #[tokio::test]
         async fn access_denied_still_fails() {
-            // 403 means the token or bucket refused the write, not that the object
-            // exists. The error keeps GCS's Details, which name what was denied.
             let details = "uploader@proj.iam.gserviceaccount.com does not have \
                 storage.objects.create access to the Google Cloud Storage object.";
             let xml = format!(
@@ -596,9 +595,6 @@ mod tests {
 
         #[tokio::test]
         async fn complete_no_such_part_is_a_failed_request() {
-            // GCS answers a bad part ETag on Complete with 404 NoSuchPart where S3
-            // says 400 InvalidPart. It must stay a failed request, not read as the
-            // upload or object being gone.
             let replay = StaticReplayClient::new(vec![
                 ReplayEvent::new(req("POST", "big.bin?uploads"), create_resp()),
                 ReplayEvent::new(req("PUT", "big.bin"), part_resp("\"e1\"")),
@@ -619,14 +615,13 @@ mod tests {
             };
             assert_eq!(err.status, Some(404));
             assert_eq!(err.operation, "complete_multipart_upload");
-            // The failed upload is aborted.
             let last = replay
                 .actual_requests()
                 .last()
                 .unwrap()
                 .method()
                 .to_string();
-            assert_eq!(last, "DELETE");
+            assert_eq!(last, "DELETE", "the failed upload should be aborted");
         }
     }
 }

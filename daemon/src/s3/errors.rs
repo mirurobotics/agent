@@ -161,8 +161,6 @@ where
             msg: format!("request timed out: {err:?}"),
             trace: crate::trace!(),
         }),
-        // The SDK marks a failure of our own request body, such as a file read,
-        // as a user error: local, not the network's.
         SdkError::DispatchFailure(err) if err.is_user() => S3Err::LocalIoErr(LocalIoErr {
             operation: operation.to_string(),
             object: object.clone(),
@@ -207,8 +205,6 @@ where
                 trace: crate::trace!(),
             })
         }
-        // `SdkError` is `#[non_exhaustive]`; treat any future variant as a
-        // generic request failure rather than panicking.
         other => S3Err::RequestFailedErr(RequestFailedErr {
             operation: operation.to_string(),
             object: object.clone(),
@@ -222,7 +218,7 @@ where
 // The rest of the body is left out, since S3 can echo signed headers in it.
 fn error_explanation(resp: &HttpResponse) -> Option<String> {
     let body = std::str::from_utf8(resp.body().bytes()?).ok()?;
-    // Only `<Details>` names the principal and permission GCS denied, and the SDK doesn't parse it.
+    // lint:allow(funccomment) — only `<Details>` names what GCS denied, and the SDK skips it
     let parts: Vec<&str> = ["Message", "Details"]
         .into_iter()
         .filter_map(|tag| xml_element(body, tag))
@@ -379,7 +375,6 @@ mod tests {
 
     #[test]
     fn service_error_leaves_out_the_rest_of_the_body() {
-        // S3 echoes the signed request, session token included.
         let msg = service_error_msg(
             "<Error><Code>SignatureDoesNotMatch</Code><Message>Signature mismatch.</Message>\
              <CanonicalRequest>x-amz-security-token:secret-session-token</CanonicalRequest></Error>",
@@ -408,14 +403,12 @@ mod tests {
 
     #[test]
     fn is_not_found_detects_404_and_ignores_no_response() {
-        // 404 raw response -> true.
         let not_found: SdkError<DummyErr> = SdkError::response_error(
             Box::<dyn std::error::Error + Send + Sync>::from("nf"),
             raw_response(404),
         );
         assert!(is_not_found(&not_found));
 
-        // Timeout carries no raw response -> false.
         let timeout: SdkError<DummyErr> =
             SdkError::timeout_error(Box::<dyn std::error::Error + Send + Sync>::from("slow"));
         assert!(!is_not_found(&timeout));
@@ -426,7 +419,6 @@ mod tests {
         let mapped = missing_response_field("create_multipart_upload", &object(), "an upload id");
         assert!(matches!(mapped, S3Err::InvalidResponseErr(_)));
         assert_eq!(mapped.http_status().as_u16(), 500);
-        // The Display echoes the field into the message.
         assert!(mapped.to_string().contains("an upload id"));
     }
 
@@ -435,8 +427,6 @@ mod tests {
 
         #[test]
         fn map_body_io_err_maps_to_local_io_err() {
-            // A failure writing bytes to the local destination is a terminal
-            // local I/O error, never a network condition.
             let err = std::io::Error::other("no space left on device");
             let file = File::new("/data/out.bin");
             let file_path = file.to_string();
@@ -452,9 +442,6 @@ mod tests {
 
         #[test]
         fn map_body_read_err_maps_to_connection_err() {
-            // A failure reading the object body off the wire is a retryable
-            // transport error. `ByteStreamError` has no public constructor, but
-            // its public `From<std::io::Error>` impl builds a representative one.
             let err = ByteStreamError::from(std::io::Error::other("connection reset"));
             let mapped = map_body_read_err("get_object", &object(), &err);
             assert!(matches!(mapped, S3Err::ConnectionErr(_)));
@@ -517,7 +504,6 @@ mod tests {
             assert!(matches!(err.code(), Code::InternalServerError));
             assert_eq!(err.http_status().as_u16(), 500);
             assert!(!err.is_network_conn_err());
-            // Display with no status hits the "unknown" fallback formatting.
             let msg = err.to_string();
             assert!(msg.contains("unknown"));
         }
@@ -553,8 +539,6 @@ mod tests {
 
         #[test]
         fn request_failed_display_includes_object_and_status() {
-            // The status is `Some`, so Display echoes the s3:// URI and the
-            // numeric status.
             let err = S3Err::RequestFailedErr(RequestFailedErr {
                 operation: "put_object".to_string(),
                 object: object(),
@@ -574,13 +558,10 @@ mod tests {
         #[tokio::test]
         async fn filesys_err_delegates_to_underlying_error() {
             let fs_err: filesys::FileSysErr = files::read_bytes(&missing_file()).await.unwrap_err();
-            // Capture the underlying values to assert delegation. `Code` is not
-            // `PartialEq`, so compare its `Debug` form.
             let want_code = format!("{:?}", fs_err.code());
             let want_status = fs_err.http_status().as_u16();
             let want_display = fs_err.to_string();
 
-            // Explicitly exercise `From<filesys::FileSysErr> for S3Err`.
             let err: S3Err = fs_err.into();
 
             assert!(matches!(err, S3Err::FileSysErr(_)));
