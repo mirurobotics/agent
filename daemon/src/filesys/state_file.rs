@@ -108,7 +108,6 @@ where
         let copy = (*self.state).clone();
         let mut content = (*self.state).clone();
         content.patch(patch);
-        // only write the content if it has changed
         if content == copy {
             return Ok(());
         }

@@ -95,7 +95,7 @@ impl LatestStoreImpl {
         self.write_content(report_id, data).await?;
         index.push(metadata);
         self.write_index(index).await?;
-        // the same report put again shares its content file, so keep it
+        // lint:allow(funccomment) — the same report put again shares its content file, so keep it
         if let Some(replaced) = replaced.filter(|entry| entry.report_id != report_id) {
             self.delete_content(replaced.report_id).await;
         }
@@ -198,7 +198,7 @@ fn take_entry(index: &mut Index, metadata: &ReportMetadata) -> Option<ReportMeta
 
 // An agent that keyed the store by component, role and aspect can have left duplicates.
 fn removed_duplicates(mut index: Index) -> Index {
-    // stable, so on a tie the entry listed first stays
+    // lint:allow(funccomment) — the sort is stable, so on a tie the entry listed first stays
     index.sort_by_key(|entry| Reverse(entry.reported_at));
     let mut keys = HashSet::new();
     index.retain(|entry| keys.insert(entry.key()));
@@ -244,7 +244,6 @@ mod tests {
     #[test]
     fn take_entry_removes_the_entry_with_the_same_key() {
         let arm = reported("arm", None, None);
-        // shares the component, and comes first
         let left_arm = reported("arm", Some("left"), None);
         let mut index: Index = vec![left_arm.clone(), arm.clone()];
 
@@ -316,7 +315,7 @@ mod tests {
             (&[], Some("left"), true),
             (&[Some("left"), Some("right")], Some("left"), true),
             (&[Some("right")], Some("left"), false),
-            // `None` is a value too, matching only an entry without one
+            // lint:allow(funccomment) — `None` is a value too, matching only an entry without one
             (&[None], None, true),
             (&[None], Some("left"), false),
         ];
@@ -329,7 +328,6 @@ mod tests {
     // ========================== CHECK CAPACITY ========================== //
     #[test]
     fn check_capacity_rejects_new_key_when_store_full() {
-        // (size, capacity, accepted)
         let cases = [
             (0, 1, true),
             (1, 2, true),
@@ -346,7 +344,7 @@ mod tests {
 
     #[test]
     fn check_capacity_names_the_capacity() {
-        // more keys than the cap, so the error can't take its count from them
+        // lint:allow(funccomment) — more keys than the cap, so the error must name the cap
         let err = check_capacity(2, 1).unwrap_err();
 
         assert_eq!(

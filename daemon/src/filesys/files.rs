@@ -41,7 +41,7 @@ pub async fn sha256_and_crc32c(file: &File) -> Result<(String, u32), FileSysErr>
         crc32c.update(chunk);
     })
     .await?;
-    // CRC-32 values fit in the low 32 bits of crc-fast's u64
+    // lint:allow(funccomment) — CRC-32 values fit in the low 32 bits of crc-fast's u64
     Ok((
         format_sha256(hasher.finish().as_ref()),
         crc32c.finalize() as u32,
@@ -84,7 +84,7 @@ pub async fn read_secret_bytes(file: &File) -> Result<SecretBox<Vec<u8>>, FileSy
         .await
         .map_err(|err| map_io_err_for_open(err, file))?;
 
-    // read directly into the SecretBox
+    // lint:allow(funccomment) — read straight into the `SecretBox`, so no copy stays in memory
     let size = size(file).await?;
     let mut secret = SecretBox::new(Box::new(Vec::with_capacity(size as usize)));
     tokio_file
@@ -147,7 +147,6 @@ pub async fn read_json<T: DeserializeOwned>(file: &File) -> Result<T, FileSysErr
 }
 
 pub async fn read_bytes(file: &File) -> Result<Vec<u8>, FileSysErr> {
-    // read file
     let mut tokio_file = TokioFile::open(file.path())
         .await
         .map_err(|err| map_io_err_for_open(err, file))?;
@@ -214,7 +213,6 @@ pub async fn write_json<T: serde::Serialize>(
 }
 
 pub async fn write_bytes(file: &File, buf: &[u8], opts: WriteOptions) -> Result<(), FileSysErr> {
-    // ensure parent directory exists
     dirs::create_if_absent(&file.parent()?).await?;
 
     if opts.atomic == Atomic::Yes {
@@ -301,8 +299,6 @@ async fn write_bytes_direct(file: &File, buf: &[u8], opts: WriteOptions) -> Resu
 
 #[cfg(unix)]
 fn apply_mode(open_opts: &mut tokio::fs::OpenOptions, mode: Option<u32>) {
-    // tokio's OpenOptions exposes `mode` as an inherent method under cfg(unix);
-    // no OpenOptionsExt import needed here (unlike std::fs::OpenOptions above).
     if let Some(mode) = mode {
         open_opts.mode(mode);
     }
@@ -337,8 +333,7 @@ pub async fn copy_to(file: &File, dst: &File, overwrite: Overwrite) -> Result<()
         return Ok(());
     }
 
-    // TOCTOU note: tokio::fs::copy has no O_EXCL equivalent, so this
-    // pre-check is the best we can do for Overwrite::Deny.
+    // lint:allow(funccomment) — copy has no O_EXCL equivalent, so this check can race
     if overwrite == Overwrite::Deny && dst.exists() {
         return Err(FileSysErr::InvalidFileOverwriteErr(
             InvalidFileOverwriteErr {
@@ -373,15 +368,12 @@ pub async fn copy_to(file: &File, dst: &File, overwrite: Overwrite) -> Result<()
 
 /// Rename this file to a new file.
 pub async fn move_to(file: &File, new_file: &File, overwrite: Overwrite) -> Result<(), FileSysErr> {
-    // if this file and the new file are the same, nothing needs to be done
-    // (but still verify the source exists — no I/O to map errors from here)
     if file.path() == new_file.path() {
         file.assert_exists()?;
         return Ok(());
     }
 
-    // TOCTOU note: rename() has no O_EXCL equivalent, so this pre-check is the
-    // best we can do for Overwrite::Deny. The race window is unavoidable.
+    // lint:allow(funccomment) — rename has no O_EXCL equivalent, so this check can race
     if overwrite == Overwrite::Deny && new_file.exists() {
         return Err(FileSysErr::InvalidFileOverwriteErr(
             InvalidFileOverwriteErr {
@@ -392,11 +384,8 @@ pub async fn move_to(file: &File, new_file: &File, overwrite: Overwrite) -> Resu
         ));
     }
 
-    // ensure the parent directory of the new file exists and create it if not
     dirs::create_if_absent(&new_file.parent()?).await?;
 
-    // rename() on Linux atomically replaces the destination file, so no
-    // explicit delete is needed for Overwrite::Allow.
     tokio::fs::rename(file.path(), new_file.path())
         .await
         .map_err(|err| {
@@ -549,15 +538,12 @@ mod tests {
     async fn temp_file_exists_until_guard_drops() {
         let temp_file = temp("testing").unwrap();
 
-        // the file exists while the guard is alive
         let path = temp_file.path().clone();
         assert!(path.exists());
 
-        // `file()`/`to_file()` return the same underlying path
         assert_eq!(temp_file.file().path(), &path);
         assert_eq!(temp_file.to_file().path(), &path);
 
-        // round-trip bytes through the temp file
         write_bytes(
             temp_file.file(),
             b"hello temp",
@@ -568,7 +554,6 @@ mod tests {
         let bytes = read_bytes(temp_file.file()).await.unwrap();
         assert_eq!(bytes, b"hello temp");
 
-        // dropping the guard deletes the file
         drop(temp_file);
         assert!(!path.exists());
     }
