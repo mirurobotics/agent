@@ -678,7 +678,7 @@ mod tests {
             attempts: 0,
             next_attempt_at: None,
         };
-        // lint:allow(funccomment) — a directory where the report file should be can't be deleted
+        // lint:allow(funccomment) — a directory in the report file's place can't be deleted as a file
         files::delete(&fixture.report_file(ids[0])).await.unwrap();
         dirs::create(&fixture.layout.reports().subdir(ids[0].to_string()))
             .await
