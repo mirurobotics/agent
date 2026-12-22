@@ -6,18 +6,6 @@ use std::task::{Context, Poll, Waker};
 // internal crates
 use miru_daemon::shutdown::Latch;
 
-fn poll_once<F: Future>(fut: Pin<&mut F>) -> Poll<F::Output> {
-    fut.poll(&mut Context::from_waker(Waker::noop()))
-}
-
-fn assert_pending<F: Future>(fut: Pin<&mut F>) {
-    assert!(poll_once(fut).is_pending());
-}
-
-fn assert_ready(fut: Pin<&mut impl Future<Output = ()>>) {
-    assert_eq!(Poll::Ready(()), poll_once(fut));
-}
-
 #[test]
 fn trigger_resolves_two_independent_waiters() {
     let latch = Latch::new();
@@ -118,4 +106,16 @@ fn dropping_every_handle_resolves_waiters() {
     drop(latch);
 
     assert_ready(waiter.as_mut());
+}
+
+fn assert_pending<F: Future>(fut: Pin<&mut F>) {
+    assert!(poll_once(fut).is_pending());
+}
+
+fn assert_ready(fut: Pin<&mut impl Future<Output = ()>>) {
+    assert_eq!(Poll::Ready(()), poll_once(fut));
+}
+
+fn poll_once<F: Future>(fut: Pin<&mut F>) -> Poll<F::Output> {
+    fut.poll(&mut Context::from_waker(Waker::noop()))
 }

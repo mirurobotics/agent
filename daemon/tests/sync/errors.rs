@@ -22,13 +22,6 @@ fn authn_err() -> AuthnErr {
     })
 }
 
-fn cache_err() -> CacheErr {
-    CacheErr::CacheElementNotFound(CacheElementNotFound {
-        msg: "cache miss".to_string(),
-        trace: miru_daemon::trace!(),
-    })
-}
-
 fn deploy_err() -> DeployErr {
     DeployErr::EmptyConfigInstances(EmptyConfigInstancesErr {
         deployment_id: "dpl_1".to_string(),
@@ -51,6 +44,13 @@ fn http_err() -> HTTPErr {
 
 fn storage_err() -> DiskErr {
     DiskErr::CacheErr(cache_err())
+}
+
+fn cache_err() -> CacheErr {
+    CacheErr::CacheElementNotFound(CacheElementNotFound {
+        msg: "cache miss".to_string(),
+        trace: miru_daemon::trace!(),
+    })
 }
 
 mod from_conversions {
@@ -114,18 +114,6 @@ mod from_conversions {
 mod is_network_conn_err {
     use super::*;
 
-    fn network_sync_err() -> SyncErr {
-        SyncErr::HTTPClientErr(HTTPErr::MockErr(HTTPMockErr {
-            is_network_conn_err: true,
-        }))
-    }
-
-    fn non_network_sync_err() -> SyncErr {
-        SyncErr::HTTPClientErr(HTTPErr::MockErr(HTTPMockErr {
-            is_network_conn_err: false,
-        }))
-    }
-
     #[test]
     fn all_network_errors_returns_true() {
         let errs = SyncErrors {
@@ -151,6 +139,18 @@ mod is_network_conn_err {
             trace: miru_daemon::trace!(),
         };
         assert!(!errs.is_network_conn_err());
+    }
+
+    fn network_sync_err() -> SyncErr {
+        SyncErr::HTTPClientErr(HTTPErr::MockErr(HTTPMockErr {
+            is_network_conn_err: true,
+        }))
+    }
+
+    fn non_network_sync_err() -> SyncErr {
+        SyncErr::HTTPClientErr(HTTPErr::MockErr(HTTPMockErr {
+            is_network_conn_err: false,
+        }))
     }
 }
 

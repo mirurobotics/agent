@@ -11,25 +11,6 @@ use chrono::{DateTime, Utc};
 mod from_backend {
     use super::*;
 
-    fn calibration() -> backend_client::Calibration {
-        backend_client::Calibration {
-            id: "cal_1".to_string(),
-            report_id: report_id("arm"),
-            component_slug: "arm".to_string(),
-            role_slug: Some("aligner-1".to_string()),
-            aspect_slug: Some("pose".to_string()),
-            serial_number: Some("SN-1".to_string()),
-            reported_by: Some(Some(Box::new(BaseExternalUser {
-                identifier: "Ada Lovelace".to_string(),
-                ..BaseExternalUser::default()
-            }))),
-            deployment_id: Some("dpl_1".to_string()),
-            format: backend_client::InstanceFormat::INSTANCE_FORMAT_YAML,
-            reported_at: "1970-01-01T00:16:40Z".to_string(),
-            ..backend_client::Calibration::default()
-        }
-    }
-
     #[test]
     fn maps_every_field() {
         assert_eq!(ReportMetadata::from(calibration()), full_metadata("arm"));
@@ -75,5 +56,24 @@ mod from_backend {
             ..calibration()
         });
         assert_eq!(found.reported_at, DateTime::<Utc>::UNIX_EPOCH);
+    }
+
+    fn calibration() -> backend_client::Calibration {
+        backend_client::Calibration {
+            id: "cal_1".to_string(),
+            report_id: report_id("arm"),
+            component_slug: "arm".to_string(),
+            role_slug: Some("aligner-1".to_string()),
+            aspect_slug: Some("pose".to_string()),
+            serial_number: Some("SN-1".to_string()),
+            reported_by: Some(Some(Box::new(BaseExternalUser {
+                identifier: "Ada Lovelace".to_string(),
+                ..BaseExternalUser::default()
+            }))),
+            deployment_id: Some("dpl_1".to_string()),
+            format: backend_client::InstanceFormat::INSTANCE_FORMAT_YAML,
+            reported_at: "1970-01-01T00:16:40Z".to_string(),
+            ..backend_client::Calibration::default()
+        }
     }
 }

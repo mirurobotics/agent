@@ -5,6 +5,14 @@ use std::path::{Path, PathBuf};
 use miru_daemon::disk::Layout;
 use miru_daemon::filesys::{self, PathExt};
 
+fn under_root(parts: &[&str]) -> String {
+    let mut path = expected_root_under(&expected_default_base());
+    for part in parts {
+        path = path.join(part);
+    }
+    path.display().to_string()
+}
+
 // The Unix root is a compatibility contract, so it is pinned here.
 fn expected_default_base() -> PathBuf {
     #[cfg(unix)]
@@ -26,14 +34,6 @@ fn expected_root_under(base: &Path) -> PathBuf {
     {
         base.join("Miru").join("Agent")
     }
-}
-
-fn under_root(parts: &[&str]) -> String {
-    let mut path = expected_root_under(&expected_default_base());
-    for part in parts {
-        path = path.join(part);
-    }
-    path.display().to_string()
 }
 
 pub mod storage_layout {

@@ -15,18 +15,6 @@ use miru_daemon::queue::{Persistence, QueueJob};
 use chrono::{DateTime, TimeDelta, Utc};
 use uuid::Uuid;
 
-fn report_job(name: &str) -> Job {
-    Job::Report(full_metadata(name))
-}
-
-fn invalidation_job(name: &str) -> Job {
-    Job::Invalidation(Invalidation {
-        report_id: report_id(name),
-        invalidated_at: received_at() + TimeDelta::hours(1),
-        reason: "sensor was bumped".to_string(),
-    })
-}
-
 queue_suite!(report_job, "calibration-generic-queue-test");
 
 #[test]
@@ -66,6 +54,18 @@ fn name_of_an_invalidation_is_its_report_id_and_time() {
         report_id("arm")
     );
     assert_eq!(want, QueueJob::name(&invalidation_job("arm")));
+}
+
+fn report_job(name: &str) -> Job {
+    Job::Report(full_metadata(name))
+}
+
+fn invalidation_job(name: &str) -> Job {
+    Job::Invalidation(Invalidation {
+        report_id: report_id(name),
+        invalidated_at: received_at() + TimeDelta::hours(1),
+        reason: "sensor was bumped".to_string(),
+    })
 }
 
 async fn open(path: &File) -> QueueSnapshotFile {
