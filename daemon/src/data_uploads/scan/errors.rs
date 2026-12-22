@@ -79,10 +79,6 @@ mod tests {
     use crate::test_utils::filesys::abs_path;
     use crate::trace;
 
-    fn boxed_source() -> Box<dyn std::error::Error + Send + Sync> {
-        Box::new(std::io::Error::other("boom"))
-    }
-
     #[test]
     fn from_send_actor_message_err() {
         let err = SendActorMessageErr {
@@ -127,5 +123,9 @@ mod tests {
             },
         );
         assert!(matches!(ScanErr::from(err), ScanErr::CacheErr(_)));
+    }
+
+    fn boxed_source() -> Box<dyn std::error::Error + Send + Sync> {
+        Box::new(std::io::Error::other("boom"))
     }
 }

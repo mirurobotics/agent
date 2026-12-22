@@ -30,28 +30,6 @@ pub struct UpdateParams<'a> {
 }
 
 // ================================ FREE FUNCTIONS ================================= //
-pub async fn list(
-    client: &impl ClientI,
-    params: ListParams<'_>,
-) -> Result<DeploymentList, HTTPErr> {
-    let mut qp = QueryParams::new().paginate(params.pagination);
-    if !params.activity_status.is_empty() {
-        let values: Vec<String> = params
-            .activity_status
-            .iter()
-            .map(|s| s.to_string())
-            .collect();
-        qp = qp.add("activity_status", &values.join("|"));
-    }
-    qp = qp.expand(params.expansions);
-
-    let url = format!("{}/deployments", client.base_url());
-    let request = request::Params::get(&url)
-        .with_query(qp)
-        .with_token(params.token);
-    super::client::fetch(client, request).await
-}
-
 pub async fn list_all(
     client: &impl ClientI,
     params: ListAllParams<'_>,
@@ -81,6 +59,28 @@ pub async fn list_all(
     }
 
     Ok(all_deployments)
+}
+
+pub async fn list(
+    client: &impl ClientI,
+    params: ListParams<'_>,
+) -> Result<DeploymentList, HTTPErr> {
+    let mut qp = QueryParams::new().paginate(params.pagination);
+    if !params.activity_status.is_empty() {
+        let values: Vec<String> = params
+            .activity_status
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        qp = qp.add("activity_status", &values.join("|"));
+    }
+    qp = qp.expand(params.expansions);
+
+    let url = format!("{}/deployments", client.base_url());
+    let request = request::Params::get(&url)
+        .with_query(qp)
+        .with_token(params.token);
+    super::client::fetch(client, request).await
 }
 
 pub async fn get(
