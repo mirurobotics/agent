@@ -303,18 +303,6 @@ async fn validate_file_rules(
     Ok(())
 }
 
-fn remaining_cooldown(deployment: &models::Deployment) -> Option<chrono::TimeDelta> {
-    if deployment.is_in_cooldown() {
-        let remaining = deployment
-            .cooldown_ends_at
-            .signed_duration_since(Utc::now())
-            .max(chrono::TimeDelta::zero());
-        Some(remaining)
-    } else {
-        None
-    }
-}
-
 // ================================= REMOVING ====================================== //
 async fn mark_removing(
     storage: &disk::Deployments,
@@ -378,6 +366,18 @@ async fn remove(
                 transitioned: true,
             }
         }
+    }
+}
+
+fn remaining_cooldown(deployment: &models::Deployment) -> Option<chrono::TimeDelta> {
+    if deployment.is_in_cooldown() {
+        let remaining = deployment
+            .cooldown_ends_at
+            .signed_duration_since(Utc::now())
+            .max(chrono::TimeDelta::zero());
+        Some(remaining)
+    } else {
+        None
     }
 }
 

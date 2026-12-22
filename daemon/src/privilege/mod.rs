@@ -79,18 +79,6 @@ mod tests {
     // internal crates
     use super::*;
 
-    fn fixture_user(name: &str, uid: u32, gid: u32) -> User {
-        User {
-            name: name.to_string(),
-            passwd: CString::new("x").unwrap(),
-            uid: Uid::from_raw(uid),
-            gid: Gid::from_raw(gid),
-            gecos: CString::new("").unwrap(),
-            dir: PathBuf::from("/nonexistent"),
-            shell: PathBuf::from("/bin/false"),
-        }
-    }
-
     #[test]
     fn lookup_user_returns_root_for_root() {
         let user = lookup_user("root").expect("root should always be present");
@@ -185,5 +173,17 @@ mod tests {
         };
         assert_eq!(actual_uid, 1234);
         assert_eq!(actual_gid, 9999);
+    }
+
+    fn fixture_user(name: &str, uid: u32, gid: u32) -> User {
+        User {
+            name: name.to_string(),
+            passwd: CString::new("x").unwrap(),
+            uid: Uid::from_raw(uid),
+            gid: Gid::from_raw(gid),
+            gecos: CString::new("").unwrap(),
+            dir: PathBuf::from("/nonexistent"),
+            shell: PathBuf::from("/bin/false"),
+        }
     }
 }

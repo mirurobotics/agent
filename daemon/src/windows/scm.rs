@@ -341,23 +341,6 @@ mod tests {
         use super::super::status;
         use super::*;
 
-        fn expected(
-            state: ServiceState,
-            controls_accepted: ServiceControlAccept,
-            exit_code: ServiceExitCode,
-            wait_hint: Duration,
-        ) -> ServiceStatus {
-            ServiceStatus {
-                service_type: ServiceType::OWN_PROCESS,
-                current_state: state,
-                controls_accepted,
-                exit_code,
-                checkpoint: 0,
-                wait_hint,
-                process_id: None,
-            }
-        }
-
         #[test]
         fn running_accepts_stop_and_shutdown_without_hint() {
             assert_eq!(
@@ -408,6 +391,23 @@ mod tests {
                     Duration::ZERO,
                 ),
             );
+        }
+
+        fn expected(
+            state: ServiceState,
+            controls_accepted: ServiceControlAccept,
+            exit_code: ServiceExitCode,
+            wait_hint: Duration,
+        ) -> ServiceStatus {
+            ServiceStatus {
+                service_type: ServiceType::OWN_PROCESS,
+                current_state: state,
+                controls_accepted,
+                exit_code,
+                checkpoint: 0,
+                wait_hint,
+                process_id: None,
+            }
         }
     }
 
