@@ -74,28 +74,29 @@ impl Fixture {
     }
 
     fn new_queued(&self, cfg_insts: &[ConfigInstance]) -> Deployment {
-        Deployment {
-            target_status: DplTarget::Deployed,
-            activity_status: DplActivity::Queued,
-            config_instance_ids: cfg_insts.iter().map(|c| c.id.clone()).collect(),
-            ..Default::default()
-        }
+        Self::new_deployment(DplTarget::Deployed, DplActivity::Queued, cfg_insts)
     }
 
     fn new_staged(&self, cfg_insts: &[ConfigInstance]) -> Deployment {
-        Deployment {
-            target_status: DplTarget::Staged,
-            activity_status: DplActivity::Staged,
-            config_instance_ids: cfg_insts.iter().map(|c| c.id.clone()).collect(),
-            ..Default::default()
-        }
+        Self::new_deployment(DplTarget::Staged, DplActivity::Staged, cfg_insts)
     }
 
     fn new_removing(&self, cfg_insts: &[ConfigInstance]) -> Deployment {
+        Self::new_deployment(DplTarget::Archived, DplActivity::Removing, cfg_insts)
+    }
+
+    fn new_deployment(
+        target_status: DplTarget,
+        activity_status: DplActivity,
+        cfg_insts: &[ConfigInstance],
+    ) -> Deployment {
         Deployment {
-            target_status: DplTarget::Archived,
-            activity_status: DplActivity::Removing,
-            config_instance_ids: cfg_insts.iter().map(|c| c.id.clone()).collect(),
+            target_status,
+            activity_status,
+            config_instance_ids: cfg_insts
+                .iter()
+                .map(|cfg_inst| cfg_inst.id.clone())
+                .collect(),
             ..Default::default()
         }
     }
@@ -146,17 +147,17 @@ pub mod deploy_func_success {
 
     #[tokio::test]
     async fn creates_new_file() {
-        let f = Fixture::new().await;
-        let filepath = f.fixture_path("test/filepath.json").await;
+        let fixture = Fixture::new().await;
+        let filepath = fixture.fixture_path("test/filepath.json").await;
         let cfg_inst = ConfigInstance {
             filepath: filepath.clone(),
             ..Default::default()
         };
         let content = "{\"speed\": 4}".to_string();
-        f.seed_cfg_inst(&cfg_inst, content.clone()).await;
+        fixture.seed_cfg_inst(&cfg_inst, content.clone()).await;
 
-        let deployment = f.new_queued(std::slice::from_ref(&cfg_inst));
-        f.deploy(&deployment).await.unwrap();
+        let deployment = fixture.new_queued(std::slice::from_ref(&cfg_inst));
+        fixture.deploy(&deployment).await.unwrap();
 
         let actual = files::read_string(&filesys::File::new(&filepath))
             .await
@@ -166,22 +167,22 @@ pub mod deploy_func_success {
 
     #[tokio::test]
     async fn overwrites_existing_file() {
-        let f = Fixture::new().await;
-        let filepath = f.fixture_path("test/filepath").await;
+        let fixture = Fixture::new().await;
+        let filepath = fixture.fixture_path("test/filepath").await;
         let cfg_inst = ConfigInstance {
             filepath: filepath.clone(),
             ..Default::default()
         };
         let new_content = "{\"speed\": 4}".to_string();
-        f.seed_cfg_inst(&cfg_inst, new_content.clone()).await;
+        fixture.seed_cfg_inst(&cfg_inst, new_content.clone()).await;
 
         let file = filesys::File::new(&filepath);
         files::write_json(&file, &json!({"old": true}), WriteOptions::OVERWRITE_ATOMIC)
             .await
             .unwrap();
 
-        let deployment = f.new_queued(std::slice::from_ref(&cfg_inst));
-        f.deploy(&deployment).await.unwrap();
+        let deployment = fixture.new_queued(std::slice::from_ref(&cfg_inst));
+        fixture.deploy(&deployment).await.unwrap();
 
         let actual = files::read_string(&filesys::File::new(&filepath))
             .await
@@ -191,23 +192,23 @@ pub mod deploy_func_success {
 
     #[tokio::test]
     async fn multiple_config_instances() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
         let mut cfg_insts = Vec::new();
         let mut contents = Vec::new();
         for i in 0..3 {
-            let filepath = f.fixture_path(&format!("test/filepath{i}")).await;
+            let filepath = fixture.fixture_path(&format!("test/filepath{i}")).await;
             let cfg_inst = ConfigInstance {
                 filepath,
                 ..Default::default()
             };
             let content = format!("{{\"index\": {i}}}");
-            f.seed_cfg_inst(&cfg_inst, content.clone()).await;
+            fixture.seed_cfg_inst(&cfg_inst, content.clone()).await;
             cfg_insts.push(cfg_inst);
             contents.push(content);
         }
 
-        let deployment = f.new_queued(&cfg_insts);
-        f.deploy(&deployment).await.unwrap();
+        let deployment = fixture.new_queued(&cfg_insts);
+        fixture.deploy(&deployment).await.unwrap();
 
         for (i, cfg_inst) in cfg_insts.iter().enumerate() {
             let actual = files::read_string(&filesys::File::new(&cfg_inst.filepath))
@@ -219,10 +220,10 @@ pub mod deploy_func_success {
 
     #[tokio::test]
     async fn backup_files_not_leaked() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
 
-        let a_path = f.temp_dir.path().join("a.json").display().to_string();
-        let b_path = f.temp_dir.path().join("b.json").display().to_string();
+        let a_path = fixture.temp_dir.path().join("a.json").display().to_string();
+        let b_path = fixture.temp_dir.path().join("b.json").display().to_string();
         let a_cfg = ConfigInstance {
             filepath: a_path.clone(),
             ..Default::default()
@@ -231,11 +232,11 @@ pub mod deploy_func_success {
             filepath: b_path.clone(),
             ..Default::default()
         };
-        f.seed_cfg_inst(&a_cfg, "new_a".to_string()).await;
-        f.seed_cfg_inst(&b_cfg, "new_b".to_string()).await;
+        fixture.seed_cfg_inst(&a_cfg, "new_a".to_string()).await;
+        fixture.seed_cfg_inst(&b_cfg, "new_b".to_string()).await;
 
-        let deployment = f.new_queued(&[a_cfg, b_cfg]);
-        f.deploy(&deployment).await.unwrap();
+        let deployment = fixture.new_queued(&[a_cfg, b_cfg]);
+        fixture.deploy(&deployment).await.unwrap();
 
         let a_actual = files::read_string(&filesys::File::new(&a_path))
             .await
@@ -246,24 +247,24 @@ pub mod deploy_func_success {
             .unwrap();
         assert_eq!(b_actual, "new_b");
 
-        assert_no_backup_files(f.temp_dir.dir()).await;
+        assert_no_backup_files(fixture.temp_dir.dir()).await;
     }
 
     #[tokio::test]
     async fn deploy_is_idempotent() {
-        let f = Fixture::new().await;
-        let filepath = f.fixture_path("test/filepath").await;
+        let fixture = Fixture::new().await;
+        let filepath = fixture.fixture_path("test/filepath").await;
         let cfg_inst = ConfigInstance {
             filepath: filepath.clone(),
             ..Default::default()
         };
         let content = "{\"speed\": 4}".to_string();
-        f.seed_cfg_inst(&cfg_inst, content.clone()).await;
+        fixture.seed_cfg_inst(&cfg_inst, content.clone()).await;
 
-        let deployment = f.new_queued(std::slice::from_ref(&cfg_inst));
+        let deployment = fixture.new_queued(std::slice::from_ref(&cfg_inst));
 
-        f.deploy(&deployment).await.unwrap();
-        f.deploy(&deployment).await.unwrap();
+        fixture.deploy(&deployment).await.unwrap();
+        fixture.deploy(&deployment).await.unwrap();
 
         let actual = files::read_string(&filesys::File::new(&filepath))
             .await
@@ -273,17 +274,17 @@ pub mod deploy_func_success {
 
     #[tokio::test]
     async fn nested_filepath() {
-        let f = Fixture::new().await;
-        let filepath = f.fixture_path("deeply/nested/path/config.json").await;
+        let fixture = Fixture::new().await;
+        let filepath = fixture.fixture_path("deeply/nested/path/config.json").await;
         let cfg_inst = ConfigInstance {
             filepath: filepath.clone(),
             ..Default::default()
         };
         let content = "{\"nested\": true}".to_string();
-        f.seed_cfg_inst(&cfg_inst, content.clone()).await;
+        fixture.seed_cfg_inst(&cfg_inst, content.clone()).await;
 
-        let deployment = f.new_queued(std::slice::from_ref(&cfg_inst));
-        f.deploy(&deployment).await.unwrap();
+        let deployment = fixture.new_queued(std::slice::from_ref(&cfg_inst));
+        fixture.deploy(&deployment).await.unwrap();
 
         let actual = files::read_string(&filesys::File::new(&filepath))
             .await
@@ -293,19 +294,19 @@ pub mod deploy_func_success {
 
     #[tokio::test]
     async fn write_files_creates_parent_directories() {
-        let f = Fixture::new().await;
-        let filepath = f.fixture_path("a/b/c/config.json").await;
+        let fixture = Fixture::new().await;
+        let filepath = fixture.fixture_path("a/b/c/config.json").await;
         let cfg_inst = ConfigInstance {
             filepath: filepath.clone(),
             ..Default::default()
         };
         let content = "{\"nested\": true}".to_string();
-        f.seed_cfg_inst(&cfg_inst, content.clone()).await;
+        fixture.seed_cfg_inst(&cfg_inst, content.clone()).await;
 
-        assert!(!f.temp_dir.path().join("a").exists());
+        assert!(!fixture.temp_dir.path().join("a").exists());
 
-        let deployment = f.new_queued(std::slice::from_ref(&cfg_inst));
-        f.deploy(&deployment).await.unwrap();
+        let deployment = fixture.new_queued(std::slice::from_ref(&cfg_inst));
+        fixture.deploy(&deployment).await.unwrap();
 
         let actual = files::read_string(&filesys::File::new(&filepath))
             .await
@@ -315,12 +316,12 @@ pub mod deploy_func_success {
 
     #[tokio::test]
     async fn stale_backup_overwritten() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
 
-        let a_path = f.temp_dir.path().join("a.json").display().to_string();
+        let a_path = fixture.temp_dir.path().join("a.json").display().to_string();
         test_files::seed(&filesys::File::new(&a_path), "old_a").await;
 
-        let stale_backup = f.temp_dir.path().join("miru.backup.a.json");
+        let stale_backup = fixture.temp_dir.path().join("miru.backup.a.json");
         test_files::seed(&filesys::File::new(&stale_backup), "stale_backup").await;
         assert!(stale_backup.exists());
 
@@ -328,17 +329,17 @@ pub mod deploy_func_success {
             filepath: a_path.clone(),
             ..Default::default()
         };
-        f.seed_cfg_inst(&a_cfg, "new_a".to_string()).await;
+        fixture.seed_cfg_inst(&a_cfg, "new_a".to_string()).await;
 
-        let deployment = f.new_queued(std::slice::from_ref(&a_cfg));
-        f.deploy(&deployment).await.unwrap();
+        let deployment = fixture.new_queued(std::slice::from_ref(&a_cfg));
+        fixture.deploy(&deployment).await.unwrap();
 
         let actual = files::read_string(&filesys::File::new(&a_path))
             .await
             .unwrap();
         assert_eq!(actual, "new_a");
 
-        let leftover = detect_backup_files(f.temp_dir.dir()).await;
+        let leftover = detect_backup_files(fixture.temp_dir.dir()).await;
         assert!(
             leftover.is_empty(),
             "expected stale backup to be cleaned up, found {leftover:?}"
@@ -352,17 +353,18 @@ pub mod deploy_func_validation_errs {
 
     #[tokio::test]
     async fn wrong_target_status_returns_error() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
         let cfg_inst = ConfigInstance {
-            filepath: f.fixture_path("test/filepath").await,
+            filepath: fixture.fixture_path("test/filepath").await,
             ..Default::default()
         };
-        f.seed_cfg_inst(&cfg_inst, "{\"ok\": true}".to_string())
+        fixture
+            .seed_cfg_inst(&cfg_inst, "{\"ok\": true}".to_string())
             .await;
 
-        let deployment = f.new_staged(std::slice::from_ref(&cfg_inst));
+        let deployment = fixture.new_staged(std::slice::from_ref(&cfg_inst));
 
-        let result = f.deploy(&deployment).await;
+        let result = fixture.deploy(&deployment).await;
         match result {
             Err(DeployErr::InvalidDeploymentTarget(err)) => {
                 assert_eq!(err.deployment_id, deployment.id);
@@ -374,22 +376,22 @@ pub mod deploy_func_validation_errs {
 
     #[tokio::test]
     async fn empty_config_instance_ids_returns_error() {
-        let f = Fixture::new().await;
-        let deployment = f.new_queued(&[]);
+        let fixture = Fixture::new().await;
+        let deployment = fixture.new_queued(&[]);
 
-        let result = f.deploy(&deployment).await;
+        let result = fixture.deploy(&deployment).await;
         assert!(matches!(result, Err(DeployErr::EmptyConfigInstances(_))));
     }
 
     #[tokio::test]
     async fn missing_config_instance_returns_error() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
         let deployment = Deployment {
             target_status: DplTarget::Deployed,
             config_instance_ids: vec!["nonexistent-id".to_string()],
             ..Default::default()
         };
-        let result = f.deploy(&deployment).await;
+        let result = fixture.deploy(&deployment).await;
         assert!(
             matches!(result, Err(DeployErr::CacheErr(_))),
             "expected CacheErr for missing config instance, got {result:?}"
@@ -398,12 +400,13 @@ pub mod deploy_func_validation_errs {
 
     #[tokio::test]
     async fn missing_content_returns_error() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
         let cfg_inst = ConfigInstance {
-            filepath: f.fixture_path("test/filepath").await,
+            filepath: fixture.fixture_path("test/filepath").await,
             ..Default::default()
         };
-        f.cfg_inst_index
+        fixture
+            .cfg_inst_index
             .write(
                 cfg_inst.id.clone(),
                 cfg_inst.clone(),
@@ -413,8 +416,8 @@ pub mod deploy_func_validation_errs {
             .await
             .unwrap();
 
-        let deployment = f.new_queued(&[cfg_inst]);
-        let result = f.deploy(&deployment).await;
+        let deployment = fixture.new_queued(&[cfg_inst]);
+        let result = fixture.deploy(&deployment).await;
         assert!(
             matches!(result, Err(DeployErr::CacheErr(_))),
             "expected CacheErr for missing config content, got {result:?}"
@@ -423,9 +426,14 @@ pub mod deploy_func_validation_errs {
 
     #[tokio::test]
     async fn duplicate_cfg_inst_filepaths() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
 
-        let filepath = f.temp_dir.path().join("config.json").display().to_string();
+        let filepath = fixture
+            .temp_dir
+            .path()
+            .join("config.json")
+            .display()
+            .to_string();
 
         let cfg_inst_1 = ConfigInstance {
             filepath: filepath.clone(),
@@ -435,11 +443,15 @@ pub mod deploy_func_validation_errs {
             filepath: filepath.clone(),
             ..Default::default()
         };
-        f.seed_cfg_inst(&cfg_inst_1, "content_1".to_string()).await;
-        f.seed_cfg_inst(&cfg_inst_2, "content_2".to_string()).await;
+        fixture
+            .seed_cfg_inst(&cfg_inst_1, "content_1".to_string())
+            .await;
+        fixture
+            .seed_cfg_inst(&cfg_inst_2, "content_2".to_string())
+            .await;
 
-        let deployment = f.new_queued(&[cfg_inst_1, cfg_inst_2]);
-        let result = f.deploy(&deployment).await;
+        let deployment = fixture.new_queued(&[cfg_inst_1, cfg_inst_2]);
+        let result = fixture.deploy(&deployment).await;
 
         assert!(
             matches!(result, Err(DeployErr::DuplicateFilepath(_))),
@@ -449,9 +461,9 @@ pub mod deploy_func_validation_errs {
 
     #[tokio::test]
     async fn duplicate_cfg_inst_filepaths_after_normalization() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
 
-        let base = f.temp_dir.path().display().to_string();
+        let base = fixture.temp_dir.path().display().to_string();
         let raw_a = format!("{base}/./config.json");
         let raw_b = format!("{base}/config.json");
         assert_ne!(raw_a, raw_b, "raw strings must differ for this test");
@@ -464,11 +476,15 @@ pub mod deploy_func_validation_errs {
             filepath: raw_b,
             ..Default::default()
         };
-        f.seed_cfg_inst(&cfg_inst_1, "content_1".to_string()).await;
-        f.seed_cfg_inst(&cfg_inst_2, "content_2".to_string()).await;
+        fixture
+            .seed_cfg_inst(&cfg_inst_1, "content_1".to_string())
+            .await;
+        fixture
+            .seed_cfg_inst(&cfg_inst_2, "content_2".to_string())
+            .await;
 
-        let deployment = f.new_queued(&[cfg_inst_1, cfg_inst_2]);
-        let result = f.deploy(&deployment).await;
+        let deployment = fixture.new_queued(&[cfg_inst_1, cfg_inst_2]);
+        let result = fixture.deploy(&deployment).await;
 
         assert!(
             matches!(result, Err(DeployErr::DuplicateFilepath(_))),
@@ -478,16 +494,16 @@ pub mod deploy_func_validation_errs {
 
     #[tokio::test]
     async fn relative_filepath_rejected() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
         let cfg_inst = ConfigInstance {
             filepath: "relative/config.json".to_string(),
             ..Default::default()
         };
         let content = "{\"relative\": true}".to_string();
-        f.seed_cfg_inst(&cfg_inst, content).await;
+        fixture.seed_cfg_inst(&cfg_inst, content).await;
 
-        let deployment = f.new_queued(std::slice::from_ref(&cfg_inst));
-        let result = f.deploy(&deployment).await;
+        let deployment = fixture.new_queued(std::slice::from_ref(&cfg_inst));
+        let result = fixture.deploy(&deployment).await;
 
         assert!(
             matches!(result, Err(DeployErr::PathNotAllowed(_))),
@@ -502,19 +518,20 @@ pub mod deploy_func_validation_errs {
 
     #[tokio::test]
     async fn rejects_parent_traversal_filepath() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
         // lint:allow(funccomment) — rooted in the temp dir so it can't hit a system file
-        let base = f.temp_dir.path().display().to_string();
+        let base = fixture.temp_dir.path().display().to_string();
         let traversal_path = format!("{base}/myapp/../passwd");
         let cfg_inst = ConfigInstance {
             filepath: traversal_path.clone(),
             ..Default::default()
         };
-        f.seed_cfg_inst(&cfg_inst, "{\"traversal\": true}".to_string())
+        fixture
+            .seed_cfg_inst(&cfg_inst, "{\"traversal\": true}".to_string())
             .await;
 
-        let deployment = f.new_queued(std::slice::from_ref(&cfg_inst));
-        let result = f.deploy(&deployment).await;
+        let deployment = fixture.new_queued(std::slice::from_ref(&cfg_inst));
+        let result = fixture.deploy(&deployment).await;
 
         assert!(
             matches!(result, Err(DeployErr::PathNotAllowed(_))),
@@ -529,22 +546,16 @@ pub mod deploy_func_validation_errs {
 
     #[tokio::test]
     async fn rejects_invalid_filepath_after_valid_one() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
 
-        let good_path = f.fixture_path("good.json").await;
-        let good_cfg = ConfigInstance {
-            filepath: good_path.clone(),
-            ..Default::default()
-        };
-        let bad_cfg = ConfigInstance {
-            filepath: "relative/config.json".to_string(),
-            ..Default::default()
-        };
-        f.seed_cfg_inst(&good_cfg, "good content".to_string()).await;
-        f.seed_cfg_inst(&bad_cfg, "bad content".to_string()).await;
+        let good_path = fixture.fixture_path("good.json").await;
+        let good_cfg = fixture.seed_new_cfg_inst(&good_path, "good content").await;
+        let bad_cfg = fixture
+            .seed_new_cfg_inst("relative/config.json", "bad content")
+            .await;
 
-        let deployment = f.new_queued(&[good_cfg.clone(), bad_cfg.clone()]);
-        let result = f.deploy(&deployment).await;
+        let deployment = fixture.new_queued(&[good_cfg, bad_cfg]);
+        let result = fixture.deploy(&deployment).await;
         assert!(
             matches!(result, Err(DeployErr::PathNotAllowed(_))),
             "expected PathNotAllowed, got {result:?}"
@@ -564,8 +575,8 @@ pub mod deploy_func_validation_errs {
 pub mod deploy_func_backup_errs {
     use super::*;
 
-    async fn create_subdir(f: &Fixture, name: &str) -> (filesys::Dir, String) {
-        let dir = f.temp_dir.subdir(name);
+    async fn create_subdir(fixture: &Fixture, name: &str) -> (filesys::Dir, String) {
+        let dir = fixture.temp_dir.subdir(name);
         dirs::create(&dir).await.unwrap();
         let path = dir.path().display().to_string();
         (dir, path)
@@ -584,17 +595,17 @@ pub mod deploy_func_backup_errs {
 
     #[tokio::test]
     async fn directory_destination_fails_the_backup_copy() {
-        let f = Fixture::new().await;
-        let (dest_dir, c_path) = create_subdir(&f, "c.json").await;
+        let fixture = Fixture::new().await;
+        let (dest_dir, c_path) = create_subdir(&fixture, "c.json").await;
 
         let c_cfg = ConfigInstance {
             filepath: c_path.clone(),
             ..Default::default()
         };
-        f.seed_cfg_inst(&c_cfg, "new".to_string()).await;
+        fixture.seed_cfg_inst(&c_cfg, "new".to_string()).await;
 
-        let deployment = f.new_queued(std::slice::from_ref(&c_cfg));
-        let result = f.deploy(&deployment).await;
+        let deployment = fixture.new_queued(std::slice::from_ref(&c_cfg));
+        let result = fixture.deploy(&deployment).await;
         assert!(
             is_backup_copy_failure(&result),
             "expected a backup copy failure, got {result:?}"
@@ -604,26 +615,26 @@ pub mod deploy_func_backup_errs {
             dest_dir.path().is_dir(),
             "destination directory must be left in place"
         );
-        assert_no_backup_files(f.temp_dir.dir()).await;
+        assert_no_backup_files(fixture.temp_dir.dir()).await;
     }
 
     #[tokio::test]
     async fn copy_backups_failure_retains_original_files() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
 
-        let a_path = f.temp_dir.path().join("a.json").display().to_string();
-        let b_path = f.temp_dir.path().join("b.json").display().to_string();
+        let a_path = fixture.temp_dir.path().join("a.json").display().to_string();
+        let b_path = fixture.temp_dir.path().join("b.json").display().to_string();
         test_files::seed(&filesys::File::new(&a_path), "old_a").await;
         test_files::seed(&filesys::File::new(&b_path), "old_b").await;
 
-        let (c_dir, c_path) = create_subdir(&f, "c.json").await;
+        let (c_dir, c_path) = create_subdir(&fixture, "c.json").await;
 
-        let a_cfg = f.seed_new_cfg_inst(&a_path, "new_a").await;
-        let b_cfg = f.seed_new_cfg_inst(&b_path, "new_b").await;
-        let c_cfg = f.seed_new_cfg_inst(&c_path, "new_c").await;
+        let a_cfg = fixture.seed_new_cfg_inst(&a_path, "new_a").await;
+        let b_cfg = fixture.seed_new_cfg_inst(&b_path, "new_b").await;
+        let c_cfg = fixture.seed_new_cfg_inst(&c_path, "new_c").await;
 
-        let deployment = f.new_queued(&[a_cfg, b_cfg, c_cfg]);
-        let result = f.deploy(&deployment).await;
+        let deployment = fixture.new_queued(&[a_cfg, b_cfg, c_cfg]);
+        let result = fixture.deploy(&deployment).await;
         assert!(
             is_backup_copy_failure(&result),
             "expected a backup copy failure, got {result:?}"
@@ -642,7 +653,7 @@ pub mod deploy_func_backup_errs {
             "directory destination must be left in place"
         );
 
-        assert_no_backup_files(f.temp_dir.dir()).await;
+        assert_no_backup_files(fixture.temp_dir.dir()).await;
     }
 }
 
@@ -650,25 +661,26 @@ pub mod deploy_func_write_errs {
     use super::*;
     use miru_daemon::filesys::PathExt;
 
-    async fn create_parent_as_file(f: &Fixture, parent: &str, name: &str) -> String {
-        let blocker = f.temp_dir.file(parent);
+    async fn create_parent_as_file(fixture: &Fixture, parent: &str, name: &str) -> String {
+        let blocker = fixture.temp_dir.file(parent);
         test_files::seed(&blocker, "not-a-dir").await;
         blocker.path().join(name).display().to_string()
     }
 
     #[tokio::test]
     async fn write_fails_when_parent_is_a_file() {
-        let f = Fixture::new().await;
-        let filepath = create_parent_as_file(&f, "locked", "config.json").await;
+        let fixture = Fixture::new().await;
+        let filepath = create_parent_as_file(&fixture, "locked", "config.json").await;
         let cfg_inst = ConfigInstance {
             filepath: filepath.clone(),
             ..Default::default()
         };
-        f.seed_cfg_inst(&cfg_inst, "{\"locked\": true}".to_string())
+        fixture
+            .seed_cfg_inst(&cfg_inst, "{\"locked\": true}".to_string())
             .await;
 
-        let deployment = f.new_queued(std::slice::from_ref(&cfg_inst));
-        let result = f.deploy(&deployment).await;
+        let deployment = fixture.new_queued(std::slice::from_ref(&cfg_inst));
+        let result = fixture.deploy(&deployment).await;
         assert!(
             matches!(result, Err(DeployErr::FileSysErr(_))),
             "expected FileSysErr, got {result:?}"
@@ -679,26 +691,26 @@ pub mod deploy_func_write_errs {
             "file should not exist under a file parent"
         );
 
-        assert_no_backup_files(f.temp_dir.dir()).await;
+        assert_no_backup_files(fixture.temp_dir.dir()).await;
     }
 
     #[tokio::test]
     async fn write_files_restores_existing_files_on_mid_failure() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
 
-        let a_path = f.temp_dir.file("a.json").path().display().to_string();
-        let b_path = f.temp_dir.file("b.json").path().display().to_string();
+        let a_path = fixture.temp_dir.file("a.json").path().display().to_string();
+        let b_path = fixture.temp_dir.file("b.json").path().display().to_string();
         test_files::seed(&filesys::File::new(&a_path), "old_a").await;
         test_files::seed(&filesys::File::new(&b_path), "old_b").await;
 
-        let c_path = create_parent_as_file(&f, "locked", "c.json").await;
+        let c_path = create_parent_as_file(&fixture, "locked", "c.json").await;
 
-        let a_cfg = f.seed_new_cfg_inst(&a_path, "new_a").await;
-        let b_cfg = f.seed_new_cfg_inst(&b_path, "new_b").await;
-        let c_cfg = f.seed_new_cfg_inst(&c_path, "new_c").await;
+        let a_cfg = fixture.seed_new_cfg_inst(&a_path, "new_a").await;
+        let b_cfg = fixture.seed_new_cfg_inst(&b_path, "new_b").await;
+        let c_cfg = fixture.seed_new_cfg_inst(&c_path, "new_c").await;
 
-        let deployment = f.new_queued(&[a_cfg, b_cfg, c_cfg]);
-        let result = f.deploy(&deployment).await;
+        let deployment = fixture.new_queued(&[a_cfg, b_cfg, c_cfg]);
+        let result = fixture.deploy(&deployment).await;
         assert!(
             matches!(result, Err(DeployErr::FileSysErr(_))),
             "expected FileSysErr, got {result:?}"
@@ -718,23 +730,23 @@ pub mod deploy_func_write_errs {
             "c.json should not exist under a file parent"
         );
 
-        assert_no_backup_files(f.temp_dir.dir()).await;
+        assert_no_backup_files(fixture.temp_dir.dir()).await;
     }
 
     #[tokio::test]
     async fn write_files_deletes_new_files_on_mid_failure() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
 
-        let a_path = f.temp_dir.file("a.json").path().display().to_string();
-        let b_path = f.temp_dir.file("b.json").path().display().to_string();
-        let c_path = create_parent_as_file(&f, "locked", "c.json").await;
+        let a_path = fixture.temp_dir.file("a.json").path().display().to_string();
+        let b_path = fixture.temp_dir.file("b.json").path().display().to_string();
+        let c_path = create_parent_as_file(&fixture, "locked", "c.json").await;
 
-        let a_cfg = f.seed_new_cfg_inst(&a_path, "new_a").await;
-        let b_cfg = f.seed_new_cfg_inst(&b_path, "new_b").await;
-        let c_cfg = f.seed_new_cfg_inst(&c_path, "new_c").await;
+        let a_cfg = fixture.seed_new_cfg_inst(&a_path, "new_a").await;
+        let b_cfg = fixture.seed_new_cfg_inst(&b_path, "new_b").await;
+        let c_cfg = fixture.seed_new_cfg_inst(&c_path, "new_c").await;
 
-        let deployment = f.new_queued(&[a_cfg, b_cfg, c_cfg]);
-        let result = f.deploy(&deployment).await;
+        let deployment = fixture.new_queued(&[a_cfg, b_cfg, c_cfg]);
+        let result = fixture.deploy(&deployment).await;
         assert!(
             matches!(&result, Err(DeployErr::FileSysErr(_))),
             "expected FileSysErr, got {result:?}"
@@ -753,25 +765,25 @@ pub mod deploy_func_write_errs {
             "c.json should not exist under a file parent"
         );
 
-        assert_no_backup_files(f.temp_dir.dir()).await;
+        assert_no_backup_files(fixture.temp_dir.dir()).await;
     }
 
     #[tokio::test]
     async fn write_files_rolls_back_mixed_new_and_existing() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
 
-        let a_path = f.temp_dir.file("a.json").path().display().to_string();
+        let a_path = fixture.temp_dir.file("a.json").path().display().to_string();
         test_files::seed(&filesys::File::new(&a_path), "old_a").await;
 
-        let b_path = f.temp_dir.file("b.json").path().display().to_string();
-        let c_path = create_parent_as_file(&f, "locked", "c.json").await;
+        let b_path = fixture.temp_dir.file("b.json").path().display().to_string();
+        let c_path = create_parent_as_file(&fixture, "locked", "c.json").await;
 
-        let a_cfg = f.seed_new_cfg_inst(&a_path, "new_a").await;
-        let b_cfg = f.seed_new_cfg_inst(&b_path, "new_b").await;
-        let c_cfg = f.seed_new_cfg_inst(&c_path, "new_c").await;
+        let a_cfg = fixture.seed_new_cfg_inst(&a_path, "new_a").await;
+        let b_cfg = fixture.seed_new_cfg_inst(&b_path, "new_b").await;
+        let c_cfg = fixture.seed_new_cfg_inst(&c_path, "new_c").await;
 
-        let deployment = f.new_queued(&[a_cfg, b_cfg, c_cfg]);
-        let result = f.deploy(&deployment).await;
+        let deployment = fixture.new_queued(&[a_cfg, b_cfg, c_cfg]);
+        let result = fixture.deploy(&deployment).await;
         assert!(
             matches!(&result, Err(DeployErr::FileSysErr(_))),
             "expected FileSysErr, got {result:?}"
@@ -792,7 +804,7 @@ pub mod deploy_func_write_errs {
             "c.json should not exist under a file parent"
         );
 
-        assert_no_backup_files(f.temp_dir.dir()).await;
+        assert_no_backup_files(fixture.temp_dir.dir()).await;
     }
 }
 
@@ -800,27 +812,27 @@ pub mod remove_func_success {
     use super::*;
     use miru_daemon::filesys::PathExt;
 
-    async fn seed_and_deploy(f: &Fixture, rel: &str, content: &str) -> ConfigInstance {
-        let filepath = f.fixture_path(rel).await;
+    async fn seed_and_deploy(fixture: &Fixture, rel: &str, content: &str) -> ConfigInstance {
+        let filepath = fixture.fixture_path(rel).await;
         let cfg_inst = ConfigInstance {
             filepath,
             ..Default::default()
         };
-        f.seed_cfg_inst(&cfg_inst, content.to_string()).await;
-        let deploy_dpl = f.new_queued(std::slice::from_ref(&cfg_inst));
-        f.deploy(&deploy_dpl).await.unwrap();
+        fixture.seed_cfg_inst(&cfg_inst, content.to_string()).await;
+        let deploy_dpl = fixture.new_queued(std::slice::from_ref(&cfg_inst));
+        fixture.deploy(&deploy_dpl).await.unwrap();
         cfg_inst
     }
 
     #[tokio::test]
     async fn remove_one_file() {
-        let f = Fixture::new().await;
-        let ci = seed_and_deploy(&f, "config.json", r#"{"v": 1}"#).await;
-        let dest = filesys::File::new(&ci.filepath);
+        let fixture = Fixture::new().await;
+        let cfg_inst = seed_and_deploy(&fixture, "config.json", r#"{"v": 1}"#).await;
+        let dest = filesys::File::new(&cfg_inst.filepath);
         assert!(dest.path().exists(), "file should exist before removal");
 
-        let dpl = f.new_removing(std::slice::from_ref(&ci));
-        f.remove(&dpl, &[]).await.unwrap();
+        let dpl = fixture.new_removing(std::slice::from_ref(&cfg_inst));
+        fixture.remove(&dpl, &[]).await.unwrap();
         assert!(
             !dest.path().exists(),
             "file should be deleted after removal"
@@ -829,28 +841,29 @@ pub mod remove_func_success {
 
     #[tokio::test]
     async fn remove_multiple_files() {
-        let f = Fixture::new().await;
-        let ci_a = seed_and_deploy(&f, "a.json", r#"{"a": 1}"#).await;
-        let ci_b = seed_and_deploy(&f, "nested/b.json", r#"{"b": 2}"#).await;
-        let dest_a = filesys::File::new(&ci_a.filepath);
-        let dest_b = filesys::File::new(&ci_b.filepath);
+        let fixture = Fixture::new().await;
+        let a_cfg = seed_and_deploy(&fixture, "a.json", r#"{"a": 1}"#).await;
+        let b_cfg = seed_and_deploy(&fixture, "nested/b.json", r#"{"b": 2}"#).await;
+        let dest_a = filesys::File::new(&a_cfg.filepath);
+        let dest_b = filesys::File::new(&b_cfg.filepath);
 
-        let dpl = f.new_removing(&[ci_a, ci_b]);
-        f.remove(&dpl, &[]).await.unwrap();
+        let dpl = fixture.new_removing(&[a_cfg, b_cfg]);
+        fixture.remove(&dpl, &[]).await.unwrap();
         assert!(!dest_a.path().exists(), "a.json should be deleted");
         assert!(!dest_b.path().exists(), "b.json should be deleted");
     }
 
     #[tokio::test]
     async fn keeps_protected_files() {
-        let f = Fixture::new().await;
-        let ci_keep = seed_and_deploy(&f, "keep.json", r#"{"keep": true}"#).await;
-        let ci_remove = seed_and_deploy(&f, "remove.json", r#"{"remove": true}"#).await;
-        let keep_file = filesys::File::new(&ci_keep.filepath);
-        let remove_file = filesys::File::new(&ci_remove.filepath);
+        let fixture = Fixture::new().await;
+        let keep_cfg = seed_and_deploy(&fixture, "keep.json", r#"{"keep": true}"#).await;
+        let remove_cfg = seed_and_deploy(&fixture, "remove.json", r#"{"remove": true}"#).await;
+        let keep_file = filesys::File::new(&keep_cfg.filepath);
+        let remove_file = filesys::File::new(&remove_cfg.filepath);
 
-        let dpl = f.new_removing(&[ci_keep, ci_remove]);
-        f.remove(&dpl, std::slice::from_ref(&keep_file))
+        let dpl = fixture.new_removing(&[keep_cfg, remove_cfg]);
+        fixture
+            .remove(&dpl, std::slice::from_ref(&keep_file))
             .await
             .unwrap();
 
@@ -863,46 +876,48 @@ pub mod remove_func_success {
 
     #[tokio::test]
     async fn idempotent_when_file_missing() {
-        let f = Fixture::new().await;
-        let filepath = f.fixture_path("nonexistent.json").await;
-        let ci = ConfigInstance {
+        let fixture = Fixture::new().await;
+        let filepath = fixture.fixture_path("nonexistent.json").await;
+        let cfg_inst = ConfigInstance {
             filepath,
             ..Default::default()
         };
-        f.seed_cfg_inst(&ci, "{}".to_string()).await;
+        fixture.seed_cfg_inst(&cfg_inst, "{}".to_string()).await;
 
-        let dpl = f.new_removing(std::slice::from_ref(&ci));
-        f.remove(&dpl, &[]).await.unwrap();
+        let dpl = fixture.new_removing(std::slice::from_ref(&cfg_inst));
+        fixture.remove(&dpl, &[]).await.unwrap();
     }
 
     #[tokio::test]
     async fn empty_config_instance_ids_is_noop() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
         let dpl = Deployment {
             target_status: DplTarget::Archived,
             activity_status: DplActivity::Removing,
             config_instance_ids: vec![],
             ..Default::default()
         };
-        f.remove(&dpl, &[]).await.unwrap();
+        fixture.remove(&dpl, &[]).await.unwrap();
     }
 
     #[tokio::test]
     async fn delete_error_is_propagated() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
 
         // lint:allow(funccomment) — `remove_file` on a directory fails on every platform
-        let dest_dir = f.temp_dir.subdir("config.json");
+        let dest_dir = fixture.temp_dir.subdir("config.json");
         dirs::create(&dest_dir).await.unwrap();
         let dest = filesys::File::new(dest_dir.path().clone());
-        let ci = ConfigInstance {
+        let cfg_inst = ConfigInstance {
             filepath: dest.path().display().to_string(),
             ..Default::default()
         };
-        f.seed_cfg_inst(&ci, r#"{"v": 1}"#.to_string()).await;
+        fixture
+            .seed_cfg_inst(&cfg_inst, r#"{"v": 1}"#.to_string())
+            .await;
 
-        let dpl = f.new_removing(std::slice::from_ref(&ci));
-        let result = f.remove(&dpl, &[]).await;
+        let dpl = fixture.new_removing(std::slice::from_ref(&cfg_inst));
+        let result = fixture.remove(&dpl, &[]).await;
 
         assert!(
             matches!(result, Err(DeployErr::FileSysErr(_))),
@@ -920,14 +935,19 @@ pub mod remove_func_errs {
 
     #[tokio::test]
     async fn missing_cfg_inst_returns_error() {
-        let f = Fixture::new().await;
-        let ci = ConfigInstance {
+        let fixture = Fixture::new().await;
+        let cfg_inst = ConfigInstance {
             id: "nonexistent-ci".to_string(),
-            filepath: f.temp_dir.path().join("missing.json").display().to_string(),
+            filepath: fixture
+                .temp_dir
+                .path()
+                .join("missing.json")
+                .display()
+                .to_string(),
             ..Default::default()
         };
-        let dpl = f.new_removing(std::slice::from_ref(&ci));
-        let result = f.remove(&dpl, &[]).await;
+        let dpl = fixture.new_removing(std::slice::from_ref(&cfg_inst));
+        let result = fixture.remove(&dpl, &[]).await;
         assert!(
             matches!(result, Err(DeployErr::CacheErr(_))),
             "expected CacheErr for a missing index entry, got {result:?}"
@@ -936,15 +956,15 @@ pub mod remove_func_errs {
 
     #[tokio::test]
     async fn relative_filepath_rejected() {
-        let f = Fixture::new().await;
-        let ci = ConfigInstance {
+        let fixture = Fixture::new().await;
+        let cfg_inst = ConfigInstance {
             filepath: "relative/path.json".to_string(),
             ..Default::default()
         };
-        f.seed_cfg_inst(&ci, "{}".to_string()).await;
+        fixture.seed_cfg_inst(&cfg_inst, "{}".to_string()).await;
 
-        let dpl = f.new_removing(std::slice::from_ref(&ci));
-        let result = f.remove(&dpl, &[]).await;
+        let dpl = fixture.new_removing(std::slice::from_ref(&cfg_inst));
+        let result = fixture.remove(&dpl, &[]).await;
         assert!(
             matches!(result, Err(DeployErr::PathNotAllowed(_))),
             "should reject relative filepath with PathNotAllowed, got {result:?}"
@@ -953,9 +973,9 @@ pub mod remove_func_errs {
 
     #[tokio::test]
     async fn rejects_parent_traversal_filepath() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
         let tmp = test_dirs::temp("deploy-traversal").unwrap();
-        let ci = ConfigInstance {
+        let cfg_inst = ConfigInstance {
             filepath: tmp
                 .path()
                 .join("myapp")
@@ -965,10 +985,10 @@ pub mod remove_func_errs {
                 .to_string(),
             ..Default::default()
         };
-        f.seed_cfg_inst(&ci, "{}".to_string()).await;
+        fixture.seed_cfg_inst(&cfg_inst, "{}".to_string()).await;
 
-        let dpl = f.new_removing(std::slice::from_ref(&ci));
-        let result = f.remove(&dpl, &[]).await;
+        let dpl = fixture.new_removing(std::slice::from_ref(&cfg_inst));
+        let result = fixture.remove(&dpl, &[]).await;
         assert!(
             matches!(result, Err(DeployErr::PathNotAllowed(_))),
             "expected PathNotAllowed, got {result:?}"
@@ -977,24 +997,18 @@ pub mod remove_func_errs {
 
     #[tokio::test]
     async fn rejects_invalid_filepath_after_valid_one() {
-        let f = Fixture::new().await;
+        let fixture = Fixture::new().await;
 
-        let good_path = f.fixture_path("good.json").await;
-        let good_cfg = ConfigInstance {
-            filepath: good_path.clone(),
-            ..Default::default()
-        };
-        let bad_cfg = ConfigInstance {
-            filepath: "relative/config.json".to_string(),
-            ..Default::default()
-        };
-        f.seed_cfg_inst(&good_cfg, "good content".to_string()).await;
-        f.seed_cfg_inst(&bad_cfg, "bad content".to_string()).await;
+        let good_path = fixture.fixture_path("good.json").await;
+        let good_cfg = fixture.seed_new_cfg_inst(&good_path, "good content").await;
+        let bad_cfg = fixture
+            .seed_new_cfg_inst("relative/config.json", "bad content")
+            .await;
 
         test_files::seed(&filesys::File::new(&good_path), "on_disk_before_remove").await;
 
-        let deployment = f.new_removing(&[good_cfg, bad_cfg]);
-        let result = f.remove(&deployment, &[]).await;
+        let deployment = fixture.new_removing(&[good_cfg, bad_cfg]);
+        let result = fixture.remove(&deployment, &[]).await;
         assert!(
             matches!(result, Err(DeployErr::PathNotAllowed(_))),
             "expected PathNotAllowed, got {result:?}"
