@@ -156,11 +156,11 @@ mod cursor {
 
     #[tokio::test]
     async fn malformed_after_param_returns_400() {
-        let f = Fixture::new("sse_bad_cursor").await;
+        let fixture = Fixture::new("sse_bad_cursor").await;
 
         let req = events_request("/v0.3/events?after=notanumber");
 
-        let (status, bytes) = f.request(req).await;
+        let (status, bytes) = fixture.request(req).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(actual.error.code, "malformed_cursor");
@@ -168,7 +168,7 @@ mod cursor {
 
     #[tokio::test]
     async fn malformed_last_event_id_returns_400() {
-        let f = Fixture::new("sse_bad_lei").await;
+        let fixture = Fixture::new("sse_bad_lei").await;
 
         let req = Request::builder()
             .uri("/v0.3/events")
@@ -176,7 +176,7 @@ mod cursor {
             .body(Body::empty())
             .unwrap();
 
-        let (status, bytes) = f.request(req).await;
+        let (status, bytes) = fixture.request(req).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(actual.error.code, "malformed_cursor");
@@ -188,17 +188,17 @@ mod cursor {
             max_retained: 4,
             ..SpawnOptions::default()
         };
-        let f = Fixture::with_hub_opts("sse_expired_cursor", opts).await;
+        let fixture = Fixture::with_hub_opts("sse_expired_cursor", opts).await;
 
         // Publish enough events to trigger compaction
         for _ in 0..6 {
-            f.event_hub().publish(deployed()).await.unwrap();
+            fixture.event_hub().publish(deployed()).await.unwrap();
         }
 
         // Cursor 1 should now be expired
         let req = events_request("/v0.3/events?after=1");
 
-        let (status, bytes) = f.request(req).await;
+        let (status, bytes) = fixture.request(req).await;
         assert_eq!(status, StatusCode::GONE);
         let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(actual.error.code, "cursor_expired");
@@ -206,12 +206,12 @@ mod cursor {
 
     #[tokio::test]
     async fn after_param_takes_precedence_over_last_event_id() {
-        let f = Fixture::new("sse_after_precedence").await;
+        let fixture = Fixture::new("sse_after_precedence").await;
 
         // Publish 3 events
-        f.event_hub().publish(deployed()).await.unwrap();
-        f.event_hub().publish(deployed()).await.unwrap();
-        f.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
 
         // after=2 should return event 3, ignoring Last-Event-ID: 0
         let req = Request::builder()
@@ -221,7 +221,7 @@ mod cursor {
             .body(Body::empty())
             .unwrap();
 
-        let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
+        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
         // should contain event id 3 but not 1 or 2
@@ -235,7 +235,7 @@ mod cursor {
 
     #[tokio::test]
     async fn non_utf8_last_event_id_returns_400() {
-        let f = Fixture::new("sse_non_utf8").await;
+        let fixture = Fixture::new("sse_non_utf8").await;
 
         let req = Request::builder()
             .uri("/v0.3/events")
@@ -243,7 +243,7 @@ mod cursor {
             .body(Body::empty())
             .unwrap();
 
-        let (status, bytes) = f.request(req).await;
+        let (status, bytes) = fixture.request(req).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(actual.error.code, "malformed_cursor");
@@ -257,13 +257,13 @@ mod stream {
 
     #[tokio::test]
     async fn returns_200_with_sse_content() {
-        let f = Fixture::new("sse_stream_200").await;
+        let fixture = Fixture::new("sse_stream_200").await;
 
-        f.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
 
         let req = events_request("/v0.3/events?after=0");
 
-        let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
+        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
         assert!(
@@ -278,12 +278,12 @@ mod stream {
         // deserialize the data payload into the openapi struct to verify contract conformance
         let data_json = body
             .lines()
-            .find(|l| l.starts_with("data: "))
+            .find(|line| line.starts_with("data: "))
             .expect("expected data: line in SSE output")
             .strip_prefix("data: ")
             .unwrap();
-        let actual: openapi::Event = serde_json::from_str(data_json).unwrap_or_else(|e| {
-            panic!("data payload must deserialize as device API Event: {e}\nraw: {data_json}")
+        let actual: openapi::Event = serde_json::from_str(data_json).unwrap_or_else(|err| {
+            panic!("data payload must deserialize as device API Event: {err}\nraw: {data_json}")
         });
 
         let data = openapi::DeploymentDeployedEvent {
@@ -307,19 +307,19 @@ mod stream {
 
     #[tokio::test]
     async fn skips_events_that_fail_to_convert() {
-        let f = Fixture::new("sse_skip_unconvertible").await;
+        let fixture = Fixture::new("sse_skip_unconvertible").await;
 
         let unknown = EventArgs {
             event_type: "deployment.unknown".to_string(),
             occurred_at: Utc::now(),
             data: serde_json::json!({}),
         };
-        f.event_hub().publish(unknown).await.unwrap();
-        f.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(unknown).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
 
         let req = events_request("/v0.3/events?after=0");
 
-        let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
+        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
         assert!(
@@ -331,11 +331,11 @@ mod stream {
 
     #[tokio::test]
     async fn replays_from_last_event_id_header() {
-        let f = Fixture::new("sse_last_event_id").await;
+        let fixture = Fixture::new("sse_last_event_id").await;
 
-        f.event_hub().publish(deployed()).await.unwrap();
-        f.event_hub().publish(deployed()).await.unwrap();
-        f.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
 
         let req = Request::builder()
             .uri("/v0.3/events")
@@ -343,7 +343,7 @@ mod stream {
             .body(Body::empty())
             .unwrap();
 
-        let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
+        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
         assert!(
@@ -356,16 +356,16 @@ mod stream {
 
     #[tokio::test]
     async fn no_cursor_skips_replay() {
-        let f = Fixture::new("sse_no_cursor_no_replay").await;
+        let fixture = Fixture::new("sse_no_cursor_no_replay").await;
 
         // publish events before connecting
-        f.event_hub().publish(deployed()).await.unwrap();
-        f.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
 
         // connect without cursor — should NOT replay historical events
         let req = events_request("/v0.3/events");
 
-        let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
+        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
         assert!(
             !body.contains("event: old"),
@@ -375,24 +375,24 @@ mod stream {
 
     #[tokio::test]
     async fn empty_stream_returns_200() {
-        let f = Fixture::new("sse_empty").await;
+        let fixture = Fixture::new("sse_empty").await;
 
         let req = events_request("/v0.3/events");
 
-        let (status, _body) = f.request_sse(req, Duration::from_millis(200)).await;
+        let (status, _body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
     }
 
     #[tokio::test]
     async fn sends_immediate_heartbeat_when_no_event_ready() {
-        let f = Fixture::new("sse_immediate_heartbeat").await;
+        let fixture = Fixture::new("sse_immediate_heartbeat").await;
 
         // Connect with no events available — the client should still receive a
         // heartbeat comment immediately rather than silence until the keep-alive
         // interval elapses.
         let req = events_request("/v0.3/events");
 
-        let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
+        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
         assert!(
             body.contains(": heartbeat"),
@@ -402,15 +402,15 @@ mod stream {
 
     #[tokio::test]
     async fn cursor_zero_replays_all() {
-        let f = Fixture::new("sse_cursor_zero_all").await;
+        let fixture = Fixture::new("sse_cursor_zero_all").await;
 
-        f.event_hub().publish(deployed()).await.unwrap();
-        f.event_hub().publish(deployed()).await.unwrap();
-        f.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
 
         let req = events_request("/v0.3/events?after=0");
 
-        let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
+        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
         assert!(body.contains("id: 1"), "expected event 1, body: {body}");
@@ -420,14 +420,14 @@ mod stream {
 
     #[tokio::test]
     async fn live_events_appear_after_replay() {
-        let f = Fixture::new("sse_replay_then_live").await;
+        let fixture = Fixture::new("sse_replay_then_live").await;
 
         // Publish 2 events before connecting
-        f.event_hub().publish(deployed()).await.unwrap();
-        f.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
 
         // Clone the hub for the spawned task
-        let hub = f.event_hub().clone();
+        let hub = fixture.event_hub().clone();
 
         // Spawn a task that publishes a live event after a short delay
         tokio::spawn(async move {
@@ -437,7 +437,7 @@ mod stream {
 
         let req = events_request("/v0.3/events?after=0");
 
-        let (status, body) = f.request_sse(req, Duration::from_millis(300)).await;
+        let (status, body) = fixture.request_sse(req, Duration::from_millis(300)).await;
         assert_eq!(status, StatusCode::OK);
 
         // Should contain both replayed events and the live event
@@ -465,18 +465,18 @@ mod stream {
             broadcast_capacity: 2,
             ..SpawnOptions::default()
         };
-        let f = Fixture::with_hub_opts("sse_lag_close", opts).await;
+        let fixture = Fixture::with_hub_opts("sse_lag_close", opts).await;
 
         let req = events_request("/v0.3/events");
 
         // Get the response (creates the subscriber) but don't read the body yet
-        let response = f.app.clone().oneshot(req).await.unwrap();
+        let response = fixture.app.clone().oneshot(req).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
 
         // Flood the broadcast channel while nothing is consuming frames.
         // With broadcast_capacity=2, publishing 10 events guarantees lag.
         for _ in 0..10 {
-            f.event_hub().publish(deployed()).await.unwrap();
+            fixture.event_hub().publish(deployed()).await.unwrap();
         }
 
         // Now read the body — the stream should close without delivering all events
@@ -501,15 +501,15 @@ mod stream {
 
     #[tokio::test]
     async fn stream_closes_on_shutdown() {
-        let f = Fixture::new("sse_stream_closes_on_shutdown").await;
+        let fixture = Fixture::new("sse_stream_closes_on_shutdown").await;
 
         // Open an SSE connection but do not read the body yet
         let req = events_request("/v0.3/events");
-        let response = f.app.clone().oneshot(req).await.unwrap();
+        let response = fixture.app.clone().oneshot(req).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
 
         // Signal shutdown
-        f.shutdown_tx.send(()).unwrap();
+        fixture.shutdown_tx.send(()).unwrap();
 
         // The body stream should end on its own promptly — not hang until timeout
         let mut body = response.into_body();
@@ -531,15 +531,15 @@ mod filter {
 
     #[tokio::test]
     async fn filters_events_by_type() {
-        let f = Fixture::new("sse_filter").await;
+        let fixture = Fixture::new("sse_filter").await;
 
-        f.event_hub().publish(deployed()).await.unwrap();
-        f.event_hub().publish(removed()).await.unwrap();
-        f.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(removed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
 
         let req = events_request("/v0.3/events?after=0&types=deployment.deployed");
 
-        let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
+        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
         assert!(
@@ -554,10 +554,10 @@ mod filter {
 
     #[tokio::test]
     async fn multiple_filter() {
-        let f = Fixture::new("sse_multi_type").await;
+        let fixture = Fixture::new("sse_multi_type").await;
 
-        f.event_hub().publish(deployed()).await.unwrap();
-        f.event_hub().publish(removed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(removed()).await.unwrap();
 
         let req = Request::builder()
             .uri("/v0.3/events?after=0&types=deployment.deployed,other.type")
@@ -565,7 +565,7 @@ mod filter {
             .body(Body::empty())
             .unwrap();
 
-        let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
+        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
         assert!(
@@ -580,13 +580,13 @@ mod filter {
 
     #[tokio::test]
     async fn empty_types_param_returns_all_events() {
-        let f = Fixture::new("sse_empty_types").await;
+        let fixture = Fixture::new("sse_empty_types").await;
 
-        f.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
 
         let req = events_request("/v0.3/events?after=0&types=");
 
-        let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
+        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
         // empty types= is treated as no filter (returns all events)
@@ -598,13 +598,13 @@ mod filter {
 
     #[tokio::test]
     async fn only_commas_types_param_returns_all_events() {
-        let f = Fixture::new("sse_commas_types").await;
+        let fixture = Fixture::new("sse_commas_types").await;
 
-        f.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
 
         let req = events_request("/v0.3/events?after=0&types=,,,");
 
-        let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
+        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
         assert!(
@@ -615,10 +615,10 @@ mod filter {
 
     #[tokio::test]
     async fn types_with_whitespace_are_trimmed() {
-        let f = Fixture::new("sse_types_ws").await;
+        let fixture = Fixture::new("sse_types_ws").await;
 
-        f.event_hub().publish(deployed()).await.unwrap();
-        f.event_hub().publish(removed()).await.unwrap();
+        fixture.event_hub().publish(deployed()).await.unwrap();
+        fixture.event_hub().publish(removed()).await.unwrap();
 
         let req = Request::builder()
             .uri("/v0.3/events?after=0&types=%20deployment.deployed%20,%20deployment.removed%20")
@@ -626,7 +626,7 @@ mod filter {
             .body(Body::empty())
             .unwrap();
 
-        let (status, body) = f.request_sse(req, Duration::from_millis(200)).await;
+        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
         assert!(

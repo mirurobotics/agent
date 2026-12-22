@@ -18,10 +18,10 @@ impl Fake {
     fn new(system: DateTime<Utc>) -> Self {
         let system = Arc::new(Mutex::new(system));
         let monotonic = Arc::new(Mutex::new(Instant::now()));
-        let (system_reading, monotonic_reading) = (system.clone(), monotonic.clone());
+        let (system_source, monotonic_source) = (system.clone(), monotonic.clone());
         let clock = Clock::from_sources(
-            Arc::new(move || *system_reading.lock().unwrap()),
-            Arc::new(move || *monotonic_reading.lock().unwrap()),
+            Arc::new(move || *system_source.lock().unwrap()),
+            Arc::new(move || *monotonic_source.lock().unwrap()),
         );
         Self {
             system,
