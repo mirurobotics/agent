@@ -99,7 +99,7 @@ impl ScannerImpl {
         deployment: Deployment,
         rules: Vec<FileRule>,
     ) -> Result<(), ScanErr> {
-        // lint:allow(funccomment) — a partly valid rule set could delete files nobody meant to
+        // lint:allow(funccomment) — valid or previous rules would run under an unapproved policy
         let deployed = match validate_rules(&rules) {
             Ok(deployed) => deployed,
             Err(err) => {
@@ -1415,7 +1415,6 @@ mod tests {
                 rule: upload_rule("r-good", &good_glob, 0),
             };
             let mut good = RuleScanner::from_state(RuleState::new(good_cfg), Options::default());
-            // lint:allow(funccomment) — written after the scanner is built, so it isn't preexisting
             write(&good_dir, "good.mcap", b"aaaa").await;
             good.discover_candidates(clock.now_fn()()).await.unwrap();
 
