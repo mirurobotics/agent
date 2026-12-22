@@ -38,13 +38,13 @@ mod init {
         let dir = test_dirs::temp("ev_init_load").unwrap();
         let log_file = dir.file("events.jsonl");
 
-        let e1 = Event {
+        let event1 = Event {
             id: 5,
             event_type: "test.a".to_string(),
             occurred_at: Utc::now(),
             data: serde_json::json!({}),
         };
-        let e2 = Event {
+        let event2 = Event {
             id: 10,
             event_type: "test.b".to_string(),
             occurred_at: Utc::now(),
@@ -53,8 +53,8 @@ mod init {
 
         let content = format!(
             "{}\n{}\n",
-            serde_json::to_string(&e1).unwrap(),
-            serde_json::to_string(&e2).unwrap(),
+            serde_json::to_string(&event1).unwrap(),
+            serde_json::to_string(&event2).unwrap(),
         );
         files::write_string(&log_file, &content, WriteOptions::default())
             .await
@@ -113,9 +113,9 @@ mod init {
         assert_eq!(store.earliest_id(), None);
         assert_eq!(store.latest_id(), None);
 
-        let e = store.append(make_event("first")).await.unwrap();
+        let event = store.append(make_event("first")).await.unwrap();
         assert_eq!(
-            e.id, 1,
+            event.id, 1,
             "next_event_id should start at 1 when all lines were malformed"
         );
     }
@@ -130,13 +130,13 @@ mod append {
         let dir = test_dirs::temp("ev_append_mono").unwrap();
         let mut store = make_store(&dir, DEFAULT_MAX_RETAINED).await;
 
-        let e1 = store.append(make_event("test.a")).await.unwrap();
-        let e2 = store.append(make_event("test.b")).await.unwrap();
-        let e3 = store.append(make_event("test.c")).await.unwrap();
+        let event1 = store.append(make_event("test.a")).await.unwrap();
+        let event2 = store.append(make_event("test.b")).await.unwrap();
+        let event3 = store.append(make_event("test.c")).await.unwrap();
 
-        assert_eq!(e1.id, 1);
-        assert_eq!(e2.id, 2);
-        assert_eq!(e3.id, 3);
+        assert_eq!(event1.id, 1);
+        assert_eq!(event2.id, 2);
+        assert_eq!(event3.id, 3);
     }
 
     #[tokio::test]
@@ -319,9 +319,9 @@ mod compaction {
             store.append(make_event(&format!("evt-{i}"))).await.unwrap();
         }
 
-        let e6 = store.append(make_event("after-compact")).await.unwrap();
+        let event6 = store.append(make_event("after-compact")).await.unwrap();
         assert_eq!(
-            e6.id, 6,
+            event6.id, 6,
             "IDs should continue monotonically after compaction"
         );
     }

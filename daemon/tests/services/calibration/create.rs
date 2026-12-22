@@ -13,9 +13,9 @@ use tokio::sync::oneshot;
 
 #[tokio::test]
 async fn queues_the_report_stamped_with_its_id_and_the_time() {
-    let mut f = Fixture::new().await;
+    let mut fixture = Fixture::new().await;
 
-    let created = f.create(params()).await.unwrap();
+    let created = fixture.create(params()).await.unwrap();
 
     assert_eq!(created.reported_at, received_at());
     let expected = Report {
@@ -33,43 +33,43 @@ async fn queues_the_report_stamped_with_its_id_and_the_time() {
         },
         data: params().data,
     };
-    assert_eq!(f.uploaded_report().await, expected);
+    assert_eq!(fixture.uploaded_report().await, expected);
 }
 
 #[tokio::test]
 async fn stamps_the_deployed_deployment() {
-    let mut f = Fixture::new().await;
-    f.deploy("dpl_0", DplActivity::Archived).await;
-    f.deploy("dpl_1", DplActivity::Deployed).await;
+    let mut fixture = Fixture::new().await;
+    fixture.deploy("dpl_0", DplActivity::Archived).await;
+    fixture.deploy("dpl_1", DplActivity::Deployed).await;
 
-    f.create(params()).await.unwrap();
+    fixture.create(params()).await.unwrap();
 
-    let uploaded = f.uploaded_report().await;
+    let uploaded = fixture.uploaded_report().await;
     assert_eq!(uploaded.metadata.deployment_id.as_deref(), Some("dpl_1"));
 }
 
 #[tokio::test]
 async fn stamps_no_deployment_when_none_is_deployed() {
-    let mut f = Fixture::new().await;
-    f.deploy("dpl_0", DplActivity::Queued).await;
+    let mut fixture = Fixture::new().await;
+    fixture.deploy("dpl_0", DplActivity::Queued).await;
 
-    f.create(params()).await.unwrap();
+    fixture.create(params()).await.unwrap();
 
-    assert_eq!(f.uploaded_report().await.metadata.deployment_id, None);
+    assert_eq!(fixture.uploaded_report().await.metadata.deployment_id, None);
 }
 
 #[tokio::test]
 async fn a_deployments_cache_error_queues_nothing() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     // lint:allow(funccomment) — the hang keeps a wrongly queued report in flight, so `num_queued_uploads` counts it
     let (_hold, hang) = oneshot::channel();
-    f.sender.push(Step::Hang(hang));
-    f.deployments.shutdown().await.unwrap();
+    fixture.sender.push(Step::Hang(hang));
+    fixture.deployments.shutdown().await.unwrap();
 
-    let err = f.create(params()).await.unwrap_err();
+    let err = fixture.create(params()).await.unwrap_err();
 
     assert!(matches!(err, ServiceErr::DiskErr(_)), "{err:?}");
-    assert_eq!(f.cal_uploader.num_queued_uploads().await.unwrap(), 0);
+    assert_eq!(fixture.cal_uploader.num_queued_uploads().await.unwrap(), 0);
 }
 
 #[tokio::test]
@@ -78,11 +78,11 @@ async fn a_cal_uploader_rejection_fails_intake() {
         max_report_bytes: 100,
         ..UploaderOptions::default()
     };
-    let f = Fixture::with_options(options, latest::DEFAULT_CAPACITY).await;
+    let fixture = Fixture::with_options(options, latest::DEFAULT_CAPACITY).await;
     let mut big = params();
     big.data = "x".repeat(200);
 
-    let err = f.create(big).await.unwrap_err();
+    let err = fixture.create(big).await.unwrap_err();
 
     assert!(
         matches!(
@@ -99,11 +99,11 @@ async fn an_oversized_report_is_too_large_with_a_full_store() {
         max_report_bytes: 100,
         ..UploaderOptions::default()
     };
-    let f = Fixture::with_options(options, 0).await;
+    let fixture = Fixture::with_options(options, 0).await;
     let mut big = params();
     big.data = "x".repeat(200);
 
-    let err = f.create(big).await.unwrap_err();
+    let err = fixture.create(big).await.unwrap_err();
 
     assert!(
         matches!(
@@ -116,12 +116,12 @@ async fn an_oversized_report_is_too_large_with_a_full_store() {
 
 #[tokio::test]
 async fn a_full_latest_store_fails_intake() {
-    let f = Fixture::with_options(UploaderOptions::default(), 0).await;
+    let fixture = Fixture::with_options(UploaderOptions::default(), 0).await;
     // lint:allow(funccomment) — the hang keeps a report that isn't rolled back in flight, so `num_queued_uploads` counts it
     let (_hold, hang) = oneshot::channel();
-    f.sender.push(Step::Hang(hang));
+    fixture.sender.push(Step::Hang(hang));
 
-    let err = f.create(params()).await.unwrap_err();
+    let err = fixture.create(params()).await.unwrap_err();
 
     assert!(
         matches!(
@@ -130,5 +130,5 @@ async fn a_full_latest_store_fails_intake() {
         ),
         "{err:?}"
     );
-    assert_eq!(f.cal_uploader.num_queued_uploads().await.unwrap(), 0);
+    assert_eq!(fixture.cal_uploader.num_queued_uploads().await.unwrap(), 0);
 }

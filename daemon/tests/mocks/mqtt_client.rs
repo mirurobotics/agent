@@ -167,8 +167,8 @@ pub async fn run_rejecting_broker(port: u16, return_code: u8) -> tokio::task::Jo
 }
 
 pub fn run_broker(port: u16, auth: Option<HashMap<String, String>>) -> BrokerGuard {
-    let mut v4 = HashMap::new();
-    v4.insert(
+    let mut listeners = HashMap::new();
+    listeners.insert(
         "1".to_string(),
         ServerSettings {
             name: "v4-test".to_string(),
@@ -195,7 +195,7 @@ pub fn run_broker(port: u16, auth: Option<HashMap<String, String>>) -> BrokerGua
             max_segment_count: 10,
             ..RouterConfig::default()
         },
-        v4: Some(v4),
+        v4: Some(listeners),
         v5: None,
         ws: None,
         cluster: None,

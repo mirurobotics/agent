@@ -10,7 +10,7 @@ fn test_version_matches_cargo_pkg() {
 fn test_commit_set_by_build_script() {
     assert_ne!(version::COMMIT, "unknown");
     assert_eq!(version::COMMIT.len(), 40);
-    assert!(version::COMMIT.chars().all(|c| c.is_ascii_hexdigit()));
+    assert!(version::COMMIT.chars().all(|character| character.is_ascii_hexdigit()));
 }
 
 #[test]

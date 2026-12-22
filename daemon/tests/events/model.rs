@@ -69,14 +69,14 @@ mod deployment_deployed {
 
     #[test]
     fn serializes_all_fields() {
-        let t = fixed_time();
+        let now = fixed_time();
         let dpl = Deployment {
             id: "dpl-1".into(),
             release_id: "rls-1".into(),
             activity_status: DplActivity::Deployed,
             error_status: DplErrStatus::None,
             target_status: DplTarget::Deployed,
-            deployed_at: Some(t),
+            deployed_at: Some(now),
             ..Default::default()
         };
 
@@ -91,7 +91,7 @@ mod deployment_deployed {
                 "activity_status": "deployed",
                 "error_status": "none",
                 "target_status": "deployed",
-                "deployed_at": t.to_rfc3339(),
+                "deployed_at": now.to_rfc3339(),
             })
         );
     }
@@ -143,13 +143,13 @@ mod deployment_removed {
 
     #[test]
     fn serializes_all_fields() {
-        let t = fixed_time();
+        let now = fixed_time();
         let dpl = Deployment {
             id: "dpl-1".into(),
             release_id: "rls-1".into(),
             activity_status: DplActivity::Archived,
             target_status: DplTarget::Archived,
-            archived_at: Some(t),
+            archived_at: Some(now),
             ..Default::default()
         };
 
@@ -164,7 +164,7 @@ mod deployment_removed {
                 "activity_status": "archived",
                 "error_status": "none",
                 "target_status": "archived",
-                "archived_at": t.to_rfc3339(),
+                "archived_at": now.to_rfc3339(),
             })
         );
     }
@@ -225,7 +225,7 @@ mod payload {
 
     #[test]
     fn parses_deployed_event() {
-        let t = fixed_time().to_rfc3339();
+        let now = fixed_time().to_rfc3339();
         let event = stored(
             DEPLOYMENT_DEPLOYED,
             serde_json::json!({
@@ -235,7 +235,7 @@ mod payload {
                 "activity_status": "queued",
                 "error_status": "failed",
                 "target_status": "deployed",
-                "deployed_at": t,
+                "deployed_at": now,
             }),
         );
 
@@ -246,7 +246,7 @@ mod payload {
             activity_status: DplActivity::Queued,
             error_status: DplErrStatus::Failed,
             target_status: DplTarget::Deployed,
-            deployed_at: Some(t),
+            deployed_at: Some(now),
         });
         assert_eq!(event.payload().unwrap(), expected);
     }

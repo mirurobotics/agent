@@ -32,13 +32,13 @@ mod publish {
     async fn returns_event_with_monotonic_ids() {
         let (_dir, hub) = make_hub("hub_publish_mono").await;
 
-        let e1 = hub.publish(make_event("test.a")).await.unwrap();
-        let e2 = hub.publish(make_event("test.b")).await.unwrap();
-        let e3 = hub.publish(make_event("test.c")).await.unwrap();
+        let event1 = hub.publish(make_event("test.a")).await.unwrap();
+        let event2 = hub.publish(make_event("test.b")).await.unwrap();
+        let event3 = hub.publish(make_event("test.c")).await.unwrap();
 
-        assert_eq!(e1.id, 1);
-        assert_eq!(e2.id, 2);
-        assert_eq!(e3.id, 3);
+        assert_eq!(event1.id, 1);
+        assert_eq!(event2.id, 2);
+        assert_eq!(event3.id, 3);
     }
 
     #[tokio::test]
@@ -154,12 +154,12 @@ mod subscribe {
         hub.publish(make_event("first")).await.unwrap();
         hub.publish(make_event("second")).await.unwrap();
 
-        let e1 = rx.recv().await.unwrap();
-        let e2 = rx.recv().await.unwrap();
+        let event1 = rx.recv().await.unwrap();
+        let event2 = rx.recv().await.unwrap();
 
-        assert_eq!(e1.event_type, "first");
-        assert_eq!(e2.event_type, "second");
-        assert!(e2.id > e1.id);
+        assert_eq!(event1.event_type, "first");
+        assert_eq!(event2.event_type, "second");
+        assert!(event2.id > event1.id);
     }
 
     #[tokio::test]
@@ -170,13 +170,13 @@ mod subscribe {
 
         let published = hub.publish(make_event("shared")).await.unwrap();
 
-        let e1 = rx1.recv().await.unwrap();
-        let e2 = rx2.recv().await.unwrap();
+        let event1 = rx1.recv().await.unwrap();
+        let event2 = rx2.recv().await.unwrap();
 
-        assert_eq!(e1.id, published.id);
-        assert_eq!(e2.id, published.id);
-        assert_eq!(e1.event_type, "shared");
-        assert_eq!(e2.event_type, "shared");
+        assert_eq!(event1.id, published.id);
+        assert_eq!(event2.id, published.id);
+        assert_eq!(event1.event_type, "shared");
+        assert_eq!(event2.event_type, "shared");
     }
 
     #[tokio::test]
@@ -251,8 +251,8 @@ mod persistence {
             assert_eq!(events[0].event_type, "first");
             assert_eq!(events[1].event_type, "second");
 
-            let e3 = hub.publish(make_event("third")).await.unwrap();
-            assert_eq!(e3.id, 3);
+            let event3 = hub.publish(make_event("third")).await.unwrap();
+            assert_eq!(event3.id, 3);
         }
     }
 }
