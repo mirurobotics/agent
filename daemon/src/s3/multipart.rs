@@ -36,7 +36,7 @@ impl Store {
         written.map(|_| ())
     }
 
-    /// Never aborts, so it is safe to retry; needs the original file bytes and part size.
+    /// Never aborts on failure, so it is safe to retry; needs the original file bytes and part size.
     pub async fn resume_multipart_upload(
         &self,
         src: Source,
@@ -837,7 +837,7 @@ mod tests {
         }
     }
 
-    /// Lists the landed parts, uploads only the missing ones, and completes, never aborting.
+    /// Uploads only the parts that have not landed, and never aborts on failure.
     pub mod resume {
         use super::*;
 

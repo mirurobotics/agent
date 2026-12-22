@@ -13,7 +13,7 @@ use crate::models::FileRule;
 // external crates
 use tracing::{debug, warn};
 
-/// Enqueues deletion of files that need no upload; the rest become eligible once uploaded.
+/// Enqueues deletion of files whose retention needs no upload; without retention, none is deleted.
 pub struct RetentionStableFileSink<D: DeleterExt> {
     deleter: Arc<D>,
 }

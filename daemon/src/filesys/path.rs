@@ -64,7 +64,8 @@ pub trait PathExt {
     }
 }
 
-/// From https://github.com/danreeves/path-clean/blob/3876d7cb5367997bcda17ce165bf69c4f434cb93/src/lib.rs#L57
+// From https://github.com/danreeves/path-clean/blob/3876d7cb5367997bcda17ce165bf69c4f434cb93/src/lib.rs#L57
+/// Resolves `..` lexically, without following symlinks; an empty result becomes `.`.
 pub fn clean<P>(path: P) -> PathBuf
 where
     P: AsRef<Path>,
