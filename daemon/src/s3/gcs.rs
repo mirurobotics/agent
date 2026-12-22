@@ -107,7 +107,7 @@ impl Intercept for GcsInterceptor {
 
 // How GCS treats `If-None-Match` on a write isn't documented.
 fn set_create_only(headers: &mut Headers) {
-    // The upload token can't overwrite, so without this a retry after a lost success gets a false 403.
+    // The upload token can't overwrite, so without this a retry after a lost success gets a 403.
     if headers.remove("if-none-match").is_some() {
         headers.insert("x-goog-if-generation-match", "0");
     }
