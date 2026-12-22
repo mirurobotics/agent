@@ -368,7 +368,7 @@ mod stream {
         let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
         assert!(
-            !body.contains("event: old"),
+            !body.contains("event: "),
             "fresh connection should not replay historical events, body: {body}"
         );
     }
@@ -482,7 +482,7 @@ mod stream {
         // Now read the body — the stream should close without delivering all events
         let mut body_stream = response.into_body();
         let mut collected = Vec::new();
-        let _ = tokio::time::timeout(Duration::from_millis(500), async {
+        let result = tokio::time::timeout(Duration::from_millis(500), async {
             while let Some(Ok(frame)) = body_stream.frame().await {
                 if let Some(data) = frame.data_ref() {
                     collected.extend_from_slice(data);
@@ -491,6 +491,7 @@ mod stream {
         })
         .await;
 
+        assert!(result.is_ok(), "stream should close on lag, not hang");
         let body = String::from_utf8(collected).unwrap_or_default();
         let event_count = body.matches("\nevent: ").count();
         assert!(
