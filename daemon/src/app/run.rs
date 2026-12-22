@@ -722,18 +722,8 @@ async fn shutdown_server(
         return;
     };
 
-    match handle.await {
-        Err(e) => {
-            error!("Failed to shutdown {name} server: {}", e);
-            first_err.get_or_insert_with(|| {
-                ServerErr::JoinHandleErr(JoinHandleErr {
-                    source: Box::new(e),
-                    trace: trace!(),
-                })
-            });
-        }
-        Ok(result) => record_shutdown(first_err, &format!("{name} server"), result),
-    }
+    let result = handle.await.map_err(join_err).and_then(|result| result);
+    record_shutdown(first_err, &format!("{name} server"), result);
 }
 
 async fn join_worker(
@@ -746,15 +736,15 @@ async fn join_worker(
         return;
     };
 
-    if let Err(e) = handle.await {
-        error!("Failed to shutdown {name} worker: {}", e);
-        first_err.get_or_insert_with(|| {
-            ServerErr::JoinHandleErr(JoinHandleErr {
-                source: Box::new(e),
-                trace: trace!(),
-            })
-        });
-    }
+    let result = handle.await.map_err(join_err);
+    record_shutdown(first_err, &format!("{name} worker"), result);
+}
+
+fn join_err(e: tokio::task::JoinError) -> ServerErr {
+    ServerErr::JoinHandleErr(JoinHandleErr {
+        source: Box::new(e),
+        trace: trace!(),
+    })
 }
 
 #[cfg(test)]
