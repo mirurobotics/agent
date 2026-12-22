@@ -56,7 +56,7 @@ impl<'de> Deserialize<'de> for Settings {
     where
         D: serde::Deserializer<'de>,
     {
-        let default = Settings::default();
+        let defaults = Settings::default();
 
         let result = match DeserializeSettings::deserialize(deserializer) {
             Ok(settings) => settings,
@@ -67,36 +67,36 @@ impl<'de> Deserialize<'de> for Settings {
         };
 
         Ok(Settings {
-            log_level: result
-                .log_level
-                .unwrap_or_else(|| deserialize_warn!("settings", "log_level", default.log_level)),
-            backend: result
-                .backend
-                .unwrap_or_else(|| deserialize_warn!("settings", "backend", default.backend)),
-            mqtt_broker: result.mqtt_broker.unwrap_or_else(|| {
-                deserialize_warn!("settings", "mqtt_broker", default.mqtt_broker)
-            }),
-            enable_socket_server: result.enable_socket_server.unwrap_or_else(|| {
-                deserialize_warn!(
-                    "settings",
-                    "enable_socket_server",
-                    default.enable_socket_server
-                )
-            }),
-            enable_tcp_server: result.enable_tcp_server.unwrap_or_else(|| {
-                deserialize_warn!("settings", "enable_tcp_server", default.enable_tcp_server)
-            }),
-            tcp_server: result
-                .tcp_server
-                .unwrap_or_else(|| deserialize_warn!("settings", "tcp_server", default.tcp_server)),
-            enable_mqtt_worker: result.enable_mqtt_worker.unwrap_or_else(|| {
-                deserialize_warn!("settings", "enable_mqtt_worker", default.enable_mqtt_worker)
-            }),
-            enable_poller: result.enable_poller.unwrap_or_else(|| {
-                deserialize_warn!("settings", "enable_poller", default.enable_poller)
-            }),
+            log_level: or_default(result.log_level, "log_level", defaults.log_level),
+            backend: or_default(result.backend, "backend", defaults.backend),
+            mqtt_broker: or_default(result.mqtt_broker, "mqtt_broker", defaults.mqtt_broker),
+            enable_socket_server: or_default(
+                result.enable_socket_server,
+                "enable_socket_server",
+                defaults.enable_socket_server,
+            ),
+            enable_tcp_server: or_default(
+                result.enable_tcp_server,
+                "enable_tcp_server",
+                defaults.enable_tcp_server,
+            ),
+            tcp_server: or_default(result.tcp_server, "tcp_server", defaults.tcp_server),
+            enable_mqtt_worker: or_default(
+                result.enable_mqtt_worker,
+                "enable_mqtt_worker",
+                defaults.enable_mqtt_worker,
+            ),
+            enable_poller: or_default(
+                result.enable_poller,
+                "enable_poller",
+                defaults.enable_poller,
+            ),
         })
     }
+}
+
+fn or_default<T: std::fmt::Debug>(value: Option<T>, field: &str, default: T) -> T {
+    value.unwrap_or_else(|| deserialize_warn!("settings", field, default))
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]

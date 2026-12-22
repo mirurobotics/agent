@@ -13,6 +13,7 @@ use crate::data_uploads::{
 };
 use crate::deploy::{apply, fsm};
 use crate::disk;
+use crate::errors::record_shutdown;
 use crate::events;
 use crate::filesys::{File, PathExt};
 use crate::http;
@@ -340,62 +341,47 @@ impl AppState {
 
         // shutdown the calibration uploader first: nothing else in the app
         // depends on it
-        if let Err(e) = self.cal_uploader.shutdown().await {
-            tracing::error!("failed to shutdown calibration uploader: {e}");
-            first_err.get_or_insert(e.into());
-        }
+        record_shutdown(
+            &mut first_err,
+            "calibration uploader",
+            self.cal_uploader.shutdown().await,
+        );
 
         // shutdown the latest calibrations store after the calibration uploader,
         // whose worker writes it
-        if let Err(e) = self.latest_cals.shutdown().await {
-            tracing::error!("failed to shutdown latest calibrations store: {e}");
-            first_err.get_or_insert(e.into());
-        }
+        record_shutdown(
+            &mut first_err,
+            "latest calibrations store",
+            self.latest_cals.shutdown().await,
+        );
 
         // shutdown the data uploader next: it depends on nothing else in the app. The
         // scanner's upload sink may still enqueue into the stopped uploader if a
         // scan tick races this shutdown; the sink logs a warn and the tick
         // completes, so ordering stays safe.
-        if let Err(e) = self.uploader.shutdown().await {
-            tracing::error!("failed to shutdown uploader: {e}");
-            first_err.get_or_insert(e.into());
-        }
+        record_shutdown(&mut first_err, "uploader", self.uploader.shutdown().await);
 
         // shutdown the deleter after the uploader and alongside the scanner's
         // retention sink going quiet; a sink racing this shutdown logs a warn
         // and the tick completes, same as the upload sink.
-        if let Err(e) = self.deleter.shutdown().await {
-            tracing::error!("failed to shutdown deleter: {e}");
-            first_err.get_or_insert(e.into());
-        }
+        record_shutdown(&mut first_err, "deleter", self.deleter.shutdown().await);
 
         // shutdown the scanner before the syncer (it uses syncer to determine the
         // correct set of rules to use for scanning)
-        if let Err(e) = self.scanner.shutdown().await {
-            tracing::error!("failed to shutdown scanner: {e}");
-            first_err.get_or_insert(e.into());
-        }
+        record_shutdown(&mut first_err, "scanner", self.scanner.shutdown().await);
 
         // shutdown the syncer before storage (it uses storage during sync)
-        if let Err(e) = self.syncer.shutdown().await {
-            tracing::error!("failed to shutdown syncer: {e}");
-            first_err.get_or_insert(e.into());
-        }
+        record_shutdown(&mut first_err, "syncer", self.syncer.shutdown().await);
 
-        if let Err(e) = self.event_hub.shutdown().await {
-            tracing::error!("failed to shutdown event hub: {e}");
-            first_err.get_or_insert(e.into());
-        }
+        record_shutdown(&mut first_err, "event hub", self.event_hub.shutdown().await);
 
-        if let Err(e) = self.storage.shutdown().await {
-            tracing::error!("failed to shutdown storage: {e}");
-            first_err.get_or_insert(e.into());
-        }
+        record_shutdown(&mut first_err, "storage", self.storage.shutdown().await);
 
-        if let Err(e) = self.token_mngr.shutdown().await {
-            tracing::error!("failed to shutdown token manager: {e}");
-            first_err.get_or_insert(e.into());
-        }
+        record_shutdown(
+            &mut first_err,
+            "token manager",
+            self.token_mngr.shutdown().await,
+        );
 
         match first_err {
             Some(e) => Err(e),
