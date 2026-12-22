@@ -163,28 +163,28 @@ impl From<backend_client::BaseFileRule> for FileRule {
     }
 }
 
+#[derive(Deserialize)]
+struct DeserializeFileRule {
+    id: String,
+    name: String,
+    digest: String,
+    // file rules cached before os existed have none
+    #[serde(default)]
+    os: Option<Os>,
+    source: FileRuleSource,
+    #[serde(default)]
+    upload: Option<FileRuleUpload>,
+    #[serde(default)]
+    retention: Option<FileRuleRetention>,
+    created_at: Option<DateTime<Utc>>,
+    updated_at: Option<DateTime<Utc>>,
+}
+
 impl<'de> Deserialize<'de> for FileRule {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
-        #[derive(Deserialize)]
-        pub struct DeserializeFileRule {
-            id: String,
-            name: String,
-            digest: String,
-            // file rules cached before os existed have none
-            #[serde(default)]
-            os: Option<Os>,
-            source: FileRuleSource,
-            #[serde(default)]
-            upload: Option<FileRuleUpload>,
-            #[serde(default)]
-            retention: Option<FileRuleRetention>,
-            created_at: Option<DateTime<Utc>>,
-            updated_at: Option<DateTime<Utc>>,
-        }
-
         let result = DeserializeFileRule::deserialize(deserializer)?;
         let default = FileRule::default();
 

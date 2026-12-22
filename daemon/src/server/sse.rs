@@ -43,21 +43,7 @@ pub(crate) async fn event_stream(
 
     let stream = events_svc::subscribe(&state.event_hub, cursor, filter).await?;
 
-    let sse_stream = stream.filter_map(move |event| {
-        let json = to_sse_data(&event);
-        match json {
-            Ok(json) => Some(Ok::<_, Infallible>(
-                SseEvent::default()
-                    .id(event.id.to_string())
-                    .event(event.event_type.clone())
-                    .data(json),
-            )),
-            Err(e) => {
-                warn!("failed to convert event {}: {e}", event.id);
-                None
-            }
-        }
-    });
+    let sse_stream = stream.filter_map(move |event| to_sse_event(&event, to_sse_data));
 
     // Emit an immediate heartbeat comment so clients get a byte on the wire as
     // soon as the connection is established, even when no event is ready yet.
@@ -78,6 +64,25 @@ pub(crate) async fn event_stream(
             .interval(Duration::from_secs(30))
             .text("heartbeat"),
     ))
+}
+
+fn to_sse_event(
+    event: &Event,
+    to_sse_data: fn(&Event) -> Result<String, EventsErr>,
+) -> Option<Result<SseEvent, Infallible>> {
+    match to_sse_data(event) {
+        Ok(json) => {
+            let sse_event = SseEvent::default()
+                .id(event.id.to_string())
+                .event(event.event_type.clone())
+                .data(json);
+            Some(Ok(sse_event))
+        }
+        Err(e) => {
+            warn!("failed to convert event {}: {e}", event.id);
+            None
+        }
+    }
 }
 
 fn resolve_cursor(params: &EventsQuery, headers: &HeaderMap) -> Result<Option<i64>, EventsErr> {
