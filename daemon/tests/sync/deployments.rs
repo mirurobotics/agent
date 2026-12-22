@@ -372,7 +372,7 @@ mod pull_success {
         assert_eq!(
             f.http_client.call_count(Call::UpdateDeployment),
             1,
-            "dirty deployment should still be pushed after pull reconciliation"
+            "a Staged/Staged deployment is pushed only if the pull keeps its dirty flag"
         );
     }
 
