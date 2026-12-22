@@ -103,7 +103,7 @@ impl Intercept for GcsInterceptor {
 
 // How GCS treats `If-None-Match` on a write isn't documented.
 fn set_create_only(headers: &mut Headers) {
-    // lint:allow(funccomment) — the token can't overwrite, so a retry would get a 403
+    // lint:allow(funccomment) — without this, a retry after a lost success gets a 403
     if headers.remove("if-none-match").is_some() {
         headers.insert("x-goog-if-generation-match", "0");
     }

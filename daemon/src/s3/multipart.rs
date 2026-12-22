@@ -319,7 +319,7 @@ mod tests {
 
     #[test]
     fn part_size_never_drops_below_the_minimum() {
-        assert!(Store::part_size_for(u64::MAX) >= MIN_PART_SIZE);
+        assert!(Store::part_size_for(0) >= MIN_PART_SIZE);
     }
 
     #[test]
