@@ -59,7 +59,6 @@ pub mod new_normalization {
 
     #[test]
     fn preserves_parent_dir_component() {
-        // .. is NOT resolved — it is preserved as a component
         assert_ne!(filesys::File::new("/a/../b"), filesys::File::new("/b"),);
     }
 }
@@ -192,19 +191,15 @@ mod sanitize_filename {
 
     #[test]
     fn allowed_characters() {
-        // alphabets
         assert_eq!(file::sanitize_filename("abcxyzABCXYZ"), "abcxyzABCXYZ");
 
-        // numbers
         assert_eq!(file::sanitize_filename("0123456789"), "0123456789");
 
-        // allowed special characters
         assert_eq!(
             file::sanitize_filename("test-file_name.txt"),
             "test-file_name.txt"
         );
 
-        // mixed allowed characters
         assert_eq!(
             file::sanitize_filename("File-123_TEST.txt"),
             "File-123_TEST.txt"
@@ -213,17 +208,13 @@ mod sanitize_filename {
 
     #[test]
     fn disallowed_characters() {
-        // spaces
         assert_eq!(file::sanitize_filename("file name"), "file_name");
 
-        // special characters
         assert_eq!(file::sanitize_filename("file@#$%^&*"), "file_______");
 
-        // slashes
         assert_eq!(file::sanitize_filename("path/to/file"), "path_to_file");
         assert_eq!(file::sanitize_filename("path\\to\\file"), "path_to_file");
 
-        // mixed special characters
         assert_eq!(
             file::sanitize_filename("my<>file:*?.txt"),
             "my__file___.txt"
@@ -232,53 +223,41 @@ mod sanitize_filename {
 
     #[test]
     fn unicode_characters() {
-        // emoji
         assert_eq!(file::sanitize_filename("hello😊world"), "hello_world");
 
-        // accented characters
         assert_eq!(file::sanitize_filename("résumé.pdf"), "r_sum_.pdf");
 
-        // non-Latin scripts
         assert_eq!(file::sanitize_filename("文件.txt"), "__.txt");
         assert_eq!(file::sanitize_filename("файл.txt"), "____.txt");
     }
 
     #[test]
     fn edge_cases() {
-        // empty string
         assert_eq!(file::sanitize_filename(""), "");
 
-        // string with only special characters
         assert_eq!(file::sanitize_filename("@#$%^&*"), "_______");
 
-        // string with only allowed special characters
         assert_eq!(file::sanitize_filename(".-_"), ".-_");
 
-        // repeated special characters
         assert_eq!(file::sanitize_filename("file!!!name"), "file___name");
 
-        // leading/trailing special characters
         assert_eq!(file::sanitize_filename("...file..."), "...file...");
         assert_eq!(file::sanitize_filename("###file###"), "___file___");
     }
 
     #[test]
     fn common_filename_patterns() {
-        // common file extensions
         assert_eq!(file::sanitize_filename("document.pdf"), "document.pdf");
         assert_eq!(file::sanitize_filename("image.jpg"), "image.jpg");
         assert_eq!(file::sanitize_filename("script.sh"), "script.sh");
 
-        // hidden files (Unix-style)
         assert_eq!(file::sanitize_filename(".gitignore"), ".gitignore");
 
-        // version numbers
         assert_eq!(
             file::sanitize_filename("file-v1.2.3.txt"),
             "file-v1.2.3.txt"
         );
 
-        // common naming patterns
         assert_eq!(
             file::sanitize_filename("2023-01-01_backup.tar.gz"),
             "2023-01-01_backup.tar.gz"

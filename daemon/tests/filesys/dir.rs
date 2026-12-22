@@ -192,7 +192,7 @@ pub mod valid_dir_name {
 
         #[test]
         fn exact_max_length() {
-            let dir_name = "a".repeat(255); // A string with 255 characters
+            let dir_name = "a".repeat(255);
             assert!(filesys::Dir::is_valid_dir_name(&dir_name));
             filesys::Dir::assert_valid_dir_name(&dir_name).unwrap();
         }
@@ -250,7 +250,7 @@ pub mod valid_dir_name {
 
         #[test]
         fn exceeds_max_length() {
-            let dir_name = "a".repeat(256); // A string with 256 characters
+            let dir_name = "a".repeat(256);
             assert!(!filesys::Dir::is_valid_dir_name(&dir_name));
             assert!(matches!(
                 filesys::Dir::assert_valid_dir_name(&dir_name).unwrap_err(),
@@ -377,15 +377,12 @@ mod file {
         let dir_path = PathBuf::from("test_dir");
         let dir = filesys::Dir::new(dir_path.clone());
 
-        // Test spaces in filename
         let file = dir.file("my file.txt");
         assert_eq!(file.path(), &dir_path.join("my file.txt"));
 
-        // Test dots in filename
         let file = dir.file("test.multiple.dots.txt");
         assert_eq!(file.path(), &dir_path.join("test.multiple.dots.txt"));
 
-        // Test hyphens and underscores
         let file = dir.file("my-file_name.txt");
         assert_eq!(file.path(), &dir_path.join("my-file_name.txt"));
     }
@@ -403,15 +400,12 @@ mod file {
         let dir_path = PathBuf::from("test_dir");
         let dir = filesys::Dir::new(dir_path.clone());
 
-        // No extension
         let file = dir.file("filename");
         assert_eq!(file.path(), &dir_path.join("filename"));
 
-        // Common extensions
         let file = dir.file("image.png");
         assert_eq!(file.path(), &dir_path.join("image.png"));
 
-        // Hidden file (Unix-style)
         let file = dir.file(".hidden");
         assert_eq!(file.path(), &dir_path.join(".hidden"));
     }

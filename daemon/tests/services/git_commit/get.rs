@@ -108,7 +108,6 @@ pub mod get_git_commit {
         assert_eq!(result, GitCommit::from(backend_value("gc_1")));
         assert_eq!(stub.git_commit_calls(), 1);
 
-        // the stub has no second response, so a second call must be served from the cache
         let cached = git_cmt_svc::get(&stor, &stub, "gc_1".to_string())
             .await
             .unwrap();
@@ -149,7 +148,7 @@ pub mod get_git_commit {
     async fn cache_write_failure_still_returns_value() {
         let (dir, stor) = setup("gc_cache_write_failure").await;
         let stor = Arc::new(stor);
-        // shutting the cache down during the fetch lets the read succeed and the write fail
+        // lint:allow(funccomment) — shutting down mid-fetch lets the cache read succeed and the write fail
         let stub = StubBackend::new()
             .with_git_commit(Ok(backend_value("gc_1")))
             .before_fetch({

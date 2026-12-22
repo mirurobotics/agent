@@ -29,7 +29,6 @@ async fn test_mqtt_client() {
         ConnectAddress::new(MqttHost::new("127.0.0.1").unwrap(), Protocol::TCP, 18831).unwrap(),
     );
 
-    // create the client and subscribe to the device sync topic
     let (client, mut eventloop) = Client::new(&options);
 
     let topic = "a/unique/topic/string/for/miru";
@@ -47,7 +46,6 @@ async fn test_mqtt_client() {
         .await
         .unwrap();
 
-    // wait for an event
     poll(&mut eventloop).await.unwrap();
 
     client.unsubscribe(topic).await.unwrap();
@@ -57,12 +55,8 @@ async fn test_mqtt_client() {
 
 #[tokio::test]
 async fn invalid_broker_url() {
-    // Loopback on a port nothing's listening on — exercises the network
-    // connection error path without needing an external unreachable IP
-    // (which the `MqttHost` would reject anyway).
     let options = mqtt_options();
 
-    // create the client and subscribe to the device sync topic
     let (_, mut eventloop) = Client::new(&options);
 
     let err = poll(&mut eventloop).await.unwrap_err();
@@ -72,10 +66,8 @@ async fn invalid_broker_url() {
 
 #[tokio::test]
 async fn invalid_username_or_password() {
-    // rumqttd has a protocol violation: it drops the TCP connection on auth failure
-    // instead of sending a CONNACK refusal. We use a minimal TCP mock that sends
-    // the correct CONNACK with BadUserNamePassword (0x04) to test this path locally.
-    let _handle = mock::run_rejecting_broker(18832, 0x04).await;
+    let bad_username_or_password = 0x04;
+    let _handle = mock::run_rejecting_broker(18832, bad_username_or_password).await;
 
     let options = Options::new(Credentials {
         username: "wrong_user".to_string(),
@@ -160,7 +152,6 @@ async fn publish_timeout() {
 
     let (client, _eventloop) = Client::new(&options);
 
-    // First publish fills the capacity-1 channel
     client
         .publish(Publish {
             topic: "test",
@@ -171,7 +162,6 @@ async fn publish_timeout() {
         .await
         .unwrap();
 
-    // Second publish blocks (channel full) and times out
     let err = client
         .publish(Publish {
             topic: "test",
