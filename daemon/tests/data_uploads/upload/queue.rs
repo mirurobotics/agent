@@ -19,21 +19,6 @@ use miru_daemon::queue::{Persistence, QueueJob};
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-fn upload_job(name: &str) -> Job {
-    Job {
-        file: File::new(format!("/data/{name}")),
-        size: 42,
-        digest: format!("sha256:{name}"),
-        mtime: DateTime::from_timestamp(900, 0).unwrap(),
-        first_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),
-        last_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),
-        file_rule_id: "rule_1".to_string(),
-        deployment_id: "dpl_1".to_string(),
-        retention: None,
-        checkpoint: None,
-    }
-}
-
 queue_suite!(upload_job, "upload-generic-queue-test");
 
 #[test]
@@ -63,6 +48,21 @@ async fn open(path: &File) -> QueueSnapshotFile {
     QueueSnapshotFile::new_with_default(path.clone(), QueueSnapshot::default())
         .await
         .unwrap()
+}
+
+fn upload_job(name: &str) -> Job {
+    Job {
+        file: File::new(format!("/data/{name}")),
+        size: 42,
+        digest: format!("sha256:{name}"),
+        mtime: DateTime::from_timestamp(900, 0).unwrap(),
+        first_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),
+        last_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),
+        file_rule_id: "rule_1".to_string(),
+        deployment_id: "dpl_1".to_string(),
+        retention: None,
+        checkpoint: None,
+    }
 }
 
 mod wire {

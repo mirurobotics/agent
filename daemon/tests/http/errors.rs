@@ -19,14 +19,6 @@ fn trace() -> Box<miru_daemon::errors::Trace> {
 pub mod request_failed {
     use super::*;
 
-    fn make_error_response(code: &str, message: &str) -> ErrorResponse {
-        ErrorResponse::new(ApiError::new(
-            code.to_string(),
-            std::collections::HashMap::new(),
-            message.to_string(),
-        ))
-    }
-
     #[test]
     fn display_with_error() {
         let err = RequestFailed {
@@ -131,6 +123,14 @@ pub mod request_failed {
             };
             assert_eq!(err.is_terminal(), expected, "status {status}");
         }
+    }
+
+    fn make_error_response(code: &str, message: &str) -> ErrorResponse {
+        ErrorResponse::new(ApiError::new(
+            code.to_string(),
+            std::collections::HashMap::new(),
+            message.to_string(),
+        ))
     }
 }
 
@@ -320,22 +320,6 @@ pub mod reqwest_err_to_http_client_err_fn {
     use super::*;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
-    async fn respond_once(listener: tokio::net::TcpListener, response: &'static [u8]) {
-        let (mut socket, _) = listener.accept().await.unwrap();
-        {
-            let mut reader = BufReader::new(&mut socket);
-            let mut line = String::new();
-            loop {
-                line.clear();
-                if reader.read_line(&mut line).await.unwrap() == 0 || line == "\r\n" {
-                    break;
-                }
-            }
-        }
-        socket.write_all(response).await.unwrap();
-        socket.shutdown().await.unwrap();
-    }
-
     #[tokio::test]
     async fn connection_error_maps_to_connection() {
         let err = reqwest::Client::new()
@@ -418,5 +402,21 @@ pub mod reqwest_err_to_http_client_err_fn {
             HTTPErr::ReqwestErr(err) => assert_eq!(err.kind, ReqwestErrKind::Other),
             other => panic!("expected ReqwestErr(Other), got: {other}"),
         }
+    }
+
+    async fn respond_once(listener: tokio::net::TcpListener, response: &'static [u8]) {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        {
+            let mut reader = BufReader::new(&mut socket);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                if reader.read_line(&mut line).await.unwrap() == 0 || line == "\r\n" {
+                    break;
+                }
+            }
+        }
+        socket.write_all(response).await.unwrap();
+        socket.shutdown().await.unwrap();
     }
 }

@@ -22,6 +22,45 @@ pub struct StubBackend {
     file_rule_calls: AtomicUsize,
 }
 
+impl BackendFetcher for StubBackend {
+    async fn fetch_deployment(&self, _id: &str) -> Result<backend_client::Deployment, ServiceErr> {
+        self.run_before_fetch().await;
+        self.deployment_calls.fetch_add(1, Ordering::SeqCst);
+        self.deployment_result
+            .lock()
+            .unwrap()
+            .take()
+            .expect("StubBackend: no canned deployment response")
+    }
+    async fn fetch_release(&self, _id: &str) -> Result<backend_client::Release, ServiceErr> {
+        self.run_before_fetch().await;
+        self.release_calls.fetch_add(1, Ordering::SeqCst);
+        self.release_result
+            .lock()
+            .unwrap()
+            .take()
+            .expect("StubBackend: no canned release response")
+    }
+    async fn fetch_git_commit(&self, _id: &str) -> Result<backend_client::GitCommit, ServiceErr> {
+        self.run_before_fetch().await;
+        self.git_commit_calls.fetch_add(1, Ordering::SeqCst);
+        self.git_commit_result
+            .lock()
+            .unwrap()
+            .take()
+            .expect("StubBackend: no canned git_commit response")
+    }
+    async fn fetch_file_rule(&self, _id: &str) -> Result<backend_client::BaseFileRule, ServiceErr> {
+        self.run_before_fetch().await;
+        self.file_rule_calls.fetch_add(1, Ordering::SeqCst);
+        self.file_rule_result
+            .lock()
+            .unwrap()
+            .take()
+            .expect("StubBackend: no canned file_rule response")
+    }
+}
+
 impl StubBackend {
     pub fn new() -> Self {
         Self {
@@ -77,45 +116,6 @@ impl StubBackend {
     }
     pub fn file_rule_calls(&self) -> usize {
         self.file_rule_calls.load(Ordering::SeqCst)
-    }
-}
-
-impl BackendFetcher for StubBackend {
-    async fn fetch_deployment(&self, _id: &str) -> Result<backend_client::Deployment, ServiceErr> {
-        self.run_before_fetch().await;
-        self.deployment_calls.fetch_add(1, Ordering::SeqCst);
-        self.deployment_result
-            .lock()
-            .unwrap()
-            .take()
-            .expect("StubBackend: no canned deployment response")
-    }
-    async fn fetch_release(&self, _id: &str) -> Result<backend_client::Release, ServiceErr> {
-        self.run_before_fetch().await;
-        self.release_calls.fetch_add(1, Ordering::SeqCst);
-        self.release_result
-            .lock()
-            .unwrap()
-            .take()
-            .expect("StubBackend: no canned release response")
-    }
-    async fn fetch_git_commit(&self, _id: &str) -> Result<backend_client::GitCommit, ServiceErr> {
-        self.run_before_fetch().await;
-        self.git_commit_calls.fetch_add(1, Ordering::SeqCst);
-        self.git_commit_result
-            .lock()
-            .unwrap()
-            .take()
-            .expect("StubBackend: no canned git_commit response")
-    }
-    async fn fetch_file_rule(&self, _id: &str) -> Result<backend_client::BaseFileRule, ServiceErr> {
-        self.run_before_fetch().await;
-        self.file_rule_calls.fetch_add(1, Ordering::SeqCst);
-        self.file_rule_result
-            .lock()
-            .unwrap()
-            .take()
-            .expect("StubBackend: no canned file_rule response")
     }
 }
 

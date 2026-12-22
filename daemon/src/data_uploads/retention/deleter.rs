@@ -100,6 +100,33 @@ pub struct Deleter {
     sender: mpsc::Sender<Command>,
 }
 
+impl DeleterExt for Deleter {
+    async fn enqueue(&self, job: Job) -> Result<(), DeleteErr> {
+        self.send_command(|tx| Command::Enqueue {
+            job,
+            respond_to: tx,
+        })
+        .await?
+    }
+
+    async fn sweep(&self) -> Result<(), DeleteErr> {
+        self.send_command(|tx| Command::Sweep { respond_to: tx })
+            .await?
+    }
+
+    async fn len(&self) -> Result<usize, DeleteErr> {
+        self.send_command(|tx| Command::Len { respond_to: tx })
+            .await?
+    }
+
+    async fn shutdown(&self) -> Result<(), DeleteErr> {
+        self.send_command(|tx| Command::Shutdown { respond_to: tx })
+            .await??;
+        info!("delete: deleter shutdown complete");
+        Ok(())
+    }
+}
+
 impl Deleter {
     pub fn spawn(
         buffer_size: usize,
@@ -131,32 +158,5 @@ impl Deleter {
                 trace: trace!(),
             })
         })
-    }
-}
-
-impl DeleterExt for Deleter {
-    async fn enqueue(&self, job: Job) -> Result<(), DeleteErr> {
-        self.send_command(|tx| Command::Enqueue {
-            job,
-            respond_to: tx,
-        })
-        .await?
-    }
-
-    async fn sweep(&self) -> Result<(), DeleteErr> {
-        self.send_command(|tx| Command::Sweep { respond_to: tx })
-            .await?
-    }
-
-    async fn len(&self) -> Result<usize, DeleteErr> {
-        self.send_command(|tx| Command::Len { respond_to: tx })
-            .await?
-    }
-
-    async fn shutdown(&self) -> Result<(), DeleteErr> {
-        self.send_command(|tx| Command::Shutdown { respond_to: tx })
-            .await??;
-        info!("delete: deleter shutdown complete");
-        Ok(())
     }
 }
