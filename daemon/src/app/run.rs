@@ -756,56 +756,6 @@ mod tests {
     use crate::models::Device;
     use crate::test_utils::filesys::dirs as test_dirs;
 
-    fn new_shutdown_manager() -> ShutdownManager {
-        let (shutdown_tx, _) = broadcast::channel(1);
-        ShutdownManager::new(shutdown_tx, LifecycleOptions::default())
-    }
-
-    fn spawn_immediate_handle() -> tokio::task::JoinHandle<()> {
-        tokio::spawn(async {})
-    }
-
-    fn spawn_panicking_handle() -> tokio::task::JoinHandle<()> {
-        tokio::spawn(async { panic!("boom") })
-    }
-
-    fn sentinel_err() -> ServerErr {
-        ServerErr::ShutdownMngrDuplicateArgErr(ShutdownMngrDuplicateArgErr {
-            arg_name: "sentinel".to_string(),
-            trace: trace!(),
-        })
-    }
-
-    async fn init_app_state() -> (
-        test_dirs::TempDir,
-        Arc<AppState>,
-        Pin<Box<dyn Future<Output = ()> + Send>>,
-    ) {
-        let tmp = test_dirs::temp("shutdown_impl_tests").unwrap();
-        let layout = Layout::new(tmp.to_dir());
-
-        let opts = WriteOptions::default();
-        files::write_string(&layout.auth().private_key(), "test", opts)
-            .await
-            .unwrap();
-        files::write_string(&layout.auth().public_key(), "test", opts)
-            .await
-            .unwrap();
-        files::write_json(&layout.device(), &Device::default(), opts)
-            .await
-            .unwrap();
-
-        let (state, state_handle) = AppState::init(
-            &layout,
-            Capacities::default(),
-            Arc::new(http::Client::new("doesntmatter").unwrap()),
-            fsm::RetryPolicy::default(),
-        )
-        .await
-        .unwrap();
-        (tmp, Arc::new(state), Box::pin(state_handle))
-    }
-
     #[tokio::test]
     async fn register_handle_rejects_token_refresh_duplicates() {
         let mut shutdown_manager = new_shutdown_manager();
@@ -975,29 +925,6 @@ mod tests {
     }
 
     // ============================= shutdown_impl ============================= //
-    fn register_core_handles(mgr: &mut ShutdownManager, token_refresh: JoinHandle<()>) {
-        mgr.register_handle(
-            |mgr| &mut mgr.token_refresh_worker_handle,
-            "token_refresh_handle",
-            token_refresh,
-        )
-        .unwrap();
-        mgr.register_handle(
-            |mgr| &mut mgr.poller_worker_handle,
-            "poller_handle",
-            spawn_immediate_handle(),
-        )
-        .unwrap();
-        mgr.register_handle(
-            |mgr| &mut mgr.mqtt_worker_handle,
-            "mqtt_handle",
-            spawn_immediate_handle(),
-        )
-        .unwrap();
-        mgr.with_socket_server_handle(tokio::spawn(async { Ok(()) }))
-            .unwrap();
-    }
-
     #[tokio::test]
     async fn shutdown_impl_runs_state_shutdown_after_panic() {
         let mut mgr = new_shutdown_manager();
@@ -1232,5 +1159,78 @@ mod tests {
         assert!(mgr.socket_server_handle.is_none());
         assert!(mgr.scan_worker_handle.is_none());
         assert!(mgr.sync_scan_bridge_worker_handle.is_none());
+    }
+
+    fn register_core_handles(mgr: &mut ShutdownManager, token_refresh: JoinHandle<()>) {
+        mgr.register_handle(
+            |mgr| &mut mgr.token_refresh_worker_handle,
+            "token_refresh_handle",
+            token_refresh,
+        )
+        .unwrap();
+        mgr.register_handle(
+            |mgr| &mut mgr.poller_worker_handle,
+            "poller_handle",
+            spawn_immediate_handle(),
+        )
+        .unwrap();
+        mgr.register_handle(
+            |mgr| &mut mgr.mqtt_worker_handle,
+            "mqtt_handle",
+            spawn_immediate_handle(),
+        )
+        .unwrap();
+        mgr.with_socket_server_handle(tokio::spawn(async { Ok(()) }))
+            .unwrap();
+    }
+
+    async fn init_app_state() -> (
+        test_dirs::TempDir,
+        Arc<AppState>,
+        Pin<Box<dyn Future<Output = ()> + Send>>,
+    ) {
+        let tmp = test_dirs::temp("shutdown_impl_tests").unwrap();
+        let layout = Layout::new(tmp.to_dir());
+
+        let opts = WriteOptions::default();
+        files::write_string(&layout.auth().private_key(), "test", opts)
+            .await
+            .unwrap();
+        files::write_string(&layout.auth().public_key(), "test", opts)
+            .await
+            .unwrap();
+        files::write_json(&layout.device(), &Device::default(), opts)
+            .await
+            .unwrap();
+
+        let (state, state_handle) = AppState::init(
+            &layout,
+            Capacities::default(),
+            Arc::new(http::Client::new("doesntmatter").unwrap()),
+            fsm::RetryPolicy::default(),
+        )
+        .await
+        .unwrap();
+        (tmp, Arc::new(state), Box::pin(state_handle))
+    }
+
+    fn sentinel_err() -> ServerErr {
+        ServerErr::ShutdownMngrDuplicateArgErr(ShutdownMngrDuplicateArgErr {
+            arg_name: "sentinel".to_string(),
+            trace: trace!(),
+        })
+    }
+
+    fn spawn_panicking_handle() -> tokio::task::JoinHandle<()> {
+        tokio::spawn(async { panic!("boom") })
+    }
+
+    fn spawn_immediate_handle() -> tokio::task::JoinHandle<()> {
+        tokio::spawn(async {})
+    }
+
+    fn new_shutdown_manager() -> ShutdownManager {
+        let (shutdown_tx, _) = broadcast::channel(1);
+        ShutdownManager::new(shutdown_tx, LifecycleOptions::default())
     }
 }

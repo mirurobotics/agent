@@ -165,36 +165,6 @@ async fn init_state<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
     (state, device, syncer_subscriber)
 }
 
-async fn init_client<TokenManagerT: TokenManagerExt>(
-    device_id: &str,
-    device_session_id: &str,
-    token_mngr: &TokenManagerT,
-    broker_address: ConnectAddress,
-) -> (mqtt::Client, EventLoop) {
-    // update the mqtt password
-    let token = match token_mngr.get_token().await {
-        Ok(token) => token.token.clone(),
-        Err(_) => authn::Token::default().token,
-    };
-
-    // initialize the mqtt client
-    let credentials = Credentials {
-        username: device_session_id.to_string(),
-        password: SecretString::from(token),
-    };
-    let options = MqttOptions::new(credentials)
-        .with_connect_address(broker_address)
-        .with_client_id(device_id.to_string());
-    let (mqtt_client, eventloop) = mqtt::Client::new(&options);
-
-    // subscribe to device synchronization updates
-    if let Err(e) = mqtt::device::subscribe_all(&mqtt_client, device_id).await {
-        error!("error subscribing to device topic: {e:?}");
-    };
-
-    (mqtt_client, eventloop)
-}
-
 pub async fn handle_syncer_event<ClientT: ClientI>(
     event: &SyncEvent,
     device_id: &str,
@@ -398,6 +368,36 @@ pub async fn handle_error<TokenManagerT: TokenManagerExt>(
         error!("error polling backend for sync command via mqtt: {e:?}");
         state
     }
+}
+
+async fn init_client<TokenManagerT: TokenManagerExt>(
+    device_id: &str,
+    device_session_id: &str,
+    token_mngr: &TokenManagerT,
+    broker_address: ConnectAddress,
+) -> (mqtt::Client, EventLoop) {
+    // update the mqtt password
+    let token = match token_mngr.get_token().await {
+        Ok(token) => token.token.clone(),
+        Err(_) => authn::Token::default().token,
+    };
+
+    // initialize the mqtt client
+    let credentials = Credentials {
+        username: device_session_id.to_string(),
+        password: SecretString::from(token),
+    };
+    let options = MqttOptions::new(credentials)
+        .with_connect_address(broker_address)
+        .with_client_id(device_id.to_string());
+    let (mqtt_client, eventloop) = mqtt::Client::new(&options);
+
+    // subscribe to device synchronization updates
+    if let Err(e) = mqtt::device::subscribe_all(&mqtt_client, device_id).await {
+        error!("error subscribing to device topic: {e:?}");
+    };
+
+    (mqtt_client, eventloop)
 }
 
 async fn mark_device_offline(device_stor: &disk::Device) {
