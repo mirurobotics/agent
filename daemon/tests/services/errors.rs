@@ -18,11 +18,41 @@ use miru_daemon::services::ServiceErr;
 use miru_daemon::sync::errors::MockErr as SyncMockErr;
 use miru_daemon::sync::SyncErr;
 
-fn cache_err() -> CacheErr {
-    CacheErr::CacheElementNotFound(CacheElementNotFound {
-        msg: "cache miss".to_string(),
+#[test]
+fn an_invalid_reason_is_422() {
+    let err = ServiceErr::from(invalid_reason_err());
+
+    assert_error(
+        &err,
+        Expected::new(Code::InvalidRequest, HTTPCode::UNPROCESSABLE_ENTITY),
+    );
+    let want = "an invalidation reason must not be blank or over 512 characters";
+    assert_eq!(err.to_string(), want);
+}
+
+#[test]
+fn a_component_without_a_latest_calibration_is_404() {
+    let err = ServiceErr::from(latest_not_found_err());
+
+    assert_error(
+        &err,
+        Expected::new(Code::ResourceNotFound, HTTPCode::NOT_FOUND),
+    );
+    assert_eq!(err.to_string(), "no latest calibration of arm matches");
+}
+
+fn invalid_reason_err() -> InvalidReasonErr {
+    InvalidReasonErr {
+        max_chars: 512,
         trace: miru_daemon::trace!(),
-    })
+    }
+}
+
+fn latest_not_found_err() -> LatestCalibrationNotFoundErr {
+    LatestCalibrationNotFoundErr {
+        component: "arm".to_string(),
+        trace: miru_daemon::trace!(),
+    }
 }
 
 fn filesys_err() -> FileSysErr {
@@ -70,41 +100,11 @@ fn file_rules_not_expanded_err() -> FileRulesNotExpandedErr {
     }
 }
 
-fn invalid_reason_err() -> InvalidReasonErr {
-    InvalidReasonErr {
-        max_chars: 512,
+fn cache_err() -> CacheErr {
+    CacheErr::CacheElementNotFound(CacheElementNotFound {
+        msg: "cache miss".to_string(),
         trace: miru_daemon::trace!(),
-    }
-}
-
-fn latest_not_found_err() -> LatestCalibrationNotFoundErr {
-    LatestCalibrationNotFoundErr {
-        component: "arm".to_string(),
-        trace: miru_daemon::trace!(),
-    }
-}
-
-#[test]
-fn an_invalid_reason_is_422() {
-    let err = ServiceErr::from(invalid_reason_err());
-
-    assert_error(
-        &err,
-        Expected::new(Code::InvalidRequest, HTTPCode::UNPROCESSABLE_ENTITY),
-    );
-    let want = "an invalidation reason must not be blank or over 512 characters";
-    assert_eq!(err.to_string(), want);
-}
-
-#[test]
-fn a_component_without_a_latest_calibration_is_404() {
-    let err = ServiceErr::from(latest_not_found_err());
-
-    assert_error(
-        &err,
-        Expected::new(Code::ResourceNotFound, HTTPCode::NOT_FOUND),
-    );
-    assert_eq!(err.to_string(), "no latest calibration of arm matches");
+    })
 }
 
 mod from_conversions {

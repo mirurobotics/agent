@@ -248,52 +248,6 @@ pub mod get_release_fallback {
         assert_eq!(stub2.release_calls(), 1);
     }
 
-    fn backend_upload_rule(id: &str) -> backend_client::BaseFileRule {
-        backend_client::BaseFileRule {
-            id: id.to_string(),
-            name: "logs".to_string(),
-            upload: Some(Box::new(backend_client::FileRuleUpload {
-                upload_collection_id: "uc_1".to_string(),
-                upload_collection_name: "logs".to_string(),
-                bucket_id: "bkt_1".to_string(),
-                bucket_name: "fleet-logs".to_string(),
-                path: "robots/".to_string(),
-                timezone: backend_client::FileRuleUploadTimezone::FILE_RULE_UPLOAD_TIMEZONE_UTC,
-                bundle: None,
-            })),
-            retention: Some(Box::new(backend_client::FileRuleRetention {
-                require_upload: Some(true),
-                ttl_secs: 3600,
-            })),
-            created_at: "2025-06-15T12:00:00Z".to_string(),
-            updated_at: "2025-06-15T12:00:00Z".to_string(),
-            ..Default::default()
-        }
-    }
-
-    fn backend_retention_rule(id: &str) -> backend_client::BaseFileRule {
-        backend_client::BaseFileRule {
-            id: id.to_string(),
-            name: "tmp".to_string(),
-            retention: Some(Box::new(backend_client::FileRuleRetention {
-                require_upload: None,
-                ttl_secs: 60,
-            })),
-            created_at: "2025-06-15T12:00:00Z".to_string(),
-            updated_at: "2025-06-15T12:00:00Z".to_string(),
-            ..Default::default()
-        }
-    }
-
-    fn backend_release(rules: Vec<backend_client::BaseFileRule>) -> backend_client::Release {
-        backend_client::Release {
-            id: "rls_1".to_string(),
-            version: "1.0.0".to_string(),
-            file_rules: Some(rules),
-            ..Default::default()
-        }
-    }
-
     #[tokio::test]
     async fn cache_miss_caches_file_rule_bodies() {
         let (_dir, rls_stor, fr_stor) = setup("fb_rls_caches_rule_bodies").await;
@@ -357,5 +311,51 @@ pub mod get_release_fallback {
 
         let cached = rls_stor.read("rls_1".to_string()).await.unwrap();
         assert_eq!(cached.file_rule_ids, vec!["file_rule_1".to_string()]);
+    }
+
+    fn backend_retention_rule(id: &str) -> backend_client::BaseFileRule {
+        backend_client::BaseFileRule {
+            id: id.to_string(),
+            name: "tmp".to_string(),
+            retention: Some(Box::new(backend_client::FileRuleRetention {
+                require_upload: None,
+                ttl_secs: 60,
+            })),
+            created_at: "2025-06-15T12:00:00Z".to_string(),
+            updated_at: "2025-06-15T12:00:00Z".to_string(),
+            ..Default::default()
+        }
+    }
+
+    fn backend_release(rules: Vec<backend_client::BaseFileRule>) -> backend_client::Release {
+        backend_client::Release {
+            id: "rls_1".to_string(),
+            version: "1.0.0".to_string(),
+            file_rules: Some(rules),
+            ..Default::default()
+        }
+    }
+
+    fn backend_upload_rule(id: &str) -> backend_client::BaseFileRule {
+        backend_client::BaseFileRule {
+            id: id.to_string(),
+            name: "logs".to_string(),
+            upload: Some(Box::new(backend_client::FileRuleUpload {
+                upload_collection_id: "uc_1".to_string(),
+                upload_collection_name: "logs".to_string(),
+                bucket_id: "bkt_1".to_string(),
+                bucket_name: "fleet-logs".to_string(),
+                path: "robots/".to_string(),
+                timezone: backend_client::FileRuleUploadTimezone::FILE_RULE_UPLOAD_TIMEZONE_UTC,
+                bundle: None,
+            })),
+            retention: Some(Box::new(backend_client::FileRuleRetention {
+                require_upload: Some(true),
+                ttl_secs: 3600,
+            })),
+            created_at: "2025-06-15T12:00:00Z".to_string(),
+            updated_at: "2025-06-15T12:00:00Z".to_string(),
+            ..Default::default()
+        }
     }
 }

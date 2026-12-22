@@ -148,18 +148,6 @@ pub mod get_current_release {
 pub mod get_current_release_fallback {
     use super::*;
 
-    fn make_deployed(release_id: &str) -> Deployment {
-        Deployment {
-            id: "dpl_1".to_string(),
-            release_id: release_id.to_string(),
-            activity_status: DplActivity::Deployed,
-            error_status: DplErrStatus::None,
-            target_status: DplTarget::Deployed,
-            created_at: DateTime::<Utc>::UNIX_EPOCH,
-            ..Default::default()
-        }
-    }
-
     #[tokio::test]
     async fn release_cached_no_backend_call() {
         let (_dir, dpl_stor, rls_stor, fr_stor) = setup("fb_cur_rls_cached").await;
@@ -260,5 +248,17 @@ pub mod get_current_release_fallback {
             result,
             Err(ServiceErr::SyncErr(SyncErr::AuthnErr(_)))
         ));
+    }
+
+    fn make_deployed(release_id: &str) -> Deployment {
+        Deployment {
+            id: "dpl_1".to_string(),
+            release_id: release_id.to_string(),
+            activity_status: DplActivity::Deployed,
+            error_status: DplErrStatus::None,
+            target_status: DplTarget::Deployed,
+            created_at: DateTime::<Utc>::UNIX_EPOCH,
+            ..Default::default()
+        }
     }
 }

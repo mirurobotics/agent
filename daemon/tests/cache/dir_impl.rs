@@ -13,13 +13,6 @@ use tracing::{debug, error, info, trace, warn};
 
 type TestCache = DirCacheImpl<String, String>;
 
-async fn new_cache_with_capacity(capacity: usize) -> (test_dirs::TempDir, TestCache) {
-    let tmp = test_dirs::temp("testing").unwrap();
-    let dir = tmp.subdir(PathBuf::from("cache"));
-    let cache = TestCache::new(dir, capacity).await.unwrap();
-    (tmp, cache)
-}
-
 async fn new_cache() -> (test_dirs::TempDir, TestCache) {
     new_cache_with_capacity(1000).await
 }
@@ -67,4 +60,11 @@ async fn prune_invalid_entries_reduces_below_capacity() {
     }
 
     assert_eq!(cache.size().await.unwrap(), 3);
+}
+
+async fn new_cache_with_capacity(capacity: usize) -> (test_dirs::TempDir, TestCache) {
+    let tmp = test_dirs::temp("testing").unwrap();
+    let dir = tmp.subdir(PathBuf::from("cache"));
+    let cache = TestCache::new(dir, capacity).await.unwrap();
+    (tmp, cache)
 }
