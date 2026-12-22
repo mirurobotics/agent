@@ -18,7 +18,7 @@ const MIN_PART_SIZE: u64 = 5 * 1024 * 1024; // 5 MiB
 const MAX_PARTS: u64 = 10_000; // 10,000 parts
 
 impl Store {
-    /// Aborts on failure or when the object already exists, so S3 keeps no orphaned parts.
+    /// Aborts, best effort, on failure or when the object already exists, to avoid orphaned parts.
     pub async fn put_multipart(
         &self,
         src: Source,
