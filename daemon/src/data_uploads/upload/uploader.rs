@@ -196,6 +196,29 @@ pub struct Uploader {
     sender: Sender<Command>,
 }
 
+impl UploaderExt for Uploader {
+    async fn enqueue(&self, job: Job) -> Result<(), UploadErr> {
+        self.send_command("enqueue", |tx| Command::Enqueue {
+            job: Box::new(job),
+            respond_to: tx,
+        })
+        .await?
+    }
+
+    async fn len(&self) -> Result<usize, UploadErr> {
+        self.send_command("len", |tx| Command::Len { respond_to: tx })
+            .await?
+    }
+
+    async fn shutdown(&self) -> Result<(), UploadErr> {
+        info!("Shutting down uploader...");
+        self.send_command("shutdown", |tx| Command::Shutdown { respond_to: tx })
+            .await??;
+        info!("Uploader shutdown complete");
+        Ok(())
+    }
+}
+
 impl Uploader {
     pub fn spawn<ExecutorT, D, F, Fut, N>(
         buffer_size: usize,
@@ -243,29 +266,6 @@ impl Uploader {
                 trace: trace!(),
             })
         })
-    }
-}
-
-impl UploaderExt for Uploader {
-    async fn enqueue(&self, job: Job) -> Result<(), UploadErr> {
-        self.send_command("enqueue", |tx| Command::Enqueue {
-            job: Box::new(job),
-            respond_to: tx,
-        })
-        .await?
-    }
-
-    async fn len(&self) -> Result<usize, UploadErr> {
-        self.send_command("len", |tx| Command::Len { respond_to: tx })
-            .await?
-    }
-
-    async fn shutdown(&self) -> Result<(), UploadErr> {
-        info!("Shutting down uploader...");
-        self.send_command("shutdown", |tx| Command::Shutdown { respond_to: tx })
-            .await??;
-        info!("Uploader shutdown complete");
-        Ok(())
     }
 }
 

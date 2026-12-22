@@ -61,6 +61,47 @@ pub struct LiveExecutor<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> {
     transfer: X,
 }
 
+impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> UploadExecutor for LiveExecutor<C, T, X> {
+    async fn prepare(&self, job: &Job) -> Result<PrepareOutcome, UploadErr> {
+        let mut prepared = match self.reuse_or_create_upload(job).await? {
+            PrepareOutcome::Ready(prepared) => prepared,
+            PrepareOutcome::AlreadyUploaded => return Ok(PrepareOutcome::AlreadyUploaded),
+        };
+        match self
+            .transfer
+            .reuse_or_create_multipart(&prepared.credentials, &prepared.checkpoint, &job.file)
+            .await
+        {
+            Ok(TransferMethod::Multipart(multipart)) => {
+                prepared.checkpoint.multipart = Some(multipart);
+            }
+            Ok(TransferMethod::SinglePart) => prepared.checkpoint.multipart = None,
+            Err(err) => warn!(
+                "upload: can't prepare multipart upload for {}: {err:?}",
+                job.file
+            ),
+        }
+        Ok(PrepareOutcome::Ready(prepared))
+    }
+
+    async fn upload(&self, job: &Job, prepared: &PreparedUpload) -> Result<(), UploadErr> {
+        let checkpoint = &prepared.checkpoint;
+        info!(
+            "upload: transferring file {} to bucket {} key {}",
+            job.file, checkpoint.bucket_name, checkpoint.object_key
+        );
+        self.transfer
+            .transfer(&prepared.credentials, checkpoint, &job.file)
+            .await?;
+
+        info!(
+            "upload: confirming upload {} for file {}",
+            checkpoint.miru_upload_id, job.file
+        );
+        self.confirm_upload(&checkpoint.miru_upload_id).await
+    }
+}
+
 impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> LiveExecutor<C, T, X> {
     pub fn new(http_client: Arc<C>, token_mngr: Arc<T>, transfer: X) -> Self {
         Self {
@@ -68,13 +109,6 @@ impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> LiveExecutor<C, T, X> {
             token_mngr,
             transfer,
         }
-    }
-
-    async fn token(&self) -> Result<Arc<Token>, UploadErr> {
-        self.token_mngr
-            .get_token()
-            .await
-            .map_err(classified_executor_err)
     }
 
     async fn reuse_or_create_upload(&self, job: &Job) -> Result<PrepareOutcome, UploadErr> {
@@ -165,46 +199,12 @@ impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> LiveExecutor<C, T, X> {
         .map(|_| ())
         .map_err(classified_executor_err)
     }
-}
 
-impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> UploadExecutor for LiveExecutor<C, T, X> {
-    async fn prepare(&self, job: &Job) -> Result<PrepareOutcome, UploadErr> {
-        let mut prepared = match self.reuse_or_create_upload(job).await? {
-            PrepareOutcome::Ready(prepared) => prepared,
-            PrepareOutcome::AlreadyUploaded => return Ok(PrepareOutcome::AlreadyUploaded),
-        };
-        match self
-            .transfer
-            .reuse_or_create_multipart(&prepared.credentials, &prepared.checkpoint, &job.file)
+    async fn token(&self) -> Result<Arc<Token>, UploadErr> {
+        self.token_mngr
+            .get_token()
             .await
-        {
-            Ok(TransferMethod::Multipart(multipart)) => {
-                prepared.checkpoint.multipart = Some(multipart);
-            }
-            Ok(TransferMethod::SinglePart) => prepared.checkpoint.multipart = None,
-            Err(err) => warn!(
-                "upload: can't prepare multipart upload for {}: {err:?}",
-                job.file
-            ),
-        }
-        Ok(PrepareOutcome::Ready(prepared))
-    }
-
-    async fn upload(&self, job: &Job, prepared: &PreparedUpload) -> Result<(), UploadErr> {
-        let checkpoint = &prepared.checkpoint;
-        info!(
-            "upload: transferring file {} to bucket {} key {}",
-            job.file, checkpoint.bucket_name, checkpoint.object_key
-        );
-        self.transfer
-            .transfer(&prepared.credentials, checkpoint, &job.file)
-            .await?;
-
-        info!(
-            "upload: confirming upload {} for file {}",
-            checkpoint.miru_upload_id, job.file
-        );
-        self.confirm_upload(&checkpoint.miru_upload_id).await
+            .map_err(classified_executor_err)
     }
 }
 
