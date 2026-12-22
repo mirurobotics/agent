@@ -65,6 +65,11 @@ pub mod init {
             .unwrap();
 
         storage.shutdown().await.unwrap();
+
+        let device = files::read_json::<models::Device>(&layout.device())
+            .await
+            .unwrap();
+        assert_eq!(device.status, models::DeviceStatus::Offline);
     }
 
     #[tokio::test]

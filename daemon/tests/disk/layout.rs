@@ -51,7 +51,11 @@ pub mod storage_layout {
         let dir = layout.root();
         assert_eq!(dir.to_string(), under_root(&[]));
         #[cfg(unix)]
-        assert_eq!(dir.to_string(), "/var/lib/miru");
+        assert_eq!(
+            dir.to_string(),
+            "/var/lib/miru",
+            "the Unix root is a compatibility contract"
+        );
     }
 
     #[test]
