@@ -3,7 +3,7 @@
 
 // internal crates
 use crate::mocks::calibration_sender::Step;
-use crate::services::calibration::helpers::{params, Fixture};
+use crate::services::calibration::service_fixture::{params, Fixture};
 use crate::test_utils::calibrations::received_at;
 use miru_daemon::calibrations::{latest, CalibrationsErr, Filter, Invalidation, UploaderOptions};
 use miru_daemon::services::calibration::InvalidateParams;

@@ -16,7 +16,7 @@ use miru_daemon::sync::SyncErr;
 
 // test crates
 use crate::mocks::http_client::{app_err, network_err, Call, CapturedRequest, MockClient};
-use crate::sync::helpers::*;
+use crate::sync::sync_fixtures::*;
 use backend_api::models::{
     Deployment as BackendDeployment, DeploymentActivityStatus as BackendActivityStatus,
     DeploymentErrorStatus as BackendErrorStatus, DeploymentTargetStatus as BackendTargetStatus,
