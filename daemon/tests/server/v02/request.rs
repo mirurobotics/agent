@@ -126,7 +126,7 @@ pub mod latest_calibrations_query {
             aspect: Some("null".into()),
         };
 
-        // a component is never missing, so `null` is only a slug there
+        // lint:allow(funccomment) — a component is never missing, so `null` is only a slug there
         let expected = Filter {
             legacy_component: vec!["null".into()],
             role: vec![None, Some("left".into())],

@@ -50,10 +50,12 @@ pub mod storage_layout {
         let layout = Layout::new(filesys::Dir::new(expected_default_base()));
         let dir = layout.root();
         assert_eq!(dir.to_string(), under_root(&[]));
-        // pin the Unix contract byte-for-byte so the derived helpers cannot
-        // drift together with the implementation
         #[cfg(unix)]
-        assert_eq!(dir.to_string(), "/var/lib/miru");
+        assert_eq!(
+            dir.to_string(),
+            "/var/lib/miru",
+            "the Unix root is a compatibility contract"
+        );
     }
 
     #[test]

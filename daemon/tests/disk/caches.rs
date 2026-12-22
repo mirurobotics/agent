@@ -43,7 +43,6 @@ pub mod init {
             .await
             .unwrap();
 
-        // shutdown storage
         storage.shutdown().await.unwrap();
     }
 
@@ -56,7 +55,6 @@ pub mod init {
             .await
             .unwrap();
 
-        // set device to online before shutdown
         storage
             .device
             .patch(device::Updates {
@@ -66,8 +64,12 @@ pub mod init {
             .await
             .unwrap();
 
-        // shutdown should transition device back to offline
         storage.shutdown().await.unwrap();
+
+        let device = files::read_json::<models::Device>(&layout.device())
+            .await
+            .unwrap();
+        assert_eq!(device.status, models::DeviceStatus::Offline);
     }
 
     #[tokio::test]
@@ -75,7 +77,6 @@ pub mod init {
         let dir = dirs::create_temp("testing").await.unwrap();
         let layout = Layout::new(dir);
 
-        // occupy the device file path with a directory so its store fails to spawn
         dirs::create(&layout.root().subdir("device.json"))
             .await
             .unwrap();
@@ -89,8 +90,6 @@ pub mod init {
         let dir = dirs::create_temp("testing").await.unwrap();
         let layout = Layout::new(dir);
 
-        // occupy the config instance content directory path with a file so its
-        // store fails to spawn after device storage has initialized
         let contents_file = layout
             .resources()
             .subdir("config_instances")
@@ -108,8 +107,6 @@ pub mod init {
         let dir = dirs::create_temp("testing").await.unwrap();
         let layout = Layout::new(dir);
 
-        // occupy the deployments file path with a directory so its store fails
-        // to spawn after the device and config instance stores have initialized
         dirs::create(&layout.resources().subdir("deployments.json"))
             .await
             .unwrap();
@@ -127,10 +124,8 @@ pub mod init {
             .await
             .unwrap();
 
-        // first shutdown succeeds
         storage.shutdown().await.unwrap();
 
-        // second shutdown fails because the device actor is already stopped
         storage.shutdown().await.unwrap_err();
     }
 
@@ -143,10 +138,8 @@ pub mod init {
             .await
             .unwrap();
 
-        // pre-close the cfg_insts index store
         storage.cfg_insts.index.shutdown().await.unwrap();
 
-        // shutdown fails when it reaches the already-closed cfg_insts.index
         storage.shutdown().await.unwrap_err();
     }
 
@@ -159,10 +152,8 @@ pub mod init {
             .await
             .unwrap();
 
-        // pre-close the releases store
         storage.releases.shutdown().await.unwrap();
 
-        // shutdown fails when it reaches the already-closed releases store
         storage.shutdown().await.unwrap_err();
     }
 
@@ -175,10 +166,8 @@ pub mod init {
             .await
             .unwrap();
 
-        // pre-close the file_rules store
         storage.file_rules.shutdown().await.unwrap();
 
-        // shutdown fails when it reaches the already-closed file_rules store
         storage.shutdown().await.unwrap_err();
     }
 }
@@ -197,7 +186,6 @@ pub mod shutdown {
 
         storage.shutdown().await.unwrap();
 
-        // all seven store workers exit, so the join handle completes
         tokio::time::timeout(HANG_GUARD, storage_handle)
             .await
             .unwrap();
@@ -212,18 +200,14 @@ pub mod shutdown {
                 .await
                 .unwrap();
 
-        // pre-close an early store so the shutdown sequence hits a dead worker
         storage.cfg_insts.index.shutdown().await.unwrap();
 
-        // shutdown reports the failure...
         let err = storage.shutdown().await.unwrap_err();
         assert!(matches!(err, DiskErr::CacheErr(_)));
 
-        // ...but the later stores were still shut down, so every worker
-        // exits and the join handle completes (pre-fix: times out)
         tokio::time::timeout(HANG_GUARD, storage_handle)
             .await
-            .unwrap();
+            .expect("the later stores should still shut down");
     }
 
     #[tokio::test]
@@ -235,15 +219,14 @@ pub mod shutdown {
                 .await
                 .unwrap();
 
-        // pre-close the device store (fails first, at the device read
-        // preamble) and the deployments store (fails later)
         storage.device.shutdown().await.unwrap();
         storage.deployments.shutdown().await.unwrap();
 
-        // the FIRST error (the device read's FileSysErr) is returned,
-        // not the later deployments CacheErr
         let err = storage.shutdown().await.unwrap_err();
-        assert!(matches!(err, DiskErr::FileSysErr(_)));
+        assert!(
+            matches!(err, DiskErr::FileSysErr(_)),
+            "the device store's error should win over the deployments store's: {err:?}"
+        );
 
         tokio::time::timeout(HANG_GUARD, storage_handle)
             .await

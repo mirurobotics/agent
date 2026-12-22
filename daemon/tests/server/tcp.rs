@@ -122,7 +122,7 @@ pub mod bind {
 
     #[tokio::test]
     async fn binds_requested_port() {
-        // Another parallel test can bind the released port before we do.
+        // lint:allow(funccomment) — another test can take the port between the probe and the bind
         for _ in 0..8 {
             let (probe, port) = tcp::bind(0).await.unwrap();
             drop(probe);
@@ -313,7 +313,6 @@ pub mod serve {
         let text = String::from_utf8_lossy(&chunk);
         assert!(text.contains("heartbeat"), "unexpected first chunk: {text}");
 
-        // closing the stream lets graceful shutdown finish
         drop(response);
         stop(&fixture, handle).await;
     }
@@ -339,7 +338,7 @@ pub mod redaction {
         let fixture = Fixture::new("tcp_authorization_header_is_redacted").await;
         let buf: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
         let subscriber = debug_subscriber(CapturingWriter(buf.clone()));
-        // current-thread runtime, so the thread-local subscriber sees every span
+        // lint:allow(funccomment) — a current-thread runtime, so this subscriber sees every span
         let _guard = tracing::subscriber::set_default(subscriber);
 
         let request = Request::get(format!("/{}/health", ApiVersion::API_VERSION))
