@@ -60,6 +60,14 @@ pub mod device_response {
         assert_eq!(device_times(&actual), (None, None, None));
     }
 
+    fn device_times(device: &openapi::Device) -> (Option<i64>, Option<i64>, Option<i64>) {
+        (
+            device.last_synced_secs_ago,
+            device.last_connected_secs_ago,
+            device.last_disconnected_secs_ago,
+        )
+    }
+
     fn device_at(status: DeviceStatus, at: DateTime<Utc>) -> Device {
         Device {
             id: "dev-1".into(),
@@ -71,14 +79,6 @@ pub mod device_response {
             last_connected_at: at,
             last_disconnected_at: at,
         }
-    }
-
-    fn device_times(device: &openapi::Device) -> (Option<i64>, Option<i64>, Option<i64>) {
-        (
-            device.last_synced_secs_ago,
-            device.last_connected_secs_ago,
-            device.last_disconnected_secs_ago,
-        )
     }
 }
 
@@ -467,18 +467,6 @@ pub mod file_rule_response {
             .is_none());
     }
 
-    fn upload() -> FileRuleUpload {
-        FileRuleUpload {
-            upload_collection_id: "uc-1".into(),
-            upload_collection_name: "logs".into(),
-            bucket_id: "bkt-1".into(),
-            bucket_name: "fleet-logs".into(),
-            path: "robots/".into(),
-            timezone: UploadTimezone::Device,
-            bundle: Some(vec!["robot".into()]),
-        }
-    }
-
     #[test]
     fn saturates_ttl_secs_above_i64_max() {
         let rule = rule(
@@ -508,6 +496,18 @@ pub mod file_rule_response {
             retention,
             created_at: t,
             updated_at: t,
+        }
+    }
+
+    fn upload() -> FileRuleUpload {
+        FileRuleUpload {
+            upload_collection_id: "uc-1".into(),
+            upload_collection_name: "logs".into(),
+            bucket_id: "bkt-1".into(),
+            bucket_name: "fleet-logs".into(),
+            path: "robots/".into(),
+            timezone: UploadTimezone::Device,
+            bundle: Some(vec!["robot".into()]),
         }
     }
 }
@@ -627,13 +627,17 @@ pub mod event_response {
         assert_eq!(sdk, expected);
     }
 
-    fn stored(id: i64, args: EventArgs) -> Event {
-        Event {
-            id,
-            event_type: args.event_type,
+    #[test]
+    fn rejects_unknown_event_type() {
+        let event = Event {
+            id: 9,
+            event_type: "deployment.unknown".into(),
             occurred_at: fixed_time(),
-            data: args.data,
-        }
+            data: serde_json::json!({}),
+        };
+
+        let result = openapi::Event::try_from(&event);
+        assert!(matches!(result, Err(EventsErr::UnknownEventTypeErr(_))));
     }
 
     fn deployment() -> Deployment {
@@ -647,17 +651,13 @@ pub mod event_response {
         }
     }
 
-    #[test]
-    fn rejects_unknown_event_type() {
-        let event = Event {
-            id: 9,
-            event_type: "deployment.unknown".into(),
+    fn stored(id: i64, args: EventArgs) -> Event {
+        Event {
+            id,
+            event_type: args.event_type,
             occurred_at: fixed_time(),
-            data: serde_json::json!({}),
-        };
-
-        let result = openapi::Event::try_from(&event);
-        assert!(matches!(result, Err(EventsErr::UnknownEventTypeErr(_))));
+            data: args.data,
+        }
     }
 }
 

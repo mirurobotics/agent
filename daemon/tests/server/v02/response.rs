@@ -98,20 +98,6 @@ pub mod sync_device_response {
         assert_eq!(sdk, expected(wire_code, cooldown_ends_at, true));
     }
 
-    fn outcome(code: SyncCode, cooldown_ends_at: DateTime<Utc>) -> SyncOutcome {
-        let t = fixed_time();
-        SyncOutcome {
-            code,
-            message: "sync message".into(),
-            state: State {
-                last_attempted_sync_at: t,
-                last_synced_at: t - Duration::minutes(5),
-                cooldown_ends_at,
-                err_streak: 0,
-            },
-        }
-    }
-
     fn expected(
         code: openapi::SyncDeviceResult,
         cooldown_ends_at: DateTime<Utc>,
@@ -125,6 +111,20 @@ pub mod sync_device_response {
             last_attempted_sync_at: t.to_rfc3339(),
             in_cooldown,
             cooldown_ends_at: cooldown_ends_at.to_rfc3339(),
+        }
+    }
+
+    fn outcome(code: SyncCode, cooldown_ends_at: DateTime<Utc>) -> SyncOutcome {
+        let t = fixed_time();
+        SyncOutcome {
+            code,
+            message: "sync message".into(),
+            state: State {
+                last_attempted_sync_at: t,
+                last_synced_at: t - Duration::minutes(5),
+                cooldown_ends_at,
+                err_streak: 0,
+            },
         }
     }
 }
@@ -451,18 +451,6 @@ pub mod file_rule_response {
             .is_none());
     }
 
-    fn upload() -> FileRuleUpload {
-        FileRuleUpload {
-            upload_collection_id: "uc-1".into(),
-            upload_collection_name: "logs".into(),
-            bucket_id: "bkt-1".into(),
-            bucket_name: "fleet-logs".into(),
-            path: "robots/".into(),
-            timezone: UploadTimezone::Device,
-            bundle: Some(vec!["robot".into()]),
-        }
-    }
-
     #[test]
     fn saturates_ttl_secs_above_i64_max() {
         let rule = rule(
@@ -492,6 +480,18 @@ pub mod file_rule_response {
             retention,
             created_at: t,
             updated_at: t,
+        }
+    }
+
+    fn upload() -> FileRuleUpload {
+        FileRuleUpload {
+            upload_collection_id: "uc-1".into(),
+            upload_collection_name: "logs".into(),
+            bucket_id: "bkt-1".into(),
+            bucket_name: "fleet-logs".into(),
+            path: "robots/".into(),
+            timezone: UploadTimezone::Device,
+            bundle: Some(vec!["robot".into()]),
         }
     }
 }
@@ -611,13 +611,17 @@ pub mod event_response {
         assert_eq!(sdk, expected);
     }
 
-    fn stored(id: i64, args: EventArgs) -> Event {
-        Event {
-            id,
-            event_type: args.event_type,
+    #[test]
+    fn rejects_unknown_event_type() {
+        let event = Event {
+            id: 9,
+            event_type: "deployment.unknown".into(),
             occurred_at: fixed_time(),
-            data: args.data,
-        }
+            data: serde_json::json!({}),
+        };
+
+        let result = openapi::Event::try_from(&event);
+        assert!(matches!(result, Err(EventsErr::UnknownEventTypeErr(_))));
     }
 
     fn deployment() -> Deployment {
@@ -631,17 +635,13 @@ pub mod event_response {
         }
     }
 
-    #[test]
-    fn rejects_unknown_event_type() {
-        let event = Event {
-            id: 9,
-            event_type: "deployment.unknown".into(),
+    fn stored(id: i64, args: EventArgs) -> Event {
+        Event {
+            id,
+            event_type: args.event_type,
             occurred_at: fixed_time(),
-            data: serde_json::json!({}),
-        };
-
-        let result = openapi::Event::try_from(&event);
-        assert!(matches!(result, Err(EventsErr::UnknownEventTypeErr(_))));
+            data: args.data,
+        }
     }
 }
 
