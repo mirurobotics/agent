@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - '**/Cargo.toml'
+      - 'daemon/Cargo.toml'
+      - 'libs/*/Cargo.toml'
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
       - '.cargo/config.toml'

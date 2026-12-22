@@ -1,6 +1,9 @@
 [profile.dev]
 incremental = true
 
+[profile.dev.package.aws-lc-sys]
+opt-level = 3
+
 [profile.test]
 incremental = true
 
