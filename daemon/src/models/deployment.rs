@@ -210,62 +210,6 @@ impl Default for Deployment {
     }
 }
 
-impl Deployment {
-    pub fn from_backend(
-        deployment: backend_client::Deployment,
-        config_instance_ids: Vec<String>,
-    ) -> Deployment {
-        Deployment {
-            id: deployment.id,
-            description: deployment.description,
-            activity_status: (&deployment.activity_status).into(),
-            error_status: (&deployment.error_status).into(),
-            target_status: (&deployment.target_status).into(),
-            device_id: deployment.device_id,
-            release_id: deployment.release_id,
-            created_at: deployment
-                .created_at
-                .parse::<DateTime<Utc>>()
-                .unwrap_or(DateTime::<Utc>::UNIX_EPOCH),
-            updated_at: deployment
-                .updated_at
-                .parse::<DateTime<Utc>>()
-                .unwrap_or(DateTime::<Utc>::UNIX_EPOCH),
-            attempts: 0,
-            cooldown_ends_at: DateTime::<Utc>::UNIX_EPOCH,
-            deployed_at: None,
-            archived_at: None,
-            config_instance_ids,
-        }
-    }
-
-    pub fn status(&self) -> DplStatus {
-        DplStatus::from_activity_and_error(&self.activity_status, &self.error_status)
-    }
-
-    pub fn is_in_cooldown(&self) -> bool {
-        Utc::now() < self.cooldown_ends_at
-    }
-
-    pub fn set_cooldown(&mut self, cooldown: TimeDelta) {
-        self.cooldown_ends_at = Utc::now() + cooldown;
-    }
-
-    pub fn attempts(&self) -> u32 {
-        self.attempts
-    }
-
-    /// Resets retry state so the deployment can be retried immediately.
-    pub fn reset_retry_state(&mut self) {
-        self.attempts = 0;
-        self.cooldown_ends_at = DateTime::<Utc>::UNIX_EPOCH;
-    }
-
-    pub fn has_clean_retry_state(&self) -> bool {
-        self.attempts() == 0 && !self.is_in_cooldown()
-    }
-}
-
 #[derive(Deserialize)]
 struct DeserializeDeployment {
     id: String,
@@ -362,5 +306,61 @@ impl Patch<Updates> for Deployment {
         if let Some(archived_at) = patch.archived_at {
             self.archived_at = Some(archived_at);
         }
+    }
+}
+
+impl Deployment {
+    pub fn from_backend(
+        deployment: backend_client::Deployment,
+        config_instance_ids: Vec<String>,
+    ) -> Deployment {
+        Deployment {
+            id: deployment.id,
+            description: deployment.description,
+            activity_status: (&deployment.activity_status).into(),
+            error_status: (&deployment.error_status).into(),
+            target_status: (&deployment.target_status).into(),
+            device_id: deployment.device_id,
+            release_id: deployment.release_id,
+            created_at: deployment
+                .created_at
+                .parse::<DateTime<Utc>>()
+                .unwrap_or(DateTime::<Utc>::UNIX_EPOCH),
+            updated_at: deployment
+                .updated_at
+                .parse::<DateTime<Utc>>()
+                .unwrap_or(DateTime::<Utc>::UNIX_EPOCH),
+            attempts: 0,
+            cooldown_ends_at: DateTime::<Utc>::UNIX_EPOCH,
+            deployed_at: None,
+            archived_at: None,
+            config_instance_ids,
+        }
+    }
+
+    pub fn status(&self) -> DplStatus {
+        DplStatus::from_activity_and_error(&self.activity_status, &self.error_status)
+    }
+
+    pub fn set_cooldown(&mut self, cooldown: TimeDelta) {
+        self.cooldown_ends_at = Utc::now() + cooldown;
+    }
+
+    /// Resets retry state so the deployment can be retried immediately.
+    pub fn reset_retry_state(&mut self) {
+        self.attempts = 0;
+        self.cooldown_ends_at = DateTime::<Utc>::UNIX_EPOCH;
+    }
+
+    pub fn has_clean_retry_state(&self) -> bool {
+        self.attempts() == 0 && !self.is_in_cooldown()
+    }
+
+    pub fn attempts(&self) -> u32 {
+        self.attempts
+    }
+
+    pub fn is_in_cooldown(&self) -> bool {
+        Utc::now() < self.cooldown_ends_at
     }
 }

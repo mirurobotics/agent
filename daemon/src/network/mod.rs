@@ -5,23 +5,37 @@ use std::fmt;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use tracing::warn;
 
-/// Returns true for `localhost` and `127.0.0.1`.
-pub fn is_loopback_host(host: &str) -> bool {
-    matches!(host, "localhost" | "127.0.0.1")
-}
-
-fn is_allowed_host(host: &str) -> bool {
-    const ALLOWED_DOMAIN: &str = "mirurobotics.com";
-    const ALLOWED_DOMAIN_SUFFIX: &str = ".mirurobotics.com";
-    host == ALLOWED_DOMAIN || host.ends_with(ALLOWED_DOMAIN_SUFFIX)
-}
-
 /// A validated loopback or allowed-domain host, with an optional port.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BackendHost {
     host: String,
     port: Option<u16>,
     formatted: String,
+}
+
+impl Default for BackendHost {
+    fn default() -> Self {
+        Self::new("api.mirurobotics.com").expect("default backend host must be valid")
+    }
+}
+
+impl fmt::Display for BackendHost {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.formatted.as_str())
+    }
+}
+
+impl Serialize for BackendHost {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.formatted.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for BackendHost {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = String::deserialize(deserializer)?;
+        Self::new(&raw).map_err(serde::de::Error::custom)
+    }
 }
 
 impl BackendHost {
@@ -104,34 +118,34 @@ impl BackendHost {
     }
 }
 
-impl Default for BackendHost {
+/// A validated loopback or allowed-domain MQTT broker host.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MqttHost(String);
+
+impl Default for MqttHost {
     fn default() -> Self {
-        Self::new("api.mirurobotics.com").expect("default backend host must be valid")
+        Self::new("mqtt.mirurobotics.com").expect("default MQTT host must be valid")
     }
 }
 
-impl fmt::Display for BackendHost {
+impl fmt::Display for MqttHost {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.formatted.as_str())
+        f.write_str(self.0.as_str())
     }
 }
 
-impl Serialize for BackendHost {
+impl Serialize for MqttHost {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(self.formatted.as_str())
+        serializer.serialize_str(self.0.as_str())
     }
 }
 
-impl<'de> Deserialize<'de> for BackendHost {
+impl<'de> Deserialize<'de> for MqttHost {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let raw = String::deserialize(deserializer)?;
         Self::new(&raw).map_err(serde::de::Error::custom)
     }
 }
-
-/// A validated loopback or allowed-domain MQTT broker host.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MqttHost(String);
 
 impl MqttHost {
     pub fn new(host: &str) -> Result<Self, String> {
@@ -158,27 +172,13 @@ impl MqttHost {
     }
 }
 
-impl Default for MqttHost {
-    fn default() -> Self {
-        Self::new("mqtt.mirurobotics.com").expect("default MQTT host must be valid")
-    }
+/// Returns true for `localhost` and `127.0.0.1`.
+pub fn is_loopback_host(host: &str) -> bool {
+    matches!(host, "localhost" | "127.0.0.1")
 }
 
-impl fmt::Display for MqttHost {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.0.as_str())
-    }
-}
-
-impl Serialize for MqttHost {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(self.0.as_str())
-    }
-}
-
-impl<'de> Deserialize<'de> for MqttHost {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let raw = String::deserialize(deserializer)?;
-        Self::new(&raw).map_err(serde::de::Error::custom)
-    }
+fn is_allowed_host(host: &str) -> bool {
+    const ALLOWED_DOMAIN: &str = "mirurobotics.com";
+    const ALLOWED_DOMAIN_SUFFIX: &str = ".mirurobotics.com";
+    host == ALLOWED_DOMAIN || host.ends_with(ALLOWED_DOMAIN_SUFFIX)
 }

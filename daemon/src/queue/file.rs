@@ -68,20 +68,8 @@ impl<J: QueueJob> FileQueue<J> {
         }
     }
 
-    // ================ Accessors ================ //
     pub fn len(&self) -> usize {
         self.entries.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-
-    fn is_ready(entry: &QueueEntry<J>, now: DateTime<Utc>) -> bool {
-        entry.job.ready_at() <= now
-            && entry
-                .next_attempt_at
-                .is_none_or(|attempt_at| attempt_at <= now)
     }
 
     /// The queued entries, oldest enqueue first. Never mutates or persists.
@@ -96,40 +84,6 @@ impl<J: QueueJob> FileQueue<J> {
             .count()
     }
 
-    pub fn next_ready(&self, now: DateTime<Utc>) -> Option<QueueEntry<J>> {
-        let entry = self
-            .entries
-            .iter()
-            .find(|entry| Self::is_ready(entry, now))?;
-        info!(
-            "{}: job selected; queue length {}",
-            J::LABEL,
-            self.entries.len()
-        );
-        Some(entry.clone())
-    }
-
-    pub fn earliest_next_attempt(&self) -> Option<DateTime<Utc>> {
-        self.entries
-            .iter()
-            .map(|entry| entry.next_attempt_at.unwrap_or(DateTime::<Utc>::MIN_UTC))
-            .min()
-    }
-
-    async fn verify_capacity(&mut self, job: &J) -> Result<(), QueueFullErr> {
-        if self.entries.len() >= self.capacity {
-            warn!(
-                "{} queue is full (capacity {}); rejecting {}",
-                J::LABEL,
-                self.capacity,
-                job.name()
-            );
-            return Err(QueueFullErr::new(J::LABEL, self.capacity, job.name()));
-        }
-        Ok(())
-    }
-
-    // ================ Mutators ================ //
     /// A full queue persists nothing; only a durable queue returns a write failure.
     pub async fn enqueue(&mut self, job: J) -> Result<Uuid, EnqueueErr> {
         self.verify_capacity(&job).await?;
@@ -143,6 +97,19 @@ impl<J: QueueJob> FileQueue<J> {
         }
         self.log_enqueued();
         Ok(id)
+    }
+
+    async fn verify_capacity(&mut self, job: &J) -> Result<(), QueueFullErr> {
+        if self.entries.len() >= self.capacity {
+            warn!(
+                "{} queue is full (capacity {}); rejecting {}",
+                J::LABEL,
+                self.capacity,
+                job.name()
+            );
+            return Err(QueueFullErr::new(J::LABEL, self.capacity, job.name()));
+        }
+        Ok(())
     }
 
     fn push(&mut self, id: Uuid, job: J) {
@@ -239,6 +206,37 @@ impl<J: QueueJob> FileQueue<J> {
         NextAttempt::Backoff(wait)
     }
 
+    pub fn next_ready(&self, now: DateTime<Utc>) -> Option<QueueEntry<J>> {
+        let entry = self
+            .entries
+            .iter()
+            .find(|entry| Self::is_ready(entry, now))?;
+        info!(
+            "{}: job selected; queue length {}",
+            J::LABEL,
+            self.entries.len()
+        );
+        Some(entry.clone())
+    }
+
+    fn is_ready(entry: &QueueEntry<J>, now: DateTime<Utc>) -> bool {
+        entry.job.ready_at() <= now
+            && entry
+                .next_attempt_at
+                .is_none_or(|attempt_at| attempt_at <= now)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub fn earliest_next_attempt(&self) -> Option<DateTime<Utc>> {
+        self.entries
+            .iter()
+            .map(|entry| entry.next_attempt_at.unwrap_or(DateTime::<Utc>::MIN_UTC))
+            .min()
+    }
+
     /// Persists nothing when every deadline is already inside the horizon.
     pub async fn reset_invalid_deadlines(&mut self, horizon: DateTime<Utc>) {
         let mut reset = 0;
@@ -294,20 +292,6 @@ mod tests {
     use crate::data_uploads::retention::job::Job;
     use crate::filesys::File;
 
-    fn job(name: &str) -> Job {
-        Job {
-            file: File::new(format!("/data/{name}")),
-            size: 42,
-            digest: format!("sha256:{name}"),
-            mtime: DateTime::from_timestamp(900, 0).unwrap(),
-            first_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),
-            last_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),
-            ttl_secs: 0,
-            file_rule_id: "file_rule_1".to_string(),
-            deployment_id: "dpl_1".to_string(),
-        }
-    }
-
     #[tokio::test]
     async fn accessors_expose_the_queued_entries_in_order() {
         let mut queue = FileQueue::<Job>::new(4);
@@ -320,5 +304,19 @@ mod tests {
         let jobs: Vec<Job> = entries.iter().map(|entry| entry.job.clone()).collect();
         assert_eq!(jobs, queue.entries());
         assert_ne!(entries[0].id, entries[1].id);
+    }
+
+    fn job(name: &str) -> Job {
+        Job {
+            file: File::new(format!("/data/{name}")),
+            size: 42,
+            digest: format!("sha256:{name}"),
+            mtime: DateTime::from_timestamp(900, 0).unwrap(),
+            first_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),
+            last_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),
+            ttl_secs: 0,
+            file_rule_id: "file_rule_1".to_string(),
+            deployment_id: "dpl_1".to_string(),
+        }
     }
 }
