@@ -623,11 +623,7 @@ pub mod deploy_func_backup_errs {
             dest_dir.path().is_dir(),
             "destination directory must be left in place"
         );
-        let leftover = detect_backup_files(f.temp_dir.dir()).await;
-        assert!(
-            leftover.is_empty(),
-            "expected no miru.backup.* siblings near c.json, found {leftover:?}"
-        );
+        assert_no_backup_files(f.temp_dir.dir()).await;
     }
 
     #[tokio::test]

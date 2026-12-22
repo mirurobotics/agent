@@ -879,13 +879,7 @@ mod deploy_errors {
         let f = Fixture::new().await;
 
         // Target deployment that will fail (no config instance content)
-        let dpl = make_deployment(
-            "dpl-target",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![],
-        );
-        f.seed_deployment(&dpl).await;
+        f.seed_for_deploy("dpl-target", &[]).await;
 
         // Old deployment needing archive: (Archived, Queued) → FSM: Archive
         f.seed_deployment(&make_deployment(
@@ -986,13 +980,7 @@ mod deploy_errors {
         let f = Fixture::new().await;
 
         // Target deployment that will fail (no config instance content)
-        let dpl = make_deployment(
-            "dpl-target",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![],
-        );
-        f.seed_deployment(&dpl).await;
+        f.seed_for_deploy("dpl-target", &[]).await;
 
         // Deployment in cooldown: (Archived, Deployed) → FSM would be Remove,
         // but set_cooldown makes it Wait
