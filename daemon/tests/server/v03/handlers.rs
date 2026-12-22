@@ -607,15 +607,6 @@ pub mod routes {
             assert_eq!(actual.error.code, "internal_server_error");
         }
 
-        async fn store_rule(f: &Fixture, rule: FileRule) {
-            f.state
-                .storage
-                .file_rules
-                .write_if_absent(rule.id.clone(), rule, |_, _| false)
-                .await
-                .unwrap();
-        }
-
         fn upload_rule(id: &str) -> FileRule {
             FileRule {
                 id: id.into(),
@@ -637,6 +628,15 @@ pub mod routes {
                 updated_at: fixed_time(),
                 ..Default::default()
             }
+        }
+
+        async fn store_rule(f: &Fixture, rule: FileRule) {
+            f.state
+                .storage
+                .file_rules
+                .write_if_absent(rule.id.clone(), rule, |_, _| false)
+                .await
+                .unwrap();
         }
     }
 
@@ -905,15 +905,15 @@ pub mod routes {
             assert_eq!(error_code(&bytes), "resource_not_found");
         }
 
+        fn error_code(bytes: &[u8]) -> String {
+            let actual: openapi::ErrorResponse = serde_json::from_slice(bytes).unwrap();
+            actual.error.code
+        }
+
         async fn report(f: &Fixture) -> openapi::CreateCalibrationResponse {
             let (status, bytes) = f.post_json(URI, request("yaml", "offset: 1\n")).await;
             assert_eq!(status, StatusCode::OK);
             serde_json::from_slice(&bytes).unwrap()
-        }
-
-        fn error_code(bytes: &[u8]) -> String {
-            let actual: openapi::ErrorResponse = serde_json::from_slice(bytes).unwrap();
-            actual.error.code
         }
 
         fn request(format: &str, data: &str) -> String {
