@@ -417,22 +417,6 @@ where
         .await?
     }
 
-    async fn read_optional_impl(&self, key: K) -> Result<Option<V>, CacheErr> {
-        self.send_command(|tx| Command::ReadOptional {
-            key,
-            respond_to: tx,
-        })
-        .await?
-    }
-
-    async fn read_impl(&self, key: K) -> Result<V, CacheErr> {
-        self.send_command(|tx| Command::Read {
-            key,
-            respond_to: tx,
-        })
-        .await?
-    }
-
     pub async fn write<F>(
         &self,
         key: K,
@@ -547,7 +531,28 @@ where
         .await?
     }
 
-    async fn find_where_impl<F>(&self, filter: F) -> Result<Vec<V>, CacheErr>
+    pub async fn get_dirty_entries(&self) -> Result<Vec<CacheEntry<K, V>>, CacheErr> {
+        self.send_command(|tx| Command::GetDirtyEntries { respond_to: tx })
+            .await?
+    }
+
+    pub async fn read(&self, key: K) -> Result<V, CacheErr> {
+        self.send_command(|tx| Command::Read {
+            key,
+            respond_to: tx,
+        })
+        .await?
+    }
+
+    pub async fn read_optional(&self, key: K) -> Result<Option<V>, CacheErr> {
+        self.send_command(|tx| Command::ReadOptional {
+            key,
+            respond_to: tx,
+        })
+        .await?
+    }
+
+    pub async fn find_where<F>(&self, filter: F) -> Result<Vec<V>, CacheErr>
     where
         F: Fn(&V) -> bool + Send + Sync + 'static,
     {
@@ -558,7 +563,7 @@ where
         .await?
     }
 
-    async fn find_one_optional_impl<F>(
+    pub async fn find_one_optional<F>(
         &self,
         filter_name: &'static str,
         filter: F,
@@ -574,7 +579,7 @@ where
         .await?
     }
 
-    async fn find_one_impl<F>(&self, filter_name: &'static str, filter: F) -> Result<V, CacheErr>
+    pub async fn find_one<F>(&self, filter_name: &'static str, filter: F) -> Result<V, CacheErr>
     where
         F: Fn(&V) -> bool + Send + Sync + 'static,
     {
@@ -584,43 +589,5 @@ where
             respond_to: tx,
         })
         .await?
-    }
-
-    pub async fn get_dirty_entries(&self) -> Result<Vec<CacheEntry<K, V>>, CacheErr> {
-        self.send_command(|tx| Command::GetDirtyEntries { respond_to: tx })
-            .await?
-    }
-
-    pub async fn read(&self, key: K) -> Result<V, CacheErr> {
-        self.read_impl(key).await
-    }
-
-    pub async fn read_optional(&self, key: K) -> Result<Option<V>, CacheErr> {
-        self.read_optional_impl(key).await
-    }
-
-    pub async fn find_where<F>(&self, filter: F) -> Result<Vec<V>, CacheErr>
-    where
-        F: Fn(&V) -> bool + Send + Sync + 'static,
-    {
-        self.find_where_impl(filter).await
-    }
-
-    pub async fn find_one_optional<F>(
-        &self,
-        filter_name: &'static str,
-        filter: F,
-    ) -> Result<Option<V>, CacheErr>
-    where
-        F: Fn(&V) -> bool + Send + Sync + 'static,
-    {
-        self.find_one_optional_impl(filter_name, filter).await
-    }
-
-    pub async fn find_one<F>(&self, filter_name: &'static str, filter: F) -> Result<V, CacheErr>
-    where
-        F: Fn(&V) -> bool + Send + Sync + 'static,
-    {
-        self.find_one_impl(filter_name, filter).await
     }
 }
