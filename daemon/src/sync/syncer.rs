@@ -911,12 +911,10 @@ mod tests {
         async fn sync_success() {
             let f = Fixture::new("subscribe_sync_success").await;
 
-            let mut subscriber = f.syncer.subscribe().await.unwrap();
-            let handle = record_events(subscriber.clone(), 2);
+            let subscriber = f.syncer.subscribe().await.unwrap();
+            let handle = record_events(subscriber, 2);
 
             f.syncer.sync().await.unwrap();
-            // wait for the cooldown end event
-            wait_for_cooldown_end(&mut subscriber, CooldownEnd::SyncSuccess).await;
 
             // expect two events: 1. sync success -> 2. cooldown ended
             let cooldown_end = SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess);
@@ -930,12 +928,10 @@ mod tests {
 
             f.fail_requests(true);
 
-            let mut subscriber = f.syncer.subscribe().await.unwrap();
-            let handle = record_events(subscriber.clone(), 2);
+            let subscriber = f.syncer.subscribe().await.unwrap();
+            let handle = record_events(subscriber, 2);
 
             f.syncer.sync().await.unwrap_err();
-            // wait for the cooldown to end
-            wait_for_cooldown_end(&mut subscriber, CooldownEnd::SyncFailure).await;
 
             // expect two events: 1. sync failure -> 2. cooldown ended
             let failure = SyncEvent::SyncFailed(SyncFailure {
@@ -953,12 +949,10 @@ mod tests {
             f.http_client
                 .set_list_all_deployments(|| Err(http_err(false)));
 
-            let mut subscriber = f.syncer.subscribe().await.unwrap();
-            let handle = record_events(subscriber.clone(), 2);
+            let subscriber = f.syncer.subscribe().await.unwrap();
+            let handle = record_events(subscriber, 2);
 
             f.syncer.sync().await.unwrap_err();
-            // wait for the cooldown to end
-            wait_for_cooldown_end(&mut subscriber, CooldownEnd::SyncFailure).await;
 
             // expect two events: 1. sync failure -> 2. cooldown ended
             let failure = SyncEvent::SyncFailed(SyncFailure {
@@ -1033,7 +1027,8 @@ mod tests {
 
             // Both notifications fire: DeploymentWait (~5+1=6s) and
             // SyncSuccess (~10+1=11s).
-            wait_for_both_cooldown_ends(&mut subscriber).await;
+            wait_for_cooldown_end(&mut subscriber, CooldownEnd::DeploymentWait).await;
+            wait_for_cooldown_end(&mut subscriber, CooldownEnd::SyncSuccess).await;
         }
 
         fn record_events(
@@ -1042,10 +1037,14 @@ mod tests {
         ) -> JoinHandle<Vec<SyncEvent>> {
             tokio::spawn(async move {
                 let mut events = Vec::new();
-                for _ in 0..count {
-                    subscriber.changed().await.unwrap();
-                    events.push(subscriber.borrow().clone());
-                }
+                tokio::time::timeout(Duration::from_secs(10), async {
+                    for _ in 0..count {
+                        subscriber.changed().await.unwrap();
+                        events.push(subscriber.borrow().clone());
+                    }
+                })
+                .await
+                .expect("timed out waiting for sync events");
                 events
             })
         }
@@ -1065,34 +1064,6 @@ mod tests {
             })
             .await
             .unwrap_or_else(|_| panic!("timed out waiting for {target:?}"));
-        }
-
-        async fn wait_for_both_cooldown_ends(subscriber: &mut watch::Receiver<SyncEvent>) {
-            let mut saw_deployment_wait = false;
-            let mut saw_sync_success = false;
-            tokio::time::timeout(Duration::from_secs(15), async {
-                loop {
-                    subscriber.changed().await.unwrap();
-                    let event = subscriber.borrow().clone();
-                    match event {
-                        SyncEvent::CooldownEnd(CooldownEnd::DeploymentWait) => {
-                            saw_deployment_wait = true;
-                        }
-                        SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess) => {
-                            saw_sync_success = true;
-                        }
-                        _ => {}
-                    }
-                    if saw_deployment_wait && saw_sync_success {
-                        break;
-                    }
-                }
-            })
-            .await
-            .expect("timed out waiting for both cooldown events");
-
-            assert!(saw_deployment_wait);
-            assert!(saw_sync_success);
         }
 
         async fn seed_waiting_deployment(f: &Fixture) {
