@@ -77,7 +77,7 @@ pub mod run {
     #[tokio::test]
     async fn poll_interval_holds_through_sync_errors() {
         let options = poller::Options::default();
-        let p = Poller::spawn(&options).await;
+        let poller = Poller::spawn(&options).await;
 
         let secs_since_last_sync = 30;
         let state = State {
@@ -86,24 +86,24 @@ pub mod run {
             cooldown_ends_at: Utc::now(),
             err_streak: 0,
         };
-        p.syncer.set_state(state);
+        poller.syncer.set_state(state);
 
         let expected_sleep_secs = options.poll_interval_secs - secs_since_last_sync;
         for i in 0..10 {
-            p.assert_next_sleep(expected_sleep_secs, i + 1).await;
-            p.sleep_ctrl.release().await;
+            poller.assert_next_sleep(expected_sleep_secs, i + 1).await;
+            poller.sleep_ctrl.release().await;
         }
 
-        p.syncer.set_sync(|| Err(sync_err(true)));
+        poller.syncer.set_sync(|| Err(sync_err(true)));
         for i in 0..10 {
-            p.assert_next_sleep(expected_sleep_secs, i + 11).await;
-            p.sleep_ctrl.release().await;
+            poller.assert_next_sleep(expected_sleep_secs, i + 11).await;
+            poller.sleep_ctrl.release().await;
         }
 
-        p.syncer.set_sync(|| Err(sync_err(false)));
+        poller.syncer.set_sync(|| Err(sync_err(false)));
         for i in 0..10 {
-            p.assert_next_sleep(expected_sleep_secs, i + 21).await;
-            p.sleep_ctrl.release().await;
+            poller.assert_next_sleep(expected_sleep_secs, i + 21).await;
+            poller.sleep_ctrl.release().await;
         }
     }
 
@@ -118,7 +118,7 @@ pub mod run {
         let options = poller::Options {
             poll_interval_secs: 30,
         };
-        let p = Poller::spawn(&options).await;
+        let poller = Poller::spawn(&options).await;
 
         let secs_until_cooldown = 120;
         let state = State {
@@ -127,33 +127,33 @@ pub mod run {
             cooldown_ends_at: Utc::now() + TimeDelta::seconds(secs_until_cooldown),
             err_streak: 0,
         };
-        p.syncer.set_state(state);
+        poller.syncer.set_state(state);
 
         // lint:allow(funccomment) — the poller sleeps for the longer of the two waits
         for _ in 0..10 {
-            p.assert_next_sleep(secs_until_cooldown, 0).await;
-            p.sleep_ctrl.release().await;
+            poller.assert_next_sleep(secs_until_cooldown, 0).await;
+            poller.sleep_ctrl.release().await;
         }
 
-        p.syncer.set_sync(|| Err(sync_err(true)));
+        poller.syncer.set_sync(|| Err(sync_err(true)));
         for _ in 0..10 {
-            p.assert_next_sleep(secs_until_cooldown, 0).await;
-            p.sleep_ctrl.release().await;
+            poller.assert_next_sleep(secs_until_cooldown, 0).await;
+            poller.sleep_ctrl.release().await;
         }
 
-        p.syncer.set_sync(|| Err(sync_err(false)));
+        poller.syncer.set_sync(|| Err(sync_err(false)));
         for _ in 0..10 {
-            p.sleep_ctrl.await_sleep().await;
-            let last_sleep = p.sleep_ctrl.get_last_completed_sleep().unwrap();
+            poller.sleep_ctrl.await_sleep().await;
+            let last_sleep = poller.sleep_ctrl.get_last_completed_sleep().unwrap();
             assert_sleep_near(last_sleep, secs_until_cooldown);
-            assert_eq!(p.syncer.num_sync_calls(), 0);
-            p.sleep_ctrl.release().await;
+            assert_eq!(poller.syncer.num_sync_calls(), 0);
+            poller.sleep_ctrl.release().await;
         }
     }
 
     #[tokio::test]
     async fn sync_success_event_updates_last_synced_at() {
-        let p = Poller::spawn(&poller::Options::default()).await;
+        let poller = Poller::spawn(&poller::Options::default()).await;
 
         let secs_since_last_sync = 30;
         let state = State {
@@ -162,13 +162,13 @@ pub mod run {
             cooldown_ends_at: Utc::now(),
             err_streak: 0,
         };
-        p.syncer.set_state(state);
+        poller.syncer.set_state(state);
 
-        let syncer_tx = p.syncer.get_transmitter();
+        let syncer_tx = poller.syncer.get_transmitter();
 
-        p.sleep_ctrl.await_sleep().await;
+        poller.sleep_ctrl.await_sleep().await;
 
-        let device_before = p.device_file.read().await.unwrap();
+        let device_before = poller.device_file.read().await.unwrap();
         assert_eq!(
             device_before.last_synced_at,
             chrono::DateTime::<Utc>::UNIX_EPOCH
@@ -176,11 +176,11 @@ pub mod run {
 
         let before_event = Utc::now();
         syncer_tx.send(SyncEvent::SyncSuccess).unwrap();
-        p.sleep_ctrl.release().await;
+        poller.sleep_ctrl.release().await;
 
-        p.sleep_ctrl.await_sleep().await;
+        poller.sleep_ctrl.await_sleep().await;
 
-        let device_after = p.device_file.read().await.unwrap();
+        let device_after = poller.device_file.read().await.unwrap();
         assert!(
             device_after.last_synced_at >= before_event,
             "last_synced_at should be updated after SyncSuccess event"
@@ -190,7 +190,7 @@ pub mod run {
 
     #[tokio::test]
     async fn cooldown_end_from_deployment_wait_triggers_sync() {
-        let p = Poller::spawn(&poller::Options::default()).await;
+        let poller = Poller::spawn(&poller::Options::default()).await;
 
         let state = State {
             last_attempted_sync_at: Utc::now(),
@@ -198,21 +198,21 @@ pub mod run {
             cooldown_ends_at: Utc::now() - TimeDelta::seconds(10),
             err_streak: 0,
         };
-        p.syncer.set_state(state);
+        poller.syncer.set_state(state);
 
-        let syncer_tx = p.syncer.get_transmitter();
+        let syncer_tx = poller.syncer.get_transmitter();
 
-        p.sleep_ctrl.await_sleep().await;
-        let sync_calls_before = p.syncer.num_sync_calls();
+        poller.sleep_ctrl.await_sleep().await;
+        let sync_calls_before = poller.syncer.num_sync_calls();
 
         syncer_tx
             .send(SyncEvent::CooldownEnd(CooldownEnd::DeploymentWait))
             .unwrap();
 
-        p.sleep_ctrl.await_sleep().await;
+        poller.sleep_ctrl.await_sleep().await;
 
         assert!(
-            p.syncer.num_sync_calls() > sync_calls_before,
+            poller.syncer.num_sync_calls() > sync_calls_before,
             "CooldownEnd::DeploymentWait should trigger a sync"
         );
     }
@@ -220,7 +220,7 @@ pub mod run {
     #[tokio::test]
     async fn ignored_syncer_events() {
         let options = poller::Options::default();
-        let p = Poller::spawn(&options).await;
+        let poller = Poller::spawn(&options).await;
 
         let secs_since_last_sync = 30;
         let state = State {
@@ -229,9 +229,9 @@ pub mod run {
             cooldown_ends_at: Utc::now(),
             err_streak: 0,
         };
-        p.syncer.set_state(state);
+        poller.syncer.set_state(state);
 
-        let syncer_tx = p.syncer.get_transmitter();
+        let syncer_tx = poller.syncer.get_transmitter();
 
         let expected_sleep_secs = options.poll_interval_secs - secs_since_last_sync;
         let initial_sync_calls = 1;
@@ -243,7 +243,7 @@ pub mod run {
             SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess),
         ] {
             for _ in 0..10 {
-                p.assert_next_sleep(expected_sleep_secs, initial_sync_calls)
+                poller.assert_next_sleep(expected_sleep_secs, initial_sync_calls)
                     .await;
                 syncer_tx.send(event.clone()).unwrap();
             }
@@ -253,7 +253,7 @@ pub mod run {
     #[tokio::test]
     async fn syncer_cooldown_end_from_sync_failure_event() {
         let options = poller::Options::default();
-        let p = Poller::spawn(&options).await;
+        let poller = Poller::spawn(&options).await;
 
         let secs_since_last_sync = 45;
         let state = State {
@@ -262,15 +262,15 @@ pub mod run {
             cooldown_ends_at: Utc::now() - TimeDelta::seconds(10),
             err_streak: 0,
         };
-        p.syncer.set_state(state);
+        poller.syncer.set_state(state);
 
-        let syncer_tx = p.syncer.get_transmitter();
+        let syncer_tx = poller.syncer.get_transmitter();
 
         let expected_sleep_secs = options.poll_interval_secs - secs_since_last_sync;
         let mut expected_sync_calls = 0;
         for _ in 0..10 {
             expected_sync_calls += 1;
-            p.assert_next_sleep(expected_sleep_secs, expected_sync_calls)
+            poller.assert_next_sleep(expected_sleep_secs, expected_sync_calls)
                 .await;
             syncer_tx
                 .send(SyncEvent::CooldownEnd(CooldownEnd::SyncFailure))

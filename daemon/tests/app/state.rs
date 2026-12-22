@@ -126,11 +126,11 @@ pub mod init {
         let env = TestEnv::new();
         let result = env.init().await;
         match result {
-            Err(ServerErr::FileSysErr(e)) => {
-                assert!(matches!(e, FileSysErr::PathDoesNotExistErr(_)));
+            Err(ServerErr::FileSysErr(err)) => {
+                assert!(matches!(err, FileSysErr::PathDoesNotExistErr(_)));
             }
-            Err(e) => {
-                panic!("Expected FileSysErr not {e:?}");
+            Err(err) => {
+                panic!("Expected FileSysErr not {err:?}");
             }
             Ok(_) => {
                 panic!("expected error from initializing server state");
@@ -144,11 +144,11 @@ pub mod init {
         env.write_private_key().await;
         let result = env.init().await;
         match result {
-            Err(ServerErr::FileSysErr(e)) => {
-                assert!(matches!(e, FileSysErr::PathDoesNotExistErr(_)));
+            Err(ServerErr::FileSysErr(err)) => {
+                assert!(matches!(err, FileSysErr::PathDoesNotExistErr(_)));
             }
-            Err(e) => {
-                panic!("Expected FileSysErr not {e:?}");
+            Err(err) => {
+                panic!("Expected FileSysErr not {err:?}");
             }
             Ok(_) => {
                 panic!("expected error from initializing server state");

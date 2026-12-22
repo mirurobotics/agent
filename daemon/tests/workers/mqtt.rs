@@ -450,7 +450,7 @@ pub mod handle_mqtt_error {
 
     #[tokio::test]
     async fn authentication_error_triggers_token_refresh() {
-        let f = Fixture::new(DeviceStatus::Offline).await;
+        let fixture = Fixture::new(DeviceStatus::Offline).await;
         let error = MQTTError::MockErr(MockErr {
             is_authentication_error: true,
             is_network_conn_err: false,
@@ -469,19 +469,19 @@ pub mod handle_mqtt_error {
         let state = handle_error(
             state,
             error,
-            &f.device,
-            &f.token_mngr,
+            &fixture.device,
+            &fixture.token_mngr,
             &options.connect_address,
-            &f.device_file,
+            &fixture.device_file,
         )
         .await;
-        assert_eq!(f.token_mngr.num_refresh_token_calls(), 1);
+        assert_eq!(fixture.token_mngr.num_refresh_token_calls(), 1);
 
         assert_eq!(state.err_streak, 3);
 
         assert_ne!(state.client.created_at, created_at);
 
-        let device = f.device_file.read().await.unwrap();
+        let device = fixture.device_file.read().await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);
         assert!(
             device.last_disconnected_at <= before_patch,
@@ -491,7 +491,7 @@ pub mod handle_mqtt_error {
 
     #[tokio::test]
     async fn generic_error_increments_streak_and_sets_offline() {
-        let f = Fixture::new(DeviceStatus::Online).await;
+        let fixture = Fixture::new(DeviceStatus::Online).await;
         let error = MQTTError::MockErr(MockErr {
             is_authentication_error: false,
             is_network_conn_err: false,
@@ -510,20 +510,20 @@ pub mod handle_mqtt_error {
         let state = handle_error(
             state,
             error,
-            &f.device,
-            &f.token_mngr,
+            &fixture.device,
+            &fixture.token_mngr,
             &options.connect_address,
-            &f.device_file,
+            &fixture.device_file,
         )
         .await;
 
-        assert_eq!(f.token_mngr.num_refresh_token_calls(), 0);
+        assert_eq!(fixture.token_mngr.num_refresh_token_calls(), 0);
 
         assert_eq!(state.err_streak, 6);
 
         assert_eq!(state.client.created_at, created_at);
 
-        let device = f.device_file.read().await.unwrap();
+        let device = fixture.device_file.read().await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);
         assert!(device.last_disconnected_at >= before_patch);
         assert!(device.last_disconnected_at <= Utc::now());
@@ -531,7 +531,7 @@ pub mod handle_mqtt_error {
 
     #[tokio::test]
     async fn other_errors_are_ignored() {
-        let f = Fixture::new(DeviceStatus::Online).await;
+        let fixture = Fixture::new(DeviceStatus::Online).await;
         let error = MQTTError::MockErr(MockErr {
             is_authentication_error: false,
             is_network_conn_err: true,
@@ -550,19 +550,19 @@ pub mod handle_mqtt_error {
         let state = handle_error(
             state,
             error,
-            &f.device,
-            &f.token_mngr,
+            &fixture.device,
+            &fixture.token_mngr,
             &options.connect_address,
-            &f.device_file,
+            &fixture.device_file,
         )
         .await;
-        assert_eq!(f.token_mngr.num_refresh_token_calls(), 0);
+        assert_eq!(fixture.token_mngr.num_refresh_token_calls(), 0);
 
         assert_eq!(state.err_streak, 1);
 
         assert_eq!(state.client.created_at, created_at);
 
-        let device = f.device_file.read().await.unwrap();
+        let device = fixture.device_file.read().await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);
         assert!(device.last_disconnected_at >= before_patch);
         assert!(device.last_disconnected_at <= Utc::now());
