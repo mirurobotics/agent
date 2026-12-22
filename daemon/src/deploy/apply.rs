@@ -73,9 +73,7 @@ pub async fn apply(args: &Args<'_>) -> Result<Vec<Outcome>, DeployErr> {
 
 async fn read_deployments(storage: &disk::Deployments) -> Result<Categorized, DeployErr> {
     let target_deployed = find_target_deployed(storage).await?;
-    let tgt_dpl_id = target_deployed
-        .as_ref()
-        .map(|deployment| deployment.id.clone());
+    let tgt_dpl_id = target_deployed.as_ref().map(|dpl| dpl.id.clone());
 
     let mut categorized = Categorized {
         none: Vec::new(),
@@ -86,7 +84,7 @@ async fn read_deployments(storage: &disk::Deployments) -> Result<Categorized, De
     };
 
     let deployments = storage
-        .find_where(move |deployment| fsm::next_action(deployment) != fsm::NextAction::None)
+        .find_where(move |dpl| fsm::next_action(dpl) != fsm::NextAction::None)
         .await?;
 
     for dpl in deployments.into_iter() {
@@ -138,17 +136,14 @@ async fn find_target_deployed(
     storage: &disk::Deployments,
 ) -> Result<Option<models::Deployment>, DeployErr> {
     let target_deployed = storage
-        .find_where(|deployment| {
-            deployment.target_status == models::DplTarget::Deployed
-                && deployment.error_status != models::DplErrStatus::Failed
+        .find_where(|dpl| {
+            dpl.target_status == models::DplTarget::Deployed
+                && dpl.error_status != models::DplErrStatus::Failed
         })
         .await?;
     if target_deployed.len() > 1 {
         return Err(ConflictingDeploymentsErr {
-            ids: target_deployed
-                .iter()
-                .map(|deployment| deployment.id.clone())
-                .collect(),
+            ids: target_deployed.iter().map(|dpl| dpl.id.clone()).collect(),
             trace: trace!(),
         }
         .into());
