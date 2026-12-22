@@ -138,28 +138,6 @@ where
         Ok((Self { sender }, worker_handle))
     }
 
-    async fn send_command<R>(
-        &self,
-        operation: &str,
-        make_cmd: impl FnOnce(oneshot::Sender<R>) -> Command<ContentT, PatchT>,
-    ) -> Result<R, FileSysErr> {
-        let (send, recv) = oneshot::channel();
-        self.sender.send(make_cmd(send)).await.map_err(|err| {
-            error!("Failed to send {operation} command to actor: {err:?}");
-            FileSysErr::SendActorMessageErr(SendActorMessageErr {
-                source: Box::new(err),
-                trace: trace!(),
-            })
-        })?;
-        recv.await.map_err(|err| {
-            error!("Failed to receive {operation} response from actor: {err:?}");
-            FileSysErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
-                source: Box::new(err),
-                trace: trace!(),
-            })
-        })
-    }
-
     pub async fn shutdown(&self) -> Result<(), FileSysErr> {
         self.send_command("shutdown", |tx| Command::Shutdown { respond_to: tx })
             .await??;
@@ -189,5 +167,27 @@ where
             respond_to: tx,
         })
         .await?
+    }
+
+    async fn send_command<R>(
+        &self,
+        operation: &str,
+        make_cmd: impl FnOnce(oneshot::Sender<R>) -> Command<ContentT, PatchT>,
+    ) -> Result<R, FileSysErr> {
+        let (send, recv) = oneshot::channel();
+        self.sender.send(make_cmd(send)).await.map_err(|err| {
+            error!("Failed to send {operation} command to actor: {err:?}");
+            FileSysErr::SendActorMessageErr(SendActorMessageErr {
+                source: Box::new(err),
+                trace: trace!(),
+            })
+        })?;
+        recv.await.map_err(|err| {
+            error!("Failed to receive {operation} response from actor: {err:?}");
+            FileSysErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
+                source: Box::new(err),
+                trace: trace!(),
+            })
+        })
     }
 }

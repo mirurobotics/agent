@@ -100,14 +100,6 @@ pub struct EventArgs {
 }
 
 impl EventArgs {
-    fn new(payload: EventPayload) -> Result<Self, EventsErr> {
-        Ok(Self {
-            event_type: payload.event_type().to_string(),
-            occurred_at: Utc::now(),
-            data: serde_json::to_value(&payload)?,
-        })
-    }
-
     pub fn deployed(deployment: &models::Deployment) -> Result<Self, EventsErr> {
         Self::new(EventPayload::Deployed(DeploymentDeployedEvent {
             deployment_id: deployment.id.clone(),
@@ -134,5 +126,13 @@ impl EventArgs {
                 .archived_at
                 .map(|timestamp| timestamp.to_rfc3339()),
         }))
+    }
+
+    fn new(payload: EventPayload) -> Result<Self, EventsErr> {
+        Ok(Self {
+            event_type: payload.event_type().to_string(),
+            occurred_at: Utc::now(),
+            data: serde_json::to_value(&payload)?,
+        })
     }
 }

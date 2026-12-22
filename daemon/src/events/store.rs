@@ -87,6 +87,12 @@ impl EventStore {
         self.events.len() > self.max_retained
     }
 
+    async fn try_compact(&mut self) {
+        if let Err(err) = self.compact().await {
+            error!("event store compaction failed: {err}");
+        }
+    }
+
     // Memory is trimmed only after the disk write, so a failed compaction never loses events.
     async fn compact(&mut self) -> Result<(), EventsErr> {
         let keep_count = (self.max_retained * 80) / 100;
@@ -119,12 +125,6 @@ impl EventStore {
         files::write_string(&tmp_file, content, WriteOptions::OVERWRITE_ATOMIC).await?;
         files::move_to(&tmp_file, &self.log_file, Overwrite::Allow).await?;
         Ok(())
-    }
-
-    async fn try_compact(&mut self) {
-        if let Err(err) = self.compact().await {
-            error!("event store compaction failed: {err}");
-        }
     }
 
     async fn load_log(log_file: &filesys::File) -> Result<(Vec<Event>, i64), EventsErr> {
