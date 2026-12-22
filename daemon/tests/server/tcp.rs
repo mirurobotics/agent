@@ -340,11 +340,7 @@ pub mod redaction {
     async fn authorization_header_is_redacted_in_trace_spans() {
         let fixture = Fixture::new("tcp_authorization_header_is_redacted").await;
         let buf: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
-        let subscriber = tracing_subscriber::fmt()
-            .with_max_level(tracing::Level::DEBUG)
-            .with_ansi(false)
-            .with_writer(CapturingWriter(buf.clone()))
-            .finish();
+        let subscriber = debug_subscriber(CapturingWriter(buf.clone()));
         // current-thread runtime, so the thread-local subscriber sees every span
         let _guard = tracing::subscriber::set_default(subscriber);
 
@@ -372,5 +368,13 @@ pub mod redaction {
             !captured.contains("also-not-a-secret"),
             "trace output leaks the second credential: {captured}"
         );
+    }
+
+    fn debug_subscriber(writer: CapturingWriter) -> impl tracing::Subscriber + Send + Sync {
+        tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::DEBUG)
+            .with_ansi(false)
+            .with_writer(writer)
+            .finish()
     }
 }

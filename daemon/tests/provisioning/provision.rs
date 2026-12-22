@@ -87,22 +87,7 @@ pub mod provision_fn {
 
         // pre-create only device.json — no keys, so assert_activated fails
         // and the short-circuit doesn't trigger
-        dirs::create_if_absent(&env.layout.root()).await.unwrap();
-        let stub_device = serde_json::json!({
-            "device_id": DEVICE_ID,
-            "session_id": "sess",
-            "name": "stub",
-            "activated": true,
-            "status": "online",
-            "last_synced_at": "1970-01-01T00:00:00Z",
-            "last_connected_at": "1970-01-01T00:00:00Z",
-            "last_disconnected_at": "1970-01-01T00:00:00Z",
-        });
-        test_files::seed(
-            &env.layout.device(),
-            &serde_json::to_string(&stub_device).unwrap(),
-        )
-        .await;
+        seed_stub_device(&env).await;
 
         let mock = mock_ok_provision("after-fallthrough");
         let device = provision::provision(
@@ -120,6 +105,25 @@ pub mod provision_fn {
         validate_storage(&env.layout, "after-fallthrough").await;
 
         env.cleanup().await;
+    }
+
+    async fn seed_stub_device(env: &Env) {
+        dirs::create_if_absent(&env.layout.root()).await.unwrap();
+        let stub_device = serde_json::json!({
+            "device_id": DEVICE_ID,
+            "session_id": "sess",
+            "name": "stub",
+            "activated": true,
+            "status": "online",
+            "last_synced_at": "1970-01-01T00:00:00Z",
+            "last_connected_at": "1970-01-01T00:00:00Z",
+            "last_disconnected_at": "1970-01-01T00:00:00Z",
+        });
+        test_files::seed(
+            &env.layout.device(),
+            &serde_json::to_string(&stub_device).unwrap(),
+        )
+        .await;
     }
 
     #[tokio::test]

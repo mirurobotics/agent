@@ -266,29 +266,29 @@ impl Deployment {
     }
 }
 
+#[derive(Deserialize)]
+struct DeserializeDeployment {
+    id: String,
+    description: String,
+    activity_status: DplActivity,
+    error_status: DplErrStatus,
+    target_status: DplTarget,
+    device_id: String,
+    release_id: String,
+    created_at: Option<DateTime<Utc>>,
+    updated_at: Option<DateTime<Utc>>,
+    attempts: Option<u32>,
+    cooldown_ends_at: Option<DateTime<Utc>>,
+    deployed_at: Option<DateTime<Utc>>,
+    archived_at: Option<DateTime<Utc>>,
+    config_instance_ids: Vec<CfgInstID>,
+}
+
 impl<'de> Deserialize<'de> for Deployment {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
-        #[derive(Deserialize)]
-        pub struct DeserializeDeployment {
-            id: String,
-            description: String,
-            activity_status: DplActivity,
-            error_status: DplErrStatus,
-            target_status: DplTarget,
-            device_id: String,
-            release_id: String,
-            created_at: Option<DateTime<Utc>>,
-            updated_at: Option<DateTime<Utc>>,
-            attempts: Option<u32>,
-            cooldown_ends_at: Option<DateTime<Utc>>,
-            deployed_at: Option<DateTime<Utc>>,
-            archived_at: Option<DateTime<Utc>>,
-            config_instance_ids: Vec<CfgInstID>,
-        }
-
         let result = DeserializeDeployment::deserialize(deserializer)?;
         let default = Deployment::default();
 
