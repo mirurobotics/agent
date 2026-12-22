@@ -192,8 +192,6 @@ async fn write_cfg_insts_impl(
     Ok(())
 }
 
-/// Per-destination snapshot captured before a write is attempted. Private
-/// to this module so the rollback algorithm is not exposed to callers.
 enum Snapshot {
     DidNotExist {
         dst: filesys::File,
@@ -243,9 +241,6 @@ async fn rollback_snapshot(snapshot: &Snapshot) -> Result<(), FileSysErr> {
     }
 }
 
-/// Best-effort housekeeping that removes the backup file from each `Existed` snapshot
-/// on the success path. `NotFound` is ignored; other failures are logged at `warn!`
-/// level. Never returns an error.
 async fn remove_backups(snapshots: &[Snapshot]) {
     for snapshot in snapshots {
         let Snapshot::Existed { backup, .. } = snapshot else {
@@ -303,7 +298,6 @@ mod tests {
         access::make_read_only, dirs as test_dirs, files as test_files,
     };
 
-    /// RAII temp dir for absolute path fixtures; absolute on every platform.
     fn tmp_fixture() -> test_dirs::TempDir {
         test_dirs::temp("deploy-filesys").unwrap()
     }

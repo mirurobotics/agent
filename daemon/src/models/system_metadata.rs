@@ -35,8 +35,7 @@ impl SystemMetadata {
     }
 }
 
-/// Map the build-time OS family ([`std::env::consts::OS`]) to the backend enum.
-/// An unrecognized OS yields `None` so provisioning never fails on it.
+// An unknown OS or architecture is left out, so provisioning never fails on it.
 fn map_os(os: &str) -> Option<backend_client::Os> {
     match os {
         "linux" => Some(backend_client::Os::OS_LINUX),
@@ -45,8 +44,6 @@ fn map_os(os: &str) -> Option<backend_client::Os> {
     }
 }
 
-/// Map the build-time CPU architecture ([`std::env::consts::ARCH`]) to the
-/// backend enum. An unrecognized architecture yields `None`.
 fn map_arch(arch: &str) -> Option<backend_client::Arch> {
     match arch {
         "x86_64" => Some(backend_client::Arch::ARCH_X86_64),
@@ -55,8 +52,6 @@ fn map_arch(arch: &str) -> Option<backend_client::Arch> {
     }
 }
 
-/// Treat a blank string as absent so empty telemetry values are omitted from
-/// the request rather than sent as empty strings.
 fn non_empty(s: String) -> Option<String> {
     if s.trim().is_empty() {
         None
@@ -65,8 +60,6 @@ fn non_empty(s: String) -> Option<String> {
     }
 }
 
-/// Pure builder over explicit inputs so it can be driven by tests with known
-/// values; the host is read only by [`system_metadata`].
 fn build_system_metadata(
     os: &str,
     arch: &str,

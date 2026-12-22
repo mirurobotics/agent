@@ -79,7 +79,6 @@ fn format_sha256(digest: &[u8]) -> String {
     out
 }
 
-/// Reads `file` through a fixed 8 KiB buffer, passing each chunk to `on_chunk`.
 async fn read_chunks(file: &File, mut on_chunk: impl FnMut(&[u8])) -> Result<(), FileSysErr> {
     let mut f = TokioFile::open(file.path())
         .await
@@ -145,8 +144,6 @@ pub async fn read_json<T: DeserializeOwned>(file: &File) -> Result<T, FileSysErr
     Ok(obj)
 }
 
-/// Waits between retries of a read that failed for a reason other than
-/// "missing" or "unparseable" (e.g. a transient EIO).
 const READ_RETRY_DELAYS: [Duration; 3] = [
     Duration::from_millis(50),
     Duration::from_millis(250),
@@ -206,9 +203,6 @@ pub async fn append_bytes(
 // permissions are governed by NTFS ACLs inherited from the parent directory
 // (set up by the installer). These two helpers localize that platform
 // difference so the write paths stay platform-agnostic.
-/// A preconfigured [`std::fs::OpenOptions`] carrying `mode` for creation-time
-/// permissions, or `None` when no mode was requested (always `None` on
-/// Windows). Used by the atomic write path.
 #[cfg(unix)]
 fn mode_open_options(mode: Option<u32>) -> Option<std::fs::OpenOptions> {
     use std::os::unix::fs::OpenOptionsExt;
@@ -224,8 +218,6 @@ fn mode_open_options(_mode: Option<u32>) -> Option<std::fs::OpenOptions> {
     None
 }
 
-/// Apply creation-time `mode` bits to `open_opts`; a no-op on Windows. Used by
-/// the non-atomic write path.
 #[cfg(unix)]
 fn apply_mode(open_opts: &mut tokio::fs::OpenOptions, mode: Option<u32>) {
     // tokio's OpenOptions exposes `mode` as an inherent method under cfg(unix);

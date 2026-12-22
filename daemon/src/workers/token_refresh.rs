@@ -61,8 +61,6 @@ pub async fn run_token_refresh_worker<F, Fut, TokenManagerT: TokenManagerExt>(
     }
 }
 
-/// Attempt a single token refresh, update the error streak, and return the
-/// wait until the next refresh attempt.
 async fn refresh_once<TokenManagerT: TokenManagerExt>(
     options: &TokenRefreshWorkerOptions,
     token_mngr: &TokenManagerT,

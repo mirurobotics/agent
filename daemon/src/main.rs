@@ -171,8 +171,6 @@ fn handle_reprovision_result(result: Result<backend_client::Device, ProvisionErr
     }
 }
 
-/// Starts the long-running agent: the Windows service unless `--console`,
-/// otherwise the foreground process.
 fn launch_agent(console: bool) {
     #[cfg(windows)]
     if !console {
@@ -185,8 +183,6 @@ fn launch_agent(console: bool) {
     }
 }
 
-/// Foreground path: trip a shared [`Latch`] from OS signals so every startup
-/// and runtime phase, including upgrade reconcile, observes the same stop.
 async fn run_agent_in_foreground() -> RunOutcome {
     let latch = Latch::new();
     let relay = latch.clone();
@@ -197,8 +193,6 @@ async fn run_agent_in_foreground() -> RunOutcome {
     run_agent(logs::Options::default(), latch).await
 }
 
-/// Hands the process to the SCM. Exits 1 if this process was not started by
-/// the service manager (use `--console` for foreground).
 #[cfg(windows)]
 fn run_agent_as_windows_service() {
     if let Err(e) = windows::scm::dispatch(ffi_service_main) {
@@ -215,15 +209,12 @@ fn run_agent_as_windows_service() {
 #[cfg(windows)]
 define_windows_service!(ffi_service_main, windows_service_main);
 
-/// SCM entry point, called on a thread the SCM owns. The agent body is in
-/// this crate, so the callback can name it without a process-wide pointer.
 #[cfg(windows)]
 fn windows_service_main(_args: Vec<OsString>) {
     windows::scm::run(windows_service_body);
 }
 
-/// Service entry point: runs on the SCM's service thread with its own runtime
-/// and logs to the rolling file only, since a service has no console.
+// A service has no console, so it logs to the rolling file only.
 #[cfg(windows)]
 fn windows_service_body(latch: Latch) -> RunOutcome {
     let options = logs::Options {
@@ -233,8 +224,6 @@ fn windows_service_body(latch: Latch) -> RunOutcome {
     runtime().block_on(run_agent(options, latch))
 }
 
-/// Runs the agent to completion. `latch` is observed at every phase, including
-/// upgrade reconcile (between attempts and during backoff, never mid-reset).
 async fn run_agent(log_options: logs::Options, latch: Latch) -> RunOutcome {
     let layout = disk::Layout::default();
 
@@ -281,13 +270,11 @@ async fn run_agent(log_options: logs::Options, latch: Latch) -> RunOutcome {
     }
 }
 
-/// Whether `run_agent` should keep going after upgrade reconcile.
 enum AfterReconcile {
     Continue,
     Exit(RunOutcome),
 }
 
-/// Reconcile on-disk state with the running version.
 async fn reconcile_agent_version(layout: &disk::Layout, latch: &Latch) -> AfterReconcile {
     let client = match http::Client::new(&get_bootstrap_backend_host().await.as_url()) {
         Ok(c) => c,

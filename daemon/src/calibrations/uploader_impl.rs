@@ -33,11 +33,8 @@ pub struct UploaderOptions {
     pub retry: RetryPolicy,
 }
 
+// A calibration is costly to redo, so it is retried far longer than a data upload is.
 impl Default for UploaderOptions {
-    /// At most 1,000 reports of up to 1 MiB of data each (1 GiB at worst),
-    /// the most calibration data Miru accepts, retried as the data uploads
-    /// are but kept far longer: a calibration is costly to redo, and the cap
-    /// already bounds the storage it holds.
     fn default() -> Self {
         Self {
             capacity: 1000,
@@ -50,7 +47,6 @@ impl Default for UploaderOptions {
     }
 }
 
-/// What the queue holds for the worker to do next.
 pub(crate) type NextAttempt = queue::NextAttempt<Job>;
 
 /// Single-threaded calibration uploader state and logic: the queue of report
@@ -66,8 +62,6 @@ pub(crate) type NextAttempt = queue::NextAttempt<Job>;
 pub struct UploaderImpl<S, N> {
     sender: Arc<S>,
     queue: Queue,
-    /// Whether the queue is saved to a file, so it names every report file
-    /// that is still queued.
     persisted: bool,
     reports: Dir,
     options: UploaderOptions,
@@ -79,8 +73,6 @@ where
     S: Sender + 'static,
     N: Fn() -> DateTime<Utc> + Send + Sync + 'static,
 {
-    /// Without a `snapshot_file` the queue lives in memory, so reports still
-    /// queued at a restart are lost.
     pub(crate) fn new(
         sender: Arc<S>,
         snapshot_file: Option<QueueSnapshotFile>,
@@ -103,10 +95,7 @@ where
         }
     }
 
-    /// Delete report files with no queue entry, left behind by a crash
-    /// between dequeuing a report and deleting its file. Failures are logged
-    /// and retried on the next boot. An in-memory queue prunes nothing: the
-    /// queue file it couldn't open may still name these files.
+    // The queue file an in-memory queue couldn't open may still name these files.
     pub(crate) async fn prune_orphans(&self) {
         if !self.persisted {
             return;
@@ -118,10 +107,7 @@ where
         dirs::delete_files_except(&self.reports, &queued.collect()).await;
     }
 
-    /// Queue `report` and return its queue entry id. The entry is written
-    /// before the report file, so a crash between the two leaves an entry
-    /// without a file, which [`Self::attempt`] fails for good. On error nothing
-    /// is queued.
+    // The entry goes first, so a crash leaves an entry that `attempt` fails for good.
     pub(crate) async fn enqueue_report(
         &mut self,
         report: &Report,
@@ -138,8 +124,6 @@ where
         Ok(id)
     }
 
-    /// Queue the upload of `invalidation`. The job has no report file. On
-    /// error nothing is queued.
     pub(crate) async fn enqueue_invalidation(
         &mut self,
         invalidation: Invalidation,
@@ -152,18 +136,12 @@ where
         self.queue.len()
     }
 
-    /// The report to attempt now, or how long until one is due.
     pub(crate) async fn next_attempt(&mut self) -> NextAttempt {
         let now = (self.now_fn)();
         let horizon = self.options.retry.horizon(now);
         self.queue.next_attempt(now, horizon).await
     }
 
-    /// Upload the job queued as `entry`: send its invalidation, or read its
-    /// report file and send the report. The future owns what it needs and
-    /// borrows nothing from `self`, so the worker can serve commands while it
-    /// runs. The job is cloned into the future, which is cheap: the data
-    /// is read from disk inside it.
     pub(crate) fn attempt(
         &self,
         entry: &QueueEntry,
@@ -182,8 +160,6 @@ where
         }
     }
 
-    /// Settle `entry` once its attempt ended in `result`: remove the report
-    /// when sent, otherwise retry or drop it as the retry policy says.
     pub(crate) async fn finish_attempt(
         &mut self,
         entry: QueueEntry,
@@ -198,9 +174,6 @@ where
         }
     }
 
-    /// Settle a failed attempt as the retry policy says. Network connection
-    /// errors are expected and don't count toward the attempt budget; any
-    /// other failure does.
     async fn handle_failure(&mut self, mut entry: QueueEntry, err: CalibrationsErr) {
         let age = (self.now_fn)() - entry.job.queued_at();
         match self.options.retry.on_failure(&err, entry.attempts, age) {
@@ -228,14 +201,12 @@ where
         }
     }
 
-    /// Move report `id` to the tail, due again in `wait_secs`.
     async fn retry_after(&mut self, id: Uuid, attempts: u32, wait_secs: i64) {
         let next_attempt_at = (self.now_fn)() + TimeDelta::seconds(wait_secs.max(0));
         self.queue.retry(id, attempts, next_attempt_at).await;
     }
 
-    /// Dequeue report `id`, then delete its file. The entry goes first, so a
-    /// crash between the two leaves a file that [`Self::prune_orphans`] deletes.
+    // The entry goes first, so a crash leaves a file that `prune_orphans` deletes.
     pub(crate) async fn remove(&mut self, id: Uuid) {
         self.queue.ack(id).await;
         files::delete_or_warn(&self.report_file(id)).await;
@@ -258,8 +229,6 @@ where
         report::report_file(&self.reports, id)
     }
 
-    /// A network error logs at debug, since it repeats every base backoff
-    /// while the device is offline; any other failure counts and logs at warn.
     fn log_failure(entry: &QueueEntry, err: &CalibrationsErr) {
         if err.is_network_conn_err() {
             Self::log_network_conn_err(entry, err);
@@ -326,8 +295,6 @@ mod tests {
         _dir: test_dirs::TempDir,
         layout: CalibrationsLayout,
         sender: Arc<MockCalibrationSender>,
-        /// The uploader's clock. It starts when the fixture reports were
-        /// received and moves only when a test advances it.
         clock: Arc<Mutex<DateTime<Utc>>>,
     }
 
@@ -350,7 +317,6 @@ mod tests {
                 .unwrap()
         }
 
-        /// The queue file's entries, as the next boot would load them.
         async fn queued_on_disk(&self) -> Vec<QueueEntry> {
             let snapshot_file = self.snapshot_file().await;
             let queue = Queue::from_snapshot(1000, snapshot_file, Persistence::Durable);
@@ -382,7 +348,6 @@ mod tests {
             )
         }
 
-        /// Move the uploader's clock forward by `by`.
         fn advance(&self, by: TimeDelta) {
             *self.clock.lock().unwrap() += by;
         }
@@ -400,8 +365,6 @@ mod tests {
         }
     }
 
-    /// Queue a report per slug at `f`'s layout, oldest first, as a previous
-    /// run would have left them: metadata in `queue.json`, data in `reports/`.
     async fn preloaded(f: &Fixture, slugs: &[&str]) -> Vec<Uuid> {
         let mut queue = Queue::from_snapshot(1000, f.snapshot_file().await, Persistence::Durable);
         let mut ids = Vec::with_capacity(slugs.len());
@@ -420,8 +383,6 @@ mod tests {
         ids
     }
 
-    /// Upload the report that `next_attempt` says is due, then settle it, as
-    /// the worker's `run_attempt` does. Panics if no report is due.
     async fn run_next_attempt(u: &mut TestUploader) {
         let next = u.next_attempt().await;
         let NextAttempt::Ready(entry) = next else {
@@ -431,7 +392,6 @@ mod tests {
         u.finish_attempt(entry, result).await;
     }
 
-    /// Assert that every report is backing off and the earliest is due in `secs`.
     async fn assert_backoff(u: &mut TestUploader, secs: u64) {
         let wait = Duration::from_secs(secs);
         assert_eq!(u.next_attempt().await, NextAttempt::Backoff(wait));
@@ -445,7 +405,6 @@ mod tests {
         names.iter().map(|name| name.to_string()).collect()
     }
 
-    /// An invalidation of report `a` made at `at`.
     fn invalidation_at(at: DateTime<Utc>) -> Invalidation {
         Invalidation {
             report_id: report_id("a"),
@@ -761,8 +720,6 @@ mod tests {
         assert!(!f.report_file(id).exists());
     }
 
-    /// A report file that can't be deleted is left for `prune_orphans` on the
-    /// next boot; the report itself is still dequeued.
     #[tokio::test]
     async fn a_report_with_an_undeletable_file_is_dequeued() {
         let f = Fixture::new();

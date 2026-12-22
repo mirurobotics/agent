@@ -21,17 +21,14 @@ use crate::filesys::{self, files, Atomic, FileSysErr, Overwrite, WriteOptions};
 use secrecy::{ExposeSecret, SecretString};
 use serde::Serialize;
 
-/// Windows refuses to replace or delete a file while another process has it
-/// open without delete sharing, which Python's `open` does. Readers close the
-/// file quickly, so a few short retries ride out the overlap. Unix has no such
-/// conflict, so it tries once.
+// Windows can't replace or delete a file another process has open without delete sharing.
 const RETRY_DELAYS: &[Duration] = if cfg!(windows) {
     &[Duration::from_millis(50); 9]
 } else {
     &[]
 };
 
-/// Discovery file contents. Not `Debug`, so the token cannot reach logs.
+// Not `Debug`, so the token cannot reach logs.
 #[derive(Serialize)]
 struct Discovery<'a> {
     port: u16,

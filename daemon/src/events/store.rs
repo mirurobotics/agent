@@ -101,11 +101,7 @@ impl EventStore {
         self.events.len() > self.max_retained
     }
 
-    /// Compact the log to 80% of max_retained.
-    ///
-    /// Writes the compacted log to a temp file first, then atomically renames
-    /// it over the original. The in-memory vec is only trimmed *after* the
-    /// disk write succeeds, so a failed compaction never loses events.
+    // Memory is trimmed only after the disk write, so a failed compaction never loses events.
     async fn compact(&mut self) -> Result<(), EventsErr> {
         let keep_count = (self.max_retained * 80) / 100;
         if self.events.len() <= keep_count {
@@ -145,8 +141,6 @@ impl EventStore {
         }
     }
 
-    /// Read a JSONL log file into `events`, advancing `next_event_id` past
-    /// the highest ID found. Malformed or empty lines are skipped.
     async fn load_log(log_file: &filesys::File) -> Result<(Vec<Event>, i64), EventsErr> {
         let mut events = Vec::new();
         let mut next_event_id: i64 = 1;

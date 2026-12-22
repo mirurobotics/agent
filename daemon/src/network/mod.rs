@@ -23,12 +23,8 @@ fn is_allowed_host(host: &str) -> bool {
 /// public surface.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BackendHost {
-    /// Bare hostname.
     host: String,
-    /// Optional port from the input.
     port: Option<u16>,
-    /// Pre-formatted authority — `host` or `host:port`. Identical to what
-    /// `Display` writes; exposed via `as_str`.
     formatted: String,
 }
 

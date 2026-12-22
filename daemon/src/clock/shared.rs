@@ -18,15 +18,10 @@ pub const SYNC_TOLERANCE: TimeDelta = TimeDelta::seconds(60);
 type DateTimeFn = Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>;
 type InstantFn = Arc<dyn Fn() -> Instant + Send + Sync>;
 
-/// One reading of the server's time, with what the agent's own clocks said
-/// at the same moment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Anchor {
-    /// The monotonic instant the reading was taken.
     observed_at: Instant,
-    /// The server's time at that moment.
     server_time: DateTime<Utc>,
-    /// The robot's system clock when the reading was taken.
     system_time: DateTime<Utc>,
 }
 

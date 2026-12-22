@@ -8,7 +8,6 @@ use chrono::{DateTime, Utc};
 impl queue::QueueJob for Job {
     const LABEL: &'static str = "calibration";
 
-    /// A calibration is uploadable the moment it is queued.
     fn ready_at(&self) -> DateTime<Utc> {
         DateTime::<Utc>::MIN_UTC
     }

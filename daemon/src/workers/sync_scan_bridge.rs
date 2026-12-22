@@ -71,13 +71,10 @@ async fn run_impl<ScannerT: ScannerExt, SyncerT: SyncerExt>(
     idle_forever().await
 }
 
-/// Park forever. Used when the worker has nothing left to react to but must not return
-/// — run()'s shutdown arm is the only intended exit.
 async fn idle_forever() {
     std::future::pending::<()>().await
 }
 
-/// Resolve active file rules from disk and push them into the scanner
 async fn resolve_and_push<ScannerT: ScannerExt>(scanner: &ScannerT, storage: &Storage) {
     let result =
         disk::file_rules_for_deployed(&storage.deployments, &storage.releases, &storage.file_rules)

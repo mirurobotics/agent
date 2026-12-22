@@ -52,9 +52,6 @@ mod tests {
 
     const DELAYS: [Duration; 2] = [Duration::from_millis(1), Duration::from_millis(2)];
 
-    /// Runs `retry` over an op that fails `failures` times with `err`, retrying
-    /// every error except `"fatal"`, and returns the result and how many times
-    /// the op ran.
     async fn run(
         delays: &[Duration],
         failures: u32,

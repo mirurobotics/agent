@@ -19,8 +19,6 @@ use tracing::debug;
 pub struct Client {
     client: reqwest::Client,
     base_url: String,
-    /// The URL whose responses may set the clock: `base_url`, parsed. Only a
-    /// response from this URL's origin has its `Date` header recorded.
     clock_url: Option<reqwest::Url>,
     headers: request::Headers,
     clock: Clock,
@@ -123,10 +121,7 @@ impl Client {
         }
     }
 
-    /// Records the response's `Date` header (and `Age`, if a cache served it),
-    /// error statuses included, but only when the response came from
-    /// `clock_url`'s origin. A request to any other host, or a redirect to one,
-    /// must not set the agent's time.
+    // A request to any other host, or a redirect to one, must not set the agent's time.
     fn observe_server_time(&self, response: &reqwest::Response) {
         if !self.is_clock_source(response.url()) {
             return;
@@ -142,7 +137,6 @@ impl Client {
         }
     }
 
-    /// Whether `url` has the same scheme, host and port as `clock_url`.
     fn is_clock_source(&self, url: &reqwest::Url) -> bool {
         self.clock_url
             .as_ref()
