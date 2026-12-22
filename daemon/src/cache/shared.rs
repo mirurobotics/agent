@@ -374,25 +374,6 @@ where
     K: CacheKey,
     V: CacheValue,
 {
-    async fn send_command<R>(
-        &self,
-        cmd: impl FnOnce(oneshot::Sender<R>) -> Command<K, V>,
-    ) -> Result<R, CacheErr> {
-        let (send, recv) = oneshot::channel();
-        self.sender.send(cmd(send)).await.map_err(|e| {
-            CacheErr::SendActorMessageErr(SendActorMessageErr {
-                source: Box::new(e),
-                trace: trace!(),
-            })
-        })?;
-        recv.await.map_err(|e| {
-            CacheErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
-                source: Box::new(e),
-                trace: trace!(),
-            })
-        })
-    }
-
     pub async fn shutdown(&self) -> Result<(), CacheErr> {
         info!("Shutting down {} cache...", std::any::type_name::<V>());
         self.send_command(|tx| Command::Shutdown { respond_to: tx })
@@ -411,22 +392,6 @@ where
 
     pub async fn read_entry(&self, key: K) -> Result<CacheEntry<K, V>, CacheErr> {
         self.send_command(|tx| Command::ReadEntry {
-            key,
-            respond_to: tx,
-        })
-        .await?
-    }
-
-    async fn read_optional_impl(&self, key: K) -> Result<Option<V>, CacheErr> {
-        self.send_command(|tx| Command::ReadOptional {
-            key,
-            respond_to: tx,
-        })
-        .await?
-    }
-
-    async fn read_impl(&self, key: K) -> Result<V, CacheErr> {
-        self.send_command(|tx| Command::Read {
             key,
             respond_to: tx,
         })
@@ -547,6 +512,42 @@ where
         .await?
     }
 
+    pub async fn get_dirty_entries(&self) -> Result<Vec<CacheEntry<K, V>>, CacheErr> {
+        self.send_command(|tx| Command::GetDirtyEntries { respond_to: tx })
+            .await?
+    }
+
+    pub async fn read(&self, key: K) -> Result<V, CacheErr> {
+        self.read_impl(key).await
+    }
+
+    async fn read_impl(&self, key: K) -> Result<V, CacheErr> {
+        self.send_command(|tx| Command::Read {
+            key,
+            respond_to: tx,
+        })
+        .await?
+    }
+
+    pub async fn read_optional(&self, key: K) -> Result<Option<V>, CacheErr> {
+        self.read_optional_impl(key).await
+    }
+
+    async fn read_optional_impl(&self, key: K) -> Result<Option<V>, CacheErr> {
+        self.send_command(|tx| Command::ReadOptional {
+            key,
+            respond_to: tx,
+        })
+        .await?
+    }
+
+    pub async fn find_where<F>(&self, filter: F) -> Result<Vec<V>, CacheErr>
+    where
+        F: Fn(&V) -> bool + Send + Sync + 'static,
+    {
+        self.find_where_impl(filter).await
+    }
+
     async fn find_where_impl<F>(&self, filter: F) -> Result<Vec<V>, CacheErr>
     where
         F: Fn(&V) -> bool + Send + Sync + 'static,
@@ -556,6 +557,17 @@ where
             respond_to: tx,
         })
         .await?
+    }
+
+    pub async fn find_one_optional<F>(
+        &self,
+        filter_name: &'static str,
+        filter: F,
+    ) -> Result<Option<V>, CacheErr>
+    where
+        F: Fn(&V) -> bool + Send + Sync + 'static,
+    {
+        self.find_one_optional_impl(filter_name, filter).await
     }
 
     async fn find_one_optional_impl<F>(
@@ -574,6 +586,13 @@ where
         .await?
     }
 
+    pub async fn find_one<F>(&self, filter_name: &'static str, filter: F) -> Result<V, CacheErr>
+    where
+        F: Fn(&V) -> bool + Send + Sync + 'static,
+    {
+        self.find_one_impl(filter_name, filter).await
+    }
+
     async fn find_one_impl<F>(&self, filter_name: &'static str, filter: F) -> Result<V, CacheErr>
     where
         F: Fn(&V) -> bool + Send + Sync + 'static,
@@ -586,41 +605,22 @@ where
         .await?
     }
 
-    pub async fn get_dirty_entries(&self) -> Result<Vec<CacheEntry<K, V>>, CacheErr> {
-        self.send_command(|tx| Command::GetDirtyEntries { respond_to: tx })
-            .await?
-    }
-
-    pub async fn read(&self, key: K) -> Result<V, CacheErr> {
-        self.read_impl(key).await
-    }
-
-    pub async fn read_optional(&self, key: K) -> Result<Option<V>, CacheErr> {
-        self.read_optional_impl(key).await
-    }
-
-    pub async fn find_where<F>(&self, filter: F) -> Result<Vec<V>, CacheErr>
-    where
-        F: Fn(&V) -> bool + Send + Sync + 'static,
-    {
-        self.find_where_impl(filter).await
-    }
-
-    pub async fn find_one_optional<F>(
+    async fn send_command<R>(
         &self,
-        filter_name: &'static str,
-        filter: F,
-    ) -> Result<Option<V>, CacheErr>
-    where
-        F: Fn(&V) -> bool + Send + Sync + 'static,
-    {
-        self.find_one_optional_impl(filter_name, filter).await
-    }
-
-    pub async fn find_one<F>(&self, filter_name: &'static str, filter: F) -> Result<V, CacheErr>
-    where
-        F: Fn(&V) -> bool + Send + Sync + 'static,
-    {
-        self.find_one_impl(filter_name, filter).await
+        cmd: impl FnOnce(oneshot::Sender<R>) -> Command<K, V>,
+    ) -> Result<R, CacheErr> {
+        let (send, recv) = oneshot::channel();
+        self.sender.send(cmd(send)).await.map_err(|e| {
+            CacheErr::SendActorMessageErr(SendActorMessageErr {
+                source: Box::new(e),
+                trace: trace!(),
+            })
+        })?;
+        recv.await.map_err(|e| {
+            CacheErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
+                source: Box::new(e),
+                trace: trace!(),
+            })
+        })
     }
 }

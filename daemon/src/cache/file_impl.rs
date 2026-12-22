@@ -23,38 +23,6 @@ where
     _phantom2: std::marker::PhantomData<V>,
 }
 
-impl<K, V> FileCacheImpl<K, V>
-where
-    K: CacheKeyImpl,
-    V: CacheValueImpl,
-{
-    pub async fn new(file: File, capacity: usize) -> Result<Self, CacheErr> {
-        if !file.exists() {
-            let empty_cache: HashMap<K, CacheEntry<K, V>> = HashMap::new();
-            files::write_json(&file, &empty_cache, WriteOptions::OVERWRITE_ATOMIC).await?;
-        }
-
-        Ok(Self {
-            file,
-            capacity,
-            _phantom: std::marker::PhantomData,
-            _phantom2: std::marker::PhantomData,
-        })
-    }
-
-    async fn read_cache(&self) -> Result<HashMap<K, CacheEntry<K, V>>, CacheErr> {
-        files::read_json::<HashMap<K, CacheEntry<K, V>>>(&self.file)
-            .await
-            .map_err(CacheErr::from)
-    }
-
-    async fn write_cache(&self, cache: &HashMap<K, CacheEntry<K, V>>) -> Result<(), CacheErr> {
-        files::write_json(&self.file, cache, WriteOptions::OVERWRITE_ATOMIC)
-            .await
-            .map_err(CacheErr::from)
-    }
-}
-
 impl<K, V> CacheImpl<K, V> for FileCacheImpl<K, V>
 where
     K: CacheKeyImpl,
@@ -122,5 +90,37 @@ where
     async fn value_map(&self) -> Result<HashMap<K, V>, CacheErr> {
         let cache = self.read_cache().await?;
         Ok(cache.into_iter().map(|(k, v)| (k, v.value)).collect())
+    }
+}
+
+impl<K, V> FileCacheImpl<K, V>
+where
+    K: CacheKeyImpl,
+    V: CacheValueImpl,
+{
+    pub async fn new(file: File, capacity: usize) -> Result<Self, CacheErr> {
+        if !file.exists() {
+            let empty_cache: HashMap<K, CacheEntry<K, V>> = HashMap::new();
+            files::write_json(&file, &empty_cache, WriteOptions::OVERWRITE_ATOMIC).await?;
+        }
+
+        Ok(Self {
+            file,
+            capacity,
+            _phantom: std::marker::PhantomData,
+            _phantom2: std::marker::PhantomData,
+        })
+    }
+
+    async fn read_cache(&self) -> Result<HashMap<K, CacheEntry<K, V>>, CacheErr> {
+        files::read_json::<HashMap<K, CacheEntry<K, V>>>(&self.file)
+            .await
+            .map_err(CacheErr::from)
+    }
+
+    async fn write_cache(&self, cache: &HashMap<K, CacheEntry<K, V>>) -> Result<(), CacheErr> {
+        files::write_json(&self.file, cache, WriteOptions::OVERWRITE_ATOMIC)
+            .await
+            .map_err(CacheErr::from)
     }
 }

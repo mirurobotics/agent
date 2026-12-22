@@ -28,29 +28,6 @@ where
     _phantom2: std::marker::PhantomData<V>,
 }
 
-impl<K, V> DirCacheImpl<K, V>
-where
-    K: CacheKeyImpl,
-    V: CacheValueImpl,
-{
-    pub async fn new(dir: Dir, capacity: usize) -> Result<Self, CacheErr> {
-        dirs::create_if_absent(&dir).await?;
-
-        Ok(Self {
-            dir,
-            capacity,
-            _phantom: std::marker::PhantomData,
-            _phantom2: std::marker::PhantomData,
-        })
-    }
-
-    fn cache_entry_file(&self, key: &K) -> File {
-        let mut filename = format!("{}.json", key.to_string());
-        filename = file::sanitize_filename(&filename);
-        self.dir.file(&filename)
-    }
-}
-
 impl<K, V> CacheImpl<K, V> for DirCacheImpl<K, V>
 where
     K: CacheKeyImpl,
@@ -121,20 +98,6 @@ where
         Ok(())
     }
 
-    async fn entries(&self) -> Result<Vec<CacheEntry<K, V>>, CacheErr> {
-        let files = dirs::files(&self.dir).await?;
-        let futures = files.into_iter().map(|file| async move {
-            let result: Result<Option<CacheEntry<K, V>>, CacheErr> =
-                match files::read_json::<CacheEntry<K, V>>(&file).await {
-                    Ok(entry) => Ok(Some(entry)),
-                    Err(_) => Ok(None),
-                };
-            result
-        });
-        let entries = try_join_all(futures).await?;
-        Ok(entries.into_iter().flatten().collect())
-    }
-
     async fn values(&self) -> Result<Vec<V>, CacheErr> {
         let entries = self.entries().await?;
         Ok(entries.into_iter().map(|e| e.value).collect())
@@ -148,5 +111,42 @@ where
     async fn value_map(&self) -> Result<HashMap<K, V>, CacheErr> {
         let entries = self.entries().await?;
         Ok(entries.into_iter().map(|e| (e.key, e.value)).collect())
+    }
+
+    async fn entries(&self) -> Result<Vec<CacheEntry<K, V>>, CacheErr> {
+        let files = dirs::files(&self.dir).await?;
+        let futures = files.into_iter().map(|file| async move {
+            let result: Result<Option<CacheEntry<K, V>>, CacheErr> =
+                match files::read_json::<CacheEntry<K, V>>(&file).await {
+                    Ok(entry) => Ok(Some(entry)),
+                    Err(_) => Ok(None),
+                };
+            result
+        });
+        let entries = try_join_all(futures).await?;
+        Ok(entries.into_iter().flatten().collect())
+    }
+}
+
+impl<K, V> DirCacheImpl<K, V>
+where
+    K: CacheKeyImpl,
+    V: CacheValueImpl,
+{
+    pub async fn new(dir: Dir, capacity: usize) -> Result<Self, CacheErr> {
+        dirs::create_if_absent(&dir).await?;
+
+        Ok(Self {
+            dir,
+            capacity,
+            _phantom: std::marker::PhantomData,
+            _phantom2: std::marker::PhantomData,
+        })
+    }
+
+    fn cache_entry_file(&self, key: &K) -> File {
+        let mut filename = format!("{}.json", key.to_string());
+        filename = file::sanitize_filename(&filename);
+        self.dir.file(&filename)
     }
 }
