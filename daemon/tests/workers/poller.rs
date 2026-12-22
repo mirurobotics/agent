@@ -60,6 +60,18 @@ pub mod run {
                 _dir: dir,
             }
         }
+
+        async fn assert_next_sleep(&self, expected_secs: i64, expected_sync_calls: usize) {
+            self.sleep_ctrl.await_sleep().await;
+            let last_sleep = self.sleep_ctrl.get_last_attempted_sleep().unwrap();
+            assert_sleep_near(last_sleep, expected_secs);
+            assert_eq!(self.syncer.num_sync_calls(), expected_sync_calls);
+        }
+    }
+
+    fn assert_sleep_near(sleep: Duration, expected_secs: i64) {
+        assert!(sleep.as_secs() <= expected_secs as u64);
+        assert!(sleep.as_secs() >= expected_secs as u64 - 1);
     }
 
     #[tokio::test]
@@ -80,10 +92,7 @@ pub mod run {
         let expected_sleep_secs = options.poll_interval_secs - secs_since_last_sync;
         // cooldown
         for i in 0..10 {
-            p.sleep_ctrl.await_sleep().await;
-            let last_sleep = p.sleep_ctrl.get_last_attempted_sleep().unwrap();
-            assert_sleep_near(last_sleep, expected_sleep_secs);
-            assert_eq!(p.syncer.num_sync_calls(), i + 1);
+            p.assert_next_sleep(expected_sleep_secs, i + 1).await;
             p.sleep_ctrl.release().await;
         }
 
@@ -91,26 +100,15 @@ pub mod run {
         // last sync attempt since errors are logged & ignored
         p.syncer.set_sync(|| Err(sync_err(true)));
         for i in 0..10 {
-            p.sleep_ctrl.await_sleep().await;
-            let last_sleep = p.sleep_ctrl.get_last_attempted_sleep().unwrap();
-            assert_sleep_near(last_sleep, expected_sleep_secs);
-            assert_eq!(p.syncer.num_sync_calls(), i + 11);
+            p.assert_next_sleep(expected_sleep_secs, i + 11).await;
             p.sleep_ctrl.release().await;
         }
 
         p.syncer.set_sync(|| Err(sync_err(false)));
         for i in 0..10 {
-            p.sleep_ctrl.await_sleep().await;
-            let last_sleep = p.sleep_ctrl.get_last_attempted_sleep().unwrap();
-            assert_sleep_near(last_sleep, expected_sleep_secs);
-            assert_eq!(p.syncer.num_sync_calls(), i + 21);
+            p.assert_next_sleep(expected_sleep_secs, i + 21).await;
             p.sleep_ctrl.release().await;
         }
-    }
-
-    fn assert_sleep_near(sleep: Duration, expected_secs: i64) {
-        assert!(sleep.as_secs() <= expected_secs as u64);
-        assert!(sleep.as_secs() >= expected_secs as u64 - 1);
     }
 
     fn sync_err(is_network_conn_err: bool) -> SyncErr {
@@ -138,10 +136,7 @@ pub mod run {
         // these sleeps should wait for the syncer cooldown to end since it's greater
         // than the polling interval
         for _ in 0..10 {
-            p.sleep_ctrl.await_sleep().await;
-            let last_sleep = p.sleep_ctrl.get_last_attempted_sleep().unwrap();
-            assert_sleep_near(last_sleep, secs_until_cooldown);
-            assert_eq!(p.syncer.num_sync_calls(), 0); // syncer in cooldown
+            p.assert_next_sleep(secs_until_cooldown, 0).await; // syncer in cooldown
             p.sleep_ctrl.release().await;
         }
 
@@ -149,10 +144,7 @@ pub mod run {
         // are logged & ignored
         p.syncer.set_sync(|| Err(sync_err(true)));
         for _ in 0..10 {
-            p.sleep_ctrl.await_sleep().await;
-            let last_sleep = p.sleep_ctrl.get_last_attempted_sleep().unwrap();
-            assert_sleep_near(last_sleep, secs_until_cooldown);
-            assert_eq!(p.syncer.num_sync_calls(), 0); // syncer in cooldown
+            p.assert_next_sleep(secs_until_cooldown, 0).await; // syncer in cooldown
             p.sleep_ctrl.release().await;
         }
 
@@ -268,10 +260,7 @@ pub mod run {
             SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess),
         ] {
             for _ in 0..10 {
-                p.sleep_ctrl.await_sleep().await;
-                let last_sleep = p.sleep_ctrl.get_last_attempted_sleep().unwrap();
-                assert_sleep_near(last_sleep, expected_sleep_secs);
-                assert_eq!(p.syncer.num_sync_calls(), expected_sync_calls);
+                p.assert_next_sleep(expected_sleep_secs, expected_sync_calls).await;
                 syncer_tx.send(event.clone()).unwrap();
             }
         }
@@ -297,10 +286,7 @@ pub mod run {
         let mut expected_sync_calls = 0; // only the first sync occurs
         for _ in 0..10 {
             expected_sync_calls += 1;
-            p.sleep_ctrl.await_sleep().await;
-            let last_attempted_sleep = p.sleep_ctrl.get_last_attempted_sleep().unwrap();
-            assert_sleep_near(last_attempted_sleep, expected_sleep_secs);
-            assert_eq!(p.syncer.num_sync_calls(), expected_sync_calls);
+            p.assert_next_sleep(expected_sleep_secs, expected_sync_calls).await;
             syncer_tx
                 .send(SyncEvent::CooldownEnd(CooldownEnd::SyncFailure))
                 .unwrap();
