@@ -272,10 +272,6 @@ mod tests {
             archived: NextAction,
         }
 
-        // From the FSM table:
-        //
-        //  target\activity | Drifted | Staged | Queued  | Deployed | Removing | Archived
-        //  ----------------+---------+--------+---------+----------+----------+---------
         #[test]
         fn drifted_activity() {
             validate_for_activity(
@@ -348,6 +344,10 @@ mod tests {
             );
         }
 
+        // From the FSM table:
+        //
+        //  target\activity | Drifted | Staged | Queued  | Deployed | Removing | Archived
+        //  ----------------+---------+--------+---------+----------+----------+---------
         //  Staged          | None    | None   | Archive | Remove   | Remove | None
         //  Deployed        | None    | None   | Deploy  | None     | Deploy | Deploy
         //  Archived        | Archive | Archive| Archive | Remove   | Remove | None
