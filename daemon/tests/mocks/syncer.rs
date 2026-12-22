@@ -50,7 +50,6 @@ impl MockSyncer {
             fail_get_sync_state: AtomicBool::new(false),
             sync_fn: Arc::new(Mutex::new(Box::new(|| Ok(())))),
 
-            // subscriptions
             subscribe_rx: rx,
             subscribe_tx: Mutex::new(Some(tx)),
             fail_subscribe: AtomicBool::new(false),

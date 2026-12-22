@@ -34,7 +34,6 @@ pub mod spawn {
         TestCache::spawn(32, file.clone(), 1000).await.unwrap();
         assert!(file.exists());
 
-        // spawn again should not fail
         TestCache::spawn(32, file.clone(), 1000).await.unwrap();
     }
 }

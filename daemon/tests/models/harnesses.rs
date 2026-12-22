@@ -46,19 +46,19 @@ pub trait ModelFixture: Serialize + DeserializeOwned + PartialEq + Debug {
 // ─── helpers ─────────────────────────────────────────────────────────────────
 fn build_full_json<T: ModelFixture>() -> serde_json::Value {
     let mut map = serde_json::Map::new();
-    for f in T::required_fields() {
-        map.insert(f.key.to_string(), f.value);
+    for field in T::required_fields() {
+        map.insert(field.key.to_string(), field.value);
     }
-    for f in T::optional_fields() {
-        map.insert(f.key.to_string(), f.value);
+    for field in T::optional_fields() {
+        map.insert(field.key.to_string(), field.value);
     }
     serde_json::Value::Object(map)
 }
 
 fn build_required_json<T: ModelFixture>() -> serde_json::Value {
     let mut map = serde_json::Map::new();
-    for f in T::required_fields() {
-        map.insert(f.key.to_string(), f.value);
+    for field in T::required_fields() {
+        map.insert(field.key.to_string(), field.value);
     }
     serde_json::Value::Object(map)
 }
@@ -101,11 +101,11 @@ pub fn assert_rejects_missing_field<T: ModelFixture>() {
 
     for i in 0..required.len() {
         let mut map = serde_json::Map::new();
-        for (_, f) in required.iter().enumerate().filter(|&(j, _)| j != i) {
-            map.insert(f.key.to_string(), f.value.clone());
+        for (_, field) in required.iter().enumerate().filter(|&(index, _)| index != i) {
+            map.insert(field.key.to_string(), field.value.clone());
         }
-        for f in &optional {
-            map.insert(f.key.to_string(), f.value.clone());
+        for field in &optional {
+            map.insert(field.key.to_string(), field.value.clone());
         }
         let json = serde_json::Value::Object(map);
         assert!(
@@ -224,7 +224,7 @@ pub trait StatusEnumFixture: Serialize + DeserializeOwned + PartialEq + Debug + 
 
 /// The cases list exactly `variants`, in the same order.
 pub fn assert_covers_every_variant<T: StatusEnumFixture>(variants: Vec<T>) {
-    let tested: Vec<T> = T::cases().into_iter().map(|c| c.variant).collect();
+    let tested: Vec<T> = T::cases().into_iter().map(|case| case.variant).collect();
     assert_eq!(tested, variants);
 }
 

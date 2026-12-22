@@ -110,16 +110,14 @@ fn respond<T>(respond_to: oneshot::Sender<T>, value: T, operation: &str) {
 }
 
 // ================================== HANDLE ======================================= //
-/// Handle to the latest calibrations store's worker, which owns the store's
-/// files, so it is the store's only writer. Clones share the worker.
+/// Handle to the worker that is the store's only writer; clones share the worker.
 #[derive(Clone, Debug)]
 pub struct LatestStore {
     sender: mpsc::Sender<Command>,
 }
 
 impl LatestStore {
-    /// Start the worker for the store in `layout`, holding at most `capacity`
-    /// keys. Before serving a command it deletes the content no entry names.
+    /// Deletes content no entry names before serving a command.
     pub fn spawn(
         buffer_size: usize,
         layout: LatestCalsLayout,
@@ -133,10 +131,7 @@ impl LatestStore {
         (Self { sender }, tokio::spawn(worker.run()))
     }
 
-    /// Make `metadata` its key's entry, with `data` as its content. A new key
-    /// past the capacity is rejected rather than evicting another. A failure
-    /// part way leaves at most content that no entry names, which the next
-    /// spawn deletes.
+    /// Rejects a new key past the capacity; a partial failure leaves only content no entry names.
     pub async fn put(&self, metadata: ReportMetadata, data: &str) -> Result<(), CalibrationsErr> {
         self.send_command("put", |respond_to| Command::Put {
             metadata: Box::new(metadata),
@@ -146,8 +141,7 @@ impl LatestStore {
         .await?
     }
 
-    /// Make `metadata` its key's entry, as [`Self::put`] does, unless that
-    /// entry was reported at the same time or later. Returns whether it did.
+    /// Keeps an entry reported at the same time or later; returns whether it wrote.
     pub async fn put_if_newer(
         &self,
         metadata: ReportMetadata,
@@ -170,8 +164,7 @@ impl LatestStore {
         .await?
     }
 
-    /// The entry for `report_id`, with its data. Not found unless an entry has
-    /// that `report_id` and its content exists.
+    /// Not found unless an entry has that `report_id` and its content exists.
     pub async fn get(&self, report_id: Uuid) -> Result<Report, CalibrationsErr> {
         self.send_command("get", |respond_to| Command::Get {
             report_id,
@@ -180,8 +173,7 @@ impl LatestStore {
         .await?
     }
 
-    /// Mark the entry for `report_id` invalid at `invalidated_at`, unless it
-    /// already is, and return it. Not found unless an entry has that `report_id`.
+    /// Not found unless an entry has that `report_id`; an already invalid entry is unchanged.
     pub async fn invalidate(
         &self,
         report_id: Uuid,

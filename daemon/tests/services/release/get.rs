@@ -100,7 +100,6 @@ pub mod get_release_fallback {
         assert_eq!(result.version, "1.0.0");
         assert_eq!(stub.release_calls(), 1);
 
-        // Second call with PanicBackend must succeed (proves cache).
         let result2 = rls_svc::get(&rls_stor, &fr_stor, &PanicBackend, "rls_1".to_string())
             .await
             .unwrap();
@@ -235,8 +234,6 @@ pub mod get_release_fallback {
         ));
         assert_eq!(stub.release_calls(), 1);
 
-        // The error must not have been cached: a subsequent get still hits the
-        // backend (proven by a fresh stub being invoked exactly once).
         let backend_rls = backend_client::Release {
             id: "rls_1".to_string(),
             version: "1.0.0".to_string(),
@@ -314,7 +311,6 @@ pub mod get_release_fallback {
         let cached_2 = fr_stor.read("file_rule_2".to_string()).await.unwrap();
         assert_eq!(cached_2, FileRule::from(retention_rule));
 
-        // The release is cached with the ids of the rules that were stored.
         let result = rls_svc::get(&rls_stor, &fr_stor, &PanicBackend, "rls_1".to_string())
             .await
             .unwrap();

@@ -51,7 +51,7 @@ impl QueryParams {
     pub fn into_pairs(self) -> Vec<(String, String)> {
         self.pairs
             .into_iter()
-            .map(|(k, v)| (k.to_string(), v))
+            .map(|(key, value)| (key.to_string(), value))
             .collect()
     }
 }

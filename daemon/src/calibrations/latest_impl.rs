@@ -25,14 +25,13 @@ struct IndexFile {
     entries: Index,
 }
 
-/// Which entries to list. Empty means any. `legacy_component`, `role` and
-/// `aspect` match the parts an entry was reported with, where `None` matches
-/// an entry without one; `component` matches an entry's key.
+/// An empty list means any; `None` in `role` or `aspect` matches an entry reported without one.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Filter {
     pub legacy_component: Vec<String>,
     pub role: Vec<Option<String>>,
     pub aspect: Vec<Option<String>>,
+    /// Matches the entry's key.
     pub component: Vec<String>,
 }
 

@@ -70,7 +70,7 @@ impl std::fmt::Display for RequestFailedErr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let status = self
             .status
-            .map(|s| s.to_string())
+            .map(|code| code.to_string())
             .unwrap_or_else(|| "unknown".to_string());
         write!(
             f,
@@ -123,8 +123,8 @@ pub enum S3Err {
 }
 
 impl From<filesys::FileSysErr> for S3Err {
-    fn from(e: filesys::FileSysErr) -> Self {
-        Self::FileSysErr(e)
+    fn from(err: filesys::FileSysErr) -> Self {
+        Self::FileSysErr(err)
     }
 }
 
@@ -138,8 +138,7 @@ crate::impl_error!(S3Err {
     FileSysErr,
 });
 
-/// Whether an `SdkError` carries an HTTP 404 (checked against the raw response
-/// status, so it works for any operation's service-error enum `E`).
+/// Checks the raw response status, so it works for any operation's error enum `E`.
 pub fn is_not_found<E>(err: &SdkError<E>) -> bool {
     status(err) == Some(HTTPCode::NOT_FOUND)
 }
@@ -150,42 +149,33 @@ pub fn status<E>(err: &SdkError<E>) -> Option<HTTPCode> {
     HTTPCode::from_u16(code).ok()
 }
 
-/// Maps the operation-agnostic `SdkError` variants into an `S3Err`.
-///
-/// Each S3 operation has its own service-error enum `E`. A not-found case can be
-/// *detected* generically with [`is_not_found`], but it must be *interpreted* and
-/// short-circuited by the caller before delegating here, because some callers
-/// treat a 404 as a success value (`Ok(false)`) that this `-> S3Err` signature
-/// cannot express. This helper only covers the variants that need no
-/// operation-specific knowledge: dispatch/timeout (network, unless our own
-/// request body failed), response and construction failures, and the
-/// service-error fallback.
+/// Callers handle [`is_not_found`] first, since some treat a 404 as a success.
 // lint:allow(funclen) — error mapping table; one arm per SdkError case
 pub fn map_sdk_err<E>(operation: &str, object: &Object, err: SdkError<E>) -> S3Err
 where
     E: std::error::Error + 'static,
 {
     match err {
-        SdkError::TimeoutError(e) => S3Err::ConnectionErr(ConnectionErr {
+        SdkError::TimeoutError(err) => S3Err::ConnectionErr(ConnectionErr {
             object: object.clone(),
-            msg: format!("request timed out: {e:?}"),
+            msg: format!("request timed out: {err:?}"),
             trace: crate::trace!(),
         }),
         // The SDK marks a failure of our own request body, such as a file read,
         // as a user error: local, not the network's.
-        SdkError::DispatchFailure(e) if e.is_user() => S3Err::LocalIoErr(LocalIoErr {
+        SdkError::DispatchFailure(err) if err.is_user() => S3Err::LocalIoErr(LocalIoErr {
             operation: operation.to_string(),
             object: object.clone(),
-            msg: format!("request body failed: {e:?}"),
+            msg: format!("request body failed: {err:?}"),
             trace: crate::trace!(),
         }),
-        SdkError::DispatchFailure(e) => S3Err::ConnectionErr(ConnectionErr {
+        SdkError::DispatchFailure(err) => S3Err::ConnectionErr(ConnectionErr {
             object: object.clone(),
-            msg: format!("failed to dispatch request: {e:?}"),
+            msg: format!("failed to dispatch request: {err:?}"),
             trace: crate::trace!(),
         }),
-        SdkError::ResponseError(e) => {
-            let status = e.raw().status().as_u16();
+        SdkError::ResponseError(err) => {
+            let status = err.raw().status().as_u16();
             S3Err::RequestFailedErr(RequestFailedErr {
                 operation: operation.to_string(),
                 object: object.clone(),
@@ -194,17 +184,17 @@ where
                 trace: crate::trace!(),
             })
         }
-        SdkError::ConstructionFailure(e) => S3Err::RequestFailedErr(RequestFailedErr {
+        SdkError::ConstructionFailure(err) => S3Err::RequestFailedErr(RequestFailedErr {
             operation: operation.to_string(),
             object: object.clone(),
             status: None,
-            msg: format!("failed to construct request: {e:?}"),
+            msg: format!("failed to construct request: {err:?}"),
             trace: crate::trace!(),
         }),
-        SdkError::ServiceError(e) => {
-            let status = e.raw().status().as_u16();
-            let explanation = error_explanation(e.raw());
-            let source = e.into_err();
+        SdkError::ServiceError(err) => {
+            let status = err.raw().status().as_u16();
+            let explanation = error_explanation(err.raw());
+            let source = err.into_err();
             let msg = match explanation {
                 Some(text) => format!("{source}: {text}"),
                 None => source.to_string(),
@@ -247,9 +237,7 @@ fn xml_element<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
     Some(text.trim())
 }
 
-/// Maps a local filesystem I/O error hit while streaming an object body
-/// (opening the source, creating the destination, or copying) into
-/// [`S3Err::LocalIoErr`].
+/// Maps a local I/O error hit while streaming an object body.
 pub fn map_body_io_err(operation: &str, obj: &Object, file: &File, err: std::io::Error) -> S3Err {
     S3Err::LocalIoErr(LocalIoErr {
         operation: operation.to_string(),
@@ -259,8 +247,7 @@ pub fn map_body_io_err(operation: &str, obj: &Object, file: &File, err: std::io:
     })
 }
 
-/// Maps an error reading the object body off the wire (connection reset, TLS
-/// drop, truncated body) into a retryable [`S3Err::ConnectionErr`].
+/// Maps an error reading the body off the wire to a retryable [`S3Err::ConnectionErr`].
 pub fn map_body_read_err(operation: &str, object: &Object, err: &ByteStreamError) -> S3Err {
     S3Err::ConnectionErr(ConnectionErr {
         object: object.clone(),
@@ -320,7 +307,7 @@ mod tests {
         let err: SdkError<DummyErr> =
             SdkError::service_error(DummyErr, raw_response_with_body(403, body));
         match map_sdk_err("put_object", &object(), err) {
-            S3Err::RequestFailedErr(e) => e.msg,
+            S3Err::RequestFailedErr(err) => err.msg,
             other => panic!("expected RequestFailedErr, got {other:?}"),
         }
     }
@@ -362,7 +349,7 @@ mod tests {
         );
         let mapped = map_sdk_err("get_object", &object(), err);
         match mapped {
-            S3Err::RequestFailedErr(e) => assert_eq!(e.status, Some(500)),
+            S3Err::RequestFailedErr(err) => assert_eq!(err.status, Some(500)),
             other => panic!("expected RequestFailedErr, got {other:?}"),
         }
     }
@@ -372,7 +359,7 @@ mod tests {
         let err: SdkError<DummyErr> = SdkError::service_error(DummyErr, raw_response(403));
         let mapped = map_sdk_err("head_object", &object(), err);
         match mapped {
-            S3Err::RequestFailedErr(e) => assert_eq!(e.status, Some(403)),
+            S3Err::RequestFailedErr(err) => assert_eq!(err.status, Some(403)),
             other => panic!("expected RequestFailedErr, got {other:?}"),
         }
     }
@@ -414,7 +401,7 @@ mod tests {
             SdkError::construction_failure(Box::<dyn std::error::Error + Send + Sync>::from("bad"));
         let mapped = map_sdk_err("put_object", &object(), err);
         match mapped {
-            S3Err::RequestFailedErr(e) => assert!(e.status.is_none()),
+            S3Err::RequestFailedErr(err) => assert!(err.status.is_none()),
             other => panic!("expected RequestFailedErr, got {other:?}"),
         }
     }

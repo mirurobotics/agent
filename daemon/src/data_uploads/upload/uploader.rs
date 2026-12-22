@@ -41,12 +41,9 @@ macro_rules! dispatch {
 pub trait UploaderExt: Send + Sync {
     /// Push a job at the tail of the queue.
     async fn enqueue(&self, job: Job) -> Result<(), UploadErr>;
-    /// The number of queued jobs, including one being uploaded — it stays
-    /// queued until the backend confirms it.
+    /// Includes a job being uploaded, which stays queued until the control plane confirms it.
     async fn len(&self) -> Result<usize, UploadErr>;
-    /// Stop the actor, dropping any in-flight upload future (see the cancel
-    /// safety contract on [`UploadExecutor`]). Queued jobs, including the
-    /// interrupted one, stay on disk and are retried by the next process.
+    /// Drops any in-flight upload; queued jobs stay on disk and the next process retries them.
     async fn shutdown(&self) -> Result<(), UploadErr>;
 }
 
@@ -236,21 +233,21 @@ impl Uploader {
 
     async fn send_command<R>(
         &self,
-        op: &str,
+        operation: &str,
         make_cmd: impl FnOnce(oneshot::Sender<R>) -> Command,
     ) -> Result<R, UploadErr> {
         let (send, recv) = oneshot::channel();
-        self.sender.send(make_cmd(send)).await.map_err(|e| {
-            error!("Failed to send {op} command to actor: {e:?}");
+        self.sender.send(make_cmd(send)).await.map_err(|err| {
+            error!("Failed to send {operation} command to actor: {err:?}");
             UploadErr::SendActorMessageErr(SendActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })?;
-        recv.await.map_err(|e| {
-            error!("Failed to receive {op} response from actor: {e:?}");
+        recv.await.map_err(|err| {
+            error!("Failed to receive {operation} response from actor: {err:?}");
             UploadErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })

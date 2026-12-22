@@ -112,7 +112,6 @@ pub mod get_file_rule {
         assert_eq!(result, FileRule::from(backend_value("fr_1")));
         assert_eq!(stub.file_rule_calls(), 1);
 
-        // the stub has no second response, so a second call must be served from the cache
         let cached = file_rule_svc::get(&stor, &stub, "fr_1".to_string())
             .await
             .unwrap();
@@ -153,7 +152,7 @@ pub mod get_file_rule {
     async fn cache_write_failure_still_returns_value() {
         let (dir, stor) = setup("fr_cache_write_failure").await;
         let stor = Arc::new(stor);
-        // shutting the cache down during the fetch lets the read succeed and the write fail
+        // lint:allow(funccomment) — shutting down mid-fetch lets the cache read succeed and the write fail
         let stub = StubBackend::new()
             .with_file_rule(Ok(backend_value("fr_1")))
             .before_fetch({

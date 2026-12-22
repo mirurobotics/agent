@@ -22,9 +22,7 @@ use crate::queue::RetryPolicy;
 use backend_api::models::Calibration;
 use tracing::{debug, info, warn};
 
-/// Pull into `store` until a pull succeeds, waiting between pulls as the
-/// uploaders' default `RetryPolicy` does: a network error waits a flat
-/// `base_secs`, and any other failure backs off further.
+/// Waits between pulls as the uploaders' default `RetryPolicy` does.
 pub async fn pull_latest_until_success<HTTPClientT, TokenManagerT>(
     store: &LatestStore,
     http_client: &HTTPClientT,
@@ -59,8 +57,7 @@ pub async fn pull_latest_until_success<HTTPClientT, TokenManagerT>(
     }
 }
 
-/// Put the control plane's latest calibration for each key into `store`,
-/// unless the store's entry is as new or newer. Skipped keys aren't downloaded.
+/// Keeps a store entry that is as new or newer, without downloading its content.
 pub async fn pull_latest<HTTPClientT: http::ClientI>(
     store: &LatestStore,
     http_client: &HTTPClientT,

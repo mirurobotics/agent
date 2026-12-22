@@ -26,8 +26,7 @@ pub struct Job {
     pub checkpoint: Option<UploadCheckpoint>,
 }
 
-/// Holds the destination and metadata too, since
-/// `POST /uploads/{id}/credentials` returns only credentials.
+/// Holds the destination and metadata because the credentials route returns only credentials.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct UploadCheckpoint {
     pub miru_upload_id: String,

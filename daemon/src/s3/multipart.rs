@@ -18,17 +18,7 @@ const MIN_PART_SIZE: u64 = 5 * 1024 * 1024; // 5 MiB
 const MAX_PARTS: u64 = 10_000; // 10,000 parts
 
 impl Store {
-    /// Streams a file to S3 as a **stateless** multipart upload, one part at a time.
-    ///
-    /// A fresh upload is created every call: on any in-process failure the
-    /// in-progress upload is aborted (best-effort) so S3 does not retain orphaned
-    /// parts, then the error propagates.
-    ///
-    /// Object writes are create-only (see [`Self::finish_write`]). If an
-    /// earlier attempt already created the object, for example one whose
-    /// success response was lost, completing this upload fails with 412. The
-    /// file counts as uploaded, but this upload was never completed and the
-    /// bucket still holds its parts, so it is aborted too.
+    /// Aborts, best effort, on failure or when the object already exists, to avoid orphaned parts.
     pub async fn put_multipart(
         &self,
         src: Source,
@@ -46,12 +36,7 @@ impl Store {
         written.map(|_| ())
     }
 
-    /// Resumes an existing multipart upload: lists the parts that already landed
-    /// in S3, uploads only the missing parts, and completes. Never aborts on
-    /// failure, so a resume is safe to retry.
-    ///
-    /// `NoSuchUploadErr` if S3 no longer knows the upload. The caller must resume
-    /// against the same file bytes and part size the upload was started for.
+    /// Never aborts on failure, so it is safe to retry; needs the original file bytes and part size.
     pub async fn resume_multipart_upload(
         &self,
         src: Source,
@@ -70,8 +55,7 @@ impl Store {
         Ok(())
     }
 
-    /// Whether S3 still has the multipart upload `upload_id` in progress. It
-    /// no longer does once the upload is completed or aborted.
+    /// False once the upload is completed or aborted.
     pub async fn has_multipart_upload(&self, dst: &Object, upload_id: &str) -> Result<bool, S3Err> {
         let page = self.list_parts_page(dst, upload_id, None).await?;
         Ok(page.is_some())
@@ -200,7 +184,7 @@ impl Store {
             .set_metadata((!metadata.is_empty()).then(|| metadata.clone()))
             .send()
             .await
-            .map_err(|e| errors::map_sdk_err("create_multipart_upload", dst, e))?;
+            .map_err(|err| errors::map_sdk_err("create_multipart_upload", dst, err))?;
         let upload_id = created
             .upload_id()
             .ok_or_else(|| {
@@ -246,7 +230,7 @@ impl Store {
             .config_override(sdk::timeout(sdk::upload_timeout(len)))
             .send()
             .await
-            .map_err(|e| errors::map_sdk_err("upload_part", dst, e))?;
+            .map_err(|err| errors::map_sdk_err("upload_part", dst, err))?;
 
         let etag = output
             .e_tag()
@@ -292,7 +276,7 @@ impl Store {
             .config_override(sdk::timeout(sdk::ABORT_TIMEOUT))
             .send()
             .await
-            .map_err(|e| errors::map_sdk_err("abort_multipart_upload", obj, e))?;
+            .map_err(|err| errors::map_sdk_err("abort_multipart_upload", obj, err))?;
         Ok(())
     }
 }
@@ -397,8 +381,10 @@ mod tests {
 
     const UPLOAD_ID: &str = "test-upload-id";
 
-    async fn source_of(tf: &test_files::TempFile) -> Source {
-        Source::open(tf.to_file(), &obj("big.bin")).await.unwrap()
+    async fn source_of(temp_file: &test_files::TempFile) -> Source {
+        Source::open(temp_file.to_file(), &obj("big.bin"))
+            .await
+            .unwrap()
     }
 
     fn create_resp() -> http::Response<SdkBody> {
@@ -497,18 +483,16 @@ mod tests {
         let manifest = std::str::from_utf8(body).unwrap();
         let mut prev = 0;
         for (number, etag) in parts {
-            let at = manifest
+            let offset = manifest
                 .find(&format!("<PartNumber>{number}</PartNumber>"))
                 .unwrap_or_else(|| panic!("part {number} not listed"));
-            assert!(at >= prev, "part {number} out of order");
-            prev = at;
+            assert!(offset >= prev, "part {number} out of order");
+            prev = offset;
             assert!(manifest.contains(etag), "part {number} missing etag {etag}");
         }
     }
 
-    /// Stateless multipart `put_multipart`: a tiny temp file rides the multipart path
-    /// (the 8 MiB part size dwarfs it, so it uploads as a single part), driving the
-    /// create → upload_part → complete sequence and the abort-on-failure paths.
+    /// A tiny file fits one part, which still drives create, upload_part, complete and abort.
     pub mod put {
         use super::*;
 
@@ -555,7 +539,7 @@ mod tests {
             // Only the complete writes the object; create and the parts don't.
             let precondition = replay
                 .actual_requests()
-                .map(|r| r.headers().get("if-none-match").map(str::to_string))
+                .map(|request| request.headers().get("if-none-match").map(str::to_string))
                 .collect::<Vec<_>>();
             assert_eq!(precondition, vec![None, None, Some("*".to_string())]);
         }
@@ -801,17 +785,17 @@ mod tests {
         }
     }
 
-    /// Calls to a server that never answers end at their own time limits with
-    /// a retryable error. Stall protection measures on the wall clock, which
-    /// barely moves while paused time races ahead, so only the limit ends them.
+    /// Stall protection uses the wall clock, so under paused time only time limits end these.
     pub mod stalls {
         use super::*;
 
         #[tokio::test(start_paused = true)]
         async fn stalled_upload_part_maps_to_connection_err() {
             let len: u64 = 64 * 1024;
-            let tf = temp_file_with(&vec![0u8; len as usize]).await;
-            let src = Source::open(tf.to_file(), &obj("big.bin")).await.unwrap();
+            let temp_file = temp_file_with(&vec![0u8; len as usize]).await;
+            let src = Source::open(temp_file.to_file(), &obj("big.bin"))
+                .await
+                .unwrap();
             let store = store_on(NeverClient::new());
             let start = Instant::now();
 
@@ -857,8 +841,7 @@ mod tests {
         }
     }
 
-    /// Resumable multipart upload: given an existing `upload_id`, list the landed
-    /// parts, upload only the missing ones, and complete — never aborting.
+    /// Uploads only the parts that have not landed, and never aborts on failure.
     pub mod resume {
         use super::*;
 
@@ -871,8 +854,8 @@ mod tests {
 <ListPartsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Bucket>test-bucket</Bucket><Key>big.bin</Key><UploadId>test-upload-id</UploadId>"#,
             );
             match next_marker {
-                Some(m) => body.push_str(&format!(
-                "<IsTruncated>true</IsTruncated><NextPartNumberMarker>{m}</NextPartNumberMarker>"
+                Some(marker) => body.push_str(&format!(
+                "<IsTruncated>true</IsTruncated><NextPartNumberMarker>{marker}</NextPartNumberMarker>"
             )),
                 None => body.push_str("<IsTruncated>false</IsTruncated>"),
             }
@@ -922,8 +905,8 @@ mod tests {
 
         #[tokio::test]
         async fn resume_skips_landed_parts() {
-            let tf = two_part_file().await;
-            let src = source_of(&tf).await;
+            let temp_file = two_part_file().await;
+            let src = source_of(&temp_file).await;
 
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(
@@ -951,8 +934,8 @@ mod tests {
 
         #[tokio::test]
         async fn resume_expired_upload_maps_to_no_such_upload() {
-            let tf = two_part_file().await;
-            let src = source_of(&tf).await;
+            let temp_file = two_part_file().await;
+            let src = source_of(&temp_file).await;
 
             let (store, replay) = store_with(vec![ReplayEvent::new(
                 list_parts_req(),
@@ -1006,8 +989,8 @@ mod tests {
 
         #[tokio::test]
         async fn resume_merges_paginated_list_parts() {
-            let tf = two_part_file().await;
-            let src = source_of(&tf).await;
+            let temp_file = two_part_file().await;
+            let src = source_of(&temp_file).await;
 
             let page2_req = req("GET", &list_parts_page2_query());
 
@@ -1051,8 +1034,8 @@ mod tests {
             // Part 1 landed; uploading part 2 fails (403). A resume must NOT abort —
             // no abort (or complete) event is queued, so an abort would panic the
             // replay client on an unexpected request.
-            let tf = two_part_file().await;
-            let src = source_of(&tf).await;
+            let temp_file = two_part_file().await;
+            let src = source_of(&temp_file).await;
 
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(
@@ -1079,8 +1062,8 @@ mod tests {
         async fn resume_zero_landed_uploads_all() {
             // A valid upload with zero landed parts (empty listing) is NOT a missing
             // upload: every part is uploaded, then complete.
-            let tf = two_part_file().await;
-            let src = source_of(&tf).await;
+            let temp_file = two_part_file().await;
+            let src = source_of(&temp_file).await;
 
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(list_parts_req(), list_parts_resp(&[], None)),
@@ -1109,8 +1092,8 @@ mod tests {
         async fn resume_all_landed_uploads_nothing() {
             // Both parts already landed (single page): nothing is re-uploaded, and
             // the complete manifest carries both landed etags in ascending order.
-            let tf = two_part_file().await;
-            let src = source_of(&tf).await;
+            let temp_file = two_part_file().await;
+            let src = source_of(&temp_file).await;
 
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(
@@ -1145,8 +1128,8 @@ mod tests {
         async fn resume_of_an_existing_object_is_aborted() {
             // An earlier attempt stored the object, so completing gets 412 and
             // this upload is aborted.
-            let tf = two_part_file().await;
-            let src = source_of(&tf).await;
+            let temp_file = two_part_file().await;
+            let src = source_of(&temp_file).await;
 
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(

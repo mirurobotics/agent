@@ -18,10 +18,10 @@ impl Fake {
     fn new(system: DateTime<Utc>) -> Self {
         let system = Arc::new(Mutex::new(system));
         let monotonic = Arc::new(Mutex::new(Instant::now()));
-        let (r, m) = (system.clone(), monotonic.clone());
+        let (system_reading, monotonic_reading) = (system.clone(), monotonic.clone());
         let clock = Clock::from_sources(
-            Arc::new(move || *r.lock().unwrap()),
-            Arc::new(move || *m.lock().unwrap()),
+            Arc::new(move || *system_reading.lock().unwrap()),
+            Arc::new(move || *monotonic_reading.lock().unwrap()),
         );
         Self {
             system,
@@ -30,13 +30,13 @@ impl Fake {
         }
     }
 
-    fn advance(&self, d: Duration) {
-        *self.monotonic.lock().unwrap() += d;
-        *self.system.lock().unwrap() += TimeDelta::from_std(d).unwrap();
+    fn advance(&self, duration: Duration) {
+        *self.monotonic.lock().unwrap() += duration;
+        *self.system.lock().unwrap() += TimeDelta::from_std(duration).unwrap();
     }
 
-    fn jump_system_clock(&self, to: DateTime<Utc>) {
-        *self.system.lock().unwrap() = to;
+    fn jump_system_clock(&self, system_time: DateTime<Utc>) {
+        *self.system.lock().unwrap() = system_time;
     }
 }
 

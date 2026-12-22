@@ -58,12 +58,12 @@ pub async fn list_latest(
     client: &impl ClientI,
     params: ListLatestParams<'_>,
 ) -> Result<CalibrationList, HTTPErr> {
-    let qp = QueryParams::new()
+    let query = QueryParams::new()
         .paginate(params.pagination)
         .expand(params.expansions);
     let url = format!("{}/calibrations/latest", client.base_url());
     let request = request::Params::get(&url)
-        .with_query(qp)
+        .with_query(query)
         .with_token(params.token);
     super::client::fetch(client, request).await
 }

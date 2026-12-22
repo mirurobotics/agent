@@ -136,7 +136,6 @@ pub fn params() -> CreateParams {
         serial_number: Some("SN-1".to_string()),
         reported_by: Some("Ada Lovelace".to_string()),
         format: InstanceFormat::Yaml,
-        // the caller's data is queued unchanged, comments and all
         data: "offset: 1 # kept\n".to_string(),
     }
 }

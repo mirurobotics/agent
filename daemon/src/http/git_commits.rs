@@ -9,8 +9,10 @@ pub async fn get(
     expansions: &[&str],
     token: &str,
 ) -> Result<GitCommit, HTTPErr> {
-    let qp = QueryParams::new().expand(expansions);
+    let query = QueryParams::new().expand(expansions);
     let url = path::url(client.base_url(), &["git_commits", id])?;
-    let request = request::Params::get(&url).with_query(qp).with_token(token);
+    let request = request::Params::get(&url)
+        .with_query(query)
+        .with_token(token);
     super::client::fetch(client, request).await
 }

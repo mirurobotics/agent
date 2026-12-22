@@ -50,11 +50,11 @@ impl MockDeleter {
 
     /// Override the result returned by `sweep` (the call is still counted
     /// before the result is produced).
-    pub fn set_sweep<F>(&self, f: F)
+    pub fn set_sweep<F>(&self, handler: F)
     where
         F: Fn() -> Result<(), DeleteErr> + Send + Sync + 'static,
     {
-        *self.sweep_fn.lock().unwrap() = Box::new(f);
+        *self.sweep_fn.lock().unwrap() = Box::new(handler);
     }
 }
 

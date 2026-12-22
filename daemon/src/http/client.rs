@@ -78,9 +78,9 @@ impl Client {
 
     /// Records the server's time into `clock` from every response from `base_url`'s origin.
     pub fn with_clock(base_url: &str, clock: Clock) -> Result<Self, HTTPErr> {
-        let client = reqwest::Client::builder().build().map_err(|e| {
+        let client = reqwest::Client::builder().build().map_err(|err| {
             HTTPErr::BuildReqwestErr(BuildReqwestErr {
-                source: e,
+                source: err,
                 trace: trace!(),
             })
         })?;
@@ -104,12 +104,12 @@ impl Client {
 
     pub async fn send(&self, req: request::Request) -> Result<response::Response, HTTPErr> {
         match timeout(req.meta.timeout, self.client.execute(req.reqwest)).await {
-            Err(e) => Err(HTTPErr::TimeoutErr(TimeoutErr {
-                msg: e.to_string(),
+            Err(err) => Err(HTTPErr::TimeoutErr(TimeoutErr {
+                msg: err.to_string(),
                 request: req.meta,
                 trace: trace!(),
             })),
-            Ok(Err(e)) => Err(reqwest_err_to_http_client_err(e, req.meta, trace!())),
+            Ok(Err(err)) => Err(reqwest_err_to_http_client_err(err, req.meta, trace!())),
             Ok(Ok(response)) => {
                 self.observe_server_time(&response);
                 Ok(response::Response {
@@ -126,7 +126,7 @@ impl Client {
             return;
         }
         let headers = response.headers();
-        let header = |name| headers.get(name).and_then(|v| v.to_str().ok());
+        let header = |name| headers.get(name).and_then(|value| value.to_str().ok());
         let Some(date) = header(reqwest::header::DATE) else {
             return;
         };

@@ -13,10 +13,7 @@ use crate::models::FileRule;
 // external crates
 use tracing::{debug, warn};
 
-/// The upload policy over the scanner's stable-file stream: an upload-bearing
-/// rule's stable file becomes an enqueued upload [`Job`]; a retention-only
-/// rule's stable file is skipped. Enqueue failures are logged and swallowed —
-/// the sink is infallible from the scanner's perspective.
+/// Enqueues an upload [`Job`] for each stable file whose rule has an upload.
 pub struct UploadStableFileSink {
     uploader: Arc<Uploader>,
 }
@@ -54,8 +51,8 @@ impl StableFileSink for UploadStableFileSink {
                 checkpoint: None,
             };
 
-            if let Err(e) = self.uploader.enqueue(job).await {
-                warn!("upload sink: failed to enqueue upload job: {e:?}");
+            if let Err(err) = self.uploader.enqueue(job).await {
+                warn!("upload sink: failed to enqueue upload job: {err:?}");
             }
         })
     }

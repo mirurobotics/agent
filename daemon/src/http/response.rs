@@ -33,7 +33,7 @@ pub async fn handle(resp: Response) -> Result<String, HTTPErr> {
     } else {
         match resp.reqwest.text().await {
             Ok(text) => Ok(text),
-            Err(e) => Err(reqwest_err_to_http_client_err(e, meta, trace!())),
+            Err(err) => Err(reqwest_err_to_http_client_err(err, meta, trace!())),
         }
     }
 }
@@ -42,10 +42,10 @@ pub fn parse_json<T>(text: String, meta: request::Meta) -> Result<T, HTTPErr>
 where
     T: DeserializeOwned,
 {
-    serde_json::from_str::<T>(&text).map_err(|e| {
+    serde_json::from_str::<T>(&text).map_err(|err| {
         HTTPErr::UnmarshalJSONErr(UnmarshalJSONErr {
             request: meta,
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })

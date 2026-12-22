@@ -108,7 +108,6 @@ fn a_counted_failure_backs_off_with_its_attempts() {
             wait_secs: 10
         }
     );
-    // capped at max_secs
     assert_eq!(
         second,
         Verdict::Retry {

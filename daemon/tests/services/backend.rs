@@ -150,7 +150,6 @@ async fn fetch_deployment_token_failure_returns_sync_err() {
             _
         ))))
     ));
-    // No HTTP request should have been issued.
     assert!(mock.requests().is_empty());
 }
 
@@ -228,7 +227,6 @@ async fn fetch_deployment_retry_recovers_from_network_error() {
 
     let dpl = backend.fetch_deployment("dpl_1").await.unwrap();
     assert_eq!(dpl.id, "dpl_1");
-    // Retry logic: 2 failures + 1 success = 3 total calls.
     assert_eq!(mock.call_count(Call::GetDeployment), 3);
 }
 
@@ -249,7 +247,6 @@ async fn fetch_release_token_failure_returns_sync_err() {
             _
         ))))
     ));
-    // No HTTP request should have been issued.
     assert!(mock.requests().is_empty());
 }
 
@@ -301,7 +298,6 @@ async fn fetch_release_retry_recovers_from_network_error() {
 
     let rls = backend.fetch_release("rls_1").await.unwrap();
     assert_eq!(rls.id, "rls_1");
-    // Retry logic: 2 failures + 1 success = 3 total calls.
     assert_eq!(mock.call_count(Call::GetRelease), 3);
 }
 
@@ -322,7 +318,6 @@ async fn fetch_git_commit_token_failure_returns_sync_err() {
             _
         ))))
     ));
-    // No HTTP request should have been issued.
     assert!(mock.requests().is_empty());
 }
 
@@ -374,7 +369,6 @@ async fn fetch_git_commit_retry_recovers_from_network_error() {
 
     let gc = backend.fetch_git_commit("gc_1").await.unwrap();
     assert_eq!(gc.id, "gc_1");
-    // Retry logic: 2 failures + 1 success = 3 total calls.
     assert_eq!(mock.call_count(Call::GetGitCommit), 3);
 }
 
@@ -435,7 +429,6 @@ async fn fetch_file_rule_token_failure_returns_sync_err() {
             _
         ))))
     ));
-    // No HTTP request should have been issued.
     assert!(mock.requests().is_empty());
 }
 
