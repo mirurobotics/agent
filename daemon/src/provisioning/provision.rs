@@ -63,8 +63,8 @@ pub async fn provision<HTTPClientT: http::ClientI>(
 async fn already_provisioned_err(layout: &disk::Layout) -> ProvisionErr {
     let device_name = match files::read_json::<models::Device>(&layout.device()).await {
         Ok(device) => device.name,
-        Err(e) => {
-            error!("unable to read device.json: {e}");
+        Err(err) => {
+            error!("unable to read device.json: {err}");
             "unknown".to_string()
         }
     };

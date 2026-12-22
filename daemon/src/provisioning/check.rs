@@ -18,7 +18,7 @@ pub fn check(layout: &disk::Layout) -> Report {
     match disk::activation_state(layout) {
         Ok(Activation::Activated) => Report::Provisioned,
         Ok(Activation::NotActivated) => Report::NotProvisioned,
-        Err(e) => Report::Undeterminable(e),
+        Err(err) => Report::Undeterminable(err),
     }
 }
 
@@ -42,7 +42,7 @@ impl Report {
     pub fn stderr_line(&self) -> Option<String> {
         match self {
             Self::Provisioned | Self::NotProvisioned => None,
-            Self::Undeterminable(e) => Some(format!("miru-agent: {e}")),
+            Self::Undeterminable(err) => Some(format!("miru-agent: {err}")),
         }
     }
 }

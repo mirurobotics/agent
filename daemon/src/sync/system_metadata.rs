@@ -41,8 +41,8 @@ pub async fn sync<HTTPClientT: http::ClientI>(
 
     let cached = match disk::system_metadata::read(args.cache_file).await {
         Ok(cached) => cached,
-        Err(e) => {
-            warn!("unable to read system metadata cache; treating as absent: {e}");
+        Err(err) => {
+            warn!("unable to read system metadata cache; treating as absent: {err}");
             None
         }
     };

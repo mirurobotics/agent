@@ -72,8 +72,8 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         let tx = self.subscriber_tx.clone();
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_secs(cooldown_secs)).await;
-            if let Err(e) = tx.send(SyncEvent::CooldownEnd(source)) {
-                error!("failed to send cooldown ended event: {:?}", e);
+            if let Err(err) = tx.send(SyncEvent::CooldownEnd(source)) {
+                error!("failed to send cooldown ended event: {:?}", err);
             }
         });
     }
@@ -114,7 +114,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         // determine the syncer's own cooldown period
         let (event, sync_wait) = match &result {
             Ok(_) => (CooldownEnd::SyncSuccess, self.handle_sync_success()),
-            Err(e) => (CooldownEnd::SyncFailure, self.handle_sync_failure(e)),
+            Err(err) => (CooldownEnd::SyncFailure, self.handle_sync_failure(err)),
         };
         self.state.cooldown_ends_at = Utc::now() + sync_wait;
         self.schedule_cooldown_end_event(sync_wait, event);
@@ -132,8 +132,8 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
     }
 
     fn handle_sync_success(&mut self) -> TimeDelta {
-        if let Err(e) = self.subscriber_tx.send(SyncEvent::SyncSuccess) {
-            error!("failed to send sync success event: {:?}", e);
+        if let Err(err) = self.subscriber_tx.send(SyncEvent::SyncSuccess) {
+            error!("failed to send sync success event: {:?}", err);
         }
         if self.state.err_streak > 0 {
             info!(
@@ -148,25 +148,25 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         TimeDelta::seconds(self.backoff.base_secs)
     }
 
-    fn handle_sync_failure(&mut self, e: &SyncErr) -> TimeDelta {
-        if let Err(e) = self.subscriber_tx.send(SyncEvent::SyncFailed(SyncFailure {
-            is_network_conn_err: e.is_network_conn_err(),
+    fn handle_sync_failure(&mut self, err: &SyncErr) -> TimeDelta {
+        if let Err(err) = self.subscriber_tx.send(SyncEvent::SyncFailed(SyncFailure {
+            is_network_conn_err: err.is_network_conn_err(),
         })) {
-            error!("failed to send sync failed event: {:?}", e);
+            error!("failed to send sync failed event: {:?}", err);
         }
         // network connection errors are expected to happen and do not count
         // toward the error streak. We want to be able to retry syncing from
         // network connection errors even if the previous errors were not
         // network connection errors so we use an error streak of 0 when
         // calculating the cooldown period
-        if e.is_network_conn_err() {
+        if err.is_network_conn_err() {
             debug!(
                 "unable to sync with backend due to a network connection error: {:?}",
-                e
+                err
             );
             TimeDelta::seconds(self.backoff.base_secs)
         } else {
-            error!("unable to sync with backend: {:?}", e);
+            error!("unable to sync with backend: {:?}", err);
             self.state.err_streak += 1;
             TimeDelta::seconds(cooldown::calc(&self.backoff, self.state.err_streak))
         }
@@ -208,7 +208,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         };
         match system_metadata::sync(&args).await {
             Ok(outcome) => debug!("system metadata sync completed: {outcome:?}"),
-            Err(e) => warn!("unable to sync system metadata: {e}"),
+            Err(err) => warn!("unable to sync system metadata: {err}"),
         }
     }
 }
