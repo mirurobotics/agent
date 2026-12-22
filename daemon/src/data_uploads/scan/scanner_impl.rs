@@ -17,20 +17,6 @@ use crate::trace;
 use chrono::{DateTime, Utc};
 use tracing::{debug, info, warn};
 
-pub(crate) fn validate_rules(rules: &[FileRule]) -> Result<HashSet<FileRuleID>, ScanErr> {
-    let mut ids = HashSet::new();
-    for rule in rules {
-        if !ids.insert(rule.id.clone()) {
-            return Err(ScanErr::DuplicateFileRuleID(DuplicateFileRuleID {
-                file_rule_id: rule.id.clone(),
-                trace: trace!(),
-            }));
-        }
-        files::validate_glob(&rule.source.glob)?;
-    }
-    Ok(ids)
-}
-
 pub struct ScannerArgs {
     pub now_fn: Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>,
     pub sinks: Vec<Arc<dyn StableFileSink>>,
@@ -88,40 +74,6 @@ impl ScannerImpl {
         state_file.read().as_ref().clone()
     }
 
-    async fn persist_snapshot(&mut self) {
-        let Some(state_file) = self.snapshot_file.as_mut() else {
-            return;
-        };
-        let rules: HashMap<FileRuleID, RuleState> = self
-            .scanners
-            .iter()
-            .map(|(rule_id, scanner)| (rule_id.clone(), scanner.state().clone()))
-            .collect();
-        let snapshot = ScannerSnapshot {
-            rules,
-            deployed: self.deployed.clone(),
-        };
-        if let Err(err) = state_file.patch(snapshot).await {
-            warn!("scan: failed to persist scanner state: {err}");
-        }
-    }
-
-    async fn dispatch_stable_files(&self, stable_files: Vec<(StableFile, FileRule)>) {
-        let Some((last, rest)) = self.sinks.split_last() else {
-            if !stable_files.is_empty() {
-                let count = stable_files.len();
-                debug!("scan: no sinks attached; {count} stable file(s) not delivered");
-            }
-            return;
-        };
-        for (file, rule) in stable_files {
-            for sink in rest {
-                sink.on_stable_file(file.clone(), &rule).await;
-            }
-            last.on_stable_file(file, &rule).await;
-        }
-    }
-
     #[cfg(test)]
     pub(super) async fn get_rules(&self) -> Result<Vec<FileRule>, ScanErr> {
         let rules = self
@@ -140,13 +92,6 @@ impl ScannerImpl {
             .map(RuleScanner::ledger_count)
             .sum::<usize>();
         Ok(count)
-    }
-
-    pub(super) async fn clear_rules(&mut self) -> Result<(), ScanErr> {
-        self.deployed.clear();
-        self.persist_snapshot().await;
-        info!("scan: cleared all deployed file rules");
-        Ok(())
     }
 
     pub(super) async fn update_rules(
@@ -193,6 +138,13 @@ impl ScannerImpl {
         let deployment_id = &deployment.id;
         info!("scan: applied {count} rule(s) for deployment {deployment_id}");
 
+        Ok(())
+    }
+
+    pub(super) async fn clear_rules(&mut self) -> Result<(), ScanErr> {
+        self.deployed.clear();
+        self.persist_snapshot().await;
+        info!("scan: cleared all deployed file rules");
         Ok(())
     }
 
@@ -243,6 +195,54 @@ impl ScannerImpl {
 
         Ok(())
     }
+
+    async fn persist_snapshot(&mut self) {
+        let Some(state_file) = self.snapshot_file.as_mut() else {
+            return;
+        };
+        let rules: HashMap<FileRuleID, RuleState> = self
+            .scanners
+            .iter()
+            .map(|(rule_id, scanner)| (rule_id.clone(), scanner.state().clone()))
+            .collect();
+        let snapshot = ScannerSnapshot {
+            rules,
+            deployed: self.deployed.clone(),
+        };
+        if let Err(err) = state_file.patch(snapshot).await {
+            warn!("scan: failed to persist scanner state: {err}");
+        }
+    }
+
+    async fn dispatch_stable_files(&self, stable_files: Vec<(StableFile, FileRule)>) {
+        let Some((last, rest)) = self.sinks.split_last() else {
+            if !stable_files.is_empty() {
+                let count = stable_files.len();
+                debug!("scan: no sinks attached; {count} stable file(s) not delivered");
+            }
+            return;
+        };
+        for (file, rule) in stable_files {
+            for sink in rest {
+                sink.on_stable_file(file.clone(), &rule).await;
+            }
+            last.on_stable_file(file, &rule).await;
+        }
+    }
+}
+
+pub(crate) fn validate_rules(rules: &[FileRule]) -> Result<HashSet<FileRuleID>, ScanErr> {
+    let mut ids = HashSet::new();
+    for rule in rules {
+        if !ids.insert(rule.id.clone()) {
+            return Err(ScanErr::DuplicateFileRuleID(DuplicateFileRuleID {
+                file_rule_id: rule.id.clone(),
+                trace: trace!(),
+            }));
+        }
+        files::validate_glob(&rule.source.glob)?;
+    }
+    Ok(ids)
 }
 
 async fn evaluate_rule(
@@ -318,43 +318,10 @@ mod tests {
     // =============================== TEST HELPERS ================================= //
     const DEFAULT_RULE_ID: &str = "r";
 
-    fn deployment(id: &str) -> Deployment {
-        Deployment {
-            id: id.to_string(),
-            activity_status: DplActivity::Deployed,
-            release_id: id.to_string(),
-            ..Default::default()
-        }
-    }
-
-    fn upload_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
-        rule_in_collection(rule_id, &format!("{rule_id}-coll"), glob, window_secs)
-    }
-
     fn retention_only_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
         FileRule {
             upload: None,
             ..upload_rule(rule_id, glob, window_secs)
-        }
-    }
-
-    fn rule_in_collection(
-        rule_id: &str,
-        upload_collection_id: &str,
-        glob: &str,
-        window_secs: i64,
-    ) -> FileRule {
-        FileRule {
-            id: rule_id.to_string(),
-            upload: Some(FileRuleUpload {
-                upload_collection_id: upload_collection_id.to_string(),
-                ..Default::default()
-            }),
-            source: FileRuleSource {
-                glob: glob.to_string(),
-                stability_window_secs: window_secs,
-            },
-            ..Default::default()
         }
     }
 
@@ -369,8 +336,12 @@ mod tests {
             Self::default()
         }
 
-        fn events(&self) -> Vec<(StableFile, FileRule)> {
-            self.events.lock().unwrap().clone()
+        fn count(&self) -> usize {
+            self.events.lock().unwrap().len()
+        }
+
+        fn assert_one_stable(&self, name: &str) {
+            assert_eq!(self.names(), vec![name.to_string()]);
         }
 
         fn names(&self) -> Vec<String> {
@@ -380,12 +351,8 @@ mod tests {
                 .collect()
         }
 
-        fn count(&self) -> usize {
-            self.events.lock().unwrap().len()
-        }
-
-        fn assert_one_stable(&self, name: &str) {
-            assert_eq!(self.names(), vec![name.to_string()]);
+        fn events(&self) -> Vec<(StableFile, FileRule)> {
+            self.events.lock().unwrap().clone()
         }
     }
 
@@ -404,9 +371,29 @@ mod tests {
         }
     }
 
+    async fn single_rule(window: i64) -> (test_dirs::TempDir, Clock, ScannerImpl) {
+        let dir = test_dirs::temp("testing").unwrap();
+        let glob = format!("{}/*.mcap", dir.path().display());
+        let clock = Clock::new(1000);
+        let mut scanner = new_scanner(&clock);
+        deploy_single_rule(&mut scanner, &glob, window).await;
+        (dir, clock, scanner)
+    }
+
     fn new_scanner(clock: &Clock) -> ScannerImpl {
         let (scanner, _sink) = new_scanner_with_sink(clock);
         scanner
+    }
+
+    async fn single_rule_with_sink(
+        window: i64,
+    ) -> (test_dirs::TempDir, Clock, ScannerImpl, RecordingSink) {
+        let dir = test_dirs::temp("testing").unwrap();
+        let glob = format!("{}/*.mcap", dir.path().display());
+        let clock = Clock::new(1000);
+        let (mut scanner, sink) = new_scanner_with_sink(&clock);
+        deploy_single_rule(&mut scanner, &glob, window).await;
+        (dir, clock, scanner, sink)
     }
 
     fn new_scanner_with_sink(clock: &Clock) -> (ScannerImpl, RecordingSink) {
@@ -424,26 +411,6 @@ mod tests {
         .unwrap()
     }
 
-    async fn single_rule(window: i64) -> (test_dirs::TempDir, Clock, ScannerImpl) {
-        let dir = test_dirs::temp("testing").unwrap();
-        let glob = format!("{}/*.mcap", dir.path().display());
-        let clock = Clock::new(1000);
-        let mut scanner = new_scanner(&clock);
-        deploy_single_rule(&mut scanner, &glob, window).await;
-        (dir, clock, scanner)
-    }
-
-    async fn single_rule_with_sink(
-        window: i64,
-    ) -> (test_dirs::TempDir, Clock, ScannerImpl, RecordingSink) {
-        let dir = test_dirs::temp("testing").unwrap();
-        let glob = format!("{}/*.mcap", dir.path().display());
-        let clock = Clock::new(1000);
-        let (mut scanner, sink) = new_scanner_with_sink(&clock);
-        deploy_single_rule(&mut scanner, &glob, window).await;
-        (dir, clock, scanner, sink)
-    }
-
     async fn deploy_single_rule(scanner: &mut ScannerImpl, glob: &str, window: i64) {
         scanner
             .update_rules(
@@ -452,10 +419,6 @@ mod tests {
             )
             .await
             .unwrap();
-    }
-
-    fn rule_ids(rules: &[FileRule]) -> BTreeSet<String> {
-        rules.iter().map(|rule| rule.id.clone()).collect()
     }
 
     fn collection_ids(rules: &[FileRule]) -> BTreeSet<String> {
@@ -484,10 +447,6 @@ mod tests {
             .to_string()
     }
 
-    async fn deploy(scanner: &mut ScannerImpl, rules: Vec<FileRule>) {
-        scanner.update_rules(deployment("d"), rules).await.unwrap();
-    }
-
     async fn tick(scanner: &mut ScannerImpl, clock: &Clock, secs: i64) {
         clock.advance(secs);
         scanner.scan().await.unwrap();
@@ -505,27 +464,12 @@ mod tests {
         rule_ids(&scanner.get_rules().await.unwrap())
     }
 
-    async fn state_file(file: &File) -> ScanSnapshotFile {
-        ScanSnapshotFile::new_with_default(file.clone(), ScannerSnapshot::default())
-            .await
-            .unwrap()
-    }
-
-    async fn new_persisted(clock: &Clock, file: &File) -> ScannerImpl {
-        ScannerImpl::new(ScannerArgs {
-            now_fn: Arc::new(clock.now_fn()),
-            sinks: vec![Arc::new(RecordingSink::new())],
-            snapshot_file: Some(state_file(file).await),
-        })
-        .unwrap()
-    }
-
     async fn read_snapshot(file: &File) -> ScannerSnapshot {
         files::read_json(file).await.unwrap()
     }
 
-    fn mcap_glob(dir: &Dir) -> String {
-        format!("{}/*.mcap", dir.path().display())
+    fn rule_ids(rules: &[FileRule]) -> BTreeSet<String> {
+        rules.iter().map(|rule| rule.id.clone()).collect()
     }
 
     struct PersistedScannerFixture {
@@ -549,6 +493,62 @@ mod tests {
             scanner,
             state_path,
         }
+    }
+
+    fn upload_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
+        rule_in_collection(rule_id, &format!("{rule_id}-coll"), glob, window_secs)
+    }
+
+    fn rule_in_collection(
+        rule_id: &str,
+        upload_collection_id: &str,
+        glob: &str,
+        window_secs: i64,
+    ) -> FileRule {
+        FileRule {
+            id: rule_id.to_string(),
+            upload: Some(FileRuleUpload {
+                upload_collection_id: upload_collection_id.to_string(),
+                ..Default::default()
+            }),
+            source: FileRuleSource {
+                glob: glob.to_string(),
+                stability_window_secs: window_secs,
+            },
+            ..Default::default()
+        }
+    }
+
+    async fn deploy(scanner: &mut ScannerImpl, rules: Vec<FileRule>) {
+        scanner.update_rules(deployment("d"), rules).await.unwrap();
+    }
+
+    fn deployment(id: &str) -> Deployment {
+        Deployment {
+            id: id.to_string(),
+            activity_status: DplActivity::Deployed,
+            release_id: id.to_string(),
+            ..Default::default()
+        }
+    }
+
+    async fn new_persisted(clock: &Clock, file: &File) -> ScannerImpl {
+        ScannerImpl::new(ScannerArgs {
+            now_fn: Arc::new(clock.now_fn()),
+            sinks: vec![Arc::new(RecordingSink::new())],
+            snapshot_file: Some(state_file(file).await),
+        })
+        .unwrap()
+    }
+
+    async fn state_file(file: &File) -> ScanSnapshotFile {
+        ScanSnapshotFile::new_with_default(file.clone(), ScannerSnapshot::default())
+            .await
+            .unwrap()
+    }
+
+    fn mcap_glob(dir: &Dir) -> String {
+        format!("{}/*.mcap", dir.path().display())
     }
 
     mod construction {
@@ -1510,42 +1510,6 @@ mod tests {
 
         const LEDGER_PRUNE_THRESHOLD: usize = 1000;
 
-        fn ledger_entry(file: &File) -> Vec<StableFile> {
-            vec![StableFile {
-                file: file.clone(),
-                size: 4,
-                digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
-                    .to_string(),
-                mtime: DateTime::from_timestamp(0, 0).unwrap(),
-                mtime_aliases: vec![],
-                first_observed_at: DateTime::from_timestamp(900, 0).unwrap(),
-                last_observed_at: DateTime::from_timestamp(900, 0).unwrap(),
-                deployment_id: "d".to_string(),
-                file_rule_id: DEFAULT_RULE_ID.to_string(),
-            }]
-        }
-
-        fn seed_stale(state: &mut RuleState, dir: &Dir, count: usize) -> Vec<File> {
-            let mut files = Vec::with_capacity(count);
-            for i in 0..count {
-                let file = dir.file(&format!("gone{i}.mcap"));
-                state.ledger.insert(file.clone(), ledger_entry(&file));
-                files.push(file);
-            }
-            files
-        }
-
-        fn padded_state(dir: &Dir, live: &File, window: i64) -> (RuleState, Vec<File>) {
-            let cfg = Config {
-                deployment: deployment("d"),
-                rule: upload_rule(DEFAULT_RULE_ID, &mcap_glob(dir), window),
-            };
-            let mut state = RuleState::new(cfg);
-            state.ledger.insert(live.clone(), ledger_entry(live));
-            let stale = seed_stale(&mut state, dir, LEDGER_PRUNE_THRESHOLD);
-            (state, stale)
-        }
-
         // A scan tick prunes a deployed collection's over-threshold ledger via
         // its discovery pass: glob-absent entries drop, the globbed file's
         // entry survives.
@@ -1673,6 +1637,42 @@ mod tests {
                 .ledger;
             assert_eq!(ledger.len(), LEDGER_PRUNE_THRESHOLD + 1);
             assert!(ledger.contains_key(&stale[0]));
+        }
+
+        fn padded_state(dir: &Dir, live: &File, window: i64) -> (RuleState, Vec<File>) {
+            let cfg = Config {
+                deployment: deployment("d"),
+                rule: upload_rule(DEFAULT_RULE_ID, &mcap_glob(dir), window),
+            };
+            let mut state = RuleState::new(cfg);
+            state.ledger.insert(live.clone(), ledger_entry(live));
+            let stale = seed_stale(&mut state, dir, LEDGER_PRUNE_THRESHOLD);
+            (state, stale)
+        }
+
+        fn seed_stale(state: &mut RuleState, dir: &Dir, count: usize) -> Vec<File> {
+            let mut files = Vec::with_capacity(count);
+            for i in 0..count {
+                let file = dir.file(&format!("gone{i}.mcap"));
+                state.ledger.insert(file.clone(), ledger_entry(&file));
+                files.push(file);
+            }
+            files
+        }
+
+        fn ledger_entry(file: &File) -> Vec<StableFile> {
+            vec![StableFile {
+                file: file.clone(),
+                size: 4,
+                digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+                    .to_string(),
+                mtime: DateTime::from_timestamp(0, 0).unwrap(),
+                mtime_aliases: vec![],
+                first_observed_at: DateTime::from_timestamp(900, 0).unwrap(),
+                last_observed_at: DateTime::from_timestamp(900, 0).unwrap(),
+                deployment_id: "d".to_string(),
+                file_rule_id: DEFAULT_RULE_ID.to_string(),
+            }]
         }
     }
 }

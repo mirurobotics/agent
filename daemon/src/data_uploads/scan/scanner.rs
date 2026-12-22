@@ -128,53 +128,6 @@ pub struct Scanner {
     sender: mpsc::Sender<Command>,
 }
 
-impl Scanner {
-    pub fn spawn(buffer_size: usize, args: ScannerArgs) -> Result<(Self, JoinHandle<()>), ScanErr> {
-        let (sender, receiver) = mpsc::channel(buffer_size);
-        let worker = Worker {
-            scanner: ScannerImpl::new(args)?,
-            receiver,
-        };
-        let worker_handle = tokio::spawn(worker.run());
-        Ok((Self { sender }, worker_handle))
-    }
-
-    pub fn new(sender: mpsc::Sender<Command>) -> Self {
-        Self { sender }
-    }
-
-    async fn send_command<R>(
-        &self,
-        cmd: impl FnOnce(oneshot::Sender<R>) -> Command,
-    ) -> Result<R, ScanErr> {
-        let (send, recv) = oneshot::channel();
-        self.sender.send(cmd(send)).await.map_err(|err| {
-            ScanErr::SendActorMessageErr(SendActorMessageErr {
-                source: Box::new(err),
-                trace: trace!(),
-            })
-        })?;
-        recv.await.map_err(|err| {
-            ScanErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
-                source: Box::new(err),
-                trace: trace!(),
-            })
-        })
-    }
-
-    #[cfg(test)]
-    pub(crate) async fn get_rules(&self) -> Result<Vec<FileRule>, ScanErr> {
-        self.send_command(|tx| Command::GetRules { respond_to: tx })
-            .await?
-    }
-
-    #[cfg(test)]
-    pub(crate) async fn get_ledger_count(&self) -> Result<usize, ScanErr> {
-        self.send_command(|tx| Command::GetLedgerCount { respond_to: tx })
-            .await?
-    }
-}
-
 impl ScannerExt for Scanner {
     async fn clear_rules(&self) -> Result<(), ScanErr> {
         self.send_command(|tx| Command::ClearRules { respond_to: tx })
@@ -204,6 +157,53 @@ impl ScannerExt for Scanner {
             .await??;
         info!("Scanner shutdown complete");
         Ok(())
+    }
+}
+
+impl Scanner {
+    pub fn spawn(buffer_size: usize, args: ScannerArgs) -> Result<(Self, JoinHandle<()>), ScanErr> {
+        let (sender, receiver) = mpsc::channel(buffer_size);
+        let worker = Worker {
+            scanner: ScannerImpl::new(args)?,
+            receiver,
+        };
+        let worker_handle = tokio::spawn(worker.run());
+        Ok((Self { sender }, worker_handle))
+    }
+
+    pub fn new(sender: mpsc::Sender<Command>) -> Self {
+        Self { sender }
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn get_rules(&self) -> Result<Vec<FileRule>, ScanErr> {
+        self.send_command(|tx| Command::GetRules { respond_to: tx })
+            .await?
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn get_ledger_count(&self) -> Result<usize, ScanErr> {
+        self.send_command(|tx| Command::GetLedgerCount { respond_to: tx })
+            .await?
+    }
+
+    async fn send_command<R>(
+        &self,
+        cmd: impl FnOnce(oneshot::Sender<R>) -> Command,
+    ) -> Result<R, ScanErr> {
+        let (send, recv) = oneshot::channel();
+        self.sender.send(cmd(send)).await.map_err(|err| {
+            ScanErr::SendActorMessageErr(SendActorMessageErr {
+                source: Box::new(err),
+                trace: trace!(),
+            })
+        })?;
+        recv.await.map_err(|err| {
+            ScanErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
+                source: Box::new(err),
+                trace: trace!(),
+            })
+        })
     }
 }
 
