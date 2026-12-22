@@ -42,58 +42,24 @@ pub mod decode {
 
     #[test]
     fn invalid_payload_format() {
-        // missing the issuer
-        let invalid_payloads = vec![
-            json!({
-                // missing the issuer
-                "aud": "device",
-                "exp": 1721517034,
-                "iat": 1721495434,
-                "sub": "75899aa4-b08a-4047-8526-880b1b832973"
-            })
-            .to_string(),
-            json!({
-                // missing the audience
-                "iss": "miru",
-                "exp": 1721517034,
-                "iat": 1721495434,
-                "sub": "75899aa4-b08a-4047-8526-880b1b832973"
-            })
-            .to_string(),
-            json!({
-                // missing the subject
+        for missing in ["iss", "aud", "sub", "exp", "iat"] {
+            let mut payload = json!({
                 "iss": "miru",
                 "aud": "device",
                 "exp": 1721517034,
                 "iat": 1721495434,
-            })
-            .to_string(),
-            json!({
-                // missing the expiration time
-                "iss": "miru",
-                "aud": "device",
-                "iat": 1721495434,
                 "sub": "75899aa4-b08a-4047-8526-880b1b832973"
-            })
-            .to_string(),
-            json!({
-                // missing the issued at time
-                "iss": "miru",
-                "aud": "device",
-                "exp": 1721517034,
-                "sub": "75899aa4-b08a-4047-8526-880b1b832973"
-            })
-            .to_string(),
-        ];
-
-        for payload in invalid_payloads {
+            });
+            payload.as_object_mut().unwrap().remove(missing);
             let token = format!(
             "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.{}.UIqAz_V-ZuZLIHUXwLHw-A2CrXBQrpXnJAMlVfmMXYY",
-            base64::encode_string_url_safe_no_pad(&payload)
+            base64::encode_string_url_safe_no_pad(&payload.to_string())
             );
             let result = jwt::decode(&token);
-            assert!(result.is_err());
-            assert!(matches!(result, Err(CryptErr::InvalidJWTPayloadErr { .. })));
+            assert!(
+                matches!(result, Err(CryptErr::InvalidJWTPayloadErr { .. })),
+                "missing {missing}: {result:?}"
+            );
         }
     }
 
@@ -165,70 +131,56 @@ pub mod validate_claims {
     fn device_claims_invalid() {
         let now = Utc::now().timestamp();
         let invalid_claims = vec![
-            // issuer isn't miru
             Claims {
                 iss: "Uncle Sam".to_string(),
-                aud: "device".to_string(),
-                iat: now,
-                exp: now + 1000,
-                sub: "75899aa4-b08a-4047-8526-880b1b832973".to_string(),
+                ..valid_claims(now)
             },
-            // audience isn't device
             Claims {
-                iss: "miru".to_string(),
                 aud: "user".to_string(),
-                iat: now,
-                exp: now + 1000,
-                sub: "75899aa4-b08a-4047-8526-880b1b832973".to_string(),
+                ..valid_claims(now)
             },
-            // issued at time is in the future
             Claims {
-                iss: "miru".to_string(),
-                aud: "device".to_string(),
                 iat: now + 1000,
-                exp: now + 1000,
-                sub: "75899aa4-b08a-4047-8526-880b1b832973".to_string(),
+                ..valid_claims(now)
             },
-            // expiration time is in the past
             Claims {
-                iss: "miru".to_string(),
-                aud: "device".to_string(),
-                iat: now,
                 exp: now - 1,
-                sub: "75899aa4-b08a-4047-8526-880b1b832973".to_string(),
+                ..valid_claims(now)
             },
         ];
-        for claim in invalid_claims {
-            let result = jwt::validate_claims(claim);
-            assert!(result.is_err());
-            assert!(matches!(result, Err(CryptErr::InvalidJWTErr { .. })));
+        for claims in invalid_claims {
+            let label = format!("{claims:?}");
+            let result = jwt::validate_claims(claims);
+            assert!(
+                matches!(result, Err(CryptErr::InvalidJWTErr { .. })),
+                "{label}: {result:?}"
+            );
+        }
+    }
+
+    fn valid_claims(now: i64) -> Claims {
+        Claims {
+            iss: "miru".to_string(),
+            aud: "device".to_string(),
+            iat: now,
+            exp: now + 1000,
+            sub: "75899aa4-b08a-4047-8526-880b1b832973".to_string(),
         }
     }
 
     #[test]
     fn device_claims_valid() {
         let now = Utc::now().timestamp();
-        let claim = Claims {
-            iss: "miru".to_string(),
-            aud: "device".to_string(),
-            iat: now,
-            exp: now + 1000,
-            sub: "75899aa4-b08a-4047-8526-880b1b832973".to_string(),
-        };
-        let device_id = jwt::validate_claims(claim).unwrap();
+        let device_id = jwt::validate_claims(valid_claims(now)).unwrap();
         assert_eq!(device_id, "75899aa4-b08a-4047-8526-880b1b832973");
     }
 
     #[test]
     fn iat_within_tolerance_is_valid() {
         let now = Utc::now().timestamp();
-        // iat 10 seconds in the future is within the 15-second tolerance
         let claim = Claims {
-            iss: "miru".to_string(),
-            aud: "device".to_string(),
             iat: now + 10,
-            exp: now + 1000,
-            sub: "device-1".to_string(),
+            ..valid_claims(now)
         };
         assert!(jwt::validate_claims(claim).is_ok());
     }

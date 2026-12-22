@@ -9,9 +9,7 @@ use crate::models::Patch;
 use serde::{de::DeserializeOwned, Serialize};
 use tracing::error;
 
-/// Single-threaded state file: a JSON file plus its cached contents.
-/// [`crate::filesys::shared_state_file::SharedStateFile`] wraps it in an actor
-/// so several tasks can share one file.
+/// Single-threaded JSON file plus its cached contents; `SharedStateFile` shares one across tasks.
 #[derive(Debug)]
 pub struct StateFile<ContentT, PatchT>
 where
@@ -26,13 +24,7 @@ impl<ContentT, PatchT> StateFile<ContentT, PatchT>
 where
     ContentT: Clone + Serialize + DeserializeOwned + Patch<PatchT> + PartialEq,
 {
-    /// Opens `file`:
-    ///
-    /// - **Missing:** created with `default`.
-    /// - **Unparseable:** copied aside to `<name>.corrupt-<uuid>` (best
-    ///   effort), then atomically replaced with `default`.
-    /// - **Other read error:** retried per [`files::read_json_with_retry`], then returned
-    ///   with the file left untouched.
+    /// Creates a missing file; copies an unparseable one aside, then replaces it with `default`.
     pub async fn new_with_default(file: File, default: ContentT) -> Result<Self, FileSysErr>
     where
         Self: Sized,

@@ -66,7 +66,7 @@ impl<'a> Params<'a> {
         let pairs: Vec<(&str, &str)> = self
             .query
             .iter()
-            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .map(|(key, value)| (key.as_str(), value.as_str()))
             .collect();
         reqwest::Url::parse_with_params(self.url, &pairs)
             .map(|url| url.to_string())
@@ -122,8 +122,8 @@ impl<'a> Params<'a> {
         self
     }
 
-    pub fn with_query(mut self, qp: QueryParams) -> Self {
-        self.query = qp.into_pairs();
+    pub fn with_query(mut self, query: QueryParams) -> Self {
+        self.query = query.into_pairs();
         self
     }
 }
@@ -232,9 +232,9 @@ pub fn marshal_json<T>(payload: &T) -> Result<String, HTTPErr>
 where
     T: Serialize,
 {
-    serde_json::to_string(payload).map_err(|e| {
+    serde_json::to_string(payload).map_err(|err| {
         HTTPErr::MarshalJSONErr(MarshalJSONErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })
@@ -266,9 +266,9 @@ pub fn build(
     request = request.timeout(params.timeout);
 
     // build
-    let reqwest = request.build().map_err(|e| {
+    let reqwest = request.build().map_err(|err| {
         HTTPErr::BuildReqwestErr(BuildReqwestErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })?;
@@ -276,10 +276,10 @@ pub fn build(
 }
 
 fn add_token_to_headers(headers: &mut HeaderMap, token: &str) -> Result<(), HTTPErr> {
-    let mut value = HeaderValue::from_str(&format!("Bearer {token}")).map_err(|e| {
+    let mut value = HeaderValue::from_str(&format!("Bearer {token}")).map_err(|err| {
         HTTPErr::InvalidHeaderValueErr(InvalidHeaderValueErr {
-            msg: e.to_string(),
-            source: e,
+            msg: err.to_string(),
+            source: err,
             trace: trace!(),
         })
     })?;

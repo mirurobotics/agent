@@ -129,8 +129,6 @@ pub mod send {
 
     #[tokio::test]
     async fn accepted_report_with_unparseable_response_is_sent() {
-        // a response body is parsed only after a 2xx, so Miru stored the
-        // report
         let client = Arc::new(MockClient::default());
         client.set_create_calibration(|| {
             Err(HTTPErr::UnmarshalJSONErr(UnmarshalJSONErr {
@@ -143,7 +141,7 @@ pub mod send {
         sender(&client, StubTokenManager::ok("tok"))
             .send(report("arm"))
             .await
-            .unwrap();
+            .expect("only a 2xx body is parsed, so the control plane stored the report");
 
         assert_eq!(client.call_count(Call::CreateCalibration), 1);
     }
@@ -192,8 +190,6 @@ pub mod send {
 
     #[tokio::test]
     async fn a_terminal_token_error_is_retryable() {
-        // a token request Miru rejects says nothing about the report, which
-        // must be retried rather than parked
         let client = Arc::new(MockClient::default());
         let tokens = StubTokenManager::err(AuthnErr::HTTPErr(request_failed(403)));
 
@@ -202,7 +198,10 @@ pub mod send {
             .await
             .unwrap_err();
 
-        assert!(!err.is_terminal());
+        assert!(
+            !err.is_terminal(),
+            "a rejected token request says nothing about the report, so it should be retried"
+        );
     }
 }
 

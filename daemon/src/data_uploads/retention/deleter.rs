@@ -31,11 +31,9 @@ pub trait DeleterExt: Send + Sync {
     fn enqueue(&self, job: Job) -> impl std::future::Future<Output = Result<(), DeleteErr>> + Send;
     /// Run one deletion pass over the queued jobs.
     fn sweep(&self) -> impl std::future::Future<Output = Result<(), DeleteErr>> + Send;
-    /// The number of queued jobs, including one currently being swept: a
-    /// selected job stays queued until its sweep resolves it.
+    /// Includes a job being swept, which stays queued until its sweep resolves it.
     fn len(&self) -> impl std::future::Future<Output = Result<usize, DeleteErr>> + Send;
-    /// Stop the actor. Queued jobs stay in the persisted snapshot and are
-    /// re-seeded on the next spawn.
+    /// Queued jobs stay in the persisted snapshot and are re-seeded on the next spawn.
     fn shutdown(&self) -> impl std::future::Future<Output = Result<(), DeleteErr>> + Send;
 }
 
@@ -96,13 +94,7 @@ impl Worker {
 }
 
 // ================================== HANDLE ======================================= //
-/// Command handle to the [`DeleterImpl`] actor. Reactive, not
-/// self-scheduling: each [`sweep`](DeleterExt::sweep) call walks the queue
-/// one job at a time. The cadence that drives repeated sweeps is imposed
-/// by an external driver, not by this type. A sweep may safely be
-/// interleaved with commands: a selected job never leaves the queue until
-/// it resolves, so a persist triggered by another command cannot write the
-/// in-flight job out of the snapshot.
+/// Handle to the [`DeleterImpl`] actor, which sweeps only when an external driver asks.
 #[derive(Debug)]
 pub struct Deleter {
     sender: mpsc::Sender<Command>,
@@ -127,15 +119,15 @@ impl Deleter {
         cmd: impl FnOnce(oneshot::Sender<R>) -> Command,
     ) -> Result<R, DeleteErr> {
         let (send, recv) = oneshot::channel();
-        self.sender.send(cmd(send)).await.map_err(|e| {
+        self.sender.send(cmd(send)).await.map_err(|err| {
             DeleteErr::SendActorMessageErr(SendActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })?;
-        recv.await.map_err(|e| {
+        recv.await.map_err(|err| {
             DeleteErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })

@@ -89,7 +89,6 @@ async fn updates_device_and_writes_cache_when_cache_absent() {
 #[tokio::test]
 async fn returns_err_and_keeps_cache_when_update_fails() {
     let f = Fixture::new("system_metadata_sync_update_fails").await;
-    // a cache that differs from live forces an update attempt
     let stale = SystemMetadata {
         hostname: Some("stale-host-xyz".to_string()),
         ..SystemMetadata::default()
@@ -105,18 +104,14 @@ async fn returns_err_and_keeps_cache_when_update_fails() {
 
     assert!(matches!(err, SyncErr::HTTPClientErr(_)));
     assert_eq!(f.http_client.num_update_device_calls(), 1);
-    // the cache is only written after a successful update
     assert_eq!(f.read_cache().await, Some(stale));
 }
 
 #[tokio::test]
 async fn treats_unreadable_cache_as_absent_and_updates() {
     let f = Fixture::new("system_metadata_sync_unreadable_cache").await;
-    // a directory at the cache path makes the read fail; the error is swallowed
-    // and treated as "no cache", so an update is attempted
-    dirs::create(&Dir::new(f.cache_file.path().clone()))
-        .await
-        .unwrap();
+    let blocking_dir = Dir::new(f.cache_file.path().clone());
+    dirs::create(&blocking_dir).await.unwrap();
     f.http_client.set_update_device(|| Err(network_err()));
 
     let err = sync(&f.args())

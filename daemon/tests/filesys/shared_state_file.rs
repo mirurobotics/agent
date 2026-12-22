@@ -28,7 +28,6 @@ pub mod spawn {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // create the file
         files::write_string(&file, "invalid-data", WriteOptions::default())
             .await
             .unwrap();
@@ -42,7 +41,6 @@ pub mod spawn {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // create the file
         let token = Token {
             token: "test-token".to_string(),
             expires_at: Utc::now() + Duration::days(1),
@@ -75,7 +73,6 @@ pub mod spawn_with_default {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // create the file
         files::write_string(&file, "invalid-data", WriteOptions::default())
             .await
             .unwrap();
@@ -127,7 +124,6 @@ pub mod shutdown {
             .unwrap();
         assert_eq!(state_file.read().await.unwrap().as_ref(), &token);
 
-        // shutdown the file
         state_file.shutdown().await.unwrap();
         handle.await.unwrap();
     }
@@ -237,12 +233,14 @@ pub mod read {
                 .await
                 .unwrap();
 
-        // delete the file
         files::delete(&file).await.unwrap();
         assert!(!file.exists());
 
-        // should still be able to read the file since it's cached in memory
-        assert_eq!(state_file.read().await.unwrap().as_ref(), &Token::default());
+        assert_eq!(
+            state_file.read().await.unwrap().as_ref(),
+            &Token::default(),
+            "a deleted file should still be read from memory"
+        );
     }
 }
 
@@ -260,7 +258,6 @@ pub mod write {
                 .unwrap();
         assert_eq!(state_file.read().await.unwrap().as_ref(), &Token::default());
 
-        // write to the file
         let token = Token {
             token: "test-token".to_string(),
             expires_at: Utc::now() + Duration::days(1),
@@ -280,11 +277,9 @@ pub mod write {
                 .unwrap();
         assert_eq!(state_file.read().await.unwrap().as_ref(), &Token::default());
 
-        // delete the file
         files::delete(&file).await.unwrap();
         assert!(!file.exists());
 
-        // write to the file
         let token = Token {
             token: "test-token".to_string(),
             expires_at: Utc::now() + Duration::days(1),
@@ -307,8 +302,6 @@ pub mod patch {
                 .await
                 .unwrap();
         assert_eq!(state_file.read().await.unwrap().as_ref(), &Token::default());
-
-        // patch the file
 
         let updates = Updates {
             token: Some("test-token".to_string()),
@@ -337,16 +330,13 @@ pub mod patch {
 
         let (state_file, _) = SharedTokenFile::spawn(64, file.clone()).await.unwrap();
 
-        // delete the backing file so any real write would fail
         files::delete(&file).await.unwrap();
         assert!(!file.exists());
 
-        // patch with empty updates — merge produces no change, so write is skipped
         state_file.patch(Updates::empty()).await.unwrap();
         assert_eq!(state_file.read().await.unwrap().as_ref(), &token);
 
-        // backing file should still not exist (no write occurred)
-        assert!(!file.exists());
+        assert!(!file.exists(), "an empty patch should not write");
     }
 
     #[tokio::test]
@@ -360,11 +350,9 @@ pub mod patch {
                 .unwrap();
         assert_eq!(state_file.read().await.unwrap().as_ref(), &Token::default());
 
-        // delete the file
         files::delete(&file).await.unwrap();
         assert!(!file.exists());
 
-        // patch the file
         let updates = Updates {
             token: Some("test-token".to_string()),
             expires_at: Some(Utc::now() + Duration::days(1)),

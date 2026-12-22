@@ -61,7 +61,7 @@ async fn stamps_no_deployment_when_none_is_deployed() {
 #[tokio::test]
 async fn a_deployments_cache_error_queues_nothing() {
     let f = Fixture::new().await;
-    // a report queued by mistake would stay in flight, so `num_queued_uploads` would count it
+    // lint:allow(funccomment) — the hang keeps a wrongly queued report in flight, so `num_queued_uploads` counts it
     let (_hold, hang) = oneshot::channel();
     f.sender.push(Step::Hang(hang));
     f.deployments.shutdown().await.unwrap();
@@ -117,7 +117,7 @@ async fn an_oversized_report_is_too_large_with_a_full_store() {
 #[tokio::test]
 async fn a_full_latest_store_fails_intake() {
     let f = Fixture::with_options(UploaderOptions::default(), 0).await;
-    // without the rollback the report would stay in flight, so `num_queued_uploads` would count it
+    // lint:allow(funccomment) — the hang keeps a report that isn't rolled back in flight, so `num_queued_uploads` counts it
     let (_hold, hang) = oneshot::channel();
     f.sender.push(Step::Hang(hang));
 

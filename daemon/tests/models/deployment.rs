@@ -495,7 +495,7 @@ fn from_backend() {
         .as_ref()
         .unwrap()
         .iter()
-        .map(|ci| ci.id.clone())
+        .map(|cfg_inst| cfg_inst.id.clone())
         .collect();
     let actual = Deployment::from_backend(backend_deployment, config_instance_ids);
 

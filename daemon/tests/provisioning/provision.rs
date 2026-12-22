@@ -57,8 +57,6 @@ pub mod provision_fn {
         env.seed_provision("first").await;
         let snapshot = StorageSnapshot::capture(&env.layout).await;
 
-        // the backend would accept a second provision, so only the local check
-        // can stop it
         let mock = mock_ok_provision("second");
         let err = provision::provision(
             &mock,
@@ -75,7 +73,11 @@ pub mod provision_fn {
         };
         assert_eq!(already.device_name, "first");
         assert!(err.to_string().contains("miru-agent reprovision"));
-        assert_eq!(mock.call_count(mock::Call::ProvisionDevice), 0);
+        assert_eq!(
+            mock.call_count(mock::Call::ProvisionDevice),
+            0,
+            "the local check should stop a provision the control plane would accept"
+        );
         snapshot.assert_unchanged(&env.layout).await;
 
         env.cleanup().await;
@@ -85,8 +87,6 @@ pub mod provision_fn {
     async fn falls_through_when_keys_missing() {
         let env = Env::new("provision-test").await;
 
-        // pre-create only device.json — no keys, so assert_activated fails
-        // and the short-circuit doesn't trigger
         seed_stub_device(&env).await;
 
         let mock = mock_ok_provision("after-fallthrough");
@@ -131,15 +131,12 @@ pub mod provision_fn {
         let env = Env::new("provision-test").await;
         env.seed_provision("initial").await;
 
-        // delete the public key to trigger provisioning
         files::delete(&env.layout.auth().public_key())
             .await
             .unwrap();
 
         let snapshot = StorageSnapshot::capture(&env.layout).await;
 
-        // a failing mock — but provision short-circuits before reaching it
-        // because the device is already activated, so storage is preserved
         let mock = mock_failing_provision();
         let err = provision::provision(&mock, &env.layout, &env.settings, &env.token, None)
             .await
@@ -158,8 +155,6 @@ pub mod provision_fn {
         let env = Env::new("provision-test").await;
         env.seed_provision("initial").await;
 
-        // corrupt device.json so read_json fails, but keep the keys intact so
-        // assert_activated still succeeds
         test_files::seed(&env.layout.device(), "not valid json").await;
 
         let mock = mock_failing_provision();

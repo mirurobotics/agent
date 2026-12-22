@@ -19,8 +19,7 @@ pub struct Job {
 }
 
 impl Job {
-    /// `last_observed_at` plus the TTL. A TTL too large to represent saturates
-    /// to the far future — the job is simply never ready.
+    /// A TTL too large to represent saturates to the far future, so the job is never ready.
     pub fn ready_at(&self) -> DateTime<Utc> {
         i64::try_from(self.ttl_secs)
             .ok()

@@ -13,13 +13,7 @@ use crate::models::FileRule;
 // external crates
 use tracing::{debug, warn};
 
-/// The stability-eligibility policy over the scanner's stable-file stream: a
-/// rule whose retention does not require an upload has its stable files
-/// enqueued for deletion `ttl_secs` after their last observation. Files whose
-/// retention requires an upload become eligible at upload confirmation
-/// instead, and files without retention are never deleted. Enqueue failures
-/// are logged and swallowed — the sink is infallible from the scanner's
-/// perspective.
+/// Enqueues deletion of files whose retention needs no upload; without retention, none is deleted.
 pub struct RetentionStableFileSink<D: DeleterExt> {
     deleter: Arc<D>,
 }
@@ -61,8 +55,8 @@ impl<D: DeleterExt> StableFileSink for RetentionStableFileSink<D> {
                 deployment_id: file.deployment_id,
             };
 
-            if let Err(e) = self.deleter.enqueue(job).await {
-                warn!("retention sink: failed to enqueue delete job: {e:?}");
+            if let Err(err) = self.deleter.enqueue(job).await {
+                warn!("retention sink: failed to enqueue delete job: {err:?}");
             }
         })
     }

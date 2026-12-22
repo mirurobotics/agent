@@ -48,8 +48,7 @@ pub async fn create_temp(prefix: &str) -> Result<Dir, FileSysErr> {
     Ok(Dir::new(temp_dir.keep()))
 }
 
-/// Delete the files in `dir` whose names `kept` doesn't hold, logging each
-/// deletion and failure. A missing `dir` is not created.
+/// Deletes files whose names `kept` doesn't hold, logging failures; a missing `dir` is not created.
 pub async fn delete_files_except(dir: &Dir, kept: &HashSet<String>) {
     if !dir.exists() {
         return;
@@ -175,8 +174,6 @@ fn is_not_empty_err(err: &std::io::Error) -> bool {
     err.kind() == std::io::ErrorKind::DirectoryNotEmpty
 }
 
-/// Set the directory permissions using octal
-/// (https://www.redhat.com/sysadmin/linux-file-permissions-explained)
 pub async fn set_permissions(
     dir: &Dir,
     permissions: std::fs::Permissions,
@@ -251,8 +248,7 @@ async fn move_to_no_overwrite(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysEr
     rename_to(dir, dest_dir).await
 }
 
-/// Create this directory and any missing parent directories. If the directory
-/// already exists, this is a no-op.
+/// Creates missing parents too; an existing directory is a no-op.
 pub async fn create(dir: &Dir) -> Result<(), FileSysErr> {
     tokio::fs::create_dir_all(dir.path())
         .await

@@ -18,14 +18,7 @@ use backend_api::models::{
 use reqwest::StatusCode;
 use tracing::warn;
 
-/// The seam between the upload worker and Miru.
-///
-/// # Cancel safety
-///
-/// The worker drops an in-flight call on shutdown. A job is removed from the
-/// queue only after its call returns `Ok`, so an interrupted one is retried on
-/// the next boot with the report's own `report_id`: the control plane records
-/// a report once and keeps a calibration's first invalidation.
+/// Cancel safe: a job leaves the queue only after `Ok`, and resends are idempotent.
 pub trait Sender: Send + Sync {
     fn send(&self, report: Report) -> impl Future<Output = Result<(), CalibrationsErr>> + Send;
 
@@ -35,9 +28,7 @@ pub trait Sender: Send + Sync {
     ) -> impl Future<Output = Result<(), CalibrationsErr>> + Send;
 }
 
-/// Sends each report as one `POST /calibrations` and each invalidation as one
-/// `POST /calibrations/invalidate`, with no retry of its own: the worker's
-/// backoff is the only retry loop.
+/// Never retries: the worker's backoff is the only retry loop.
 pub struct HttpSender<C: ClientI, T: TokenManagerExt> {
     http_client: Arc<C>,
     token_mngr: Arc<T>,
@@ -100,8 +91,7 @@ impl<C: ClientI, T: TokenManagerExt> Sender for HttpSender<C, T> {
     }
 }
 
-/// The backend request for `report`. It takes `report` by value so the data
-/// moves into the request instead of being copied.
+/// Takes `report` by value so the data moves into the request instead of being copied.
 pub fn new_request(report: Report) -> CreateCalibrationRequest {
     let metadata = report.metadata;
     let content = InstanceContent {

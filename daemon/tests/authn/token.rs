@@ -23,9 +23,6 @@ fn deserialize_token() {
     let empty_input = json!({});
     assert!(serde_json::from_value::<Token>(empty_input).is_err());
 
-    // all fields are required so don't test partial deserialization
-
-    // invalid JSON
     assert!(serde_json::from_str::<Token>("invalid-json").is_err());
 }
 

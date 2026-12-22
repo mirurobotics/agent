@@ -38,8 +38,7 @@ impl SleepController {
     }
 
     pub async fn release(&self) {
-        // the thread is sleeping if the target state equals the actual state. To
-        // release it we just flip the target state
+        // lint:allow(funccomment) — a sleep ends once `target` and `last_known` differ
         self.target
             .store(!self.last_known.load(Ordering::Relaxed), Ordering::Relaxed);
     }
@@ -59,9 +58,6 @@ impl SleepController {
             let is_sleeping = is_sleeping.clone();
             let target = target.clone();
             let last_known = last_known.clone();
-            // the thread is sleeping if the target state equals the actual state. To
-            // signal that the thread has begun its sleep, we set the actual state to
-            // the target state.
             last_known.store(target.load(Ordering::Relaxed), Ordering::Relaxed);
 
             Box::pin(async move {

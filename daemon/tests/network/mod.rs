@@ -152,8 +152,7 @@ mod backend_host_new {
 
     #[test]
     fn deserialize_rejects_invalid_host() {
-        // The newtype's own Deserialize is strict. The warn-and-fall-back
-        // semantics live one layer up in `Backend::deserialize`.
+        // lint:allow(funccomment) — only `Backend::deserialize` warns and falls back; the newtype is strict
         let err = serde_json::from_str::<BackendHost>("\"evilmirurobotics.com\"").unwrap_err();
         assert!(
             err.to_string().contains("evilmirurobotics.com"),
@@ -235,9 +234,6 @@ mod backend_host_new {
 
     #[test]
     fn rejects_port_only_input() {
-        // `:8080` rsplits to ("", Some(8080)) — the empty-host branch must
-        // be rejected explicitly so we never construct a `BackendHost`
-        // with a blank authority.
         let err = BackendHost::new(":8080").unwrap_err();
         assert!(
             err.contains("no host"),
@@ -247,9 +243,6 @@ mod backend_host_new {
 
     #[test]
     fn deserialize_rejects_non_string_input() {
-        // The inner `String::deserialize` fails before validation runs,
-        // so a numeric JSON literal must surface as a deserialize error
-        // rather than panic.
         let err = serde_json::from_str::<BackendHost>("123").unwrap_err();
         assert!(
             err.is_data() || err.to_string().contains("string"),
@@ -352,7 +345,6 @@ mod mqtt_host_new {
 
     #[test]
     fn deserialize_rejects_invalid_host() {
-        // Newtype Deserialize is strict; settings-layer impls handle fall-back.
         let err = serde_json::from_str::<MqttHost>("\"evilmirurobotics.com\"").unwrap_err();
         assert!(
             err.to_string().contains("evilmirurobotics.com"),
@@ -362,8 +354,6 @@ mod mqtt_host_new {
 
     #[test]
     fn deserialize_rejects_non_string_input() {
-        // Mirrors the BackendHost case: a non-string JSON literal must
-        // surface from `String::deserialize` rather than panic.
         let err = serde_json::from_str::<MqttHost>("42").unwrap_err();
         assert!(
             err.is_data() || err.to_string().contains("string"),

@@ -59,7 +59,6 @@ mod event {
         };
 
         let json = serde_json::to_string(&event).unwrap();
-        // The field is serialized as "type" not "event_type"
         assert!(json.contains("\"type\":\"test.rename\""));
     }
 }

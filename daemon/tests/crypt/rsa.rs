@@ -53,10 +53,8 @@ pub mod fingerprint {
         let fp_a = fingerprint(&public_key).unwrap();
         let fp_b = fingerprint(&public_key).unwrap();
 
-        // deterministic: two calls yield the same fingerprint
         assert_eq!(fp_a, fp_b);
 
-        // shape: 64-char lowercase hex
         assert_eq!(fp_a.len(), 64);
         assert!(fp_a
             .chars()
@@ -124,7 +122,6 @@ pub mod gen_key_pair {
     async fn success_existing_files_overwrite_true() {
         let keys = key_files();
 
-        // public key file exists
         write_stub(&keys.public_key).await;
         rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
@@ -136,7 +133,6 @@ pub mod gen_key_pair {
         .unwrap();
         assert!(keys.public_key.exists());
 
-        // private key file exists
         files::delete(&keys.private_key).await.unwrap();
         files::delete(&keys.public_key).await.unwrap();
         write_stub(&keys.private_key).await;
@@ -162,7 +158,6 @@ pub mod gen_key_pair {
     async fn failure_existing_files_overwrite_false() {
         let keys = key_files();
 
-        // public key file exists
         write_stub(&keys.public_key).await;
         rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
@@ -174,7 +169,6 @@ pub mod gen_key_pair {
         .unwrap_err();
         files::delete(&keys.public_key).await.unwrap();
 
-        // private key file exists
         write_stub(&keys.private_key).await;
         rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
@@ -209,15 +203,14 @@ pub mod gen_key_pair {
     async fn writes_pkcs8_private_and_spki_public_pem() {
         let keys = temp_key_pair().await;
 
-        // New private keys are PKCS#8 (the aws-lc-rs migration's write-format
-        // flip; pre-migration keys are PKCS#1 and remain readable). Public keys
-        // stay SPKI: the backend stores that PEM verbatim.
         let private_pem = files::read_string(&keys.private_key).await.unwrap();
         assert!(private_pem.starts_with("-----BEGIN PRIVATE KEY-----"));
         let public_pem = files::read_string(&keys.public_key).await.unwrap();
-        assert!(public_pem.starts_with("-----BEGIN PUBLIC KEY-----"));
+        assert!(
+            public_pem.starts_with("-----BEGIN PUBLIC KEY-----"),
+            "the control plane stores the public PEM verbatim, so it must stay SPKI"
+        );
 
-        // Full round trip on the freshly written pair: read → sign → verify.
         let data = b"pkcs8 round trip";
         let signature = rsa::sign_rs256(&keys.private_key, data).await.unwrap();
         assert!(rsa::verify_rs256(&keys.public_key, data, &signature)
@@ -292,7 +285,6 @@ pub mod read_private_key {
 
     #[tokio::test]
     async fn unsupported_pem_label() {
-        // Valid PEM armor, but a label the dispatch does not accept.
         let pem = "-----BEGIN EC PRIVATE KEY-----\nAAAA\n-----END EC PRIVATE KEY-----\n";
         let result = write_pem_and_read_private_key(pem).await.unwrap_err();
         assert!(matches!(result, CryptErr::UnsupportedPEMLabelErr(_)));
@@ -375,7 +367,6 @@ pub mod read_public_key {
 
     #[tokio::test]
     async fn unsupported_pem_label() {
-        // SPKI armor is the only accepted public-key format.
         let pem = "-----BEGIN RSA PUBLIC KEY-----\nAAAA\n-----END RSA PUBLIC KEY-----\n";
         let result = write_pem_and_read_public_key(pem).await.unwrap_err();
         assert!(matches!(result, CryptErr::UnsupportedPEMLabelErr(_)));
@@ -564,7 +555,6 @@ pub mod golden {
             .unwrap();
         assert_eq!(from_pkcs1, expected);
 
-        // same key as PKCS#8: proves both private-key read paths load the same key
         let from_pkcs8 = rsa::sign_rs256(&fixture_file("rsa2048_pkcs8.pem"), &message)
             .await
             .unwrap();
@@ -581,7 +571,6 @@ pub mod golden {
             .unwrap();
         assert_eq!(from_pkcs1, expected);
 
-        // same key as PKCS#8: proves both private-key read paths load the same key
         let from_pkcs8 = rsa::sign_rs512(&fixture_file("rsa2048_pkcs8.pem"), &message)
             .await
             .unwrap();

@@ -8,7 +8,6 @@ fn test_version_matches_cargo_pkg() {
 
 #[test]
 fn test_commit_set_by_build_script() {
-    // In a git repo, COMMIT should be a 40-char hex SHA
     assert_ne!(version::COMMIT, "unknown");
     assert_eq!(version::COMMIT.len(), 40);
     assert!(version::COMMIT.chars().all(|c| c.is_ascii_hexdigit()));
@@ -16,7 +15,6 @@ fn test_commit_set_by_build_script() {
 
 #[test]
 fn test_build_date_set_by_build_script() {
-    // build.rs sets MIRU_DAEMON_BUILD_DATE to YYYY-MM-DDTHH:MM:SSZ
     assert_ne!(version::BUILD_DATE, "unknown");
     assert_eq!(version::BUILD_DATE.len(), 20);
     assert!(version::BUILD_DATE.starts_with("20"));

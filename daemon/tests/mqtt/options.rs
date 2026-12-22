@@ -116,7 +116,6 @@ mod connect_address_new_or {
 
     #[test]
     fn returns_fallback_when_ssl_rule_rejects() {
-        // Non-loopback host with TCP violates the SSL-unless-loopback rule.
         let fallback = ConnectAddress::default();
         let addr = ConnectAddress::new_or(
             MqttHost::new("mqtt.mirurobotics.com").unwrap(),
