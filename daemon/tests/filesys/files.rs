@@ -821,27 +821,6 @@ pub mod write_bytes {
         assert_eq!(perms.mode() & 0o777, 0o600);
     }
 
-    fn write_bytes_non_atomic(
-        file: &filesys::File,
-        buf: &[u8],
-        overwrite: Overwrite,
-    ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), FileSysErr>> + Send>> {
-        let file = file.clone();
-        let buf = buf.to_vec();
-        Box::pin(async move {
-            files::write_bytes(
-                &file,
-                &buf,
-                WriteOptions {
-                    overwrite,
-                    atomic: Atomic::No,
-                    mode: None,
-                },
-            )
-            .await
-        })
-    }
-
     fn write_bytes_atomic(
         file: &filesys::File,
         buf: &[u8],
@@ -856,6 +835,27 @@ pub mod write_bytes {
                 WriteOptions {
                     overwrite,
                     atomic: Atomic::Yes,
+                    mode: None,
+                },
+            )
+            .await
+        })
+    }
+
+    fn write_bytes_non_atomic(
+        file: &filesys::File,
+        buf: &[u8],
+        overwrite: Overwrite,
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), FileSysErr>> + Send>> {
+        let file = file.clone();
+        let buf = buf.to_vec();
+        Box::pin(async move {
+            files::write_bytes(
+                &file,
+                &buf,
+                WriteOptions {
+                    overwrite,
+                    atomic: Atomic::No,
                     mode: None,
                 },
             )
@@ -930,27 +930,6 @@ pub mod write_string {
         }
     }
 
-    fn write_string_non_atomic(
-        file: &filesys::File,
-        s: &str,
-        overwrite: Overwrite,
-    ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), FileSysErr>> + Send>> {
-        let file = file.clone();
-        let s = s.to_string();
-        Box::pin(async move {
-            files::write_string(
-                &file,
-                &s,
-                WriteOptions {
-                    overwrite,
-                    atomic: Atomic::No,
-                    mode: None,
-                },
-            )
-            .await
-        })
-    }
-
     fn write_string_atomic(
         file: &filesys::File,
         s: &str,
@@ -965,6 +944,27 @@ pub mod write_string {
                 WriteOptions {
                     overwrite,
                     atomic: Atomic::Yes,
+                    mode: None,
+                },
+            )
+            .await
+        })
+    }
+
+    fn write_string_non_atomic(
+        file: &filesys::File,
+        s: &str,
+        overwrite: Overwrite,
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), FileSysErr>> + Send>> {
+        let file = file.clone();
+        let s = s.to_string();
+        Box::pin(async move {
+            files::write_string(
+                &file,
+                &s,
+                WriteOptions {
+                    overwrite,
+                    atomic: Atomic::No,
                     mode: None,
                 },
             )
@@ -1060,27 +1060,6 @@ mod write_json {
         }
     }
 
-    fn write_json_non_atomic(
-        file: &filesys::File,
-        data: &serde_json::Value,
-        overwrite: Overwrite,
-    ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), FileSysErr>> + Send>> {
-        let file = file.clone();
-        let data = data.clone();
-        Box::pin(async move {
-            files::write_json(
-                &file,
-                &data,
-                WriteOptions {
-                    overwrite,
-                    atomic: Atomic::No,
-                    mode: None,
-                },
-            )
-            .await
-        })
-    }
-
     fn write_json_atomic(
         file: &filesys::File,
         data: &serde_json::Value,
@@ -1095,6 +1074,27 @@ mod write_json {
                 WriteOptions {
                     overwrite,
                     atomic: Atomic::Yes,
+                    mode: None,
+                },
+            )
+            .await
+        })
+    }
+
+    fn write_json_non_atomic(
+        file: &filesys::File,
+        data: &serde_json::Value,
+        overwrite: Overwrite,
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), FileSysErr>> + Send>> {
+        let file = file.clone();
+        let data = data.clone();
+        Box::pin(async move {
+            files::write_json(
+                &file,
+                &data,
+                WriteOptions {
+                    overwrite,
+                    atomic: Atomic::No,
                     mode: None,
                 },
             )
