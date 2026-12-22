@@ -24,10 +24,7 @@ impl crate::errors::Error for ExecutorErr {
     }
 }
 
-/// The transfer layer's own preconditions, as a type so tests and callers can
-/// tell them apart. Carried as the `source` of an [`ExecutorErr`];
-/// classification is unchanged (non-terminal, non-network) and the `Display`
-/// text is what already appeared in logs.
+/// The transfer layer's own preconditions, carried as the `source` of an [`ExecutorErr`].
 #[derive(Debug, thiserror::Error)]
 pub enum TransferErr {
     #[error("unrecognized upload credential scheme")]

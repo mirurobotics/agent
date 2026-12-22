@@ -41,12 +41,9 @@ macro_rules! dispatch {
 pub trait UploaderExt: Send + Sync {
     /// Push a job at the tail of the queue.
     async fn enqueue(&self, job: Job) -> Result<(), UploadErr>;
-    /// The number of queued jobs, including one being uploaded — it stays
-    /// queued until the backend confirms it.
+    /// Includes a job being uploaded, which stays queued until the control plane confirms it.
     async fn len(&self) -> Result<usize, UploadErr>;
-    /// Stop the actor, dropping any in-flight upload future (see the cancel
-    /// safety contract on [`UploadExecutor`]). Queued jobs, including the
-    /// interrupted one, stay on disk and are retried by the next process.
+    /// Drops any in-flight upload; queued jobs stay on disk and the next process retries them.
     async fn shutdown(&self) -> Result<(), UploadErr>;
 }
 

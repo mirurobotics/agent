@@ -18,17 +18,7 @@ const MIN_PART_SIZE: u64 = 5 * 1024 * 1024; // 5 MiB
 const MAX_PARTS: u64 = 10_000; // 10,000 parts
 
 impl Store {
-    /// Streams a file to S3 as a **stateless** multipart upload, one part at a time.
-    ///
-    /// A fresh upload is created every call: on any in-process failure the
-    /// in-progress upload is aborted (best-effort) so S3 does not retain orphaned
-    /// parts, then the error propagates.
-    ///
-    /// Object writes are create-only (see [`Self::finish_write`]). If an
-    /// earlier attempt already created the object, for example one whose
-    /// success response was lost, completing this upload fails with 412. The
-    /// file counts as uploaded, but this upload was never completed and the
-    /// bucket still holds its parts, so it is aborted too.
+    /// Aborts, best effort, on failure or when the object already exists, to avoid orphaned parts.
     pub async fn put_multipart(
         &self,
         src: Source,
@@ -46,12 +36,7 @@ impl Store {
         written.map(|_| ())
     }
 
-    /// Resumes an existing multipart upload: lists the parts that already landed
-    /// in S3, uploads only the missing parts, and completes. Never aborts on
-    /// failure, so a resume is safe to retry.
-    ///
-    /// `NoSuchUploadErr` if S3 no longer knows the upload. The caller must resume
-    /// against the same file bytes and part size the upload was started for.
+    /// Never aborts on failure, so it is safe to retry; needs the original file bytes and part size.
     pub async fn resume_multipart_upload(
         &self,
         src: Source,
@@ -70,8 +55,7 @@ impl Store {
         Ok(())
     }
 
-    /// Whether S3 still has the multipart upload `upload_id` in progress. It
-    /// no longer does once the upload is completed or aborted.
+    /// False once the upload is completed or aborted.
     pub async fn has_multipart_upload(&self, dst: &Object, upload_id: &str) -> Result<bool, S3Err> {
         let page = self.list_parts_page(dst, upload_id, None).await?;
         Ok(page.is_some())
@@ -508,9 +492,7 @@ mod tests {
         }
     }
 
-    /// Stateless multipart `put_multipart`: a tiny temp file rides the multipart path
-    /// (the 8 MiB part size dwarfs it, so it uploads as a single part), driving the
-    /// create → upload_part → complete sequence and the abort-on-failure paths.
+    /// A tiny file fits one part, which still drives create, upload_part, complete and abort.
     pub mod put {
         use super::*;
 
@@ -803,9 +785,7 @@ mod tests {
         }
     }
 
-    /// Calls to a server that never answers end at their own time limits with
-    /// a retryable error. Stall protection measures on the wall clock, which
-    /// barely moves while paused time races ahead, so only the limit ends them.
+    /// Stall protection uses the wall clock, so under paused time only time limits end these.
     pub mod stalls {
         use super::*;
 
@@ -861,8 +841,7 @@ mod tests {
         }
     }
 
-    /// Resumable multipart upload: given an existing `upload_id`, list the landed
-    /// parts, upload only the missing ones, and complete — never aborting.
+    /// Uploads only the parts that have not landed, and never aborts on failure.
     pub mod resume {
         use super::*;
 

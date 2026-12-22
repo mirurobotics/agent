@@ -25,11 +25,9 @@ const LONG_ATTEMPT: Duration = Duration::from_secs(30 * 60);
 
 #[derive(Clone, Debug)]
 pub struct UploaderOptions {
-    /// Maximum number of queued jobs. A job being uploaded stays queued until
-    /// the backend confirms it, so it still counts against this.
+    /// Counts a job being uploaded, which stays queued until the control plane confirms it.
     pub queue_capacity: usize,
-    /// When a failed job is retried and when it is dropped. A job's age is
-    /// measured from when its file was first observed.
+    /// A job's age is measured from when its file was first observed.
     pub retry: RetryPolicy,
 }
 
@@ -42,10 +40,7 @@ impl Default for UploaderOptions {
     }
 }
 
-/// Single-threaded uploader state and logic. [`Uploader`] runs it inside an
-/// actor so callers can share it across tasks.
-///
-/// [`Uploader`]: crate::data_uploads::upload::Uploader
+/// Single-threaded state and logic that `Uploader` runs inside an actor.
 pub struct UploaderImpl<ExecutorT, D, N>
 where
     ExecutorT: UploadExecutor,

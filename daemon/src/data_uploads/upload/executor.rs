@@ -17,15 +17,9 @@ use backend_api::models::{CreateUploadRequest, UploadCredentials, UploadSource};
 use chrono::{Local, TimeZone};
 use tracing::{info, warn};
 
-/// Uploads a job's file and confirms the upload with Miru.
-///
-/// # Cancel safety
-///
-/// Either future may be dropped at any await point. [`Self::prepare`] resumes
-/// from the job's checkpoint.
+/// Cancel safe: either future may be dropped at any await point.
 pub trait UploadExecutor: Send + Sync {
-    /// Reuses or creates the job's upload and, for a file of more than one
-    /// part, its S3 or GCS multipart upload.
+    /// Resumes from the job's checkpoint, or creates the upload and any multipart upload it needs.
     fn prepare(
         &self,
         job: &Job,
