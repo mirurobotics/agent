@@ -53,7 +53,7 @@ async fn run_impl<F, Fut, DeleterT: DeleterExt>(
 {
     info!("delete: running driver worker");
 
-    // lint:allow(funccomment) — entries due while the agent was down go first
+    // lint:allow(funccomment) — entries that came due while the agent was down shouldn't wait
     if let Err(err) = deleter.sweep().await {
         error!("delete: initial sweep failed: {err:?}");
     }

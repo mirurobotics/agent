@@ -553,6 +553,7 @@ mod tests {
 
         let _read_only = make_read_only(&existed_parent);
 
+        // lint:allow(funccomment) — rollback runs in reverse, so the failing restore goes first
         let snapshots = vec![
             Snapshot::DidNotExist {
                 dst: dne_parent.file("dst.json"),

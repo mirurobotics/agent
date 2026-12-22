@@ -174,6 +174,7 @@ fn launch_agent(console: bool) {
         run_agent_as_windows_service();
         return;
     }
+    // lint:allow(funccomment) — only Windows reads the flag
     let _ = console;
     if runtime().block_on(run_agent_in_foreground()) == RunOutcome::Failed {
         std::process::exit(1);

@@ -70,7 +70,7 @@ pub struct RetryPolicy {
 impl Default for RetryPolicy {
     fn default() -> Self {
         Self {
-            max_attempts: 2147483647,
+            max_attempts: i32::MAX as u32,
             backoff: cooldown::Backoff {
                 base_secs: 15,
                 growth_factor: 2,
