@@ -52,16 +52,6 @@ pub trait Error: std::error::Error {
     }
 }
 
-pub(crate) fn record_shutdown<T, E>(first_err: &mut Option<T>, target: &str, result: Result<(), E>)
-where
-    E: std::fmt::Display + Into<T>,
-{
-    if let Err(e) = result {
-        error!("failed to shutdown {target}: {e}");
-        first_err.get_or_insert(e.into());
-    }
-}
-
 #[derive(Debug)]
 pub struct Trace {
     pub file: &'static str,

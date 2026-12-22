@@ -12,12 +12,12 @@ use crate::authn::{self, TokenManagerExt};
 use crate::calibrations;
 use crate::data_uploads::scan;
 use crate::disk::{self, Layout};
-use crate::errors::record_shutdown;
 use crate::filesys;
 use crate::http;
 #[cfg(unix)]
 use crate::server::unix::serve;
 use crate::server::{self, auth::BearerToken, errors::*, tcp};
+use crate::shutdown::record_shutdown;
 use crate::trace;
 use crate::workers::{
     mqtt, poller, sync_scan_bridge,

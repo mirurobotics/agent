@@ -13,11 +13,11 @@ use crate::data_uploads::{
 };
 use crate::deploy::{apply, fsm};
 use crate::disk;
-use crate::errors::record_shutdown;
 use crate::events;
 use crate::filesys::{File, PathExt};
 use crate::http;
 use crate::server;
+use crate::shutdown::record_shutdown;
 use crate::sync::{self, syncer::SyncerArgs, SyncerExt};
 
 type DataUploadActors = (

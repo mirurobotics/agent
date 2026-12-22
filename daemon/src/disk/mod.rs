@@ -30,9 +30,9 @@ pub use crate::network::{BackendHost, MqttHost};
 use self::device::Device as DeviceStorage;
 use self::errors::DiskErr as StorErr;
 use self::layout::Layout as StorLayout;
-use crate::errors::record_shutdown;
 use crate::filesys::Overwrite;
 use crate::models;
+use crate::shutdown::record_shutdown;
 
 use tokio::task::JoinHandle;
 use tracing::{error, info};
