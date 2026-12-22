@@ -249,7 +249,7 @@ mod tests {
 
     // internal crates
     use crate::test_utils::{
-        filesys::files as test_files,
+        filesys::{dirs as test_dirs, files as test_files},
         http_client::{Call, MockClient},
         upload::{make_job, pending_response, token_manager},
     };
@@ -273,10 +273,10 @@ mod tests {
         let replay = replayed_put();
         let client = Arc::new(MockClient::default());
         client.set_create_upload(|| Ok(pending_response()));
-        let src = test_files::temp("upload-executor-test").unwrap();
-        test_files::seed(src.file(), "hello world").await;
+        let dir = test_dirs::temp("upload-executor-test").unwrap();
         let mut job = make_job("a.log");
-        job.file = src.file().clone();
+        job.file = dir.file("a.log");
+        test_files::seed(&job.file, "hello world").await;
         let executor = LiveExecutor::new(
             client.clone(),
             token_manager(),
