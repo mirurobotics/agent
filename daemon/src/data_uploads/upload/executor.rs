@@ -256,7 +256,6 @@ mod tests {
     use miru_daemon::data_uploads::upload::{
         LiveExecutor, PrepareOutcome, SdkTransfer, UploadExecutor,
     };
-    use miru_daemon::filesys::{files, WriteOptions};
 
     // external crates
     use aws_smithy_http_client::test_util::{ReplayEvent, StaticReplayClient};
@@ -274,7 +273,8 @@ mod tests {
         let replay = replayed_put();
         let client = Arc::new(MockClient::default());
         client.set_create_upload(|| Ok(pending_response()));
-        let src = source_file().await;
+        let src = test_files::temp("upload-executor-test").unwrap();
+        test_files::seed(src.file(), "hello world").await;
         let mut job = make_job("a.log");
         job.file = src.file().clone();
         let executor = LiveExecutor::new(
@@ -300,18 +300,6 @@ mod tests {
             Some("dvc_1")
         );
         assert_eq!(client.call_count(Call::ConfirmUpload), 1);
-    }
-
-    async fn source_file() -> test_files::TempFile {
-        let src = test_files::temp("upload-executor-test").unwrap();
-        files::write_bytes(
-            src.file(),
-            b"hello world",
-            WriteOptions::OVERWRITE_NONATOMIC,
-        )
-        .await
-        .unwrap();
-        src
     }
 
     fn replayed_put() -> StaticReplayClient {

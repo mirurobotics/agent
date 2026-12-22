@@ -210,6 +210,15 @@ impl RustLogGuard {
             prior: std::env::var("RUST_LOG").ok(),
         }
     }
+
+    fn cleared() -> Self {
+        let guard = Self::capture();
+        // SAFETY: callers must be `#[serial(rust_log)]`.
+        unsafe {
+            std::env::remove_var("RUST_LOG");
+        }
+        guard
+    }
 }
 
 impl Drop for RustLogGuard {
@@ -318,7 +327,7 @@ async fn test_build_layers_respects_rust_log_when_set() {
 #[tokio::test]
 #[serial(rust_log)]
 async fn test_build_layers_uses_options_when_rust_log_unset() {
-    let _guard = clear_rust_log();
+    let _guard = RustLogGuard::cleared();
 
     let (_tmp, log_dir) = build_layers_tempdir("miru_test_build_layers_rustlog_unset").await;
     let options = Options {
@@ -333,15 +342,6 @@ async fn test_build_layers_uses_options_when_rust_log_unset() {
     );
 }
 
-fn clear_rust_log() -> RustLogGuard {
-    let guard = RustLogGuard::capture();
-    // SAFETY: see test_build_layers_respects_rust_log_when_set.
-    unsafe {
-        std::env::remove_var("RUST_LOG");
-    }
-    guard
-}
-
 #[tokio::test]
 #[serial(rust_log)]
 async fn test_build_layers_reload_handle_changes_filter() {
@@ -353,7 +353,7 @@ async fn test_build_layers_reload_handle_changes_filter() {
     // no env filter of its own; it inherits the reload-handle filter from the
     // composite via Registry composition. That gives us a single source of
     // truth for whether the reload took effect.
-    let _guard = clear_rust_log();
+    let _guard = RustLogGuard::cleared();
 
     let (_tmp, log_dir) = build_layers_tempdir("miru_test_build_layers_reload").await;
     let options = Options {
