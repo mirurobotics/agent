@@ -193,7 +193,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         .await;
 
         // skip while the backend is unreachable; the next sync retries
-        if !matches!(&result, Err(e) if e.is_network_conn_err()) {
+        if !matches!(&result, Err(err) if err.is_network_conn_err()) {
             self.sync_system_metadata(&token.token).await;
         }
         result

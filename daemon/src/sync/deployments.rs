@@ -263,10 +263,10 @@ async fn store_expanded_release(
     };
 
     let git_commit: models::GitCommit = (*backend_gc.clone()).into();
-    let gc_id = git_commit.id.clone();
+    let git_commit_id = git_commit.id.clone();
     storage
         .git_commits
-        .write_if_absent(gc_id, git_commit, |_, _| false)
+        .write_if_absent(git_commit_id, git_commit, |_, _| false)
         .await?;
 
     Ok(())
