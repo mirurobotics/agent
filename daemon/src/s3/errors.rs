@@ -270,43 +270,11 @@ mod tests {
     use aws_sdk_s3::error::ConnectorError;
     use aws_smithy_types::body::SdkBody;
 
-    fn object() -> Object {
-        Object {
-            bucket: "bucket".to_string(),
-            key: "key".to_string(),
-        }
-    }
-
     // A stand-in service error `E` for the mapper's generic parameter. The
     // timeout/construction/dispatch branches never inspect it.
     #[derive(Debug, thiserror::Error)]
     #[error("dummy service error")]
     struct DummyErr;
-
-    // Builds a raw smithy HTTP response carrying `status` with an empty body, as
-    // the SDK attaches to `ResponseError`/`ServiceError` variants. Goes through
-    // the `http` crate so we reuse the `TryFrom<http::Response>` conversion the
-    // SDK itself uses.
-    fn raw_response(status: u16) -> HttpResponse {
-        raw_response_with_body(status, "")
-    }
-
-    fn raw_response_with_body(status: u16, body: &str) -> HttpResponse {
-        let http = http::Response::builder()
-            .status(status)
-            .body(SdkBody::from(body.to_string()))
-            .unwrap();
-        HttpResponse::try_from(http).unwrap()
-    }
-
-    fn service_error_msg(body: &str) -> String {
-        let err: SdkError<DummyErr> =
-            SdkError::service_error(DummyErr, raw_response_with_body(403, body));
-        match map_sdk_err("put_object", &object(), err) {
-            S3Err::RequestFailedErr(err) => err.msg,
-            other => panic!("expected RequestFailedErr, got {other:?}"),
-        }
-    }
 
     #[test]
     fn timeout_maps_to_connection_err() {
@@ -420,6 +388,38 @@ mod tests {
         assert!(matches!(mapped, S3Err::InvalidResponseErr(_)));
         assert_eq!(mapped.http_status().as_u16(), 500);
         assert!(mapped.to_string().contains("an upload id"));
+    }
+
+    fn service_error_msg(body: &str) -> String {
+        let err: SdkError<DummyErr> =
+            SdkError::service_error(DummyErr, raw_response_with_body(403, body));
+        match map_sdk_err("put_object", &object(), err) {
+            S3Err::RequestFailedErr(err) => err.msg,
+            other => panic!("expected RequestFailedErr, got {other:?}"),
+        }
+    }
+
+    // Builds a raw smithy HTTP response carrying `status` with an empty body, as
+    // the SDK attaches to `ResponseError`/`ServiceError` variants. Goes through
+    // the `http` crate so we reuse the `TryFrom<http::Response>` conversion the
+    // SDK itself uses.
+    fn raw_response(status: u16) -> HttpResponse {
+        raw_response_with_body(status, "")
+    }
+
+    fn raw_response_with_body(status: u16, body: &str) -> HttpResponse {
+        let http = http::Response::builder()
+            .status(status)
+            .body(SdkBody::from(body.to_string()))
+            .unwrap();
+        HttpResponse::try_from(http).unwrap()
+    }
+
+    fn object() -> Object {
+        Object {
+            bucket: "bucket".to_string(),
+            key: "key".to_string(),
+        }
     }
 
     mod body_mappers {
