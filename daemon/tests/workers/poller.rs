@@ -75,7 +75,7 @@ pub mod run {
     }
 
     #[tokio::test]
-    async fn syncer_not_in_cooldown() {
+    async fn poll_interval_holds_through_sync_errors() {
         let options = poller::Options::default();
         let p = Poller::spawn(&options).await;
 
@@ -234,7 +234,7 @@ pub mod run {
         let syncer_tx = p.syncer.get_transmitter();
 
         let expected_sleep_secs = options.poll_interval_secs - secs_since_last_sync;
-        let expected_sync_calls = 1;
+        let initial_sync_calls = 1;
         for event in [
             SyncEvent::SyncSuccess,
             SyncEvent::SyncFailed(SyncFailure {
@@ -243,7 +243,7 @@ pub mod run {
             SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess),
         ] {
             for _ in 0..10 {
-                p.assert_next_sleep(expected_sleep_secs, expected_sync_calls)
+                p.assert_next_sleep(expected_sleep_secs, initial_sync_calls)
                     .await;
                 syncer_tx.send(event.clone()).unwrap();
             }

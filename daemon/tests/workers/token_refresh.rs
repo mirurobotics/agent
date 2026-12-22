@@ -252,9 +252,10 @@ pub mod calc_refresh_wait {
 
     #[tokio::test]
     async fn expires_more_than_10_minutes() {
+        let token_exp_duration = TimeDelta::minutes(35);
         let token = Token {
             token: "token".to_string(),
-            expires_at: Utc::now() + TimeDelta::minutes(35),
+            expires_at: Utc::now() + token_exp_duration,
         };
         let token_mngr = MockTokenManager::new(token);
 
@@ -262,7 +263,7 @@ pub mod calc_refresh_wait {
             let err_streak = i;
             let actual =
                 calc_refresh_wait(&token_mngr, REFRESH_ADVANCE_SECS, err_streak, BACKOFF).await;
-            let expected_secs = 35 * 60 - REFRESH_ADVANCE_SECS;
+            let expected_secs = token_exp_duration.num_seconds() - REFRESH_ADVANCE_SECS;
             let expected = Duration::from_secs(expected_secs as u64);
             assert!(actual < expected);
             assert!(actual > expected - Duration::from_secs(5));

@@ -171,7 +171,10 @@ pub mod init {
             ..Device::default()
         };
         let device = files::read_json::<Device>(&device_file).await.unwrap();
-        assert_eq!(device, expected_device);
+        assert_eq!(
+            device, expected_device,
+            "the device id should come from the token's sub claim"
+        );
     }
 
     #[tokio::test]
@@ -230,7 +233,10 @@ pub mod init {
         state.shutdown().await.unwrap();
         state_handle.await;
 
-        assert!(blocking_dir.path().is_dir());
+        assert!(
+            blocking_dir.path().is_dir(),
+            "the scanner should run without saving a snapshot over the blocking directory"
+        );
     }
 
     #[tokio::test]
@@ -271,7 +277,10 @@ pub mod init {
         state.shutdown().await.unwrap();
         state_handle.await;
 
-        assert!(blocking_dir.path().is_dir());
+        assert!(
+            blocking_dir.path().is_dir(),
+            "the deleter should run without saving a snapshot over the blocking directory"
+        );
     }
 
     #[tokio::test]
@@ -315,7 +324,10 @@ pub mod init {
         state.shutdown().await.unwrap();
         state_handle.await;
 
-        assert!(blocking_dir.path().is_dir());
+        assert!(
+            blocking_dir.path().is_dir(),
+            "the calibration uploader should run without saving a queue over the blocking directory"
+        );
     }
 }
 
@@ -386,7 +398,7 @@ pub mod shutdown {
         assert_eq!(
             device.status,
             DeviceStatus::Offline,
-            "storage should still shut down after the scanner error",
+            "storage shutdown should set the online device offline despite the scanner error",
         );
     }
 
@@ -417,7 +429,7 @@ pub mod shutdown {
         assert_eq!(
             device.status,
             DeviceStatus::Offline,
-            "storage should still shut down after the calibration uploader error",
+            "storage shutdown should set the online device offline despite the calibration uploader error",
         );
     }
 
@@ -448,7 +460,7 @@ pub mod shutdown {
         assert_eq!(
             device.status,
             DeviceStatus::Offline,
-            "storage should still shut down after the latest store error",
+            "storage shutdown should set the online device offline despite the latest store error",
         );
     }
 
@@ -476,7 +488,7 @@ pub mod shutdown {
         assert_eq!(
             device.status,
             DeviceStatus::Offline,
-            "storage should still shut down after the uploader error",
+            "storage shutdown should set the online device offline despite the uploader error",
         );
     }
 
@@ -504,7 +516,7 @@ pub mod shutdown {
         assert_eq!(
             device.status,
             DeviceStatus::Offline,
-            "storage should still shut down after the syncer error",
+            "storage shutdown should set the online device offline despite the syncer error",
         );
     }
 
@@ -535,7 +547,7 @@ pub mod shutdown {
         assert_eq!(
             device.status,
             DeviceStatus::Offline,
-            "storage should still shut down after the event hub error",
+            "storage shutdown should set the online device offline despite the event hub error",
         );
     }
 
@@ -578,7 +590,7 @@ pub mod shutdown {
         assert_eq!(
             device.status,
             DeviceStatus::Offline,
-            "storage should shut down before the token manager error",
+            "storage shutdown should set the online device offline despite the token manager error",
         );
     }
 
@@ -589,7 +601,9 @@ pub mod shutdown {
         let (state, state_handle) = env.init().await.unwrap();
 
         state.shutdown().await.unwrap();
-        state_handle.await;
+        tokio::time::timeout(HANG_GUARD, state_handle)
+            .await
+            .expect("the scanner should stop and its task should join");
     }
 
     #[tokio::test]
@@ -601,7 +615,10 @@ pub mod shutdown {
         state.token_mngr.shutdown().await.unwrap();
 
         let err = state.shutdown().await.unwrap_err();
-        assert!(matches!(err, ServerErr::SyncErr(_)));
+        assert!(
+            matches!(err, ServerErr::SyncErr(_)),
+            "the syncer shuts down before the token manager, so its error should be returned"
+        );
 
         tokio::time::timeout(HANG_GUARD, state_handle)
             .await
