@@ -159,7 +159,7 @@ impl http::ClientI for MockClient {
             url: url_str.to_string(),
             query: params.query.clone(),
             body: params.body.clone(),
-            token: params.token.map(|token| token.to_string()),
+            token: params.token.map(|t| t.to_string()),
         });
         let text = self.handle_route(&call, path)?;
         Ok((text, meta))
@@ -167,26 +167,26 @@ impl http::ClientI for MockClient {
 }
 
 impl MockClient {
-    pub fn set_update_device<F>(&self, handler: F)
+    pub fn set_update_device<F>(&self, f: F)
     where
         F: Fn() -> Result<Device, HTTPErr> + Send + Sync + 'static,
     {
-        *self.update_device_fn.lock().unwrap() = Box::new(handler);
+        *self.update_device_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_get_device<F>(&self, handler: F)
+    pub fn set_get_device<F>(&self, f: F)
     where
         F: Fn() -> Result<Device, HTTPErr> + Send + Sync + 'static,
     {
-        *self.get_device_fn.lock().unwrap() = Box::new(handler);
+        *self.get_device_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_list_all_deployments<F>(&self, handler: F)
+    pub fn set_list_all_deployments<F>(&self, f: F)
     where
         F: Fn() -> Result<Vec<BackendDeployment>, HTTPErr> + Send + Sync + 'static,
     {
         *self.list_deployments_fn.lock().unwrap() = Box::new(move || {
-            let data = handler()?;
+            let data = f()?;
             Ok(DeploymentList {
                 total_count: Some(data.len() as i64),
                 data,
@@ -195,102 +195,102 @@ impl MockClient {
         });
     }
 
-    pub fn set_list_deployments_page<F>(&self, handler: F)
+    pub fn set_list_deployments_page<F>(&self, f: F)
     where
         F: Fn() -> Result<DeploymentList, HTTPErr> + Send + Sync + 'static,
     {
-        *self.list_deployments_fn.lock().unwrap() = Box::new(handler);
+        *self.list_deployments_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_get_deployment<F>(&self, handler: F)
+    pub fn set_get_deployment<F>(&self, f: F)
     where
         F: Fn() -> Result<BackendDeployment, HTTPErr> + Send + Sync + 'static,
     {
-        *self.get_deployment_fn.lock().unwrap() = Box::new(handler);
+        *self.get_deployment_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_update_deployment<F>(&self, handler: F)
+    pub fn set_update_deployment<F>(&self, f: F)
     where
         F: Fn() -> Result<BackendDeployment, HTTPErr> + Send + Sync + 'static,
     {
-        *self.update_deployment_fn.lock().unwrap() = Box::new(handler);
+        *self.update_deployment_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_get_release<F>(&self, handler: F)
+    pub fn set_get_release<F>(&self, f: F)
     where
         F: Fn() -> Result<BackendRelease, HTTPErr> + Send + Sync + 'static,
     {
-        *self.get_release_fn.lock().unwrap() = Box::new(handler);
+        *self.get_release_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_get_git_commit<F>(&self, handler: F)
+    pub fn set_get_git_commit<F>(&self, f: F)
     where
         F: Fn() -> Result<BackendGitCommit, HTTPErr> + Send + Sync + 'static,
     {
-        *self.get_git_commit_fn.lock().unwrap() = Box::new(handler);
+        *self.get_git_commit_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_get_file_rule<F>(&self, handler: F)
+    pub fn set_get_file_rule<F>(&self, f: F)
     where
         F: Fn() -> Result<BackendFileRule, HTTPErr> + Send + Sync + 'static,
     {
-        *self.get_file_rule_fn.lock().unwrap() = Box::new(handler);
+        *self.get_file_rule_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_get_cfg_inst_content<F>(&self, handler: F)
+    pub fn set_get_cfg_inst_content<F>(&self, f: F)
     where
         F: Fn(&str) -> Result<String, HTTPErr> + Send + Sync + 'static,
     {
-        *self.get_cfg_inst_content_fn.lock().unwrap() = Box::new(handler);
+        *self.get_cfg_inst_content_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_create_upload<F>(&self, handler: F)
+    pub fn set_create_upload<F>(&self, f: F)
     where
         F: Fn() -> Result<UploadWithCredentials, HTTPErr> + Send + Sync + 'static,
     {
-        *self.create_upload_fn.lock().unwrap() = Box::new(handler);
+        *self.create_upload_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_vend_upload_credentials<F>(&self, handler: F)
+    pub fn set_vend_upload_credentials<F>(&self, f: F)
     where
         F: Fn() -> Result<UploadCredentials, HTTPErr> + Send + Sync + 'static,
     {
-        *self.vend_upload_credentials_fn.lock().unwrap() = Box::new(handler);
+        *self.vend_upload_credentials_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_confirm_upload<F>(&self, handler: F)
+    pub fn set_confirm_upload<F>(&self, f: F)
     where
         F: Fn() -> Result<Upload, HTTPErr> + Send + Sync + 'static,
     {
-        *self.confirm_upload_fn.lock().unwrap() = Box::new(handler);
+        *self.confirm_upload_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_create_calibration<F>(&self, handler: F)
+    pub fn set_create_calibration<F>(&self, f: F)
     where
         F: Fn() -> Result<Calibration, HTTPErr> + Send + Sync + 'static,
     {
-        *self.create_calibration_fn.lock().unwrap() = Box::new(handler);
+        *self.create_calibration_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_invalidate_calibration<F>(&self, handler: F)
+    pub fn set_invalidate_calibration<F>(&self, f: F)
     where
         F: Fn() -> Result<Calibration, HTTPErr> + Send + Sync + 'static,
     {
-        *self.invalidate_calibration_fn.lock().unwrap() = Box::new(handler);
+        *self.invalidate_calibration_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_list_latest_calibrations<F>(&self, handler: F)
+    pub fn set_list_latest_calibrations<F>(&self, f: F)
     where
         F: Fn() -> Result<CalibrationList, HTTPErr> + Send + Sync + 'static,
     {
-        *self.list_latest_calibrations_fn.lock().unwrap() = Box::new(handler);
+        *self.list_latest_calibrations_fn.lock().unwrap() = Box::new(f);
     }
 
-    pub fn set_get_calibration_content<F>(&self, handler: F)
+    pub fn set_get_calibration_content<F>(&self, f: F)
     where
         F: Fn(&str) -> Result<String, HTTPErr> + Send + Sync + 'static,
     {
-        *self.get_calibration_content_fn.lock().unwrap() = Box::new(handler);
+        *self.get_calibration_content_fn.lock().unwrap() = Box::new(f);
     }
 
     pub fn num_update_device_calls(&self) -> usize {
@@ -306,7 +306,7 @@ impl MockClient {
             .lock()
             .unwrap()
             .iter()
-            .filter(|request| request.call == target)
+            .filter(|r| r.call == target)
             .count()
     }
 
@@ -317,50 +317,50 @@ impl MockClient {
     // lint:allow(funclen) — route table; one arm per endpoint
     fn match_route(method: &reqwest::Method, path: &str) -> Call {
         match (method, path) {
-            (method, path) if *method == Method::POST && path == "/devices/provision" => Call::ProvisionDevice,
-            (method, path) if *method == Method::POST && path == "/devices/reprovision" => Call::ReprovisionDevice,
-            (method, path) if *method == Method::POST && path.ends_with("/devices/token") => Call::IssueDeviceToken,
-            (method, path) if *method == Method::PATCH && path.starts_with("/devices/") => Call::UpdateDevice,
-            (method, path) if *method == Method::GET && path == "/device" => Call::GetDevice,
-            (method, path) if *method == Method::GET && path == "/deployments" => Call::ListDeployments,
-            (method, path)
-                if *method == Method::GET
-                    && path.starts_with("/config_instances/")
-                    && path.ends_with("/content") =>
+            (m, p) if *m == Method::POST && p == "/devices/provision" => Call::ProvisionDevice,
+            (m, p) if *m == Method::POST && p == "/devices/reprovision" => Call::ReprovisionDevice,
+            (m, p) if *m == Method::POST && p.ends_with("/devices/token") => Call::IssueDeviceToken,
+            (m, p) if *m == Method::PATCH && p.starts_with("/devices/") => Call::UpdateDevice,
+            (m, p) if *m == Method::GET && p == "/device" => Call::GetDevice,
+            (m, p) if *m == Method::GET && p == "/deployments" => Call::ListDeployments,
+            (m, p)
+                if *m == Method::GET
+                    && p.starts_with("/config_instances/")
+                    && p.ends_with("/content") =>
             {
                 Call::GetConfigInstanceContent
             }
-            (method, path) if *method == Method::GET && path.starts_with("/deployments/") => Call::GetDeployment,
-            (method, path) if *method == Method::PATCH && path.starts_with("/deployments/") => {
+            (m, p) if *m == Method::GET && p.starts_with("/deployments/") => Call::GetDeployment,
+            (m, p) if *m == Method::PATCH && p.starts_with("/deployments/") => {
                 Call::UpdateDeployment
             }
-            (method, path) if *method == Method::GET && path.starts_with("/releases/") => Call::GetRelease,
-            (method, path) if *method == Method::GET && path.starts_with("/git_commits/") => Call::GetGitCommit,
-            (method, path) if *method == Method::GET && path.starts_with("/file_rules/") => Call::GetFileRule,
-            (method, path)
-                if *method == Method::POST
-                    && path.starts_with("/uploads/")
-                    && path.ends_with("/credentials") =>
+            (m, p) if *m == Method::GET && p.starts_with("/releases/") => Call::GetRelease,
+            (m, p) if *m == Method::GET && p.starts_with("/git_commits/") => Call::GetGitCommit,
+            (m, p) if *m == Method::GET && p.starts_with("/file_rules/") => Call::GetFileRule,
+            (m, p)
+                if *m == Method::POST
+                    && p.starts_with("/uploads/")
+                    && p.ends_with("/credentials") =>
             {
                 Call::VendUploadCredentials
             }
-            (method, path)
-                if *method == Method::POST && path.starts_with("/uploads/") && path.ends_with("/confirm") =>
+            (m, p)
+                if *m == Method::POST && p.starts_with("/uploads/") && p.ends_with("/confirm") =>
             {
                 Call::ConfirmUpload
             }
-            (method, path) if *method == Method::POST && path == "/uploads" => Call::CreateUpload,
-            (method, path) if *method == Method::POST && path == "/calibrations" => Call::CreateCalibration,
-            (method, path) if *method == Method::POST && path == "/calibrations/invalidate" => {
+            (m, p) if *m == Method::POST && p == "/uploads" => Call::CreateUpload,
+            (m, p) if *m == Method::POST && p == "/calibrations" => Call::CreateCalibration,
+            (m, p) if *m == Method::POST && p == "/calibrations/invalidate" => {
                 Call::InvalidateCalibration
             }
-            (method, path) if *method == Method::GET && path == "/calibrations/latest" => {
+            (m, p) if *m == Method::GET && p == "/calibrations/latest" => {
                 Call::ListLatestCalibrations
             }
-            (method, path)
-                if *method == Method::GET
-                    && path.starts_with("/calibrations/")
-                    && path.ends_with("/content") =>
+            (m, p)
+                if *m == Method::GET
+                    && p.starts_with("/calibrations/")
+                    && p.ends_with("/content") =>
             {
                 Call::GetCalibrationContent
             }
@@ -395,7 +395,7 @@ impl MockClient {
                 // Extract ID from /config_instances/{id}/content
                 let id = path
                     .strip_prefix("/config_instances/")
-                    .and_then(|rest| rest.strip_suffix("/content"))
+                    .and_then(|s| s.strip_suffix("/content"))
                     .unwrap_or("");
                 (self.get_cfg_inst_content_fn.lock().unwrap())(id)
             }
@@ -405,7 +405,7 @@ impl MockClient {
             Call::GetCalibrationContent => {
                 let id = path
                     .strip_prefix("/calibrations/")
-                    .and_then(|rest| rest.strip_suffix("/content"))
+                    .and_then(|s| s.strip_suffix("/content"))
                     .unwrap_or("");
                 (self.get_calibration_content_fn.lock().unwrap())(id)
             }
