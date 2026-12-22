@@ -9,8 +9,7 @@ use device_api_v02::models as device_server;
 // external crates
 use serde::Deserialize;
 
-/// The role or aspect that the slug filters use to match a missing one, so
-/// a report can't use it.
+// The slug filters use this to match a missing role or aspect, so a report can't use it.
 const NULL_SLUG: &str = "null";
 
 /// Checks the request's shape and the reserved [`NULL_SLUG`]; Miru judges
@@ -46,8 +45,6 @@ impl TryFrom<device_server::CreateCalibrationRequest> for calibration::CreatePar
     }
 }
 
-/// The format a request names, or `None` for one this agent doesn't know: a
-/// request with it is rejected, not defaulted to text.
 fn to_instance_format(format: device_server::InstanceFormat) -> Option<InstanceFormat> {
     match format {
         device_server::InstanceFormat::INSTANCE_FORMAT_JSON => Some(InstanceFormat::Json),
@@ -80,7 +77,6 @@ impl From<LatestCalibrationsQuery> for Filter {
     }
 }
 
-/// A list of role or aspect slugs, where [`NULL_SLUG`] matches a missing one.
 fn split_slugs(list: Option<String>) -> Vec<Option<String>> {
     let slugs = split_list(list).into_iter();
     slugs

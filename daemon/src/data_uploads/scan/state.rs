@@ -69,7 +69,6 @@ impl RuleState {
             .and_then(|entries| entries.last_mut())
     }
 
-    /// Drop ledger entries whose file is absent from this pass's glob set.
     pub(crate) fn prune_ledger(&mut self, retain: &[File], threshold: usize) {
         if self.ledger.len() < threshold {
             return;
@@ -161,7 +160,6 @@ mod tests {
     // external crates
     use std::time::SystemTime;
 
-    /// SHA-256 of `b"aaaa"` — the digest `files::sha256` returns for that content.
     const HASH_AAAA: &str =
         "sha256:61be55a8e2f6b4e172338bddf184d6dbee29c98853e0a0485ecee7f27b9af0b4";
 
@@ -212,7 +210,6 @@ mod tests {
         }
     }
 
-    /// A size-4 observation at ts(1000) with the epoch mtime for `file`.
     fn observation(file: File) -> Observation {
         Observation {
             file,
@@ -349,9 +346,6 @@ mod tests {
     mod prune_ledger {
         use super::*;
 
-        /// Seed `n` single-entry ledger histories keyed to `/none/{i}.mcap`,
-        /// returning the seeded keys in order. No I/O: pruning never inspects
-        /// the filesystem, only the glob set it is handed.
         fn seed_n(state: &mut RuleState, n: usize) -> Vec<File> {
             let mut files = Vec::with_capacity(n);
             for i in 0..n {
@@ -575,8 +569,6 @@ mod tests {
     mod persistence {
         use super::*;
 
-        /// A RuleState with one preexisting file, one candidate, and one ledger
-        /// entry, so every map in the snapshot is exercised.
         fn populated_state() -> RuleState {
             let file = File::new("/none/p.mcap");
             let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 10));

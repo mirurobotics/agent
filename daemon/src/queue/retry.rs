@@ -23,7 +23,6 @@ pub struct RetryPolicy {
 }
 
 impl Default for RetryPolicy {
-    /// 30 attempts, 10 s doubling to 1 h, and a 7-day backstop.
     fn default() -> Self {
         Self {
             attempts: 30,
@@ -80,7 +79,6 @@ impl RetryPolicy {
         }
     }
 
-    /// Any other failure, with `attempts` already counting it.
     fn on_counted_failure(&self, terminal: bool, attempts: u32, age: TimeDelta) -> Verdict {
         if terminal {
             return Verdict::Terminal { attempts };

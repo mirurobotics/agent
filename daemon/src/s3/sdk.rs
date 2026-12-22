@@ -9,34 +9,23 @@ use aws_sdk_s3::config::timeout::TimeoutConfig;
 use aws_sdk_s3::config::{BehaviorVersion, SharedHttpClient, StalledStreamProtectionConfig};
 use aws_smithy_http_client::{proxy, tls, Builder, ConnectorBuilder};
 
-/// Longer than the SDK default, for slow links.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// Longest a request or response body may go without moving a byte.
 const STALL_GRACE: Duration = Duration::from_secs(60);
 
-/// Time limit for a call, SDK retries and backoff included, unless the call
-/// sets its own.
 const CALL_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// Completing a large multipart upload can take minutes.
 pub(super) const COMPLETE_TIMEOUT: Duration = Duration::from_secs(600);
 
-/// The abort is best-effort cleanup, so it gives up early.
 pub(super) const ABORT_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// An upload call has time to finish at this rate or faster.
 const MIN_UPLOAD_BYTES_PER_SEC: u64 = 64 * 1024;
 
-/// Time limit for a call that uploads `len` bytes. Stall protection stops
-/// watching once the last frame is sent, so this is what ends a call whose
-/// response never comes.
+// Stall protection ends with the last frame, so this ends a call whose response never comes.
 pub(super) fn upload_timeout(len: u64) -> Duration {
     CALL_TIMEOUT + Duration::from_secs(len.div_ceil(MIN_UPLOAD_BYTES_PER_SEC))
 }
 
-/// Config override that sets one call's time limit. The SDK lays it over the
-/// client's config, so all other settings, the connect timeout included, stay.
 pub(super) fn timeout(limit: Duration) -> aws_sdk_s3::config::Builder {
     let timeouts = TimeoutConfig::builder().operation_timeout(limit).build();
     aws_sdk_s3::Config::builder().timeout_config(timeouts)
@@ -58,7 +47,6 @@ pub fn http_client() -> SharedHttpClient {
     })
 }
 
-/// The SDK config builder every store starts from.
 pub(super) fn base_config(http_client: SharedHttpClient) -> aws_sdk_s3::config::Builder {
     let timeouts = TimeoutConfig::builder()
         .connect_timeout(CONNECT_TIMEOUT)

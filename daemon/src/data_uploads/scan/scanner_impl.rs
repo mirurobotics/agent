@@ -17,7 +17,6 @@ use crate::trace;
 use chrono::{DateTime, Utc};
 use tracing::{debug, info, warn};
 
-/// The IDs of `rules`, or an error if an ID repeats or a glob is invalid.
 pub(crate) fn validate_rules(rules: &[FileRule]) -> Result<HashSet<FileRuleID>, ScanErr> {
     let mut ids = HashSet::new();
     for rule in rules {
@@ -323,11 +322,8 @@ mod tests {
     }
 
     // =============================== TEST HELPERS ================================= //
-    /// Default rule id — the key scanners are held by — for `single_rule` and
-    /// tests that redeploy the same scanner map entry.
     const DEFAULT_RULE_ID: &str = "r";
 
-    /// A Deployed deployment with the given id (release_id mirrors the id).
     fn deployment(id: &str) -> Deployment {
         Deployment {
             id: id.to_string(),
@@ -337,14 +333,10 @@ mod tests {
         }
     }
 
-    /// An upload-bearing FileRule pinned to a rule id, glob, and stability
-    /// window. Its collection id is derived from the rule id; use
-    /// [`rule_in_collection`] when the collection id itself is under test.
     fn upload_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
         rule_in_collection(rule_id, &format!("{rule_id}-coll"), glob, window_secs)
     }
 
-    /// A retention-only FileRule: scanned and ledgered, but never uploaded.
     fn retention_only_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
         FileRule {
             upload: None,
@@ -352,7 +344,6 @@ mod tests {
         }
     }
 
-    /// Build a FileRule with a pinned `upload_collection_id` (plus rule id/glob/window).
     fn rule_in_collection(
         rule_id: &str,
         upload_collection_id: &str,
@@ -386,23 +377,18 @@ mod tests {
             Self::default()
         }
 
-        /// The recorded `(StableFile, FileRule)` pairs, in delivery order.
         fn events(&self) -> Vec<(StableFile, FileRule)> {
             self.events.lock().unwrap().clone()
         }
 
-        /// The recorded stable files' names, in delivery order.
         fn names(&self) -> Vec<String> {
             self.events().iter().map(|(f, _)| stable_name(f)).collect()
         }
 
-        /// The number of recorded deliveries.
         fn count(&self) -> usize {
             self.events.lock().unwrap().len()
         }
 
-        /// Assert exactly one delivery so far, named `name`. The caller supplies
-        /// the WHY exactly-one holds at its own site.
         fn assert_one_stable(&self, name: &str) {
             assert_eq!(self.names(), vec![name.to_string()]);
         }
@@ -423,26 +409,17 @@ mod tests {
         }
     }
 
-    /// A scanner with a deterministic injected clock and a discarded recording
-    /// sink, for tests that only assert ledger/snapshot state. The
-    /// sink is attached anyway so every test runs the production shape — the
-    /// app always wires at least one sink — and the dispatch path executes even
-    /// where its output goes unasserted. Zero-sink dispatch is pinned by the
-    /// dedicated `scan_with_no_sinks_does_not_error` test.
     fn new_scanner(clock: &Clock) -> ScannerImpl {
         let (scanner, _sink) = new_scanner_with_sink(clock);
         scanner
     }
 
-    /// A scanner with a deterministic injected clock and one recording sink;
-    /// returns the test's sink handle alongside the scanner.
     fn new_scanner_with_sink(clock: &Clock) -> (ScannerImpl, RecordingSink) {
         let sink = RecordingSink::new();
         let scanner = new_scanner_with_sinks(clock, vec![Arc::new(sink.clone())]);
         (scanner, sink)
     }
 
-    /// A scanner with a deterministic injected clock and the given sinks.
     fn new_scanner_with_sinks(clock: &Clock, sinks: Vec<Arc<dyn StableFileSink>>) -> ScannerImpl {
         ScannerImpl::new(ScannerArgs {
             now_fn: Arc::new(clock.now_fn()),
@@ -452,9 +429,6 @@ mod tests {
         .unwrap()
     }
 
-    /// temp dir + `*.mcap` glob + scanner + one deployed upload-bearing rule
-    /// keyed [`DEFAULT_RULE_ID`] (deployment "d", window `window`). Returns (dir,
-    /// clock, scanner). Hold `dir` to keep the temp tree alive.
     async fn single_rule(window: i64) -> (test_dirs::TempDir, Clock, ScannerImpl) {
         let dir = test_dirs::temp("testing").unwrap();
         let glob = format!("{}/*.mcap", dir.path().display());
@@ -464,7 +438,6 @@ mod tests {
         (dir, clock, scanner)
     }
 
-    /// [`single_rule`], but with a recording sink attached at construction.
     async fn single_rule_with_sink(
         window: i64,
     ) -> (test_dirs::TempDir, Clock, ScannerImpl, RecordingSink) {
@@ -476,8 +449,6 @@ mod tests {
         (dir, clock, scanner, sink)
     }
 
-    /// Deploy one upload-bearing rule keyed [`DEFAULT_RULE_ID`] under
-    /// deployment "d".
     async fn deploy_single_rule(scanner: &mut ScannerImpl, glob: &str, window: i64) {
         scanner
             .update_rules(
@@ -488,12 +459,10 @@ mod tests {
             .unwrap();
     }
 
-    /// The set of rule ids currently held by the scanner.
     fn rule_ids(rules: &[FileRule]) -> BTreeSet<String> {
         rules.iter().map(|r| r.id.clone()).collect()
     }
 
-    /// The set of `upload_collection_id` values currently held by the scanner.
     fn collection_ids(rules: &[FileRule]) -> BTreeSet<String> {
         rules
             .iter()
@@ -502,7 +471,6 @@ mod tests {
             .collect()
     }
 
-    /// Write `bytes` to `dir/name` and return the file.
     async fn write(dir: &Dir, name: &str, bytes: &[u8]) -> File {
         let file = dir.file(name);
         files::write_bytes(&file, bytes, WriteOptions::OVERWRITE_ATOMIC)
@@ -511,7 +479,6 @@ mod tests {
         file
     }
 
-    /// The file name of a StableFile's underlying File.
     fn stable_name(sf: &StableFile) -> String {
         sf.file
             .path()
@@ -521,30 +488,23 @@ mod tests {
             .to_string()
     }
 
-    /// Deploy `rules` under the fixed deployment "d". The rule vec stays explicit
-    /// at the call site; only the boilerplate deployment + `.await.unwrap()` hides.
     async fn deploy(scanner: &mut ScannerImpl, rules: Vec<FileRule>) {
         scanner.update_rules(deployment("d"), rules).await.unwrap();
     }
 
-    /// Advance the clock by `secs` and run one scan tick.
     async fn tick(scanner: &mut ScannerImpl, clock: &Clock, secs: i64) {
         clock.advance(secs);
         scanner.scan().await.unwrap();
     }
 
-    /// Run one scan tick.
     async fn scan_once(scanner: &mut ScannerImpl) {
         scanner.scan().await.unwrap();
     }
 
-    /// The number of entries in the scanner's ledger.
     async fn ledger_count(scanner: &ScannerImpl) -> usize {
         scanner.get_ledger_count().await.unwrap()
     }
 
-    /// Rule ids with live scanner state — the scanner map's keys — including
-    /// inactive legacy scanners that are still draining candidates.
     async fn active_rule_ids(scanner: &ScannerImpl) -> BTreeSet<String> {
         rule_ids(&scanner.get_rules().await.unwrap())
     }
@@ -631,10 +591,6 @@ mod tests {
             assert_eq!(state.ledger.len(), 1);
         }
 
-        /// A snapshot written by a pre-rule-keying agent has a `collections`
-        /// field instead of `rules`. Both were `HashMap<String, _>`, so without
-        /// the field rename it would deserialize cleanly and attach one rule's
-        /// ledger to a different rule. It must fail to parse and start fresh.
         #[tokio::test]
         async fn stale_collection_keyed_state_file_starts_fresh() {
             let dir = test_dirs::temp("testing").unwrap();
@@ -831,9 +787,6 @@ mod tests {
             assert_eq!(events[0].0, expected);
         }
 
-        /// A [`StableFileSink`] that, at delivery time, reads the scanner
-        /// snapshot back off disk and records how many ledger entries it
-        /// already held. Pins the dispatch-before-persist order.
         struct SnapshotProbeSink {
             state_path: File,
             seen: Arc<Mutex<Vec<usize>>>,
@@ -891,9 +844,6 @@ mod tests {
             assert_eq!(ledgered, 1);
         }
 
-        /// A retention-only rule runs the full scan pipeline — glob, stability
-        /// window, ledger, deliver — and its delivery carries `upload: None` so
-        /// sinks know not to mint an upload job.
         #[tokio::test]
         async fn retention_only_rule_delivers_without_upload() {
             let dir = test_dirs::temp("testing").unwrap();
@@ -920,8 +870,6 @@ mod tests {
             assert_eq!(ledger_count(&scanner).await, 1);
         }
 
-        /// An upload-bearing rule's delivery carries its upload block, so the
-        /// two arms of the upload sink's gate are distinguishable at the source.
         #[tokio::test]
         async fn upload_rule_delivers_its_upload_block() {
             let (dir, clock, mut scanner, sink) = single_rule_with_sink(0).await;
@@ -959,8 +907,6 @@ mod tests {
             assert_eq!(ledger_count(&scanner).await, 1);
         }
 
-        /// Every sink in the vec receives every stable file (PR 3b adds a
-        /// second production sink; the fan-out must already hold).
         #[tokio::test]
         async fn every_sink_receives_every_stable_file() {
             let dir = test_dirs::temp("testing").unwrap();
@@ -1559,7 +1505,6 @@ mod tests {
 
         const LEDGER_PRUNE_THRESHOLD: usize = 1000;
 
-        /// A scanner-entry ledger history for `file` (fixed synthetic metadata).
         fn ledger_entry(file: &File) -> Vec<StableFile> {
             vec![StableFile {
                 file: file.clone(),
@@ -1575,8 +1520,6 @@ mod tests {
             }]
         }
 
-        /// Seed `n` ledger histories keyed to never-created `gone{i}.mcap`
-        /// paths inside `dir` (absent from every glob result).
         fn seed_stale(state: &mut RuleState, dir: &Dir, n: usize) -> Vec<File> {
             let mut files = Vec::with_capacity(n);
             for i in 0..n {
@@ -1587,9 +1530,6 @@ mod tests {
             files
         }
 
-        /// A RuleState for `DEFAULT_RULE_ID` globbing `dir` with a
-        /// threshold-opening ledger: one entry for the (real) `live` file plus
-        /// LEDGER_PRUNE_THRESHOLD stale entries. Returns the stale keys too.
         fn padded_state(dir: &Dir, live: &File, window: i64) -> (RuleState, Vec<File>) {
             let cfg = Config {
                 deployment: deployment("d"),

@@ -61,8 +61,6 @@ crate::impl_error!(UploadErr {
     ReceiveActorMessageErr
 });
 
-/// Wraps any concrete error as an [`UploadErr::ExecutorErr`], the single
-/// error surface the actor sees from executor and transfer failures.
 pub(crate) fn executor_err<E>(source: E) -> UploadErr
 where
     E: Into<Box<dyn std::error::Error + Send + Sync>>,
@@ -70,8 +68,6 @@ where
     wrap_executor_err(source, false, false)
 }
 
-/// Wraps a Miru error while preserving its terminal and network-connection
-/// classifications.
 pub(crate) fn classified_executor_err<E>(source: E) -> UploadErr
 where
     E: crate::errors::Error + Send + Sync + 'static,

@@ -333,8 +333,7 @@ async fn init_sync_scan_bridge_worker(
     Ok(())
 }
 
-/// Pull the control plane's latest calibrations in the background, so the
-/// store has the reports an older agent took before this run's upgrade.
+// Fills the store with reports an older agent took before this run's upgrade.
 async fn init_calibration_pull_task(
     app_state: Arc<AppState>,
     shutdown_manager: &mut ShutdownManager,

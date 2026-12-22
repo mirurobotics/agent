@@ -27,7 +27,6 @@ impl Default for Options {
     }
 }
 
-/// Owned (non-actor) sub-scanner for a single file rule.
 pub(crate) struct RuleScanner {
     state: RuleState,
     prune_threshold: usize,
@@ -143,9 +142,6 @@ impl RuleScanner {
     }
 }
 
-/// Skip already-tracked candidates among the pass's globbed files, observe
-/// each remaining file, and return the `(file, observation)` pairs. A file
-/// that cannot be observed is warned about and skipped (skip-and-continue).
 async fn observe_untracked(
     state: &RuleState,
     globbed: &[File],
@@ -216,14 +212,9 @@ async fn observe_file(
 }
 
 enum Outcome {
-    /// The stability window has not yet elapsed; re-evaluate on a later tick.
     WaitForStabilityWindow,
-    /// The file vanished or has been modified since discovery; drop it.
     Unstable,
-    /// The file's content matches the latest ledger entry; record its current
-    /// mtime as an alias on that entry (`mtime` is the freshly observed mtime).
     AlreadyInLedger { mtime: SystemTime },
-    /// A new stable version to emit and append to the ledger.
     Stable(StableFile),
 }
 
@@ -341,15 +332,12 @@ mod tests {
     use std::time::SystemTime;
 
     // ================================ FIXTURES =================================== //
-    /// SHA-256 of `b"aaaa"` — the digest `files::sha256` returns for that content.
     const HASH_AAAA: &str =
         "sha256:61be55a8e2f6b4e172338bddf184d6dbee29c98853e0a0485ecee7f27b9af0b4";
 
-    /// SHA-256 of `b"bbbb"` — the digest `files::sha256` returns for that content.
     const HASH_BBBB: &str =
         "sha256:81cc5b17018674b401b42f35ba07bb79e211239c23bffe658da1577e3e646877";
 
-    /// A deployment with the given id.
     fn deployment(id: &str) -> Deployment {
         Deployment {
             id: id.to_string(),
@@ -357,7 +345,6 @@ mod tests {
         }
     }
 
-    /// An upload-bearing FileRule pinned to a rule id, glob, and stability window.
     fn rule(rule_id: &str, glob: &str, window: i64) -> FileRule {
         FileRule {
             id: rule_id.to_string(),
@@ -373,7 +360,6 @@ mod tests {
         }
     }
 
-    /// A Config wiring the deployment id and a rule together.
     fn config(dpl_id: &str, rule_id: &str, glob: &str, window: i64) -> Config {
         Config {
             deployment: deployment(dpl_id),
@@ -381,36 +367,30 @@ mod tests {
         }
     }
 
-    /// A deterministic UTC timestamp at `secs` past the epoch.
     fn ts(secs: i64) -> DateTime<Utc> {
         DateTime::from_timestamp(secs, 0).unwrap()
     }
 
-    /// Atomically overwrite `file` with `bytes`.
     async fn write_file(file: &File, bytes: &[u8]) {
         files::write_bytes(file, bytes, WriteOptions::OVERWRITE_ATOMIC)
             .await
             .unwrap();
     }
 
-    /// Write `bytes` to `dir/name` and return the corresponding `File`.
     async fn write(dir: &Dir, name: &str, bytes: &[u8]) -> File {
         let file = dir.file(name);
         write_file(&file, bytes).await;
         file
     }
 
-    /// The `*.mcap` glob for a directory.
     fn glob_for(dir: &Dir) -> String {
         format!("{}/*.mcap", dir.path().display())
     }
 
-    /// Observe `file` at `timestamp` through the production `observe_file`.
     async fn observation(state: &RuleState, file: File, timestamp: DateTime<Utc>) -> Observation {
         observe_file(state, file, timestamp).await.unwrap()
     }
 
-    /// A candidate wrapping a single observation.
     fn candidate(file: File, obs: Observation) -> Candidate {
         Candidate {
             file,
@@ -418,8 +398,6 @@ mod tests {
         }
     }
 
-    /// A minimal size-4 observation at ts(1000) for `file`; used where the
-    /// observation content is irrelevant to the assertion.
     fn bare_observation(file: File) -> Observation {
         Observation {
             file,
@@ -431,7 +409,6 @@ mod tests {
         }
     }
 
-    /// A StableFile with a given `first_observed_at` (other fields fixed).
     fn stable_file(file: File, first_observed_at: DateTime<Utc>) -> StableFile {
         StableFile {
             file,
@@ -446,12 +423,6 @@ mod tests {
         }
     }
 
-    /// A StableFile built from an observation's metadata and a known digest.
-    ///
-    /// `first_observed_at` (discovery) and `last_observed_at` (evaluation) are
-    /// passed explicitly because they now diverge: the emitted StableFile stamps
-    /// `first_observed_at` from the discovery observation and `last_observed_at`
-    /// from the evaluation-time observation.
     fn stable_from_obs(
         obs: &Observation,
         digest: &str,
@@ -471,7 +442,6 @@ mod tests {
         }
     }
 
-    /// A ledger entry whose size/mtime match `obs` (digest left as the `aaaa` default).
     fn ledger_entry_matching(obs: &Observation, first_observed_at: DateTime<Utc>) -> StableFile {
         let mut entry = stable_file(obs.file.clone(), first_observed_at);
         entry.size = obs.size;
@@ -479,32 +449,27 @@ mod tests {
         entry
     }
 
-    /// A prior ledger entry with an overridden digest (first_observed_at = ts(900)).
     fn prior_with_digest(file: File, digest: &str) -> StableFile {
         let mut prev = stable_file(file, ts(900));
         prev.digest = digest.to_string();
         prev
     }
 
-    /// Clone `entry` with `mtime` appended to `mtime_aliases`.
     fn with_mtime_alias(mut entry: StableFile, mtime: SystemTime) -> StableFile {
         entry.mtime_aliases.push(DateTime::<Utc>::from(mtime));
         entry
     }
 
-    /// Insert a single ledger history for `file`.
     fn seed_ledger(state: &mut RuleState, file: &File, entry: StableFile) {
         state.ledger.insert(file.clone(), vec![entry]);
     }
 
-    /// Insert `file` as a tracked candidate under `obs`.
     fn track(state: &mut RuleState, file: &File, obs: Observation) {
         state
             .candidates
             .insert(file.clone(), candidate(file.clone(), obs));
     }
 
-    /// Assert the candidate was retired and the file's ledger history matches.
     fn assert_retired_with_ledger(scanner: &RuleScanner, file: &File, history: Vec<StableFile>) {
         assert!(!scanner.state.candidates.contains_key(file));
         assert_eq!(scanner.state.ledger.get(file), Some(&history));
@@ -522,8 +487,6 @@ mod tests {
         assert!(matches!(outcome, Outcome::Unstable));
     }
 
-    /// Temp dir + `aaaa` file + state/obs/candidate at ts(1000).
-    /// Holds `_dir` so the temp tree stays alive for the test.
     struct Case {
         _dir: TempDir,
         file: File,
@@ -547,7 +510,6 @@ mod tests {
         }
     }
 
-    /// Empty state for `cfg` with `file` snapshotted into preexisting at `at`.
     async fn state_with_preexisting(cfg: Config, file: File, at: DateTime<Utc>) -> RuleState {
         let mut state = RuleState::new(cfg);
         let obs = observation(&state, file.clone(), at).await;
@@ -1359,9 +1321,6 @@ mod tests {
 
         const LEDGER_PRUNE_THRESHOLD: usize = 4;
 
-        /// Seed `n` single-entry ledger histories keyed to never-created
-        /// `gone{i}.mcap` paths inside `dir` (stale: inside the glob's
-        /// directory, but absent from every glob result).
         fn seed_stale(state: &mut RuleState, dir: &Dir, n: usize) -> Vec<File> {
             let mut files = Vec::with_capacity(n);
             for i in 0..n {

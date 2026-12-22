@@ -229,9 +229,7 @@ where
     }
 }
 
-/// The `<Message>` and `<Details>` of an error response. GCS names the denied
-/// principal and permission only in `<Details>`, which the SDK doesn't parse.
-/// The rest of the body is left out, since S3 can echo signed headers in it.
+// The rest of the body is left out, since S3 can echo signed headers in it.
 fn error_explanation(resp: &HttpResponse) -> Option<String> {
     let body = std::str::from_utf8(resp.body().bytes()?).ok()?;
     let parts: Vec<&str> = ["Message", "Details"]
@@ -242,7 +240,6 @@ fn error_explanation(resp: &HttpResponse) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join(" "))
 }
 
-/// The trimmed text of the first `<tag>` element in `xml`.
 fn xml_element<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
     let (_, rest) = xml.split_once(&format!("<{tag}>"))?;
     let (text, _) = rest.split_once(&format!("</{tag}>"))?;
@@ -478,9 +475,6 @@ mod tests {
         }
     }
 
-    /// Direct assertions on the leaf error types' trait behavior. These do not
-    /// go through the SDK; they pin the `crate::errors::Error` contract each
-    /// variant promises (code / http_status / is_network_conn_err / Display).
     mod error_types {
         use super::*;
         use crate::errors::Code;

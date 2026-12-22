@@ -56,11 +56,8 @@ pub struct PreparedUpload {
     pub credentials: UploadCredentials,
 }
 
-/// The outcome of asking the backend for an upload's credentials.
 enum VendOutcome {
-    /// Fresh credentials for the upload.
     Vended(UploadCredentials),
-    /// The upload was deleted (404), or uploaded or failed (409).
     UploadGone,
 }
 
@@ -86,8 +83,6 @@ impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> LiveExecutor<C, T, X> {
             .map_err(classified_executor_err)
     }
 
-    /// Reuses the job's upload with fresh credentials. If the backend refuses
-    /// them, the upload is either already confirmed or replaced with a new one.
     async fn reuse_or_create_upload(&self, job: &Job) -> Result<PrepareOutcome, UploadErr> {
         let Some(checkpoint) = &job.checkpoint else {
             return self.create_upload(job).await.map(PrepareOutcome::Ready);
@@ -146,7 +141,6 @@ impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> LiveExecutor<C, T, X> {
         })
     }
 
-    /// Asks the backend for fresh credentials for an existing upload.
     async fn vend_credentials(&self, id: &str) -> Result<VendOutcome, UploadErr> {
         let token = self.token().await?;
         let result = http::with_retry(|| async {
@@ -261,8 +255,6 @@ mod tests {
     use aws_smithy_http_client::test_util::{ReplayEvent, StaticReplayClient};
     use aws_smithy_types::body::SdkBody;
 
-    /// The path-style PutObject URI for the upload fixture's bucket
-    /// and key with the vended `us-east-1` region (see the transfer tests).
     const S3_PUT_URI: &str =
         "https://s3.us-east-1.amazonaws.com/my-bucket/logs/a.log?x-id=PutObject";
 

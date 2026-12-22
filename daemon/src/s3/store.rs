@@ -13,16 +13,12 @@ use aws_sdk_s3::primitives::ByteStream;
 use aws_sdk_s3::Client;
 use tokio::io::AsyncWriteExt;
 
-/// Objects larger than this stream through a multipart upload; objects at or
-/// below it go through a single `PutObject`. S3's own multipart part-size
-/// floor is 5 MiB; 8 MiB gives headroom while keeping part counts small.
+// S3's multipart part-size floor is 5 MiB.
 pub(crate) const PART_SIZE: u64 = 8 * 1024 * 1024; // 8 MiB
 
-/// How a successful object write ended.
 #[derive(Debug)]
 pub(super) enum WriteOutcome {
     Created,
-    /// The object already existed, so this create-only write stored nothing.
     AlreadyExists,
 }
 
@@ -51,7 +47,6 @@ pub struct Options {
 
 pub struct Store {
     pub(super) client: Client,
-    /// See [`Options::gcs`].
     gcs: bool,
 }
 
@@ -112,9 +107,6 @@ impl Store {
         Self::finish_write("put_object", dst, result).map(|_| ())
     }
 
-    /// The request body that streams `len` bytes of `src` from `offset`, and
-    /// on GCS its `Content-MD5` (see [`Options::gcs`]). A file now shorter
-    /// than the range is [`S3Err::LocalIoErr`] before any request goes out.
     pub(super) async fn body(
         &self,
         src: &Source,
@@ -132,11 +124,7 @@ impl Store {
         Ok((body, content_md5))
     }
 
-    /// Finishes an object write (PutObject or CompleteMultipartUpload). Writes
-    /// are sent create-only (`If-None-Match: *`, which the GCS client swaps for
-    /// its own precondition), so a 412 means an earlier attempt already stored
-    /// the object at this key, which counts as done. That holds only because
-    /// the backend gives each object key to one upload.
+    // A 412 counts as done only because the control plane gives each object key to one upload.
     pub(super) fn finish_write<E>(
         operation: &str,
         dst: &Object,
@@ -305,14 +293,10 @@ pub(super) mod tests {
         "content-length",
     ];
 
-    /// Builds a path-style S3 URI for the test bucket so replayed request URIs are
-    /// deterministic (`https://s3.<region>.amazonaws.com/<bucket>/<key>...`).
     pub(crate) fn uri(path_and_query: &str) -> String {
         format!("https://s3.{REGION}.amazonaws.com/{BUCKET}/{path_and_query}")
     }
 
-    /// Builds an [`Object`] in the test bucket for the given key, keeping call sites
-    /// terse.
     pub(crate) fn obj(key: &str) -> Object {
         Object {
             bucket: BUCKET.to_string(),
@@ -327,23 +311,17 @@ pub(super) mod tests {
         }
     }
 
-    /// Wires a `Store` to `client` in place of the HTTPS client.
     pub(crate) fn store_on(client: impl HttpClient + 'static) -> Store {
         // Path-style URLs, so request URIs match `uri()`.
         let config = aws::config(test_config(), SharedHttpClient::new(client), true);
         Store::new(Options { config, gcs: false })
     }
 
-    /// Wires a `Store` to a `StaticReplayClient` serving the given events, so the
-    /// client's requests are matched against canned responses without touching the
-    /// network.
     pub(crate) fn store_with(events: Vec<ReplayEvent>) -> (Store, StaticReplayClient) {
         let replay = StaticReplayClient::new(events);
         (store_on(replay.clone()), replay)
     }
 
-    /// Writes `bytes` to a fresh temp file and returns the guard (kept alive so
-    /// the file is not deleted until the test drops it).
     pub(crate) async fn temp_file_with(bytes: &[u8]) -> test_files::TempFile {
         let tf = test_files::temp("s3-test").unwrap();
         files::write_bytes(tf.file(), bytes, WriteOptions::OVERWRITE_NONATOMIC)
@@ -352,8 +330,6 @@ pub(super) mod tests {
         tf
     }
 
-    /// Builds an expected request (method + path-style URI, empty body) to match a
-    /// `ReplayEvent` against. Only the method and key/query are usually meaningful.
     pub(crate) fn req(method: &str, path_and_query: &str) -> http::Request<SdkBody> {
         http::Request::builder()
             .method(method)
@@ -362,8 +338,6 @@ pub(super) mod tests {
             .unwrap()
     }
 
-    /// Builds a canned response with `status` and `body`, setting `content-length`
-    /// to match. Pass `&[]` for a bodyless response (200 OK, 204, HEAD, ...).
     pub(crate) fn resp(status: u16, body: &[u8]) -> http::Response<SdkBody> {
         http::Response::builder()
             .status(status)
@@ -372,8 +346,6 @@ pub(super) mod tests {
             .unwrap()
     }
 
-    /// Builds a canned S3 error response carrying an XML `<Error>` document, as S3
-    /// returns for failures like `NoSuchKey` or `AccessDenied`.
     pub(crate) fn resp_xml(status: u16, xml: &str) -> http::Response<SdkBody> {
         http::Response::builder()
             .status(status)
@@ -385,8 +357,6 @@ pub(super) mod tests {
     const ACCESS_DENIED_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>REQ403</RequestId></Error>"#;
 
-    /// Canned 403 AccessDenied response. S3 returns non-404 failures as a modeled
-    /// service error, which the common mapper turns into `RequestFailedErr`.
     pub(crate) fn access_denied_resp() -> http::Response<SdkBody> {
         resp_xml(403, ACCESS_DENIED_XML)
     }
@@ -394,13 +364,10 @@ pub(super) mod tests {
     const PRECONDITION_FAILED_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold</Message><Condition>If-None-Match</Condition></Error>"#;
 
-    /// Canned 412 S3 sends when a create-only write finds the object already there.
     pub(crate) fn precondition_failed_resp() -> http::Response<SdkBody> {
         resp_xml(412, PRECONDITION_FAILED_XML)
     }
 
-    /// Wires a `Store` to a replay client expecting exactly one request/response
-    /// exchange — the shape of nearly every test here.
     pub(crate) fn store_expecting(
         request: http::Request<SdkBody>,
         response: http::Response<SdkBody>,
@@ -408,13 +375,10 @@ pub(super) mod tests {
         store_with(vec![ReplayEvent::new(request, response)])
     }
 
-    /// Stable `(method, uri)` view of a request. Bodies and signing headers are
-    /// intentionally dropped so sequence asserts stay comparable.
     pub(crate) fn shape(method: &str, path_and_query: &str) -> (String, String) {
         (method.to_string(), uri(path_and_query))
     }
 
-    /// Projects every request the replay client observed into [`shape`]s, in order.
     pub(crate) fn actual_shapes(replay: &StaticReplayClient) -> Vec<(String, String)> {
         replay
             .actual_requests()
@@ -422,9 +386,6 @@ pub(super) mod tests {
             .collect()
     }
 
-    /// The payload a recorded request carried. AWS gets streamed bodies
-    /// aws-chunked (`<hex len>[;ext]\r\n<data>\r\n` chunks ending in a `0`
-    /// chunk and trailers), so those are decoded.
     pub(crate) async fn recorded_payload(request: &HttpRequest) -> Vec<u8> {
         let wire = request
             .body()
@@ -486,8 +447,6 @@ pub(super) mod tests {
     pub mod stalls {
         use super::*;
 
-        /// Takes the first request body frame, then never polls the body again
-        /// or answers.
         #[derive(Clone, Debug)]
         struct HangAfterFirstFrame;
 
@@ -859,9 +818,6 @@ pub(super) mod tests {
         pub mod truncated_body {
             use super::*;
 
-            /// Builds a 200 response whose `content-length` header OVERSTATES the
-            /// actual body bytes (declares 100, delivers ~15), simulating a body
-            /// truncated mid-stream on the wire.
             fn truncated_resp() -> http::Response<SdkBody> {
                 http::Response::builder()
                     .status(200)
