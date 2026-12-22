@@ -278,14 +278,7 @@ async fn store_expanded_release(
         .write_if_absent(release_id, release, |_, _| false)
         .await?;
 
-    for backend_rule in backend_rules {
-        let rule: models::FileRule = backend_rule.into();
-        let id = rule.id.clone();
-        storage
-            .file_rules
-            .write_if_absent(id, rule, |_, _| false)
-            .await?;
-    }
+    store_file_rules(storage.file_rules, backend_rules).await?;
 
     let Some(Some(backend_gc)) = &backend_release.git_commit else {
         return Ok(());
@@ -298,6 +291,18 @@ async fn store_expanded_release(
         .write_if_absent(gc_id, gc, |_, _| false)
         .await?;
 
+    Ok(())
+}
+
+async fn store_file_rules(
+    file_rules: &disk::FileRules,
+    backend_rules: Vec<backend_client::BaseFileRule>,
+) -> Result<(), SyncErr> {
+    for backend_rule in backend_rules {
+        let rule: models::FileRule = backend_rule.into();
+        let id = rule.id.clone();
+        file_rules.write_if_absent(id, rule, |_, _| false).await?;
+    }
     Ok(())
 }
 

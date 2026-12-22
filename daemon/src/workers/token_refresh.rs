@@ -68,37 +68,18 @@ async fn refresh_once<TokenManagerT: TokenManagerExt>(
     token_mngr: &TokenManagerT,
     err_streak: &mut u32,
 ) -> Duration {
-    match token_mngr.refresh_token().await {
+    let wait_err_streak = match token_mngr.refresh_token().await {
         Ok(_) => {
-            if *err_streak > 0 {
-                info!(
-                    "token refreshed successfully after an error streak of {} errors",
-                    *err_streak
-                );
-            } else {
-                info!("token refreshed successfully");
-            }
+            log_refresh_success(*err_streak);
             *err_streak = 0;
-            calc_refresh_wait(
-                token_mngr,
-                options.refresh_advance_secs,
-                *err_streak,
-                options.backoff,
-            )
-            .await
+            0
         }
         Err(e) if e.is_network_conn_err() => {
             debug!("unable to refresh token due to a network connection error: {e:?}");
-            calc_refresh_wait(
-                token_mngr,
-                options.refresh_advance_secs,
-                // we want to try network connection errors again immediately
-                // (even if the previous errors were not network connection
-                // errors) so we use an error streak of 0
-                0,
-                options.backoff,
-            )
-            .await
+            // we want to try network connection errors again immediately
+            // (even if the previous errors were not network connection
+            // errors) so we use an error streak of 0
+            0
         }
         Err(e) => {
             error!(
@@ -106,14 +87,23 @@ async fn refresh_once<TokenManagerT: TokenManagerExt>(
                 *err_streak
             );
             *err_streak += 1;
-            calc_refresh_wait(
-                token_mngr,
-                options.refresh_advance_secs,
-                *err_streak,
-                options.backoff,
-            )
-            .await
+            *err_streak
         }
+    };
+    calc_refresh_wait(
+        token_mngr,
+        options.refresh_advance_secs,
+        wait_err_streak,
+        options.backoff,
+    )
+    .await
+}
+
+fn log_refresh_success(err_streak: u32) {
+    if err_streak > 0 {
+        info!("token refreshed successfully after an error streak of {err_streak} errors");
+    } else {
+        info!("token refreshed successfully");
     }
 }
 
