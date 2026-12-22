@@ -282,7 +282,6 @@ pub mod size {
         let (_tmp, mut cache) = new_cache().await;
         assert_eq!(cache.size().await.unwrap(), 0);
 
-        // create 10 entries
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -293,7 +292,6 @@ pub mod size {
         }
         assert_eq!(cache.size().await.unwrap(), 10);
 
-        // create 10 more entries
         for i in 0..10 {
             let key = format!("key{}", i + 10);
             let value = format!("value{}", i + 10);
@@ -304,7 +302,6 @@ pub mod size {
         }
         assert_eq!(cache.size().await.unwrap(), 20);
 
-        // overwrite 10 entries
         for i in 0..10 {
             let key = format!("key{}", i + 5);
             let value = format!("value{}", i + 5);
@@ -330,7 +327,6 @@ pub mod entry_map {
         let result = cache.entry_map().await.unwrap();
         assert_eq!(result.len(), 0);
 
-        // create 2 entries
         let key1 = "key1".to_string();
         let value1 = "value1".to_string();
         cache
@@ -370,7 +366,6 @@ pub mod value_map {
         let result = cache.value_map().await.unwrap();
         assert_eq!(result.len(), 0);
 
-        // create 2 entries
         let key1 = "key1".to_string();
         let value1 = "value1".to_string();
         cache
@@ -404,7 +399,6 @@ pub mod entries {
         let result = cache.entries().await.unwrap();
         assert_eq!(result.len(), 0);
 
-        // create 2 entries
         let key1 = "key1".to_string();
         let value1 = "value1".to_string();
         cache
@@ -441,7 +435,6 @@ pub mod values {
         let result = cache.values().await.unwrap();
         assert_eq!(result.len(), 0);
 
-        // create 2 entries
         let key1 = "key1".to_string();
         let value1 = "value1".to_string();
         cache
@@ -486,10 +479,8 @@ pub mod read_entry_optional {
         Fut: Future<Output = (crate::test_utils::filesys::dirs::TempDir, ImplT)>,
         ImplT: CacheImpl<String, String>,
     {
-        // spawn the cache
         let (_tmp, mut cache) = new_cache().await;
 
-        // write the entry
         let key = "key".to_string();
         let value = "value".to_string();
         let before_write = Utc::now();
@@ -498,16 +489,13 @@ pub mod read_entry_optional {
             .await
             .unwrap();
 
-        // read the entry
         let before_read = Utc::now();
         let read_entry = cache.read_entry_optional(&key).await.unwrap().unwrap();
 
-        // check the timestamps
         assert!(read_entry.created_at > before_write);
         assert!(read_entry.last_accessed > read_entry.created_at);
         assert!(read_entry.last_accessed > before_read);
 
-        // check the values
         let expected_entry = CacheEntry {
             key,
             value,
@@ -544,10 +532,8 @@ pub mod read_entry {
         Fut: Future<Output = (crate::test_utils::filesys::dirs::TempDir, ImplT)>,
         ImplT: CacheImpl<String, String>,
     {
-        // spawn the cache
         let (_tmp, mut cache) = new_cache().await;
 
-        // write the entry
         let key = "key".to_string();
         let value = "value".to_string();
         let before_write = Utc::now();
@@ -556,16 +542,13 @@ pub mod read_entry {
             .await
             .unwrap();
 
-        // read the entry
         let before_read = Utc::now();
         let read_entry = cache.read_entry(&key).await.unwrap();
 
-        // check the timestamps
         assert!(read_entry.created_at > before_write);
         assert!(read_entry.last_accessed > read_entry.created_at);
         assert!(read_entry.last_accessed > before_read);
 
-        // check the values
         let expected_entry = CacheEntry {
             key,
             value,
@@ -609,7 +592,6 @@ pub mod read_optional {
         let read_value = cache.read_optional(&key).await.unwrap().unwrap();
         assert_eq!(read_value, value);
 
-        // check the last accessed time was properly set
         let after_read = Utc::now();
         let entries = cache.entry_map().await.unwrap();
         let entry = entries.get(&key).unwrap();
@@ -648,12 +630,10 @@ pub mod read {
             .await
             .unwrap();
 
-        // reading the digests should return the digests
         let before_read = Utc::now();
         let read_value = cache.read(&key).await.unwrap();
         assert_eq!(read_value, value);
 
-        // check the last accessed time was properly set
         let after_read = Utc::now();
         let entries = cache.entry_map().await.unwrap();
         assert!(entries.get(&key).unwrap().last_accessed > before_read);
@@ -679,15 +659,12 @@ pub mod write {
             .await
             .unwrap();
 
-        // check the value
         let entries = cache.entry_map().await.unwrap();
         let read_entry = entries.get(&key).unwrap();
         assert_eq!(read_entry.value, value);
 
-        // check the is_dirty flag
         assert!(!read_entry.is_dirty);
 
-        // check the timestamps
         assert!(read_entry.created_at > before_write);
         assert_eq!(read_entry.last_accessed, read_entry.created_at);
     }
@@ -707,15 +684,12 @@ pub mod write {
             .await
             .unwrap();
 
-        // check the value
         let entries = cache.entry_map().await.unwrap();
         let read_entry = entries.get(&key).unwrap();
         assert_eq!(read_entry.value, value);
 
-        // check the is_dirty flag
         assert!(read_entry.is_dirty);
 
-        // check the timestamps
         assert!(read_entry.created_at > before_write);
         assert_eq!(read_entry.last_accessed, read_entry.created_at);
     }
@@ -734,7 +708,6 @@ pub mod write {
             .await
             .unwrap();
 
-        // should throw an error since already exists
         assert!(matches!(
             cache
                 .write(key.clone(), value.clone(), |_, _| true, Overwrite::Deny)
@@ -759,21 +732,17 @@ pub mod write {
             .await
             .unwrap();
 
-        // should not throw an error since overwrite is true
         cache
             .write(key.clone(), value.clone(), |_, _| false, Overwrite::Allow)
             .await
             .unwrap();
 
-        // check the value
         let entries = cache.entry_map().await.unwrap();
         let read_entry = entries.get(&key).unwrap();
         assert_eq!(read_entry.value, value);
 
-        // check the is_dirty flag
         assert!(!read_entry.is_dirty);
 
-        // check the timestamps
         assert!(read_entry.created_at > before_creation);
         assert!(read_entry.last_accessed > read_entry.created_at);
     }
@@ -786,7 +755,6 @@ pub mod write {
     {
         let (_tmp, mut cache) = new_cache(10).await;
 
-        // create 11 entries
         for i in 0..11 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -796,7 +764,6 @@ pub mod write {
                 .unwrap();
         }
 
-        // each write should trigger a prune
         for i in 11..20 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -888,10 +855,8 @@ pub mod delete {
             .await
             .unwrap();
 
-        // should not throw an error since it exists
         cache.delete(&key).await.unwrap();
 
-        // the cache should not exist now
         assert!(matches!(
             cache.read(&key).await.unwrap_err(),
             CacheErr::CacheElementNotFound { .. }
@@ -920,7 +885,6 @@ pub mod prune {
     {
         let (_tmp, mut cache) = new_cache(10).await;
 
-        // create 10 entries
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -930,10 +894,8 @@ pub mod prune {
                 .unwrap();
         }
 
-        // prune the cache
         cache.prune().await.unwrap();
 
-        // the cache should still have all ten entries
         for i in 0..10 {
             let key = format!("key{i}");
             let value = cache.read(&key).await.unwrap();
@@ -949,7 +911,6 @@ pub mod prune {
     {
         let (_tmp, mut cache) = new_cache(10).await;
 
-        // create 20 entries
         for i in 0..20 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -959,16 +920,13 @@ pub mod prune {
                 .unwrap();
         }
 
-        // prune the cache
         cache.prune().await.unwrap();
 
-        // first 10 entries should be deleted since they are the oldest
         for i in 0..10 {
             let key = format!("key{i}");
             cache.read(&key).await.unwrap_err();
         }
 
-        // last 10 entries should still exist
         for i in 10..20 {
             let key = format!("key{i}");
             let value = cache.read(&key).await.unwrap();
@@ -988,7 +946,6 @@ pub mod find_entries_where {
     {
         let (_tmp, mut cache) = new_cache().await;
 
-        // create 10 entries
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -1000,14 +957,12 @@ pub mod find_entries_where {
 
         let after_write = Utc::now();
 
-        // no entries found
         let found = cache
             .find_entries_where(|entry| entry.key == "key10")
             .await
             .unwrap();
         assert!(found.is_empty());
 
-        // one entry found
         let found = cache
             .find_entries_where(|entry| entry.key == "key5")
             .await
@@ -1015,10 +970,8 @@ pub mod find_entries_where {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].key, "key5");
 
-        // check the last accessed time was properly set
         assert!(found[0].last_accessed > after_write);
 
-        // multiple entries found
         let found = cache
             .find_entries_where(|entry| entry.key != "key5")
             .await
@@ -1038,7 +991,6 @@ pub mod find_where {
     {
         let (_tmp, mut cache) = new_cache().await;
 
-        // create 10 entries
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -1050,20 +1002,16 @@ pub mod find_where {
 
         let after_write = Utc::now();
 
-        // no entries found
         let found = cache.find_where(|value| value == "value10").await.unwrap();
         assert!(found.is_empty());
 
-        // one entry found
         let found = cache.find_where(|value| value == "value5").await.unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!(found[0], "value5");
 
-        // check the last accessed time was properly set
         let entries = cache.entry_map().await.unwrap();
         assert!(entries.get("key5").unwrap().last_accessed > after_write);
 
-        // multiple entries found
         let found = cache.find_where(|value| value != "value5").await.unwrap();
         assert_eq!(found.len(), 9);
     }
@@ -1080,7 +1028,6 @@ pub mod find_one_entry_optional {
     {
         let (_tmp, mut cache) = new_cache().await;
 
-        // create 10 entries
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -1092,14 +1039,12 @@ pub mod find_one_entry_optional {
 
         let after_write = Utc::now();
 
-        // no entries found
         let found = cache
             .find_one_entry_optional("key10", |entry| entry.key == "key10")
             .await
             .unwrap();
         assert!(found.is_none());
 
-        // one entry found
         let found = cache
             .find_one_entry_optional("key5", |entry| entry.key == "key5")
             .await
@@ -1107,10 +1052,8 @@ pub mod find_one_entry_optional {
         assert!(found.is_some());
         assert_eq!(found.clone().unwrap().key, "key5");
 
-        // check the last accessed time was properly set
         assert!(found.unwrap().last_accessed > after_write);
 
-        // multiple entries found
         let err = cache
             .find_one_entry_optional("not key5", |entry| entry.key != "key5")
             .await
@@ -1130,7 +1073,6 @@ pub mod find_one_optional {
     {
         let (_tmp, mut cache) = new_cache().await;
 
-        // create 10 entries
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -1142,14 +1084,12 @@ pub mod find_one_optional {
 
         let after_write = Utc::now();
 
-        // no entries found
         let found = cache
             .find_one_optional("value10", |value| value == "value10")
             .await
             .unwrap();
         assert!(found.is_none());
 
-        // one entry found
         let found = cache
             .find_one_optional("value5", |value| value == "value5")
             .await
@@ -1157,11 +1097,9 @@ pub mod find_one_optional {
         assert!(found.is_some());
         assert_eq!(found.unwrap(), "value5");
 
-        // check the last accessed time was properly set
         let entries = cache.entry_map().await.unwrap();
         assert!(entries.get("key5").unwrap().last_accessed > after_write);
 
-        // multiple entries found
         let err = cache
             .find_one_optional("not value5", |value| value != "value5")
             .await
@@ -1181,7 +1119,6 @@ pub mod find_one_entry {
     {
         let (_tmp, mut cache) = new_cache().await;
 
-        // create 10 entries
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -1193,24 +1130,20 @@ pub mod find_one_entry {
 
         let after_write = Utc::now();
 
-        // no entries found
         let error = cache
             .find_one_entry("key10", |entry| entry.key == "key10")
             .await
             .unwrap_err();
         assert!(matches!(error, CacheErr::CacheElementNotFound { .. }));
 
-        // one entry found
         let found = cache
             .find_one_entry("key5", |entry| entry.key == "key5")
             .await
             .unwrap();
         assert_eq!(found.key, "key5");
 
-        // check the last accessed time was properly set
         assert!(found.last_accessed > after_write);
 
-        // multiple entries found
         let err = cache
             .find_one_entry("not key5", |entry| entry.key != "key5")
             .await
@@ -1230,7 +1163,6 @@ pub mod find_one {
     {
         let (_tmp, mut cache) = new_cache().await;
 
-        // create 10 entries
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -1242,25 +1174,21 @@ pub mod find_one {
 
         let after_write = Utc::now();
 
-        // no entries found
         let error = cache
             .find_one("value10", |value| value == "value10")
             .await
             .unwrap_err();
         assert!(matches!(error, CacheErr::CacheElementNotFound { .. }));
 
-        // one entry found
         let found = cache
             .find_one("value5", |value| value == "value5")
             .await
             .unwrap();
         assert_eq!(found, "value5");
 
-        // check the last accessed time was properly set
         let entries = cache.entry_map().await.unwrap();
         assert!(entries.get("key5").unwrap().last_accessed > after_write);
 
-        // multiple entries found
         let err = cache
             .find_one("not value5", |value| value != "value5")
             .await
@@ -1280,7 +1208,6 @@ pub mod get_dirty_entries {
     {
         let (_tmp, mut cache) = new_cache().await;
 
-        // create 10 entries
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -1290,11 +1217,9 @@ pub mod get_dirty_entries {
                 .unwrap();
         }
 
-        // get dirty entries
         let dirty_entries = cache.get_dirty_entries().await.unwrap();
         assert_eq!(dirty_entries.len(), 10);
 
-        // add 10 more entries which are not dirty
         for i in 10..20 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -1304,7 +1229,6 @@ pub mod get_dirty_entries {
                 .unwrap();
         }
 
-        // dirty entries should be the same as before
         let dirty_entries = cache.get_dirty_entries().await.unwrap();
         assert_eq!(dirty_entries.len(), 10);
     }

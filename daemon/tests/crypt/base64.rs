@@ -48,9 +48,8 @@ pub mod encode_bytes_url_safe {
 
     #[test]
     fn no_plus_or_slash() {
-        // bytes that produce + and / in standard base64
-        let input = b"\xfb\xff\xfe";
-        let encoded = base64::encode_bytes_url_safe(input);
+        let plus_and_slash_input = b"\xfb\xff\xfe";
+        let encoded = base64::encode_bytes_url_safe(plus_and_slash_input);
         assert!(!encoded.contains('+'));
         assert!(!encoded.contains('/'));
     }
@@ -238,10 +237,9 @@ pub mod cross_method {
 
     #[test]
     fn standard_and_url_safe_differ_for_special_bytes() {
-        // bytes 0xFB, 0xFF, 0xFE produce +/= in standard but -/_ in url-safe
-        let input = b"\xfb\xff\xfe";
-        let standard = base64::encode_bytes_standard(input);
-        let url_safe = base64::encode_bytes_url_safe(input);
+        let plus_and_slash_input = b"\xfb\xff\xfe";
+        let standard = base64::encode_bytes_standard(plus_and_slash_input);
+        let url_safe = base64::encode_bytes_url_safe(plus_and_slash_input);
         assert_ne!(standard, url_safe);
     }
 }

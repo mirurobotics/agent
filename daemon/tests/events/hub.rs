@@ -53,7 +53,6 @@ mod publish {
     async fn try_publish_does_not_panic_on_success() {
         let (_dir, hub) = make_hub("hub_try_publish").await;
         hub.try_publish(make_event("test.ok")).await;
-        // no panic = pass
     }
 
     #[tokio::test]
@@ -86,7 +85,6 @@ mod publish {
         handle.await.unwrap();
 
         hub.try_publish(make_event("too.late")).await;
-        // no panic = pass; error is logged internally
     }
 }
 
@@ -186,7 +184,6 @@ mod subscribe {
         let (_dir, hub) = make_hub("hub_sub_fresh").await;
         let mut rx = hub.subscribe();
 
-        // No events exist yet — subscribe on a fresh hub
         let published = hub.publish(make_event("first.ever")).await.unwrap();
         let received = rx.recv().await.unwrap();
 
@@ -235,7 +232,6 @@ mod persistence {
         let dir = test_dirs::temp("hub_persist").unwrap();
         let log_file = dir.file("events.jsonl");
 
-        // first hub: publish events
         {
             let (hub, handle) = EventHub::spawn(log_file.clone(), SpawnOptions::default())
                 .await
@@ -246,7 +242,6 @@ mod persistence {
             handle.await.unwrap();
         }
 
-        // second hub: should see persisted events
         {
             let (hub, _handle) = EventHub::spawn(log_file, SpawnOptions::default())
                 .await
@@ -256,7 +251,6 @@ mod persistence {
             assert_eq!(events[0].event_type, "first");
             assert_eq!(events[1].event_type, "second");
 
-            // new event should continue from id 3
             let e3 = hub.publish(make_event("third")).await.unwrap();
             assert_eq!(e3.id, 3);
         }
