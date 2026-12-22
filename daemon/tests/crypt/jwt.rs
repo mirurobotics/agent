@@ -148,10 +148,13 @@ pub mod validate_claims {
                 ..valid_claims(now)
             },
         ];
-        for claim in invalid_claims {
-            let result = jwt::validate_claims(claim);
-            assert!(result.is_err());
-            assert!(matches!(result, Err(CryptErr::InvalidJWTErr { .. })));
+        for claims in invalid_claims {
+            let label = format!("{claims:?}");
+            let result = jwt::validate_claims(claims);
+            assert!(
+                matches!(result, Err(CryptErr::InvalidJWTErr { .. })),
+                "{label}: {result:?}"
+            );
         }
     }
 
