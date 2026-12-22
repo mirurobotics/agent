@@ -11,7 +11,7 @@ pub async fn retry<T, E, F, Fut, S, SFut>(
     delay: impl Fn(u32) -> Option<Duration>,
     should_retry: impl Fn(&E) -> bool,
     sleep: S,
-    mut op: F,
+    mut operation: F,
 ) -> Result<T, E>
 where
     E: Display,
@@ -22,7 +22,7 @@ where
 {
     let mut retries: u32 = 0;
     loop {
-        match op().await {
+        match operation().await {
             Err(err) if should_retry(&err) => {
                 let Some(wait) = delay(retries) else {
                     return Err(err);
@@ -53,8 +53,8 @@ mod tests {
     ) -> (Result<(), &'static str>, u32) {
         let calls = AtomicU32::new(0);
         let result = retry(
-            |n| delays.get(n as usize).copied(),
-            |e: &&str| *e != "fatal",
+            |retries| delays.get(retries as usize).copied(),
+            |err: &&str| *err != "fatal",
             tokio::time::sleep,
             || async {
                 if calls.fetch_add(1, Ordering::SeqCst) < failures {
@@ -100,7 +100,7 @@ mod tests {
     async fn waits_for_each_delay_in_order() {
         let waits = std::sync::Mutex::new(Vec::new());
         let result: Result<(), &str> = retry(
-            |n| DELAYS.get(n as usize).copied(),
+            |retries| DELAYS.get(retries as usize).copied(),
             |_| true,
             |wait| {
                 waits.lock().unwrap().push(wait);

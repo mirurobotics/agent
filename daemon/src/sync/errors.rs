@@ -21,7 +21,7 @@ impl crate::errors::Error for SyncErrors {
     fn is_network_conn_err(&self) -> bool {
         // is only a network connection error if all errors are network connection
         // errors
-        !self.errors.is_empty() && self.errors.iter().all(|e| e.is_network_conn_err())
+        !self.errors.is_empty() && self.errors.iter().all(|err| err.is_network_conn_err())
     }
 }
 
@@ -109,50 +109,50 @@ pub enum SyncErr {
 }
 
 impl From<authn::AuthnErr> for SyncErr {
-    fn from(e: authn::AuthnErr) -> Self {
-        Self::AuthnErr(e)
+    fn from(err: authn::AuthnErr) -> Self {
+        Self::AuthnErr(err)
     }
 }
 
 impl From<cache::CacheErr> for SyncErr {
-    fn from(e: cache::CacheErr) -> Self {
-        Self::CacheErr(e)
+    fn from(err: cache::CacheErr) -> Self {
+        Self::CacheErr(err)
     }
 }
 
 impl From<deploy::DeployErr> for SyncErr {
-    fn from(e: deploy::DeployErr) -> Self {
-        Self::DeployErr(Box::new(e))
+    fn from(err: deploy::DeployErr) -> Self {
+        Self::DeployErr(Box::new(err))
     }
 }
 
 impl From<filesys::FileSysErr> for SyncErr {
-    fn from(e: filesys::FileSysErr) -> Self {
-        Self::FileSysErr(e)
+    fn from(err: filesys::FileSysErr) -> Self {
+        Self::FileSysErr(err)
     }
 }
 
 impl From<http::HTTPErr> for SyncErr {
-    fn from(e: http::HTTPErr) -> Self {
-        Self::HTTPClientErr(e)
+    fn from(err: http::HTTPErr) -> Self {
+        Self::HTTPClientErr(err)
     }
 }
 
 impl From<DiskErr> for SyncErr {
-    fn from(e: DiskErr) -> Self {
-        Self::DiskErr(e)
+    fn from(err: DiskErr) -> Self {
+        Self::DiskErr(err)
     }
 }
 
 impl From<CfgInstsNotExpandedErr> for SyncErr {
-    fn from(e: CfgInstsNotExpandedErr) -> Self {
-        Self::CfgInstsNotExpanded(e)
+    fn from(err: CfgInstsNotExpandedErr) -> Self {
+        Self::CfgInstsNotExpanded(err)
     }
 }
 
 impl From<FileRulesNotExpandedErr> for SyncErr {
-    fn from(e: FileRulesNotExpandedErr) -> Self {
-        Self::FileRulesNotExpanded(e)
+    fn from(err: FileRulesNotExpandedErr) -> Self {
+        Self::FileRulesNotExpanded(err)
     }
 }
 

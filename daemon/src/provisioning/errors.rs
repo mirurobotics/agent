@@ -45,32 +45,32 @@ pub enum ProvisionErr {
 }
 
 impl From<crypt::CryptErr> for ProvisionErr {
-    fn from(e: crypt::CryptErr) -> Self {
-        Self::CryptErr(e)
+    fn from(err: crypt::CryptErr) -> Self {
+        Self::CryptErr(err)
     }
 }
 
 impl From<filesys::FileSysErr> for ProvisionErr {
-    fn from(e: filesys::FileSysErr) -> Self {
-        Self::FileSysErr(e)
+    fn from(err: filesys::FileSysErr) -> Self {
+        Self::FileSysErr(err)
     }
 }
 
 impl From<http::HTTPErr> for ProvisionErr {
-    fn from(e: http::HTTPErr) -> Self {
-        Self::HTTPErr(e)
+    fn from(err: http::HTTPErr) -> Self {
+        Self::HTTPErr(err)
     }
 }
 
 impl From<logs::LogsErr> for ProvisionErr {
-    fn from(e: logs::LogsErr) -> Self {
-        Self::LogsErr(e)
+    fn from(err: logs::LogsErr) -> Self {
+        Self::LogsErr(err)
     }
 }
 
 impl From<DiskErr> for ProvisionErr {
-    fn from(e: DiskErr) -> Self {
-        Self::DiskErr(e)
+    fn from(err: DiskErr) -> Self {
+        Self::DiskErr(err)
     }
 }
 

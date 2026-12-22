@@ -56,22 +56,23 @@ pub async fn sync<HTTPClientT: http::ClientI>(
     let mut errors = Vec::new();
 
     debug!("pulling deployments from server");
-    if let Err(e) = pull_deployments(args.http_client, args.storage, args.token).await {
-        error!("Failed to pull deployments: {e}");
-        errors.push(e);
+    if let Err(err) = pull_deployments(args.http_client, args.storage, args.token).await {
+        error!("Failed to pull deployments: {err}");
+        errors.push(err);
     }
 
     debug!("pulling content for config instances");
-    if let Err(e) = pull_content_for_cfg_insts(args.http_client, args.storage, args.token).await {
-        error!("Failed to pull content for config instances: {e}");
-        errors.push(e);
+    if let Err(err) = pull_content_for_cfg_insts(args.http_client, args.storage, args.token).await {
+        error!("Failed to pull content for config instances: {err}");
+        errors.push(err);
     }
 
     let wait = apply_deployments(args.storage, args.opts, args.event_hub, &mut errors).await;
 
     debug!("pushing deployment status updates to server");
-    if let Err(e) = push_deployments(args.http_client, args.storage.deployments, args.token).await {
-        errors.push(e);
+    if let Err(err) = push_deployments(args.http_client, args.storage.deployments, args.token).await
+    {
+        errors.push(err);
     }
 
     if errors.is_empty() {
@@ -170,7 +171,7 @@ async fn pull_content_for_cfg_insts<'a, HTTPClientT: http::ClientI>(
     run_bounded(cfg_inst_ids, move |id| async move {
         pull_cfg_inst_content(http_client, cfg_insts, id, token)
             .await
-            .inspect_err(|e| error!("Failed to pull content for config instance: {e}"))
+            .inspect_err(|err| error!("Failed to pull content for config instance: {err}"))
     })
     .await
 }
@@ -246,7 +247,7 @@ async fn store_expanded_release(
         })
     })?;
     let file_rule_ids: Vec<models::FileRuleID> =
-        backend_rules.iter().map(|r| r.id.clone()).collect();
+        backend_rules.iter().map(|rule| rule.id.clone()).collect();
 
     let release = models::Release::from_backend(backend_release.clone(), file_rule_ids);
     let release_id = release.id.clone();
@@ -261,11 +262,11 @@ async fn store_expanded_release(
         return Ok(());
     };
 
-    let gc: models::GitCommit = (*backend_gc.clone()).into();
-    let gc_id = gc.id.clone();
+    let git_commit: models::GitCommit = (*backend_gc.clone()).into();
+    let git_commit_id = git_commit.id.clone();
     storage
         .git_commits
-        .write_if_absent(gc_id, gc, |_, _| false)
+        .write_if_absent(git_commit_id, git_commit, |_, _| false)
         .await?;
 
     Ok(())
@@ -314,24 +315,30 @@ async fn apply_deployments<'a>(
         opts,
     };
     let outcomes = match apply::apply(&apply_args).await {
-        Ok(v) => v,
-        Err(e) => {
-            error!("Failed to apply deployments: {e}");
-            errors.push(SyncErr::from(e));
+        Ok(outcomes) => outcomes,
+        Err(err) => {
+            error!("Failed to apply deployments: {err}");
+            errors.push(SyncErr::from(err));
             return chrono::TimeDelta::zero();
         }
     };
     let mut wait: Option<chrono::TimeDelta> = None;
     for outcome in outcomes {
-        if let Some(e) = outcome.error {
-            error!("error applying deployment {}: {}", outcome.deployment.id, e);
+        if let Some(err) = outcome.error {
+            error!(
+                "error applying deployment {}: {}",
+                outcome.deployment.id, err
+            );
         } else if outcome.transitioned {
             debug!("successfully applied deployment {}", outcome.deployment.id);
             // emit deployment events on success
             emit_deployment_event(event_hub, &outcome.deployment).await;
         }
-        if let Some(w) = outcome.wait.filter(|w| *w > chrono::TimeDelta::zero()) {
-            wait = Some(wait.map_or(w, |cur_wait| cur_wait.min(w)));
+        if let Some(outcome_wait) = outcome
+            .wait
+            .filter(|outcome_wait| *outcome_wait > chrono::TimeDelta::zero())
+        {
+            wait = Some(wait.map_or(outcome_wait, |cur_wait| cur_wait.min(outcome_wait)));
         }
     }
     wait.unwrap_or(chrono::TimeDelta::zero())
@@ -341,11 +348,11 @@ async fn emit_deployment_event(event_hub: &events::EventHub, deployment: &models
     match deployment.activity_status {
         DplActivity::Deployed => match events::EventArgs::deployed(deployment) {
             Ok(event) => event_hub.try_publish(event).await,
-            Err(e) => error!("failed to build deployed event: {e}"),
+            Err(err) => error!("failed to build deployed event: {err}"),
         },
         DplActivity::Archived => match events::EventArgs::removed(deployment) {
             Ok(event) => event_hub.try_publish(event).await,
-            Err(e) => error!("failed to build removed event: {e}"),
+            Err(err) => error!("failed to build removed event: {err}"),
         },
         _ => {}
     }
@@ -377,8 +384,12 @@ async fn push_deployment<HTTPClientT: http::ClientI>(
     let payload = UpdateDeploymentRequest {
         activity_status: activity,
         error_status,
-        deployed_at: deployment.deployed_at.map(|dt| dt.to_rfc3339()),
-        archived_at: deployment.archived_at.map(|dt| dt.to_rfc3339()),
+        deployed_at: deployment
+            .deployed_at
+            .map(|timestamp| timestamp.to_rfc3339()),
+        archived_at: deployment
+            .archived_at
+            .map(|timestamp| timestamp.to_rfc3339()),
     };
 
     debug!(
@@ -409,13 +420,13 @@ async fn push_deployment<HTTPClientT: http::ClientI>(
 }
 
 // ================================== HELPERS ====================================== //
-async fn run_bounded<T, F, Fut>(items: Vec<T>, f: F) -> Result<(), SyncErr>
+async fn run_bounded<T, F, Fut>(items: Vec<T>, operation: F) -> Result<(), SyncErr>
 where
     F: FnMut(T) -> Fut,
     Fut: std::future::Future<Output = Result<(), SyncErr>>,
 {
     let errors: Vec<SyncErr> = stream::iter(items)
-        .map(f)
+        .map(operation)
         .buffer_unordered(MAX_CONCURRENT_REQUESTS)
         .filter_map(|result| async move { result.err() })
         .collect()
