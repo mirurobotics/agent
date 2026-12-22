@@ -439,7 +439,10 @@ mod tests {
             let requests = replay.actual_requests().collect::<Vec<_>>();
             assert_eq!(requests.len(), 5);
             for request in &requests {
-                assert_eq!(request.headers().get("authorization"), Some("Bearer gcs-token"));
+                assert_eq!(
+                    request.headers().get("authorization"),
+                    Some("Bearer gcs-token")
+                );
             }
         }
 
