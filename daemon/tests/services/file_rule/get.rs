@@ -52,12 +52,12 @@ fn backend_errors() -> Vec<ErrCase> {
         (
             "404",
             request_failed(reqwest::StatusCode::NOT_FOUND),
-            |err| matches!(err, ServiceErr::HTTPErr(HTTPErr::RequestFailed(rf)) if rf.status == 404),
+            |err| matches!(err, ServiceErr::HTTPErr(HTTPErr::RequestFailed(failure)) if failure.status == 404),
         ),
         (
             "500",
             request_failed(reqwest::StatusCode::INTERNAL_SERVER_ERROR),
-            |err| matches!(err, ServiceErr::HTTPErr(HTTPErr::RequestFailed(rf)) if rf.status == 500),
+            |err| matches!(err, ServiceErr::HTTPErr(HTTPErr::RequestFailed(failure)) if failure.status == 500),
         ),
         (
             "network",
