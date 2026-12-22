@@ -34,75 +34,9 @@ const HANG_GUARD: Duration = Duration::from_secs(60);
 const SHUTDOWN_WATCHDOG: Duration = Duration::from_secs(300);
 
 // ================================== HELPERS ====================================== //
-async fn activated_layout() -> (test_dirs::TempDir, Layout) {
-    let dir = test_dirs::temp("testing").unwrap();
-    let layout = Layout::new(dir.to_dir());
-    let opts = WriteOptions::default();
-    files::write_string(&layout.auth().private_key(), "test", opts)
-        .await
-        .unwrap();
-    files::write_string(&layout.auth().public_key(), "test", opts)
-        .await
-        .unwrap();
-    files::write_json(&layout.device(), &Device::default(), opts)
-        .await
-        .unwrap();
-    (dir, layout)
-}
-
-// The control plane and broker addresses refuse connections, so nothing leaves this machine.
-fn options(layout: &Layout, lifecycle: LifecycleOptions, tcp_port: Option<u16>) -> AppOptions {
-    let mut server = Options {
-        socket_file: filesys::File::new(PathBuf::from("/tmp").join("miru.sock")),
-        ..Default::default()
-    };
-    if let Some(port) = tcp_port {
-        server.tcp_port = port;
-    }
-    let broker = MqttHost::new("127.0.0.1").unwrap();
-    AppOptions {
-        storage: StorageOptions {
-            layout: layout.clone(),
-            ..Default::default()
-        },
-        lifecycle,
-        enable_tcp_server: tcp_port.is_some(),
-        server,
-        backend_host: BackendHost::new("127.0.0.1:1").unwrap(),
-        mqtt_worker: mqtt::Options {
-            broker_address: ConnectAddress::new(broker, Protocol::TCP, 1).unwrap(),
-            ..Default::default()
-        },
-        ..Default::default()
-    }
-}
-
-fn lifecycle() -> LifecycleOptions {
-    LifecycleOptions {
-        max_shutdown_delay: SHUTDOWN_WATCHDOG,
-    }
-}
-
-async fn run_to_exit(options: AppOptions) -> Result<(), ServerErr> {
-    let ctrl_c = async {
-        let _ = tokio::signal::ctrl_c().await;
-    };
-    tokio::time::timeout(HANG_GUARD, run(options, ctrl_c))
-        .await
-        .expect("run did not exit within HANG_GUARD")
-}
-
 struct RunningAgent {
     shutdown: oneshot::Sender<()>,
     handle: JoinHandle<Result<(), ServerErr>>,
-}
-
-fn spawn_run(options: AppOptions) -> RunningAgent {
-    let (shutdown, rx) = oneshot::channel();
-    let handle = tokio::spawn(run(options, async move {
-        let _ = rx.await;
-    }));
-    RunningAgent { shutdown, handle }
 }
 
 impl RunningAgent {
@@ -115,27 +49,6 @@ impl RunningAgent {
             .expect("run did not stop within HANG_GUARD")
             .expect("run task panicked")
     }
-}
-
-async fn write_stale_discovery_file(layout: &Layout) {
-    files::write_string(&layout.device_api(), "stale", WriteOptions::default())
-        .await
-        .unwrap();
-}
-
-async fn wait_for_file(file: &filesys::File) {
-    let poll = async {
-        while !file.exists() {
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    };
-    tokio::time::timeout(Duration::from_secs(10), poll)
-        .await
-        .expect("file not written within 10s");
-}
-
-fn no_proxy_client() -> reqwest::Client {
-    reqwest::Client::builder().no_proxy().build().unwrap()
 }
 
 // =================================== TESTS ======================================= //
@@ -225,4 +138,91 @@ async fn shutdown_signal_received() {
     );
 
     agent.stop().await.unwrap();
+}
+
+async fn write_stale_discovery_file(layout: &Layout) {
+    files::write_string(&layout.device_api(), "stale", WriteOptions::default())
+        .await
+        .unwrap();
+}
+
+async fn run_to_exit(options: AppOptions) -> Result<(), ServerErr> {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    tokio::time::timeout(HANG_GUARD, run(options, ctrl_c))
+        .await
+        .expect("run did not exit within HANG_GUARD")
+}
+
+fn lifecycle() -> LifecycleOptions {
+    LifecycleOptions {
+        max_shutdown_delay: SHUTDOWN_WATCHDOG,
+    }
+}
+
+fn spawn_run(options: AppOptions) -> RunningAgent {
+    let (shutdown, rx) = oneshot::channel();
+    let handle = tokio::spawn(run(options, async move {
+        let _ = rx.await;
+    }));
+    RunningAgent { shutdown, handle }
+}
+
+async fn wait_for_file(file: &filesys::File) {
+    let poll = async {
+        while !file.exists() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), poll)
+        .await
+        .expect("file not written within 10s");
+}
+
+fn no_proxy_client() -> reqwest::Client {
+    reqwest::Client::builder().no_proxy().build().unwrap()
+}
+
+// The control plane and broker addresses refuse connections, so nothing leaves this machine.
+fn options(layout: &Layout, lifecycle: LifecycleOptions, tcp_port: Option<u16>) -> AppOptions {
+    let mut server = Options {
+        socket_file: filesys::File::new(PathBuf::from("/tmp").join("miru.sock")),
+        ..Default::default()
+    };
+    if let Some(port) = tcp_port {
+        server.tcp_port = port;
+    }
+    let broker = MqttHost::new("127.0.0.1").unwrap();
+    AppOptions {
+        storage: StorageOptions {
+            layout: layout.clone(),
+            ..Default::default()
+        },
+        lifecycle,
+        enable_tcp_server: tcp_port.is_some(),
+        server,
+        backend_host: BackendHost::new("127.0.0.1:1").unwrap(),
+        mqtt_worker: mqtt::Options {
+            broker_address: ConnectAddress::new(broker, Protocol::TCP, 1).unwrap(),
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+}
+
+async fn activated_layout() -> (test_dirs::TempDir, Layout) {
+    let dir = test_dirs::temp("testing").unwrap();
+    let layout = Layout::new(dir.to_dir());
+    let opts = WriteOptions::default();
+    files::write_string(&layout.auth().private_key(), "test", opts)
+        .await
+        .unwrap();
+    files::write_string(&layout.auth().public_key(), "test", opts)
+        .await
+        .unwrap();
+    files::write_json(&layout.device(), &Device::default(), opts)
+        .await
+        .unwrap();
+    (dir, layout)
 }

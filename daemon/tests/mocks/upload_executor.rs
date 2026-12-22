@@ -35,6 +35,26 @@ pub struct MockUploadExecutor {
     started_tx: mpsc::UnboundedSender<()>,
 }
 
+impl UploadExecutor for MockUploadExecutor {
+    async fn prepare(&self, job: &Job) -> Result<PrepareOutcome, UploadErr> {
+        self.calls.lock().unwrap().push(job.clone());
+        match self.next_step() {
+            Some(MockStep::PrepareThen(checkpoint, then)) => {
+                self.script.lock().unwrap().push_front(*then);
+                Ok(PrepareOutcome::Ready(PreparedUpload {
+                    checkpoint,
+                    credentials: UploadCredentials::default(),
+                }))
+            }
+            step => play(step).await.map(|()| PrepareOutcome::AlreadyUploaded),
+        }
+    }
+
+    async fn upload(&self, _job: &Job, _prepared: &PreparedUpload) -> Result<(), UploadErr> {
+        play(self.next_step()).await
+    }
+}
+
 impl MockUploadExecutor {
     /// Returns the mock plus the receiver notified at the start of every
     /// `prepare` and `upload` call (after the call is recorded, before the
@@ -65,26 +85,6 @@ impl MockUploadExecutor {
         // lint:allow(funccomment) — never hold a std Mutex guard across an await
         let _ = self.started_tx.send(());
         step
-    }
-}
-
-impl UploadExecutor for MockUploadExecutor {
-    async fn prepare(&self, job: &Job) -> Result<PrepareOutcome, UploadErr> {
-        self.calls.lock().unwrap().push(job.clone());
-        match self.next_step() {
-            Some(MockStep::PrepareThen(checkpoint, then)) => {
-                self.script.lock().unwrap().push_front(*then);
-                Ok(PrepareOutcome::Ready(PreparedUpload {
-                    checkpoint,
-                    credentials: UploadCredentials::default(),
-                }))
-            }
-            step => play(step).await.map(|()| PrepareOutcome::AlreadyUploaded),
-        }
-    }
-
-    async fn upload(&self, _job: &Job, _prepared: &PreparedUpload) -> Result<(), UploadErr> {
-        play(self.next_step()).await
     }
 }
 

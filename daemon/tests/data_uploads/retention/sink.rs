@@ -8,42 +8,6 @@ use miru_daemon::models::{FileRule, FileRuleRetention, FileRuleUpload};
 // external crates
 use chrono::DateTime;
 
-fn stable_file(name: &str) -> StableFile {
-    StableFile {
-        file: File::new(format!("/data/{name}")),
-        size: 128,
-        digest: format!("sha256:{name}"),
-        mtime: DateTime::from_timestamp(950, 0).unwrap(),
-        mtime_aliases: Vec::new(),
-        first_observed_at: DateTime::from_timestamp(900, 0).unwrap(),
-        last_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),
-        deployment_id: "dpl_1".to_string(),
-        file_rule_id: "rule_1".to_string(),
-    }
-}
-
-fn rule(upload: Option<FileRuleUpload>, retention: Option<FileRuleRetention>) -> FileRule {
-    FileRule {
-        upload,
-        retention,
-        ..FileRule::default()
-    }
-}
-
-fn expected_job(name: &str, ttl_secs: u64) -> Job {
-    Job {
-        file: File::new(format!("/data/{name}")),
-        size: 128,
-        digest: format!("sha256:{name}"),
-        mtime: DateTime::from_timestamp(950, 0).unwrap(),
-        first_observed_at: DateTime::from_timestamp(900, 0).unwrap(),
-        last_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),
-        ttl_secs,
-        file_rule_id: "rule_1".to_string(),
-        deployment_id: "dpl_1".to_string(),
-    }
-}
-
 #[tokio::test]
 async fn unrequired_upload_retention_enqueues_a_delete_job() {
     let deleter = MockDeleter::new();
@@ -147,4 +111,40 @@ async fn enqueue_failure_is_swallowed() {
     sink.on_stable_file(stable_file("e.log"), &rule).await;
 
     assert_eq!(deleter.recorded_calls(), [expected_job("e.log", 60)]);
+}
+
+fn rule(upload: Option<FileRuleUpload>, retention: Option<FileRuleRetention>) -> FileRule {
+    FileRule {
+        upload,
+        retention,
+        ..FileRule::default()
+    }
+}
+
+fn expected_job(name: &str, ttl_secs: u64) -> Job {
+    Job {
+        file: File::new(format!("/data/{name}")),
+        size: 128,
+        digest: format!("sha256:{name}"),
+        mtime: DateTime::from_timestamp(950, 0).unwrap(),
+        first_observed_at: DateTime::from_timestamp(900, 0).unwrap(),
+        last_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),
+        ttl_secs,
+        file_rule_id: "rule_1".to_string(),
+        deployment_id: "dpl_1".to_string(),
+    }
+}
+
+fn stable_file(name: &str) -> StableFile {
+    StableFile {
+        file: File::new(format!("/data/{name}")),
+        size: 128,
+        digest: format!("sha256:{name}"),
+        mtime: DateTime::from_timestamp(950, 0).unwrap(),
+        mtime_aliases: Vec::new(),
+        first_observed_at: DateTime::from_timestamp(900, 0).unwrap(),
+        last_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),
+        deployment_id: "dpl_1".to_string(),
+        file_rule_id: "rule_1".to_string(),
+    }
 }
