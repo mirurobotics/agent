@@ -1,7 +1,7 @@
 //! Listing the latest calibrations that intake wrote through.
 
 // internal crates
-use crate::services::calibration::helpers::{params, Fixture};
+use crate::services::calibration::service_fixture::{params, Fixture};
 use crate::test_utils::calibrations::received_at;
 use miru_daemon::calibrations::{Filter, ReportMetadata};
 use miru_daemon::models::InstanceFormat;

@@ -305,7 +305,7 @@ mod tests {
         filesys::dirs as test_dirs,
         http_client::{Call, MockClient},
         sync::{create_storage, create_token_manager},
-        sync_helpers::*,
+        sync_fixtures::*,
     };
     use miru_daemon::authn::{TokenManager, TokenManagerExt};
     use miru_daemon::cooldown;
