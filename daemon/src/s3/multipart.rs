@@ -398,7 +398,9 @@ mod tests {
     const UPLOAD_ID: &str = "test-upload-id";
 
     async fn source_of(temp_file: &test_files::TempFile) -> Source {
-        Source::open(temp_file.to_file(), &obj("big.bin")).await.unwrap()
+        Source::open(temp_file.to_file(), &obj("big.bin"))
+            .await
+            .unwrap()
     }
 
     fn create_resp() -> http::Response<SdkBody> {
@@ -811,7 +813,9 @@ mod tests {
         async fn stalled_upload_part_maps_to_connection_err() {
             let len: u64 = 64 * 1024;
             let temp_file = temp_file_with(&vec![0u8; len as usize]).await;
-            let src = Source::open(temp_file.to_file(), &obj("big.bin")).await.unwrap();
+            let src = Source::open(temp_file.to_file(), &obj("big.bin"))
+                .await
+                .unwrap();
             let store = store_on(NeverClient::new());
             let start = Instant::now();
 

@@ -322,7 +322,9 @@ mod tests {
             assert_eq!(headers.get("x-amz-date"), None);
             assert_eq!(headers.get("content-encoding"), None);
             assert!(
-                !headers.iter().any(|(name, _)| name.starts_with("x-amz-checksum")),
+                !headers
+                    .iter()
+                    .any(|(name, _)| name.starts_with("x-amz-checksum")),
                 "SDK checksum header sent to GCS"
             );
             // Streamed in frames, but with a length: GCS gets no chunked encoding.
@@ -401,7 +403,8 @@ mod tests {
             let precondition = replay
                 .actual_requests()
                 .map(|request| {
-                    request.headers()
+                    request
+                        .headers()
                         .get("x-goog-if-generation-match")
                         .map(str::to_string)
                 })
@@ -421,7 +424,10 @@ mod tests {
             // The PutObject and the multipart create carry the metadata.
             let requests = replay.actual_requests().collect::<Vec<_>>();
             for request in [requests[0], requests[1]] {
-                assert_eq!(request.headers().get("x-goog-meta-device_id"), Some("dvc_1"));
+                assert_eq!(
+                    request.headers().get("x-goog-meta-device_id"),
+                    Some("dvc_1")
+                );
                 assert_eq!(request.headers().get("x-amz-meta-device_id"), None);
             }
         }

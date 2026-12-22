@@ -11,6 +11,8 @@ pub async fn get(
 ) -> Result<BaseFileRule, HTTPErr> {
     let query = QueryParams::new().expand(expansions);
     let url = path::url(client.base_url(), &["file_rules", id])?;
-    let request = request::Params::get(&url).with_query(query).with_token(token);
+    let request = request::Params::get(&url)
+        .with_query(query)
+        .with_token(token);
     super::client::fetch(client, request).await
 }

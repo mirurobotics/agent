@@ -17,7 +17,10 @@ pub fn url(base: &str, segments: &[&str]) -> Result<String, HTTPErr> {
             trace: trace!(),
         })
     };
-    if let Some(seg) = segments.iter().find(|segment| matches!(**segment, "" | "." | "..")) {
+    if let Some(seg) = segments
+        .iter()
+        .find(|segment| matches!(**segment, "" | "." | ".."))
+    {
         return Err(invalid(format!("'{seg}' is not a valid path segment")));
     }
     let mut url = Url::parse(base).map_err(|err| invalid(err.to_string()))?;

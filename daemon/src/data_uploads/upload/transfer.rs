@@ -680,7 +680,8 @@ mod tests {
             let temp_file = two_part_file().await;
             let replay = replay(new_upload_resps("mpu_new"));
 
-            let (result, prepared) = run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
+            let (result, prepared) =
+                run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
 
             result.unwrap();
             assert_eq!(prepared, saved("mpu_new", SIZE));
@@ -709,7 +710,8 @@ mod tests {
                 ]);
 
                 let checkpoint = saved("mpu_old", SIZE);
-                let (result, prepared) = run(&creds, &replay, temp_file.file(), checkpoint.clone()).await;
+                let (result, prepared) =
+                    run(&creds, &replay, temp_file.file(), checkpoint.clone()).await;
 
                 result.unwrap();
                 assert_eq!(prepared, checkpoint);
@@ -772,7 +774,8 @@ mod tests {
                 s3_access_denied_resp(),
             ]);
 
-            let (result, prepared) = run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
+            let (result, prepared) =
+                run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
 
             result.unwrap_err();
             assert_eq!(prepared, saved("mpu_new", SIZE));
@@ -794,7 +797,8 @@ mod tests {
             let replay = replay(vec![s3_access_denied_resp(), s3_access_denied_resp()]);
 
             let checkpoint = saved("mpu_old", SIZE);
-            let (result, prepared) = run(&s3(), &replay, temp_file.file(), checkpoint.clone()).await;
+            let (result, prepared) =
+                run(&s3(), &replay, temp_file.file(), checkpoint.clone()).await;
 
             result.unwrap_err();
             assert_eq!(prepared, checkpoint);
@@ -820,7 +824,8 @@ mod tests {
                 complete_resp(),
             ]);
 
-            let (result, prepared) = run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
+            let (result, prepared) =
+                run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
 
             result.unwrap();
             assert_eq!(prepared, upload_checkpoint());

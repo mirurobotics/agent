@@ -382,7 +382,10 @@ mod tests {
         }
 
         fn names(&self) -> Vec<String> {
-            self.events().iter().map(|(stable_file, _)| stable_name(stable_file)).collect()
+            self.events()
+                .iter()
+                .map(|(stable_file, _)| stable_name(stable_file))
+                .collect()
         }
 
         fn count(&self) -> usize {
@@ -480,7 +483,8 @@ mod tests {
     }
 
     fn stable_name(stable_file: &StableFile) -> String {
-        stable_file.file
+        stable_file
+            .file
             .path()
             .file_name()
             .unwrap()
@@ -801,7 +805,11 @@ mod tests {
             ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
                 Box::pin(async move {
                     let snapshot = read_snapshot(&self.state_path).await;
-                    let ledgered = snapshot.rules.values().map(|rule| rule.ledger_count()).sum();
+                    let ledgered = snapshot
+                        .rules
+                        .values()
+                        .map(|rule| rule.ledger_count())
+                        .sum();
                     self.seen.lock().unwrap().push(ledgered);
                 })
             }
@@ -841,7 +849,11 @@ mod tests {
             assert_eq!(*seen.lock().unwrap(), vec![0]);
             // ...and once the tick finished, it did.
             let snapshot = read_snapshot(&state_path).await;
-            let ledgered: usize = snapshot.rules.values().map(|rule| rule.ledger_count()).sum();
+            let ledgered: usize = snapshot
+                .rules
+                .values()
+                .map(|rule| rule.ledger_count())
+                .sum();
             assert_eq!(ledgered, 1);
         }
 
