@@ -18,11 +18,9 @@ use aws_sdk_s3::primitives::ByteStream;
 use aws_sdk_s3::Client;
 use uuid::Uuid;
 
-/// The store's multipart part size.
 const PART: usize = 8 * 1024 * 1024;
 /// Uploads with one `PutObject`.
 pub const SMALL: usize = 64 * 1024;
-/// Uploads in two parts.
 const LARGE: usize = PART + 1024;
 
 /// A real bucket, and credentials that can read and write objects in it.
@@ -79,7 +77,6 @@ pub fn env_var(name: &str) -> String {
     }
 }
 
-/// The metadata every test object carries.
 fn metadata() -> HashMap<String, String> {
     HashMap::from([("miru-ci".to_string(), "upload-test".to_string())])
 }
@@ -90,7 +87,6 @@ pub fn test_bytes(len: usize) -> Vec<u8> {
     (0..len).map(|i| (i % 251) as u8).collect()
 }
 
-/// A temp file holding `bytes`, deleted when dropped.
 async fn temp_file_with(bytes: &[u8]) -> test_files::TempFile {
     let tf = test_files::temp("upload-test").unwrap();
     files::write_bytes(tf.file(), bytes, WriteOptions::OVERWRITE_NONATOMIC)

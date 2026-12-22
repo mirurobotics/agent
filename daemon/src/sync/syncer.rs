@@ -48,8 +48,7 @@ pub enum SyncEvent {
     CooldownEnd(CooldownEnd),
 }
 
-/// Wait for the next sync event. A missing subscription remains pending so
-/// subscribers can disable this branch without preventing their other work.
+// Without a subscription this stays pending, so a `select!` caller's other branches still run.
 pub(crate) async fn next_sync_event(
     subscriber: &mut Option<watch::Receiver<SyncEvent>>,
 ) -> Option<SyncEvent> {
@@ -459,7 +458,6 @@ mod tests {
             assert!(self.syncer.is_in_cooldown().await.unwrap());
         }
 
-        /// Reset cooldown so the next sync() won't be rejected.
         async fn reset_cooldown(&self) {
             let state = self.syncer.get_sync_state().await.unwrap();
             self.syncer

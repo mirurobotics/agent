@@ -14,12 +14,9 @@ use aws_sdk_s3::config::{Credentials as AwsCredentials, Region};
 use aws_sdk_s3::Client;
 use serde_json::json;
 
-/// The test bucket, and credentials that can read objects in it and assume
-/// the upload role.
 struct Aws {
     bucket: String,
     region: String,
-    /// The role each upload's credentials come from.
     upload_role: String,
     source: AwsCredentials,
 }
@@ -73,8 +70,6 @@ impl RealBucket for Aws {
 }
 
 impl Aws {
-    /// Assumes the upload role with a session policy that allows uploading
-    /// `obj` alone, as the backend does for each upload.
     async fn upload_credentials(&self, obj: &Object) -> Credentials {
         let policy = json!({
             "Version": "2012-10-17",

@@ -617,7 +617,6 @@ pub mod routes {
             actual.error.code
         }
 
-        /// Report a calibration as [`request`] builds it.
         async fn report(f: &Fixture) -> openapi::CreateCalibrationResponse {
             let (status, bytes) = f.post_json(URI, request("yaml", "offset: 1\n")).await;
             assert_eq!(status, StatusCode::OK);

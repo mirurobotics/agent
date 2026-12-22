@@ -79,7 +79,6 @@ impl MockCalibrationSender {
         self.invalidated.lock().unwrap().clone()
     }
 
-    /// Signal the call's start, then play the next step.
     async fn play_next_step(&self) -> Result<(), CalibrationsErr> {
         let step = self.script.lock().unwrap().pop_front();
         // the guard is dropped: never hold a std Mutex across an await

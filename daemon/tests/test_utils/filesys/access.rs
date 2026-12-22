@@ -17,7 +17,6 @@ pub fn make_read_only(dir: &Dir) -> Denied {
     Denied::new(dir.path(), Access::Write)
 }
 
-/// The access a [`Denied`] guard takes away.
 enum Access {
     Read,
     Write,

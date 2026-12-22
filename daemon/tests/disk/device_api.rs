@@ -114,8 +114,6 @@ pub mod windows_sharing {
     // FILE_SHARE_READ without FILE_SHARE_DELETE, as Python's `open` does
     const FILE_SHARE_READ: u32 = 0x1;
 
-    /// Open the file the way a reader without delete sharing does, and close
-    /// it after `hold` on another thread.
     fn hold_open(file: &filesys::File, hold: Duration) -> std::thread::JoinHandle<()> {
         let handle = std::fs::OpenOptions::new()
             .read(true)

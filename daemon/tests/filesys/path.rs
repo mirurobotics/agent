@@ -260,8 +260,7 @@ pub mod abs_path {
         }
     }
 
-    /// `C:foo` has a drive prefix but no root, so it is not absolute.
-    /// `Path::join` then ignores cwd and returns the drive-relative path.
+    // `C:foo` isn't absolute, and `Path::join` ignores cwd for it.
     #[cfg(windows)]
     #[test]
     fn windows_drive_relative_is_not_absolute() {
@@ -282,8 +281,7 @@ pub mod abs_path {
         assert_ne!(abs(&drive_rel), host_root().join("foo"));
     }
 
-    /// `\foo` has a root but no drive prefix. Joining it onto cwd keeps the
-    /// drive and replaces the rest, so abs_path is `<drive>\foo`.
+    // `\foo` has no drive, so joining it onto cwd keeps the drive and replaces the rest.
     #[cfg(windows)]
     #[test]
     fn windows_current_drive_root_joins_the_cwd_prefix() {

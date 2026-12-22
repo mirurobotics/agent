@@ -19,8 +19,6 @@ use miru_daemon::queue::{Persistence, QueueJob};
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-/// A deterministic upload job. Upload jobs are due the moment they arrive, so
-/// every one of these is due at `queue::now()`.
 fn upload_job(name: &str) -> Job {
     Job {
         file: File::new(format!("/data/{name}")),
@@ -38,8 +36,6 @@ fn upload_job(name: &str) -> Job {
 
 queue_suite!(upload_job, "upload-generic-queue-test");
 
-/// An upload job is ready the moment it arrives: `ready_at` is `MIN_UTC`, so
-/// readiness is decided by `next_attempt_at` alone.
 #[test]
 fn ready_at_is_min_utc() {
     assert_eq!(
@@ -63,8 +59,6 @@ fn make_job(name: &str) -> Job {
     }
 }
 
-/// A fresh snapshot file over `path`. Reopening the same path returns a
-/// handle whose in-memory cache reflects what was previously persisted.
 async fn open(path: &File) -> QueueSnapshotFile {
     QueueSnapshotFile::new_with_default(path.clone(), QueueSnapshot::default())
         .await
@@ -74,16 +68,7 @@ async fn open(path: &File) -> QueueSnapshotFile {
 mod wire {
     use super::*;
 
-    /// Pins the persisted wire format on the read side: an entry is
-    /// `{id, job, attempts, next_attempt_at}` with the job's fields nested
-    /// rather than flattened. A snapshot that no longer parses is copied aside
-    /// and the queue starts empty, so a shape change would drop a live user's
-    /// queued jobs — this test is the guard.
-    ///
-    /// `upload_job` is deterministic, so the expected job comes from it. The
-    /// raw `"file"` value is a plain host-rooted string rather than `File`'s
-    /// own serializer, so the test also pins that `File` serializes as a bare
-    /// string.
+    // A snapshot that no longer parses is set aside, so a shape change would drop queued jobs.
     #[tokio::test]
     async fn raw_json_snapshot_loads() {
         let dir = test_dirs::temp("upload_queue_test").unwrap();
@@ -116,10 +101,6 @@ mod wire {
         assert_eq!(entry.job, expected);
     }
 
-    /// Pins the persisted wire format on the write side: the exact key set at
-    /// each level, with `job` nested as an object rather than flattened into
-    /// the entry. A rename, a reorder into a flattened shape, an enum wrapper,
-    /// or an added `version` field all fail here.
     #[tokio::test]
     async fn enqueue_writes_the_pinned_json_shape() {
         let dir = test_dirs::temp("upload_queue_test").unwrap();

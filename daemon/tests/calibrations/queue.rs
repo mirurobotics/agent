@@ -15,12 +15,10 @@ use miru_daemon::queue::{Persistence, QueueJob};
 use chrono::{DateTime, TimeDelta, Utc};
 use uuid::Uuid;
 
-/// The upload of `full_metadata(name)`.
 fn report_job(name: &str) -> Job {
     Job::Report(full_metadata(name))
 }
 
-/// The upload of the invalidation of `full_metadata(name)`.
 fn invalidation_job(name: &str) -> Job {
     Job::Invalidation(Invalidation {
         report_id: report_id(name),
@@ -79,9 +77,7 @@ async fn open(path: &File) -> QueueSnapshotFile {
 mod wire {
     use super::*;
 
-    /// Pins the persisted shape of `queue.json`. It holds queued reports the
-    /// agent has promised to deliver, so a shape change must fail here rather
-    /// than strand a live queue.
+    // The queue holds reports the agent promised to deliver, so a shape change must fail here.
     #[tokio::test]
     async fn raw_json_snapshot_loads() {
         let dir = test_dirs::temp("calibration_queue_test").unwrap();
@@ -110,7 +106,6 @@ mod wire {
         assert_eq!(entry.job, report_job("arm"));
     }
 
-    /// A queued invalidation holds only its report's id, when and why.
     #[tokio::test]
     async fn an_invalidation_loads() {
         let dir = test_dirs::temp("calibration_queue_test").unwrap();
@@ -133,8 +128,6 @@ mod wire {
         assert_eq!(found, invalidation_job("arm"));
     }
 
-    /// The optional fields may be absent, as for a calibration taken with no
-    /// deployment, role, aspect, serial number or reporting user.
     #[tokio::test]
     async fn optional_fields_default_to_none() {
         let dir = test_dirs::temp("calibration_queue_test").unwrap();
@@ -165,8 +158,7 @@ mod wire {
         assert_eq!(found, Job::Report(expected));
     }
 
-    /// Reports queued before `report_id` was part of the metadata are minted
-    /// one on load.
+    // Reports queued before `report_id` was part of the metadata get one on load.
     #[tokio::test]
     async fn a_missing_report_id_is_minted() {
         let dir = test_dirs::temp("calibration_queue_test").unwrap();

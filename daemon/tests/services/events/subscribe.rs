@@ -40,7 +40,6 @@ async fn make_hub_w_retained(name: &str, max_retained: usize) -> (test_dirs::Tem
     (dir, hub)
 }
 
-/// Collect up to `n` events from the stream within a timeout.
 async fn collect_n<S>(
     stream: &mut S,
     n: usize,
@@ -146,13 +145,7 @@ mod live {
         assert_eq!(items[1].event_type, "live.b");
     }
 
-    /// Verifies that replayed events and live events are delivered in order
-    /// without duplicates when a live event is published after subscribing.
-    ///
-    /// Note: the dedup filter (`event.id > last_replayed_id`) in subscribe.rs
-    /// only activates when a publish races the internal subscribe->replay window,
-    /// which cannot be triggered deterministically in a single-threaded test.
-    /// This test validates the replay+live chain produces the correct output.
+    // The dedup filter needs a publish racing the replay, which a test can't trigger reliably.
     #[tokio::test]
     async fn replay_then_live_delivers_all_without_duplicates() {
         let (_dir, hub) = make_hub("svc_sub_dedup").await;

@@ -80,7 +80,6 @@ fn no_proxy_client() -> reqwest::Client {
     reqwest::Client::builder().no_proxy().build().unwrap()
 }
 
-/// Bind an OS-assigned loopback port and serve until `stop`.
 async fn start(fixture: &Fixture) -> (SocketAddr, JoinHandle<Result<(), ServerErr>>) {
     let (listener, port) = tcp::bind(0).await.unwrap();
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
@@ -97,7 +96,6 @@ async fn start(fixture: &Fixture) -> (SocketAddr, JoinHandle<Result<(), ServerEr
     (addr, handle)
 }
 
-/// Signal shutdown and assert the server exits cleanly within 10s.
 async fn stop(fixture: &Fixture, handle: JoinHandle<Result<(), ServerErr>>) {
     let _ = fixture.shutdown_tx.send(());
     let joined = tokio::time::timeout(Duration::from_secs(10), handle)
