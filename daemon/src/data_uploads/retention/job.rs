@@ -38,6 +38,18 @@ mod tests {
     // external crates
     use chrono::{DateTime, Utc};
 
+    #[test]
+    fn ready_at_adds_ttl_and_saturates_on_overflow() {
+        assert_eq!(
+            job(1000, 300).ready_at(),
+            DateTime::from_timestamp(1300, 0).unwrap()
+        );
+
+        // a TTL beyond what chrono can represent saturates to "never due"
+        // instead of panicking.
+        assert_eq!(job(1000, u64::MAX).ready_at(), DateTime::<Utc>::MAX_UTC);
+    }
+
     fn job(observed_secs: i64, ttl_secs: u64) -> Job {
         let observed_at = DateTime::from_timestamp(observed_secs, 0).unwrap();
         Job {
@@ -51,17 +63,5 @@ mod tests {
             file_rule_id: "file_rule_1".to_string(),
             deployment_id: "dpl_1".to_string(),
         }
-    }
-
-    #[test]
-    fn ready_at_adds_ttl_and_saturates_on_overflow() {
-        assert_eq!(
-            job(1000, 300).ready_at(),
-            DateTime::from_timestamp(1300, 0).unwrap()
-        );
-
-        // a TTL beyond what chrono can represent saturates to "never due"
-        // instead of panicking.
-        assert_eq!(job(1000, u64::MAX).ready_at(), DateTime::<Utc>::MAX_UTC);
     }
 }

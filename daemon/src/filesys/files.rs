@@ -25,22 +25,6 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 #[allow(unused_imports)]
 use tracing::{debug, error, info, warn};
 
-pub async fn read_bytes(file: &File) -> Result<Vec<u8>, FileSysErr> {
-    // read file
-    let mut tokio_file = TokioFile::open(file.path())
-        .await
-        .map_err(|err| map_io_err_for_open(err, file))?;
-    let mut buf = Vec::new();
-    tokio_file.read_to_end(&mut buf).await.map_err(|err| {
-        FileSysErr::ReadFileErr(ReadFileErr {
-            source: Box::new(err),
-            file: file.clone(),
-            trace: trace!(),
-        })
-    })?;
-    Ok(buf)
-}
-
 /// Returns `sha256:<lowercase-hex>`, streaming the file so memory use stays constant.
 pub async fn sha256(file: &File) -> Result<String, FileSysErr> {
     let mut hasher = digest::Context::new(&digest::SHA256);
@@ -127,18 +111,6 @@ pub async fn read_string(file: &File) -> Result<String, FileSysErr> {
     })
 }
 
-pub async fn read_json<T: DeserializeOwned>(file: &File) -> Result<T, FileSysErr> {
-    let bytes = read_bytes(file).await?;
-    let obj: T = serde_json::from_slice(&bytes).map_err(|err| {
-        FileSysErr::ParseJSONErr(ParseJSONErr {
-            source: Box::new(err),
-            file: file.clone(),
-            trace: trace!(),
-        })
-    })?;
-    Ok(obj)
-}
-
 const READ_RETRY_DELAYS: [Duration; 3] = [
     Duration::from_millis(50),
     Duration::from_millis(250),
@@ -160,6 +132,34 @@ pub async fn read_json_with_retry<T: DeserializeOwned>(file: &File) -> Result<T,
         move || read_json(file),
     )
     .await
+}
+
+pub async fn read_json<T: DeserializeOwned>(file: &File) -> Result<T, FileSysErr> {
+    let bytes = read_bytes(file).await?;
+    let obj: T = serde_json::from_slice(&bytes).map_err(|err| {
+        FileSysErr::ParseJSONErr(ParseJSONErr {
+            source: Box::new(err),
+            file: file.clone(),
+            trace: trace!(),
+        })
+    })?;
+    Ok(obj)
+}
+
+pub async fn read_bytes(file: &File) -> Result<Vec<u8>, FileSysErr> {
+    // read file
+    let mut tokio_file = TokioFile::open(file.path())
+        .await
+        .map_err(|err| map_io_err_for_open(err, file))?;
+    let mut buf = Vec::new();
+    tokio_file.read_to_end(&mut buf).await.map_err(|err| {
+        FileSysErr::ReadFileErr(ReadFileErr {
+            source: Box::new(err),
+            file: file.clone(),
+            trace: trace!(),
+        })
+    })?;
+    Ok(buf)
 }
 
 pub async fn append_bytes(
@@ -193,36 +193,25 @@ pub async fn append_bytes(
     Ok(())
 }
 
-// File mode bits are a Unix concept: on Windows they carry no meaning and
-// permissions are governed by NTFS ACLs inherited from the parent directory
-// (set up by the installer). These two helpers localize that platform
-// difference so the write paths stay platform-agnostic.
-#[cfg(unix)]
-fn mode_open_options(mode: Option<u32>) -> Option<std::fs::OpenOptions> {
-    use std::os::unix::fs::OpenOptionsExt;
-    mode.map(|mode| {
-        let mut open_opts = std::fs::OpenOptions::new();
-        open_opts.write(true).create(true).truncate(true).mode(mode);
-        open_opts
-    })
+pub async fn write_string(file: &File, text: &str, opts: WriteOptions) -> Result<(), FileSysErr> {
+    write_bytes(file, text.as_bytes(), opts).await
 }
 
-#[cfg(windows)]
-fn mode_open_options(_mode: Option<u32>) -> Option<std::fs::OpenOptions> {
-    None
-}
+pub async fn write_json<T: serde::Serialize>(
+    file: &File,
+    obj: &T,
+    opts: WriteOptions,
+) -> Result<(), FileSysErr> {
+    let json_bytes = serde_json::to_vec_pretty(obj).map_err(|err| {
+        FileSysErr::ParseJSONErr(ParseJSONErr {
+            source: Box::new(err),
+            file: file.clone(),
+            trace: trace!(),
+        })
+    })?;
 
-#[cfg(unix)]
-fn apply_mode(open_opts: &mut tokio::fs::OpenOptions, mode: Option<u32>) {
-    // tokio's OpenOptions exposes `mode` as an inherent method under cfg(unix);
-    // no OpenOptionsExt import needed here (unlike std::fs::OpenOptions above).
-    if let Some(mode) = mode {
-        open_opts.mode(mode);
-    }
+    write_bytes(file, &json_bytes, opts).await
 }
-
-#[cfg(windows)]
-fn apply_mode(_open_opts: &mut tokio::fs::OpenOptions, _mode: Option<u32>) {}
 
 pub async fn write_bytes(file: &File, buf: &[u8], opts: WriteOptions) -> Result<(), FileSysErr> {
     // ensure parent directory exists
@@ -264,6 +253,25 @@ fn write_bytes_atomic(file: &File, buf: &[u8], opts: WriteOptions) -> Result<(),
     })
 }
 
+// File mode bits are a Unix concept: on Windows they carry no meaning and
+// permissions are governed by NTFS ACLs inherited from the parent directory
+// (set up by the installer). `mode_open_options` and `apply_mode` localize that
+// platform difference so the write paths stay platform-agnostic.
+#[cfg(unix)]
+fn mode_open_options(mode: Option<u32>) -> Option<std::fs::OpenOptions> {
+    use std::os::unix::fs::OpenOptionsExt;
+    mode.map(|mode| {
+        let mut open_opts = std::fs::OpenOptions::new();
+        open_opts.write(true).create(true).truncate(true).mode(mode);
+        open_opts
+    })
+}
+
+#[cfg(windows)]
+fn mode_open_options(_mode: Option<u32>) -> Option<std::fs::OpenOptions> {
+    None
+}
+
 async fn write_bytes_direct(file: &File, buf: &[u8], opts: WriteOptions) -> Result<(), FileSysErr> {
     let mut open_opts = tokio::fs::OpenOptions::new();
     match opts.overwrite {
@@ -291,24 +299,23 @@ async fn write_bytes_direct(file: &File, buf: &[u8], opts: WriteOptions) -> Resu
     })
 }
 
-pub async fn write_string(file: &File, text: &str, opts: WriteOptions) -> Result<(), FileSysErr> {
-    write_bytes(file, text.as_bytes(), opts).await
+#[cfg(unix)]
+fn apply_mode(open_opts: &mut tokio::fs::OpenOptions, mode: Option<u32>) {
+    // tokio's OpenOptions exposes `mode` as an inherent method under cfg(unix);
+    // no OpenOptionsExt import needed here (unlike std::fs::OpenOptions above).
+    if let Some(mode) = mode {
+        open_opts.mode(mode);
+    }
 }
 
-pub async fn write_json<T: serde::Serialize>(
-    file: &File,
-    obj: &T,
-    opts: WriteOptions,
-) -> Result<(), FileSysErr> {
-    let json_bytes = serde_json::to_vec_pretty(obj).map_err(|err| {
-        FileSysErr::ParseJSONErr(ParseJSONErr {
-            source: Box::new(err),
-            file: file.clone(),
-            trace: trace!(),
-        })
-    })?;
+#[cfg(windows)]
+fn apply_mode(_open_opts: &mut tokio::fs::OpenOptions, _mode: Option<u32>) {}
 
-    write_bytes(file, &json_bytes, opts).await
+/// A file that is already gone is fine.
+pub async fn delete_or_warn(file: &File) {
+    if let Err(err) = delete(file).await {
+        warn!("failed to delete {file}: {err}");
+    }
 }
 
 pub async fn delete(file: &File) -> Result<(), FileSysErr> {
@@ -320,13 +327,6 @@ pub async fn delete(file: &File) -> Result<(), FileSysErr> {
             file: file.clone(),
             trace: trace!(),
         })),
-    }
-}
-
-/// A file that is already gone is fine.
-pub async fn delete_or_warn(file: &File) {
-    if let Err(err) = delete(file).await {
-        warn!("failed to delete {file}: {err}");
     }
 }
 
@@ -475,6 +475,21 @@ fn compile_glob(pattern: &str) -> Result<glob::Paths, FileSysErr> {
     })
 }
 
+pub async fn permissions(file: &File) -> Result<std::fs::Permissions, FileSysErr> {
+    Ok(metadata(file).await?.permissions())
+}
+
+pub async fn last_modified(file: &File) -> Result<SystemTime, FileSysErr> {
+    Ok(metadata(file)
+        .await?
+        .modified()
+        .unwrap_or(SystemTime::now()))
+}
+
+pub async fn size(file: &File) -> Result<u64, FileSysErr> {
+    Ok(metadata(file).await?.len())
+}
+
 pub async fn metadata(file: &File) -> Result<Metadata, FileSysErr> {
     tokio::fs::metadata(file.path()).await.map_err(|err| {
         if err.kind() == std::io::ErrorKind::NotFound {
@@ -490,21 +505,6 @@ pub async fn metadata(file: &File) -> Result<Metadata, FileSysErr> {
             })
         }
     })
-}
-
-pub async fn permissions(file: &File) -> Result<std::fs::Permissions, FileSysErr> {
-    Ok(metadata(file).await?.permissions())
-}
-
-pub async fn last_modified(file: &File) -> Result<SystemTime, FileSysErr> {
-    Ok(metadata(file)
-        .await?
-        .modified()
-        .unwrap_or(SystemTime::now()))
-}
-
-pub async fn size(file: &File) -> Result<u64, FileSysErr> {
-    Ok(metadata(file).await?.len())
 }
 
 fn map_io_err_for_open(err: std::io::Error, file: &File) -> FileSysErr {

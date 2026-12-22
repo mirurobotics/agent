@@ -161,18 +161,6 @@ pub struct Updates {
 }
 
 impl Updates {
-    pub fn empty() -> Self {
-        Self {
-            id: None,
-            name: None,
-            activated: None,
-            status: None,
-            last_synced_at: None,
-            last_connected_at: None,
-            last_disconnected_at: None,
-        }
-    }
-
     pub fn disconnected() -> Self {
         Self {
             status: Some(DeviceStatus::Offline),
@@ -186,6 +174,18 @@ impl Updates {
             status: Some(DeviceStatus::Online),
             last_connected_at: Some(Utc::now()),
             ..Self::empty()
+        }
+    }
+
+    pub fn empty() -> Self {
+        Self {
+            id: None,
+            name: None,
+            activated: None,
+            status: None,
+            last_synced_at: None,
+            last_connected_at: None,
+            last_disconnected_at: None,
         }
     }
 }

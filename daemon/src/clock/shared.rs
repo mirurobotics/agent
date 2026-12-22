@@ -60,16 +60,6 @@ impl Clock {
         }
     }
 
-    /// The system clock as-is. It may be decades off; use it only for logs.
-    pub fn system_now(&self) -> DateTime<Utc> {
-        (self.datetime_fn)()
-    }
-
-    /// The current monotonic instant.
-    pub fn monotonic_now(&self) -> Instant {
-        (self.instant_fn)()
-    }
-
     /// Monotonic time since `earlier`, or zero if `earlier` is in the future.
     pub fn elapsed_since(&self, earlier: Instant) -> Duration {
         self.monotonic_now().saturating_duration_since(earlier)
@@ -93,6 +83,24 @@ impl Clock {
         }
     }
 
+    /// How far ahead of the system clock the server was at the latest reading.
+    pub fn offset(&self) -> Option<TimeDelta> {
+        self.get_anchor().map(|a| a.server_time - a.system_time)
+    }
+
+    /// False before the first server reading.
+    pub fn is_system_clock_synced(&self) -> bool {
+        match self.server_now() {
+            Some(server_now) => (server_now - self.system_now()).abs() <= SYNC_TOLERANCE,
+            None => false,
+        }
+    }
+
+    /// The system clock as-is. It may be decades off; use it only for logs.
+    pub fn system_now(&self) -> DateTime<Utc> {
+        (self.datetime_fn)()
+    }
+
     /// `None` if the agent has not heard from the server in this process.
     pub fn server_now(&self) -> Option<DateTime<Utc>> {
         let anchor = self.get_anchor()?;
@@ -108,17 +116,9 @@ impl Clock {
         )
     }
 
-    /// How far ahead of the system clock the server was at the latest reading.
-    pub fn offset(&self) -> Option<TimeDelta> {
-        self.get_anchor().map(|a| a.server_time - a.system_time)
-    }
-
-    /// False before the first server reading.
-    pub fn is_system_clock_synced(&self) -> bool {
-        match self.server_now() {
-            Some(server_now) => (server_now - self.system_now()).abs() <= SYNC_TOLERANCE,
-            None => false,
-        }
+    /// The current monotonic instant.
+    pub fn monotonic_now(&self) -> Instant {
+        (self.instant_fn)()
     }
 
     fn get_anchor(&self) -> Option<Anchor> {

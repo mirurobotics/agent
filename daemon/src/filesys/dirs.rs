@@ -48,64 +48,6 @@ pub async fn create_temp(prefix: &str) -> Result<Dir, FileSysErr> {
     Ok(Dir::new(temp_dir.keep()))
 }
 
-/// Creates missing parents too; an existing directory is a no-op.
-pub async fn create(dir: &Dir) -> Result<(), FileSysErr> {
-    tokio::fs::create_dir_all(dir.path())
-        .await
-        .map_err(|err| create_dir_err(dir.clone(), err))?;
-    Ok(())
-}
-
-/// Alias for [`create`].
-pub async fn create_if_absent(dir: &Dir) -> Result<(), FileSysErr> {
-    create(dir).await
-}
-
-/// Delete a directory and all its contents
-pub async fn delete(dir: &Dir) -> Result<(), FileSysErr> {
-    match tokio::fs::remove_dir_all(dir.path()).await {
-        Ok(()) => Ok(()),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(err) => Err(delete_dir_err(dir.clone(), err)),
-    }
-}
-
-pub async fn subdirs(dir: &Dir) -> Result<Vec<Dir>, FileSysErr> {
-    let mut dirs = Vec::new();
-    let mut entries = tokio::fs::read_dir(dir.path())
-        .await
-        .map_err(|err| read_dir_err(dir.clone(), err))?;
-
-    while let Some(entry) = entries
-        .next_entry()
-        .await
-        .map_err(|err| read_dir_err(dir.clone(), err))?
-    {
-        if entry.path().is_dir() {
-            dirs.push(Dir::new(entry.path()));
-        }
-    }
-    Ok(dirs)
-}
-
-pub async fn files(dir: &Dir) -> Result<Vec<File>, FileSysErr> {
-    let mut files = Vec::new();
-    let mut entries = tokio::fs::read_dir(dir.path())
-        .await
-        .map_err(|err| read_dir_err(dir.clone(), err))?;
-
-    while let Some(entry) = entries
-        .next_entry()
-        .await
-        .map_err(|err| read_dir_err(dir.clone(), err))?
-    {
-        if entry.path().is_file() {
-            files.push(File::new(entry.path()));
-        }
-    }
-    Ok(files)
-}
-
 /// Deletes files whose names `kept` doesn't hold, logging failures; a missing `dir` is not created.
 pub async fn delete_files_except(dir: &Dir, kept: &HashSet<String>) {
     if !dir.exists() {
@@ -125,6 +67,24 @@ pub async fn delete_files_except(dir: &Dir, kept: &HashSet<String>) {
         warn!("deleting {file}, which is not kept");
         crate::filesys::files::delete_or_warn(&file).await;
     }
+}
+
+pub async fn files(dir: &Dir) -> Result<Vec<File>, FileSysErr> {
+    let mut files = Vec::new();
+    let mut entries = tokio::fs::read_dir(dir.path())
+        .await
+        .map_err(|err| read_dir_err(dir.clone(), err))?;
+
+    while let Some(entry) = entries
+        .next_entry()
+        .await
+        .map_err(|err| read_dir_err(dir.clone(), err))?
+    {
+        if entry.path().is_file() {
+            files.push(File::new(entry.path()));
+        }
+    }
+    Ok(files)
 }
 
 pub async fn is_empty(dir: &Dir) -> Result<bool, FileSysErr> {
@@ -190,6 +150,24 @@ pub async fn delete_if_empty_recursive(dir: &Dir) -> Result<(), FileSysErr> {
         Err(err) => return Err(delete_dir_err(dir.clone(), err)),
     }
     Ok(())
+}
+
+pub async fn subdirs(dir: &Dir) -> Result<Vec<Dir>, FileSysErr> {
+    let mut dirs = Vec::new();
+    let mut entries = tokio::fs::read_dir(dir.path())
+        .await
+        .map_err(|err| read_dir_err(dir.clone(), err))?;
+
+    while let Some(entry) = entries
+        .next_entry()
+        .await
+        .map_err(|err| read_dir_err(dir.clone(), err))?
+    {
+        if entry.path().is_dir() {
+            dirs.push(Dir::new(entry.path()));
+        }
+    }
+    Ok(dirs)
 }
 
 fn is_not_empty_err(err: &std::io::Error) -> bool {
@@ -258,11 +236,9 @@ pub async fn move_to(dir: &Dir, dest_dir: &Dir, overwrite: Overwrite) -> Result<
     }
 }
 
-async fn rename_to(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysErr> {
-    tokio::fs::rename(dir.path(), dest_dir.path())
-        .await
-        .map_err(|err| move_dir_err(dir.clone(), dest_dir.clone(), err))?;
-    Ok(())
+/// Alias for [`create`].
+pub async fn create_if_absent(dir: &Dir) -> Result<(), FileSysErr> {
+    create(dir).await
 }
 
 async fn move_to_no_overwrite(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysErr> {
@@ -270,6 +246,21 @@ async fn move_to_no_overwrite(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysEr
     // best we can do for Overwrite::Deny. The race window is unavoidable.
     dest_dir.assert_doesnt_exist()?;
     rename_to(dir, dest_dir).await
+}
+
+/// Creates missing parents too; an existing directory is a no-op.
+pub async fn create(dir: &Dir) -> Result<(), FileSysErr> {
+    tokio::fs::create_dir_all(dir.path())
+        .await
+        .map_err(|err| create_dir_err(dir.clone(), err))?;
+    Ok(())
+}
+
+async fn rename_to(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysErr> {
+    tokio::fs::rename(dir.path(), dest_dir.path())
+        .await
+        .map_err(|err| move_dir_err(dir.clone(), dest_dir.clone(), err))?;
+    Ok(())
 }
 
 async fn move_to_with_overwrite(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysErr> {
@@ -324,6 +315,15 @@ async fn rollback_move(
                 trace: trace!(),
             })
         }
+    }
+}
+
+/// Delete a directory and all its contents
+pub async fn delete(dir: &Dir) -> Result<(), FileSysErr> {
+    match tokio::fs::remove_dir_all(dir.path()).await {
+        Ok(()) => Ok(()),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(delete_dir_err(dir.clone(), err)),
     }
 }
 
