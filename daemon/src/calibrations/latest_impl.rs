@@ -249,7 +249,7 @@ mod tests {
 
         let taken = take_entry(&mut index, &same_key(&arm));
 
-        assert_eq!(taken, Some(arm));
+        assert_eq!(taken, Some(arm), "should match more than the component");
         assert_eq!(index, [left_arm]);
     }
 
@@ -344,7 +344,7 @@ mod tests {
 
     #[test]
     fn check_capacity_names_the_capacity() {
-        // lint:allow(funccomment) — more keys than the cap, so the error must name the cap
+        // lint:allow(funccomment) — more keys than the cap, so naming the key count would fail
         let err = check_capacity(2, 1).unwrap_err();
 
         assert_eq!(

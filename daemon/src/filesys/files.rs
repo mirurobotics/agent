@@ -84,7 +84,7 @@ pub async fn read_secret_bytes(file: &File) -> Result<SecretBox<Vec<u8>>, FileSy
         .await
         .map_err(|err| map_io_err_for_open(err, file))?;
 
-    // lint:allow(funccomment) — read straight into the `SecretBox`, so no copy stays in memory
+    // lint:allow(funccomment) — read straight into the `SecretBox`, not into a plain `Vec` first
     let size = size(file).await?;
     let mut secret = SecretBox::new(Box::new(Vec::with_capacity(size as usize)));
     tokio_file
@@ -386,6 +386,7 @@ pub async fn move_to(file: &File, new_file: &File, overwrite: Overwrite) -> Resu
 
     dirs::create_if_absent(&new_file.parent()?).await?;
 
+    // lint:allow(funccomment) — rename replaces a file at the destination, so no delete is needed
     tokio::fs::rename(file.path(), new_file.path())
         .await
         .map_err(|err| {
