@@ -4,7 +4,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::{collections::HashSet, env, path::PathBuf};
 
 // internal crates
-use crate::test_utils::filesys::dirs as test_dirs;
+use crate::test_utils::filesys::{dirs as test_dirs, files as test_files};
 use miru_daemon::filesys::{self, dirs, files, FileSysErr, Overwrite, PathExt, WriteOptions};
 
 // external crates
@@ -617,25 +617,13 @@ mod move_to {
         // source directory
         let src = base_dir.subdir("src-dir");
         dirs::create(&src).await.unwrap();
-        files::write_string(
-            &src.file("src-file.txt"),
-            "src content",
-            WriteOptions::default(),
-        )
-        .await
-        .unwrap();
+        test_files::seed(&src.file("src-file.txt"), "src content").await;
 
         // destination directory
         let dest = base_dir.subdir("dest-dir");
         dirs::create(&dest).await.unwrap();
         assert!(dest.exists());
-        files::write_string(
-            &dest.file("dest-file.txt"),
-            "dest content",
-            WriteOptions::default(),
-        )
-        .await
-        .unwrap();
+        test_files::seed(&dest.file("dest-file.txt"), "dest content").await;
 
         // overwrite true should succeed
         dirs::move_to(&src, &dest, Overwrite::Allow).await.unwrap();
@@ -696,23 +684,17 @@ mod move_to {
         let src = base_dir.subdir("src-dir");
         dirs::create(&src).await.unwrap();
         let file1 = src.file("file1.txt");
-        files::write_string(&file1, "file1", WriteOptions::default())
-            .await
-            .unwrap();
+        test_files::seed(&file1, "file1").await;
         // subdirectory 1
         let subdir1 = src.subdir("subdir1");
         dirs::create(&subdir1).await.unwrap();
         let file2 = subdir1.file("file2.txt");
-        files::write_string(&file2, "file2", WriteOptions::default())
-            .await
-            .unwrap();
+        test_files::seed(&file2, "file2").await;
         // subdirectory 2
         let subdir2 = subdir1.subdir("subdir2");
         dirs::create(&subdir2).await.unwrap();
         let file3 = subdir2.file("file3.txt");
-        files::write_string(&file3, "file3", WriteOptions::default())
-            .await
-            .unwrap();
+        test_files::seed(&file3, "file3").await;
 
         // destination directory
         let dest = base_dir.subdir("dest-dir");
@@ -723,40 +705,28 @@ mod move_to {
         assert!(dest.exists());
 
         // verify root directory
-        assert!(dest.file("file1.txt").exists());
-        assert_eq!(
-            files::read_string(&dest.file("file1.txt")).await.unwrap(),
-            "file1"
-        );
+        assert_holds_one_file(&dest, "file1.txt", "file1").await;
         assert_eq!(dirs::subdirs(&dest).await.unwrap().len(), 1);
-        assert_eq!(dirs::files(&dest).await.unwrap().len(), 1);
 
         // verify subdirectory 1
         let dest_subdir1 = dest.subdir("subdir1");
         assert!(dest_subdir1.exists());
-        assert!(dest_subdir1.file("file2.txt").exists());
-        assert_eq!(
-            files::read_string(&dest_subdir1.file("file2.txt"))
-                .await
-                .unwrap(),
-            "file2"
-        );
+        assert_holds_one_file(&dest_subdir1, "file2.txt", "file2").await;
         assert_eq!(dirs::subdirs(&dest_subdir1).await.unwrap().len(), 1);
-        assert_eq!(dirs::files(&dest_subdir1).await.unwrap().len(), 1);
 
         // verify subdirectory 2
         let dest_subdir2 = dest_subdir1.subdir("subdir2");
         assert!(dest_subdir2.exists());
-        assert!(dest_subdir2.file("file3.txt").exists());
-        assert_eq!(
-            files::read_string(&dest_subdir2.file("file3.txt"))
-                .await
-                .unwrap(),
-            "file3"
-        );
+        assert_holds_one_file(&dest_subdir2, "file3.txt", "file3").await;
         assert_eq!(dirs::subdirs(&dest_subdir2).await.unwrap().len(), 0);
-        assert_eq!(dirs::files(&dest_subdir2).await.unwrap().len(), 1);
         assert_no_trash_dirs(&base_dir).await;
+    }
+
+    async fn assert_holds_one_file(dir: &filesys::Dir, name: &str, content: &str) {
+        let file = dir.file(name);
+        assert!(file.exists());
+        assert_eq!(files::read_string(&file).await.unwrap(), content);
+        assert_eq!(dirs::files(dir).await.unwrap().len(), 1);
     }
 
     #[tokio::test]

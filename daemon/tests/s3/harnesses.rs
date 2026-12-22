@@ -134,16 +134,7 @@ pub async fn resume_finishes_started_upload<B: RealBucket>() {
         .await
         .unwrap();
     let upload_id = upload.upload_id().unwrap();
-    client
-        .upload_part()
-        .bucket(&obj.bucket)
-        .key(&obj.key)
-        .upload_id(upload_id)
-        .part_number(1)
-        .body(ByteStream::from(bytes[..PART].to_vec()))
-        .send()
-        .await
-        .unwrap();
+    upload_first_part(&client, &obj, upload_id, &bytes[..PART]).await;
 
     let store = bucket.upload_store(&obj).await;
     let src = Source::open(file.to_file(), &obj).await.unwrap();
@@ -152,6 +143,19 @@ pub async fn resume_finishes_started_upload<B: RealBucket>() {
         .await
         .unwrap();
     bucket.assert_stored(&obj, &bytes).await;
+}
+
+async fn upload_first_part(client: &Client, obj: &Object, upload_id: &str, part: &[u8]) {
+    client
+        .upload_part()
+        .bucket(&obj.bucket)
+        .key(&obj.key)
+        .upload_id(upload_id)
+        .part_number(1)
+        .body(ByteStream::from(part.to_vec()))
+        .send()
+        .await
+        .unwrap();
 }
 
 /// Resuming an upload the bucket no longer has fails with a no-such-upload

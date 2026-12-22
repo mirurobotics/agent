@@ -106,37 +106,40 @@ impl RuleScanner {
                     continue;
                 }
             };
-            match outcome {
-                // the window has not elapsed; keep the candidate for a later tick
-                Outcome::WaitForStabilityWindow => continue,
-                Outcome::Unstable => {
-                    self.state.candidates.remove(&candidate.file);
-                }
-                Outcome::AlreadyInLedger { mtime } => {
-                    let file = &candidate.file;
-                    info!("scan: {file} unchanged since last stable version; in ledger");
-                    self.state.candidates.remove(&candidate.file);
-                    let Some(entry) = self.state.latest_ledger_entry_mut(&candidate.file) else {
-                        continue;
-                    };
-                    entry.push_mtime_alias(mtime.into());
-                }
-                Outcome::Stable(stable_file) => {
-                    let file = &candidate.file;
-                    let digest = &stable_file.digest;
-                    let size = stable_file.size;
-                    info!("scan: {file} became stable (digest {digest}, size {size})");
-                    self.state.candidates.remove(&candidate.file);
-                    stable_files.push(stable_file.clone());
-                    self.state
-                        .ledger
-                        .entry(candidate.file.clone())
-                        .or_default()
-                        .push(stable_file);
-                }
-            }
+            stable_files.extend(self.settle_candidate(&candidate.file, outcome));
         }
         Ok(stable_files)
+    }
+
+    fn settle_candidate(&mut self, file: &File, outcome: Outcome) -> Option<StableFile> {
+        match outcome {
+            // the window has not elapsed; keep the candidate for a later tick
+            Outcome::WaitForStabilityWindow => None,
+            Outcome::Unstable => {
+                self.state.candidates.remove(file);
+                None
+            }
+            Outcome::AlreadyInLedger { mtime } => {
+                info!("scan: {file} unchanged since last stable version; in ledger");
+                self.state.candidates.remove(file);
+                if let Some(entry) = self.state.latest_ledger_entry_mut(file) {
+                    entry.push_mtime_alias(mtime.into());
+                }
+                None
+            }
+            Outcome::Stable(stable_file) => {
+                let digest = &stable_file.digest;
+                let size = stable_file.size;
+                info!("scan: {file} became stable (digest {digest}, size {size})");
+                self.state.candidates.remove(file);
+                self.state
+                    .ledger
+                    .entry(file.clone())
+                    .or_default()
+                    .push(stable_file.clone());
+                Some(stable_file)
+            }
+        }
     }
 }
 

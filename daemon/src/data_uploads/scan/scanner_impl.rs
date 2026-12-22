@@ -212,16 +212,7 @@ impl ScannerImpl {
 
         // evaludate candidates for all scanners
         for (rule_id, scanner) in self.scanners.iter_mut() {
-            match scanner.evaluate_candidates(now).await {
-                Ok(stable) if stable.is_empty() => {}
-                Ok(stable) => {
-                    let count = stable.len();
-                    debug!("scan: rule {rule_id} produced {count} stable file(s)");
-                    let rule = scanner.rule().clone();
-                    stable_files.extend(stable.into_iter().map(|file| (file, rule.clone())));
-                }
-                Err(err) => warn!("scan: evaluate failed for rule {rule_id}: {err}"),
-            }
+            stable_files.extend(evaluate_rule(rule_id, scanner, now).await);
 
             // discover candidates for deployed scanners
             if self.deployed.contains(rule_id) {
@@ -256,6 +247,29 @@ impl ScannerImpl {
 
         Ok(())
     }
+}
+
+async fn evaluate_rule(
+    rule_id: &FileRuleID,
+    scanner: &mut RuleScanner,
+    now: DateTime<Utc>,
+) -> Vec<(StableFile, FileRule)> {
+    let stable = match scanner.evaluate_candidates(now).await {
+        Ok(stable) => stable,
+        Err(err) => {
+            warn!("scan: evaluate failed for rule {rule_id}: {err}");
+            return Vec::new();
+        }
+    };
+    if !stable.is_empty() {
+        let count = stable.len();
+        debug!("scan: rule {rule_id} produced {count} stable file(s)");
+    }
+    let rule = scanner.rule();
+    stable
+        .into_iter()
+        .map(|file| (file, rule.clone()))
+        .collect()
 }
 
 #[cfg(test)]
@@ -1222,11 +1236,9 @@ mod tests {
             let delivered_before = sink.count();
 
             // the same rule arrives again under a new deployment.
+            let same_rule = vec![upload_rule(DEFAULT_RULE_ID, &glob, 0)];
             scanner
-                .update_rules(
-                    deployment("d2"),
-                    vec![upload_rule(DEFAULT_RULE_ID, &glob, 0)],
-                )
+                .update_rules(deployment("d2"), same_rule)
                 .await
                 .unwrap();
 

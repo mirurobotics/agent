@@ -1,5 +1,6 @@
 // standard crates
 use std::future::Future;
+use std::ops::Range;
 
 // internal crates
 use miru_daemon::cache::{cache_impl::CacheImpl, shared::Cache, CacheEntry, CacheErr};
@@ -316,39 +317,33 @@ pub mod size {
         assert_eq!(cache.size().await.unwrap(), 0);
 
         // create 10 entries
-        for i in 0..10 {
-            let key = format!("key{i}");
-            let value = format!("value{i}");
-            cache
-                .write(key, value, |_, _| true, Overwrite::Deny)
-                .await
-                .unwrap();
-        }
+        write_entries(&cache, 0..10, Overwrite::Deny).await;
         assert_eq!(cache.size().await.unwrap(), 10);
 
         // create 10 more entries
-        for i in 0..10 {
-            let j = i + 10;
-            let key = format!("key{j}");
-            let value = format!("value{j}");
-            cache
-                .write(key, value, |_, _| true, Overwrite::Deny)
-                .await
-                .unwrap();
-        }
+        write_entries(&cache, 10..20, Overwrite::Deny).await;
         assert_eq!(cache.size().await.unwrap(), 20);
 
         // overwrite 10 entries
-        for i in 0..10 {
-            let j = i + 5;
-            let key = format!("key{j}");
-            let value = format!("value{j}");
+        write_entries(&cache, 5..15, Overwrite::Allow).await;
+        assert_eq!(cache.size().await.unwrap(), 20);
+    }
+
+    async fn write_entries<ImplT>(
+        cache: &Cache<ImplT, String, String>,
+        ids: Range<usize>,
+        overwrite: Overwrite,
+    ) where
+        ImplT: CacheImpl<String, String>,
+    {
+        for i in ids {
+            let key = format!("key{i}");
+            let value = format!("value{i}");
             cache
-                .write(key, value, |_, _| true, Overwrite::Allow)
+                .write(key, value, |_, _| true, overwrite)
                 .await
                 .unwrap();
         }
-        assert_eq!(cache.size().await.unwrap(), 20);
     }
 }
 
