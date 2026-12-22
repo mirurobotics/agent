@@ -95,11 +95,7 @@ pub async fn run_impl<F, Fut, TokenManagerT: TokenManagerExt, SyncerT: SyncerExt
             // listen for syncer events from the syncer worker (this device)
             event = next_sync_event(&mut syncer_subscriber) => {
                 if let Some(event) = event {
-                    handle_syncer_event(
-                        &event,
-                        &device.id,
-                        &state.client,
-                    ).await;
+                    handle_syncer_event(&event, &device.id, &state.client).await;
                 } else {
                     error!("syncer event stream ended; disabling event subscription");
                     syncer_subscriber = None;
@@ -108,27 +104,15 @@ pub async fn run_impl<F, Fut, TokenManagerT: TokenManagerExt, SyncerT: SyncerExt
 
             // listen for sync commands from the backend (via mqtt broker)
             mqtt_result = poll(&mut state.eventloop) => {
-                match mqtt_result {
-                    Ok(mqtt_event) => {
-                        state.err_streak = handle_event(
-                            &mqtt_event,
-                            &state.client,
-                            syncer,
-                            &device.id,
-                            device_stor,
-                        ).await;
-                    }
-                    Err(e) => {
-                        state = handle_error(
-                            state,
-                            e,
-                            &device,
-                            token_mngr,
-                            &options.broker_address,
-                            device_stor,
-                        ).await;
-                    }
-                }
+                state = handle_poll_result(
+                    state,
+                    mqtt_result,
+                    &device,
+                    token_mngr,
+                    syncer,
+                    options,
+                    device_stor,
+                ).await;
             }
         }
 
@@ -232,6 +216,35 @@ pub async fn handle_syncer_event<ClientT: ClientI>(
     }
 }
 
+async fn handle_poll_result<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
+    mut state: State,
+    mqtt_result: Result<Event, MQTTError>,
+    device: &models::Device,
+    token_mngr: &TokenManagerT,
+    syncer: &SyncerT,
+    options: &Options,
+    device_stor: &disk::Device,
+) -> State {
+    match mqtt_result {
+        Ok(event) => {
+            state.err_streak =
+                handle_event(&event, &state.client, syncer, &device.id, device_stor).await;
+            state
+        }
+        Err(e) => {
+            handle_error(
+                state,
+                e,
+                device,
+                token_mngr,
+                &options.broker_address,
+                device_stor,
+            )
+            .await
+        }
+    }
+}
+
 type ErrStreak = u32;
 
 pub async fn handle_event<ClientT: ClientI, SyncerT: SyncerExt>(
@@ -267,25 +280,34 @@ pub async fn handle_event<ClientT: ClientI, SyncerT: SyncerExt>(
 
         // sync the device if the payload is a sync request
         Event::Incoming(Incoming::Publish(publish)) => {
-            let topic = topics::parse_subscription(device_id, &publish.topic);
-            match topic {
-                topics::SubscriptionTopics::Sync => {
-                    handle_sync_event(publish, syncer).await;
-                }
-                topics::SubscriptionTopics::Ping => {
-                    handle_ping_event(publish, mqtt_client, device_id).await;
-                }
-                topics::SubscriptionTopics::Unknown => {
-                    debug_assert!(false, "unknown topic: {}", publish.topic);
-                    warn!("unknown topic: {}", publish.topic);
-                }
-            }
+            handle_publish(publish, mqtt_client, syncer, device_id).await;
         }
 
         _ => {}
     }
 
     err_streak
+}
+
+async fn handle_publish<ClientT: ClientI, SyncerT: SyncerExt>(
+    publish: &Publish,
+    mqtt_client: &ClientT,
+    syncer: &SyncerT,
+    device_id: &str,
+) {
+    let topic = topics::parse_subscription(device_id, &publish.topic);
+    match topic {
+        topics::SubscriptionTopics::Sync => {
+            handle_sync_event(publish, syncer).await;
+        }
+        topics::SubscriptionTopics::Ping => {
+            handle_ping_event(publish, mqtt_client, device_id).await;
+        }
+        topics::SubscriptionTopics::Unknown => {
+            debug_assert!(false, "unknown topic: {}", publish.topic);
+            warn!("unknown topic: {}", publish.topic);
+        }
+    }
 }
 
 async fn handle_sync_event<SyncerT: SyncerExt>(publish: &Publish, syncer: &SyncerT) {
@@ -347,16 +369,7 @@ pub async fn handle_error<TokenManagerT: TokenManagerExt>(
     };
 
     // update the device to be offline
-    match device_stor.read().await {
-        Ok(device) => {
-            if device.status == models::DeviceStatus::Online {
-                let _ = device_stor.patch(device::Updates::disconnected()).await;
-            }
-        }
-        Err(_) => {
-            let _ = device_stor.patch(device::Updates::disconnected()).await;
-        }
-    }
+    mark_device_offline(device_stor).await;
 
     // auth error -> refresh token and reinitialize the mqtt client
     if e.is_authentication_error() {
@@ -384,5 +397,18 @@ pub async fn handle_error<TokenManagerT: TokenManagerExt>(
     } else {
         error!("error polling backend for sync command via mqtt: {e:?}");
         state
+    }
+}
+
+async fn mark_device_offline(device_stor: &disk::Device) {
+    match device_stor.read().await {
+        Ok(device) => {
+            if device.status == models::DeviceStatus::Online {
+                let _ = device_stor.patch(device::Updates::disconnected()).await;
+            }
+        }
+        Err(_) => {
+            let _ = device_stor.patch(device::Updates::disconnected()).await;
+        }
     }
 }
