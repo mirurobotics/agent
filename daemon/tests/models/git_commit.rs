@@ -101,9 +101,9 @@ fn from_backend() {
         created_at: now.to_rfc3339(),
     };
 
-    let gc: GitCommit = backend_gc.into();
+    let git_commit: GitCommit = backend_gc.into();
 
-    assert!(gc.created_at > DateTime::<Utc>::UNIX_EPOCH);
+    assert!(git_commit.created_at > DateTime::<Utc>::UNIX_EPOCH);
     let expected = GitCommit {
         id: "gc_123".to_string(),
         sha: "abc123def456".to_string(),
@@ -115,7 +115,7 @@ fn from_backend() {
         commit_url: "https://github.com/miru-hq/miru/commit/abc123".to_string(),
         created_at: now,
     };
-    assert_eq!(gc, expected);
+    assert_eq!(git_commit, expected);
 }
 
 #[test]
@@ -133,8 +133,8 @@ fn from_backend_invalid_date() {
         created_at: "not-a-date".to_string(),
     };
 
-    let gc: GitCommit = backend_gc.into();
-    assert_eq!(gc.id, "gc_bad");
-    assert_eq!(gc.repository_type, "gitlab");
-    assert_eq!(gc.created_at, DateTime::<Utc>::UNIX_EPOCH);
+    let git_commit: GitCommit = backend_gc.into();
+    assert_eq!(git_commit.id, "gc_bad");
+    assert_eq!(git_commit.repository_type, "gitlab");
+    assert_eq!(git_commit.created_at, DateTime::<Utc>::UNIX_EPOCH);
 }
