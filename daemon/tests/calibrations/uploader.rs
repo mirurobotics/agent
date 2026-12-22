@@ -32,7 +32,6 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
-/// Fails a test that would otherwise hang.
 const HANG_GUARD: Duration = Duration::from_secs(60);
 
 struct Harness {
@@ -42,11 +41,8 @@ struct Harness {
     sender: Arc<MockCalibrationSender>,
     started: mpsc::UnboundedReceiver<()>,
     sleep: Arc<SleepController>,
-    /// The uploader's clock. It starts when the fixture reports were received
-    /// and moves only when a backoff sleep completes.
     clock: Arc<Mutex<DateTime<Utc>>>,
     uploader: Option<Uploader>,
-    /// The latest store the uploader writes.
     store: Option<LatestStore>,
     handle: Option<JoinHandle<()>>,
 }
@@ -77,12 +73,10 @@ impl Harness {
             .unwrap()
     }
 
-    /// The number of reports in the queue file, as the next boot would load it.
     async fn queued_on_disk(&self) -> usize {
         Queue::from_snapshot(1000, self.snapshot_file().await, Persistence::Durable).len()
     }
 
-    /// Run a calibration uploader on the queue at the layout until the test ends.
     async fn spawn(&mut self) {
         self.spawn_with(UploaderOptions::default()).await;
     }
@@ -105,7 +99,6 @@ impl Harness {
         self.handle = Some(handle);
     }
 
-    /// The controlled sleep, advancing the clock by each sleep that completes.
     fn sleep_fn(&self) -> impl Fn(Duration) -> BoxFuture<'static, ()> + Send + 'static {
         let sleep = self.sleep.sleep_fn();
         let clock = self.clock.clone();
@@ -137,7 +130,6 @@ impl Harness {
         guard(self.uploader().num_queued_uploads()).await.unwrap()
     }
 
-    /// Every latest entry.
     async fn latest_entries(&self) -> Vec<ReportMetadata> {
         let store = self.store.as_ref().expect("spawned");
         store.list(&Filter::default()).await.unwrap()
@@ -160,7 +152,6 @@ impl Harness {
         guard(self.started.recv()).await.unwrap();
     }
 
-    /// Wait until every report is sent and the queue is empty.
     async fn await_drained(&self, sent: &[&str]) {
         eventually(|| async {
             self.sender.sent() == strings(sent) && self.num_queued_uploads().await == 0
@@ -174,8 +165,6 @@ impl Harness {
     }
 }
 
-/// Queue a report per slug at `h`'s layout, oldest first, as a previous run
-/// would have left them: metadata in `queue.json`, data in `reports/`.
 async fn preloaded(h: &Harness, slugs: &[&str]) -> Vec<Uuid> {
     let mut queue = Queue::from_snapshot(1000, h.snapshot_file().await, Persistence::Durable);
     let mut ids = Vec::with_capacity(slugs.len());
@@ -197,7 +186,6 @@ async fn guard<T>(future: impl Future<Output = T>) -> T {
         .expect("timed out")
 }
 
-/// Wait until `check` holds.
 async fn eventually<F, Fut>(check: F)
 where
     F: Fn() -> Fut,
@@ -215,12 +203,10 @@ fn strings(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| name.to_string()).collect()
 }
 
-/// When every invalidation is made: after every fixture report.
 fn invalidated_at() -> DateTime<Utc> {
     received_at() + TimeDelta::hours(1)
 }
 
-/// The invalidation of `report_id` made at [`invalidated_at`].
 fn invalidation(report_id: Uuid) -> Invalidation {
     Invalidation {
         report_id,

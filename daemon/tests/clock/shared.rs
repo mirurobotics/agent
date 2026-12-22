@@ -8,7 +8,6 @@ use miru_daemon::clock::{self, Clock};
 // external crates
 use chrono::{DateTime, TimeDelta, TimeZone, Utc};
 
-/// A clock whose system clock and monotonic clock tests move by hand.
 struct Fake {
     system: Arc<Mutex<DateTime<Utc>>>,
     monotonic: Arc<Mutex<Instant>>,
@@ -31,13 +30,11 @@ impl Fake {
         }
     }
 
-    /// Advance both clocks together, as real time passing does.
     fn advance(&self, d: Duration) {
         *self.monotonic.lock().unwrap() += d;
         *self.system.lock().unwrap() += TimeDelta::from_std(d).unwrap();
     }
 
-    /// Jump only the system clock, as NTP correcting it does.
     fn jump_system_clock(&self, to: DateTime<Utc>) {
         *self.system.lock().unwrap() = to;
     }

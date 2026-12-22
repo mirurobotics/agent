@@ -82,7 +82,6 @@ impl Fixture {
         }
     }
 
-    /// Send a request and read the full (non-streaming) response body.
     async fn request(&self, req: Request<Body>) -> (StatusCode, Vec<u8>) {
         let response = self.app.clone().oneshot(req).await.unwrap();
         let status = response.status();
@@ -90,8 +89,7 @@ impl Fixture {
         (status, bytes.to_vec())
     }
 
-    /// Send a request and collect SSE frames within a timeout.
-    /// SSE streams never end, so we read frames until the timeout expires.
+    // SSE streams never end, so this reads frames until the timeout.
     async fn request_sse(&self, req: Request<Body>, timeout: Duration) -> (StatusCode, String) {
         let response = self.app.clone().oneshot(req).await.unwrap();
         let status = response.status();

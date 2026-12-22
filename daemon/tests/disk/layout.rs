@@ -5,9 +5,7 @@ use std::path::{Path, PathBuf};
 use miru_daemon::disk::Layout;
 use miru_daemon::filesys::{self, PathExt};
 
-/// Expected filesystem root of the default layout: `/` on Unix (pinned
-/// byte-for-byte as a compatibility contract), the `ProgramData` env value on
-/// Windows (matching the platform module's resolution).
+// The Unix root is a compatibility contract, so it is pinned here.
 fn expected_default_base() -> PathBuf {
     #[cfg(unix)]
     {
@@ -19,7 +17,6 @@ fn expected_default_base() -> PathBuf {
     }
 }
 
-/// Expected data root under a given filesystem root.
 fn expected_root_under(base: &Path) -> PathBuf {
     #[cfg(unix)]
     {
@@ -31,7 +28,6 @@ fn expected_root_under(base: &Path) -> PathBuf {
     }
 }
 
-/// Expected display string for a path nested under the default data root.
 fn under_root(parts: &[&str]) -> String {
     let mut path = expected_root_under(&expected_default_base());
     for part in parts {

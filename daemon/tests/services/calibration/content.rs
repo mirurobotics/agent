@@ -1,7 +1,7 @@
 //! Reading a latest calibration's content by its `report_id`.
 
 // internal crates
-use crate::services::calibration::helpers::{params, Fixture};
+use crate::services::calibration::service_fixture::{params, Fixture};
 use miru_daemon::calibrations::CalibrationsErr;
 use miru_daemon::models::InstanceFormat;
 use miru_daemon::services::calibration;

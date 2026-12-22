@@ -11,14 +11,10 @@ use miru_daemon::queue::Persistence;
 use chrono::{DateTime, TimeDelta, Utc};
 use uuid::Uuid;
 
-/// The instant the pin selects at. The pinned job's TTL has elapsed by then.
 fn now() -> DateTime<Utc> {
     DateTime::from_timestamp(2000, 0).unwrap()
 }
 
-/// A deterministic `Job` — fixed size/digest/mtime derived from `name`, so
-/// whole-struct equality holds across snapshot reloads. The queue never
-/// touches the file's contents, so no file exists at the path.
 fn make_job(name: &str, observed_secs: i64, ttl_secs: u64) -> Job {
     let observed_at = DateTime::from_timestamp(observed_secs, 0).unwrap();
     Job {
@@ -34,30 +30,22 @@ fn make_job(name: &str, observed_secs: i64, ttl_secs: u64) -> Job {
     }
 }
 
-/// A fresh snapshot handle over `path`. Reopening the same path returns a
-/// handle whose in-memory cache reflects what was previously persisted.
 async fn open(path: &File) -> DeleteQueueSnapshotFile {
     DeleteQueueSnapshotFile::new_with_default(path.clone(), DeleteQueueSnapshot::default())
         .await
         .unwrap()
 }
 
-/// A deterministic retention job whose TTL has yet to elapse at [`now`] unless
-/// `ttl_secs` is small enough. Observed at 1000s, so a TTL of 1000s is due at
-/// exactly [`now`].
 fn retention_job_with_ttl(name: &str, ttl_secs: u64) -> Job {
     make_job(name, 1000, ttl_secs)
 }
 
-/// A retention job with a zero TTL, so it is due at [`now`].
 fn retention_job(name: &str) -> Job {
     retention_job_with_ttl(name, 0)
 }
 
 queue_suite!(retention_job, "delete-generic-queue-test");
 
-/// The other state of the `ready_at` hook: a retention job is not ready until
-/// its TTL has elapsed, and `next_ready` / `count_ready` both honour it.
 #[tokio::test]
 async fn a_job_whose_ttl_has_not_elapsed_is_not_ready() {
     let mut queue = Queue::new(DEFAULT_CAPACITY);
@@ -78,8 +66,6 @@ async fn a_job_whose_ttl_has_not_elapsed_is_not_ready() {
 mod wire {
     use super::*;
 
-    /// Pins the persisted wire format: entries are `{id, job}`, with the job's
-    /// fields nested rather than flattened.
     #[tokio::test]
     async fn raw_json_snapshot_loads() {
         let dir = test_dirs::temp("delete-queue-test").unwrap();

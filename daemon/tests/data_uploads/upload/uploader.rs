@@ -31,8 +31,6 @@ use tokio::time::timeout;
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Await `fut` with a timeout so sequencing bugs surface as panics, not
-/// hanging tests.
 async fn timed<T>(fut: impl Future<Output = T>) -> T {
     timeout(TEST_TIMEOUT, fut).await.expect("test timed out")
 }
@@ -55,12 +53,7 @@ fn scripted_network_err() -> Result<(), UploadErr> {
     }))
 }
 
-/// Spawn an uploader with default options and a no-op sleep.
-///
-/// Safe ONLY for tests whose script never leaves a stamped (backoff) entry
-/// waiting in the queue: a no-op sleep plus a non-advancing clock busy-loops
-/// the current-thread runtime and hangs the test binary. Use
-/// [`spawn_with_test_clock`] or [`spawn_frozen`] for anything backoff-shaped.
+// Hangs if a backoff entry is left waiting, since the no-op sleep never advances the clock.
 fn spawn_uploader(mock: Arc<MockUploadExecutor>) -> (Uploader, JoinHandle<()>) {
     Uploader::spawn(
         16,
@@ -74,10 +67,6 @@ fn spawn_uploader(mock: Arc<MockUploadExecutor>) -> (Uploader, JoinHandle<()>) {
     .unwrap()
 }
 
-/// Spawn an uploader over a shared test clock: `sleep_fn` records each
-/// requested duration into the returned log and advances the clock by it, so
-/// backoff waits complete instantly and stamped entries become eligible
-/// deterministically.
 fn spawn_with_test_clock(
     mock: Arc<MockUploadExecutor>,
     options: UploaderOptions,
@@ -86,10 +75,6 @@ fn spawn_with_test_clock(
     (uploader, handle, sleeps)
 }
 
-/// [`spawn_with_test_clock`] with an injected deleter and the clock exposed,
-/// for the confirm-time retention-producer tests: the clock's value when an
-/// upload confirms is the `last_observed_at` the enqueued delete job must
-/// carry.
 #[allow(clippy::type_complexity)]
 fn spawn_with_deleter(
     mock: Arc<MockUploadExecutor>,
@@ -117,9 +102,6 @@ fn spawn_with_deleter(
     (uploader, handle, sleeps, clock)
 }
 
-/// Spawn an uploader over a clock frozen at spawn time and a sleep that never
-/// completes: stamped (backoff) entries never become eligible, so the worker
-/// parks in its idle wait until a command arrives.
 fn spawn_frozen(
     mock: Arc<MockUploadExecutor>,
     options: UploaderOptions,
@@ -527,9 +509,6 @@ async fn shutdown_during_in_flight_upload_returns_promptly() {
     drop(release_tx);
 }
 
-/// An in-flight job keeps its slot: it stays queued until it is confirmed,
-/// so it is still counted against capacity. A requeue can therefore never
-/// push the queue past capacity the way it could when the pop freed the slot.
 #[tokio::test]
 async fn in_flight_job_holds_its_capacity_slot() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
@@ -764,13 +743,9 @@ async fn len_reports_queued_jobs() {
     timed(handle).await.unwrap();
 }
 
-/// The confirm-time retention producer: a confirmed upload whose retention
-/// requires the upload enqueues a delete job on the deleter, with the TTL
-/// counting from the confirm instant.
 mod retention_producer {
     use super::*;
 
-    /// A retention block requiring the upload, with `ttl_secs`.
     fn required(ttl_secs: u64) -> Option<FileRuleRetention> {
         Some(FileRuleRetention {
             require_upload: Some(true),
@@ -778,9 +753,6 @@ mod retention_producer {
         })
     }
 
-    /// The delete job the producer must build from `job` at confirm time:
-    /// every identity field copies off the upload job, `ttl_secs` comes from
-    /// its retention, and `last_observed_at` is the confirm instant.
     fn expected_delete_job(job: &Job, confirmed_at: DateTime<Utc>) -> DeleteJob {
         DeleteJob {
             file: job.file.clone(),
@@ -795,8 +767,6 @@ mod retention_producer {
         }
     }
 
-    /// Wait until the queue is empty: the job's `queue.ack` — which runs
-    /// after the producer's enqueue — has happened.
     async fn await_drained(uploader: &Uploader) {
         timed(async {
             while uploader.len().await.unwrap() > 0 {
@@ -977,8 +947,6 @@ mod retention_producer {
 mod durability {
     use super::*;
 
-    /// A queue persisted to `path`, so a test can inspect what is on disk
-    /// while an attempt is still running.
     async fn open(path: &File) -> QueueSnapshotFile {
         QueueSnapshotFile::new_with_default(path.clone(), QueueSnapshot::default())
             .await
@@ -1001,8 +969,6 @@ mod durability {
         .unwrap()
     }
 
-    /// [`spawn_persisted`] over the shared test clock, so an idle wait completes
-    /// instantly and the duration it asked for is recorded.
     fn spawn_persisted_with_clock(
         mock: Arc<MockUploadExecutor>,
         snapshot: QueueSnapshotFile,
@@ -1030,8 +996,6 @@ mod durability {
         (uploader, handle, sleeps)
     }
 
-    /// Seed `path` with one entry stamped `deadline`, as a snapshot written
-    /// before a clock step would look.
     async fn seed(path: &File, deadline: DateTime<Utc>) -> Job {
         let job = make_job("stranded.log");
         let mut snapshot = open(path).await;
@@ -1049,7 +1013,6 @@ mod durability {
         job
     }
 
-    /// The digests currently on disk, read through a fresh handle.
     async fn on_disk(path: &File) -> Vec<String> {
         open(path)
             .await
@@ -1060,10 +1023,7 @@ mod durability {
             .collect()
     }
 
-    /// Wait until the queue is empty. Releasing a hung attempt and shutting
-    /// down immediately is a race — `run_until_shutdown`'s select is not
-    /// biased, so it may take the shutdown before the completed upload —
-    /// and this makes the completion the thing we wait on.
+    // Shutting down before this races the completed upload, since the worker's select isn't biased.
     async fn await_drained(uploader: &Uploader) {
         timed(async {
             while uploader.len().await.unwrap() > 0 {
@@ -1073,8 +1033,6 @@ mod durability {
         .await;
     }
 
-    /// The core guarantee: a job being uploaded is still on disk, so a crash
-    /// mid-transfer leaves it to be retried rather than losing it.
     #[tokio::test]
     async fn job_stays_on_disk_during_attempt() {
         let dir = test_dirs::temp("uploader_durability").unwrap();
@@ -1161,8 +1119,6 @@ mod durability {
         timed(handle2).await.unwrap();
     }
 
-    /// An attempt's saved upload reaches disk while the attempt is still
-    /// running, so a crash mid-transfer keeps it for the next process.
     #[tokio::test]
     async fn saved_upload_reaches_disk_mid_attempt() {
         let dir = test_dirs::temp("uploader_durability").unwrap();
@@ -1187,8 +1143,6 @@ mod durability {
         timed(handle).await.unwrap();
     }
 
-    /// A failed attempt's requeue keeps its saved upload rather than writing
-    /// back the job as it was before the attempt.
     #[tokio::test]
     async fn failed_attempt_requeues_with_its_saved_upload() {
         let dir = test_dirs::temp("uploader_durability").unwrap();

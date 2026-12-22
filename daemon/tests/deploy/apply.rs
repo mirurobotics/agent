@@ -58,8 +58,6 @@ impl Fixture {
         }
     }
 
-    /// Build an absolute filepath under the fixture's temp_dir for use as a
-    /// `ConfigInstance.filepath` value.
     fn fixture_path(&self, rel: &str) -> String {
         self.temp_dir.path().join(rel).display().to_string()
     }
@@ -99,8 +97,6 @@ impl Fixture {
             .unwrap();
     }
 
-    /// Stores `deployment` and, unless one is already stored, an empty release
-    /// for it, as a sync would.
     async fn seed_deployment(&self, deployment: &Deployment) {
         let release = Release {
             id: deployment.release_id.clone(),
@@ -133,7 +129,6 @@ impl Fixture {
         self.seed_deployment(&dpl).await;
     }
 
-    /// Store `release_id` with `rules` as its file rule set.
     async fn seed_release(&self, release_id: &str, rules: &[FileRule]) {
         let release = Release {
             id: release_id.to_string(),
@@ -234,9 +229,7 @@ fn make_deployment(
     }
 }
 
-/// Projects the subset of `Outcome` fields that tests care about into an
-/// `assert_eq!`-friendly struct. `Outcome` itself cannot derive `PartialEq`
-/// because `DeployErr` has non-comparable variants.
+// `Outcome` can't derive `PartialEq`, since `DeployErr` has non-comparable variants.
 #[derive(Debug, PartialEq, Eq)]
 struct ComparableOutcome {
     id: String,
@@ -510,11 +503,6 @@ mod deploy_success {
         );
     }
 
-    /// Full replacement scenario: deployment A has files [x, y], replaced by
-    /// deployment B with files [y, z]. Verifies:
-    /// - x (old-only) is deleted
-    /// - y (shared) survives with new content
-    /// - z (new-only) is created
     #[tokio::test]
     async fn replacement_removes_old_keeps_shared_creates_new() {
         let f = Fixture::new().await;
@@ -1697,8 +1685,6 @@ mod ordering_and_composition {
 mod file_rule_validation {
     use super::*;
 
-    /// Seeds a deployable target on `release_id` and an old deployed deployment
-    /// due for removal, returning the target's and the old deployment's files.
     async fn seed_replacement(f: &Fixture, release_id: &str) -> (File, File) {
         let ci_old = make_cfg_inst(f.fixture_path("old-config.json"));
         f.seed_cfg_inst(&ci_old, r#"{"old": true}"#.into()).await;

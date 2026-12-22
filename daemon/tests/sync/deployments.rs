@@ -16,7 +16,7 @@ use miru_daemon::sync::SyncErr;
 
 // test crates
 use crate::mocks::http_client::{app_err, network_err, Call, CapturedRequest, MockClient};
-use crate::sync::helpers::*;
+use crate::sync::sync_fixtures::*;
 use backend_api::models::{
     Deployment as BackendDeployment, DeploymentActivityStatus as BackendActivityStatus,
     DeploymentErrorStatus as BackendErrorStatus, DeploymentTargetStatus as BackendTargetStatus,
@@ -905,9 +905,6 @@ pub mod apply_failure {
 mod apply_error_isolation {
     use super::*;
 
-    /// When a single deployment's apply fails (e.g., filesystem permission
-    /// denied), sync() should still return Ok — the error is handled
-    /// per-deployment via FSM cooldown, not at the sync level.
     #[tokio::test]
     async fn apply_error_does_not_fail_sync() {
         let f = Fixture::new("apply_err_no_sync_err").await;
@@ -933,8 +930,6 @@ mod apply_error_isolation {
         assert!(cached.attempts > 0, "attempts should be bumped");
     }
 
-    /// A deployment whose apply fails should still get its status pushed
-    /// to the backend with the retrying error status.
     #[tokio::test]
     async fn apply_error_still_pushes_retrying_status() {
         let f = Fixture::new("apply_err_push_status").await;

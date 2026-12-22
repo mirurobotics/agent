@@ -17,7 +17,6 @@ use serde::{Serialize, Serializer};
 use serde_json::Value;
 use uuid::Uuid;
 
-/// Generate a real RSA key pair in a temp dir and return the file handles.
 async fn generate_keys() -> (test_dirs::TempDir, filesys::File, filesys::File) {
     let dir = test_dirs::temp("authn_issue_test").unwrap();
     let private_key_file = dir.file("private_key.pem");
@@ -36,8 +35,6 @@ async fn generate_keys() -> (test_dirs::TempDir, filesys::File, filesys::File) {
 mod encode_part {
     use super::*;
 
-    /// A `Serialize` impl that always fails — used to exercise the
-    /// `encode_part` error mapping path.
     struct AlwaysFails;
     impl Serialize for AlwaysFails {
         fn serialize<S: Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {

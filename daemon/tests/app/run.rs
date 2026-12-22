@@ -34,8 +34,6 @@ const HANG_GUARD: Duration = Duration::from_secs(60);
 const SHUTDOWN_WATCHDOG: Duration = Duration::from_secs(300);
 
 // ================================== HELPERS ====================================== //
-/// A layout holding the keys and device file the agent needs to start. The
-/// layout is valid only while the returned `TempDir` lives.
 async fn activated_layout() -> (test_dirs::TempDir, Layout) {
     let dir = test_dirs::temp("testing").unwrap();
     let layout = Layout::new(dir.to_dir());
@@ -52,9 +50,7 @@ async fn activated_layout() -> (test_dirs::TempDir, Layout) {
     (dir, layout)
 }
 
-/// Options for `layout` with the socket under /tmp. `tcp_port` enables the
-/// TCP server on that port. The backend and MQTT broker addresses refuse
-/// connections, so nothing the agent sends leaves this machine.
+// The control plane and broker addresses refuse connections, so nothing leaves this machine.
 fn options(layout: &Layout, lifecycle: LifecycleOptions, tcp_port: Option<u16>) -> AppOptions {
     let mut server = Options {
         socket_file: filesys::File::new(PathBuf::from("/tmp").join("miru.sock")),
@@ -81,15 +77,12 @@ fn options(layout: &Layout, lifecycle: LifecycleOptions, tcp_port: Option<u16>) 
     }
 }
 
-/// Lifecycle options whose shutdown watchdog outlasts HANG_GUARD.
 fn lifecycle() -> LifecycleOptions {
     LifecycleOptions {
         max_shutdown_delay: SHUTDOWN_WATCHDOG,
     }
 }
 
-/// Run the agent until it exits on its own; ctrl-c is the only external
-/// shutdown signal. HANG_GUARD turns a hang into a test failure.
 async fn run_to_exit(options: AppOptions) -> Result<(), ServerErr> {
     let ctrl_c = async {
         let _ = tokio::signal::ctrl_c().await;
@@ -99,7 +92,6 @@ async fn run_to_exit(options: AppOptions) -> Result<(), ServerErr> {
         .expect("run did not exit within HANG_GUARD")
 }
 
-/// An agent run in a background task that the test shuts down.
 struct RunningAgent {
     shutdown: oneshot::Sender<()>,
     handle: JoinHandle<Result<(), ServerErr>>,
@@ -114,9 +106,7 @@ fn spawn_run(options: AppOptions) -> RunningAgent {
 }
 
 impl RunningAgent {
-    /// Send the shutdown signal and wait for the run to finish.
-    /// run() polls the signal only after init() finishes and the oneshot
-    /// buffers it, so Ok means startup completed.
+    // run() polls the signal only after init() finishes, so Ok means startup completed.
     async fn stop(self) -> Result<(), ServerErr> {
         // the send fails only when run already returned an init error
         let _ = self.shutdown.send(());

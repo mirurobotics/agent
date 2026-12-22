@@ -518,7 +518,6 @@ mod delete_if_empty_recursive {
 mod move_to {
     use super::*;
 
-    /// Asserts that no leftover `.rename_trash_*` directories exist under `dir`.
     async fn assert_no_trash_dirs(dir: &filesys::Dir) {
         let siblings = dirs::subdirs(dir).await.unwrap();
         for sibling in &siblings {

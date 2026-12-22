@@ -30,8 +30,6 @@ fn rule(upload: Option<FileRuleUpload>, retention: Option<FileRuleRetention>) ->
     }
 }
 
-/// The delete job the sink is expected to build from [`stable_file`]'s
-/// observation and the rule's `ttl_secs`.
 fn expected_job(name: &str, ttl_secs: u64) -> Job {
     Job {
         file: File::new(format!("/data/{name}")),

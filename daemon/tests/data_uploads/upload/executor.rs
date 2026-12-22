@@ -48,8 +48,6 @@ fn request_failed_err(status: u16) -> HTTPErr {
     })
 }
 
-/// Runs an attempt as the actor does: prepare, then upload unless the upload
-/// was already confirmed.
 async fn attempt<E: UploadExecutor>(executor: &E, job: &Job) -> Result<(), UploadErr> {
     match executor.prepare(job).await? {
         PrepareOutcome::Ready(prepared) => executor.upload(job, &prepared).await,
@@ -319,14 +317,12 @@ fn new_upl_request_sends_mtime_with_device_offset() {
 }
 
 // =========================== Reusing the upload ================================= //
-/// A job an earlier attempt already saved `checkpoint` on.
 fn job_with(checkpoint: UploadCheckpoint) -> Job {
     let mut job = make_job("a.log");
     job.checkpoint = Some(checkpoint);
     job
 }
 
-/// The checkpoint of an upload with a multipart upload in progress.
 fn upload_mid_transfer() -> UploadCheckpoint {
     UploadCheckpoint {
         multipart: Some(MultipartCheckpoint {
@@ -338,7 +334,6 @@ fn upload_mid_transfer() -> UploadCheckpoint {
     }
 }
 
-/// What `prepare` returns for `checkpoint`, with the fixtures' credentials.
 fn ready(checkpoint: UploadCheckpoint) -> PrepareOutcome {
     PrepareOutcome::Ready(PreparedUpload {
         checkpoint,

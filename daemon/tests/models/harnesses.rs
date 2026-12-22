@@ -44,7 +44,6 @@ pub trait ModelFixture: Serialize + DeserializeOwned + PartialEq + Debug {
 }
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
-/// Build a JSON object containing all required + optional field values.
 fn build_full_json<T: ModelFixture>() -> serde_json::Value {
     let mut map = serde_json::Map::new();
     for f in T::required_fields() {
@@ -56,7 +55,6 @@ fn build_full_json<T: ModelFixture>() -> serde_json::Value {
     serde_json::Value::Object(map)
 }
 
-/// Build a JSON object containing only the required field values.
 fn build_required_json<T: ModelFixture>() -> serde_json::Value {
     let mut map = serde_json::Map::new();
     for f in T::required_fields() {

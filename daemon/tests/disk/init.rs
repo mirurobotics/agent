@@ -12,8 +12,6 @@ use miru_daemon::models::Deployment;
 use chrono::{DateTime, TimeDelta, Utc};
 
 // ─── retry state reset on init ──────────────────────────────────────────────
-/// Helper: builds a `CacheEntry` for a deployment, suitable for
-/// pre-populating the on-disk deployments.json before `Storage::init`.
 fn make_entry(dpl: Deployment, is_dirty: bool) -> CacheEntry<String, Deployment> {
     CacheEntry {
         key: dpl.id.clone(),
@@ -24,8 +22,6 @@ fn make_entry(dpl: Deployment, is_dirty: bool) -> CacheEntry<String, Deployment>
     }
 }
 
-/// Writes a pre-populated deployments.json into the layout so that
-/// `Storage::init` loads it and runs `reset_deployment_retry_state`.
 async fn seed_deployments(layout: &Layout, entries: Vec<CacheEntry<String, Deployment>>) {
     let file = layout.deployments();
     let mut map: HashMap<String, CacheEntry<String, Deployment>> = HashMap::new();

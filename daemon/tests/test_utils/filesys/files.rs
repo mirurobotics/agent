@@ -32,9 +32,6 @@ impl std::ops::Deref for TempFile {
     }
 }
 
-/// Auto-cleaning temp file. Sync; keeps `prefix` for parity with
-/// [`super::dirs::temp`]. The returned [`TempFile`] deletes the file on
-/// drop, so bind it to a named variable that lives as long as the file is needed.
 pub(crate) fn temp(prefix: &str) -> Result<TempFile, FileSysErr> {
     let guard = tempfile::Builder::new()
         .prefix(prefix)
@@ -52,10 +49,6 @@ pub(crate) fn temp(prefix: &str) -> Result<TempFile, FileSysErr> {
     })
 }
 
-/// Atomically (over)write `contents` to `file`, panicking
-/// on error. Collapses the common `write_string(f, s, OVERWRITE_ATOMIC).await
-/// .unwrap()` seed pattern to a single line. For non-default write options, call
-/// [`write_string`] directly.
 pub(crate) async fn seed(file: &File, contents: &str) {
     write_string(file, contents, WriteOptions::OVERWRITE_ATOMIC)
         .await
