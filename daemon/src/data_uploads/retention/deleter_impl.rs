@@ -85,7 +85,6 @@ impl DeleterImpl {
 
     pub(crate) async fn sweep(&mut self) -> Result<(), DeleteErr> {
         let now = (self.now_fn)();
-        // lint:allow(funccomment) — failures requeue at the tail, so each due entry is visited once
         for _ in 0..self.queue.count_ready(now) {
             let Some(entry) = self.queue.next_ready(now) else {
                 break;
@@ -388,7 +387,6 @@ mod tests {
                 ..DeleterArgs::default()
             });
 
-            // lint:allow(funccomment) — a directory at the snapshot path makes it unwritable
             files::delete(&state_path).await.unwrap();
             dirs::create(&Dir::new(state_path.path().clone()))
                 .await
@@ -559,7 +557,6 @@ mod tests {
             let clock = Clock::new(1000);
             let mut deleter = deleter(&clock);
             let mut record = make_job(tmp.file(), 1000, 0).await;
-            // lint:allow(funccomment) — only the mtime differs, so the digest still matches
             record.mtime += chrono::Duration::seconds(1);
             deleter.enqueue(record).await.unwrap();
 
@@ -595,7 +592,6 @@ mod tests {
             let dir = test_dirs::temp("delete-hash-eisdir").unwrap();
             let clock = Clock::new(1000);
             let mut deleter = deleter(&clock);
-            // lint:allow(funccomment) — a wrong mtime forces a re-hash
             let job = Job {
                 mtime: at(1),
                 ..undeletable_dir_job(&dir, at(1000)).await
@@ -942,7 +938,6 @@ mod tests {
             deleter.sweep().await.unwrap();
             drop(deleter);
 
-            // lint:allow(funccomment) — the job was due in 1970, so the real clock finds it ready
             let mut restored = DeleterImpl::new(DeleterArgs {
                 attempts: 3,
                 snapshot_file: Some(snapshot_file(&state_path).await),

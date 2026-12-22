@@ -109,7 +109,6 @@ impl ScannerImpl {
         };
 
         let now = (self.now_fn)();
-        // lint:allow(funccomment) — a retention-only rule needs a scanner too, to fill its ledger
         for rule in rules.iter() {
             match self.scanners.get_mut(&rule.id) {
                 Some(scanner) => scanner.set_deployment(deployment.clone()),
@@ -352,7 +351,6 @@ mod tests {
             rule: &'a FileRule,
         ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
             Box::pin(async move {
-                // lint:allow(funccomment) — yielding first proves the tick awaits the sink
                 tokio::task::yield_now().await;
                 self.events.lock().unwrap().push((file, rule.clone()));
             })
@@ -1422,7 +1420,6 @@ mod tests {
                 deployment: deployment("d"),
                 rule: upload_rule("r-bad", "[", 0),
             };
-            // lint:allow(funccomment) — `from_state` doesn't glob, so `[` only fails at discovery
             let bad = RuleScanner::from_state(RuleState::new(bad_cfg), Options::default());
 
             scanner.scanners.insert("good".to_string(), good);
@@ -1541,7 +1538,6 @@ mod tests {
 
             let dir = test_dirs::temp("testing").unwrap();
             let live = write(&dir, "live.mcap", b"aaaa").await;
-            // lint:allow(funccomment) — a large window keeps the candidate, and so its rule, alive
             let (mut state, stale) = padded_state(&dir, &live, 10_000);
             let waiting = dir.file("waiting.mcap");
             state.candidates.insert(
