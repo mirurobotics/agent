@@ -14,6 +14,8 @@ use serde_json::json;
 #[allow(unused_imports)]
 use tracing::{debug, error, info, trace, warn};
 
+const LARGER_THAN_READ_BUFFER: usize = 20 * 1024;
+
 pub mod assert_exists {
     use super::*;
 
@@ -175,8 +177,11 @@ pub mod copy_to {
                 .unwrap_err(),
             FileSysErr::InvalidFileOverwriteErr { .. }
         ));
-        // dest content should be unchanged
-        assert_eq!(files::read_string(&dest).await.unwrap(), "dest");
+        assert_eq!(
+            files::read_string(&dest).await.unwrap(),
+            "dest",
+            "a refused copy should leave the destination unchanged"
+        );
     }
 
     #[tokio::test]
@@ -246,8 +251,7 @@ pub mod copy_to {
         let dest_contents = files::read_string(&dest).await;
         let dest_permissions = files::permissions(&dest).await;
 
-        // Windows cannot delete a readonly file, so clear the bit before
-        // TempDir drop. Dest may be missing if the copy failed.
+        // lint:allow(funccomment) — Windows can't delete a readonly file, so TempDir couldn't clean up
         files::set_permissions(&src, original_permissions.clone())
             .await
             .unwrap();
@@ -283,7 +287,6 @@ pub mod copy_to {
         assert_eq!(e.source.kind(), std::io::ErrorKind::PermissionDenied);
         assert!(!dest.exists(), "destination should not be created");
 
-        // the copy succeeds once read access is back
         drop(unreadable);
         files::copy_to(&src, &dest, Overwrite::Deny).await.unwrap();
         assert_eq!(files::read_string(&dest).await.unwrap(), "secret");
@@ -329,7 +332,6 @@ pub mod move_to {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // overwrite false
         assert!(matches!(
             files::move_to(&file, &file, Overwrite::Deny)
                 .await
@@ -337,7 +339,6 @@ pub mod move_to {
             FileSysErr::PathDoesNotExistErr { .. }
         ));
 
-        // overwrite true
         assert!(matches!(
             files::move_to(&file, &file, Overwrite::Allow)
                 .await
@@ -355,14 +356,12 @@ pub mod move_to {
             .unwrap();
         let dest = dir.file("dest-file");
 
-        // overwrite false
         assert!(src.exists());
         assert!(!dest.exists());
         files::move_to(&src, &dest, Overwrite::Deny).await.unwrap();
         assert!(dest.exists());
         assert!(!src.exists());
 
-        // overwrite true
         let tmp = src;
         let src = dest;
         let dest = tmp;
@@ -385,7 +384,6 @@ pub mod move_to {
             .await
             .unwrap();
 
-        // overwrite false
         assert!(src.exists());
         assert!(dest.exists());
         assert!(matches!(
@@ -408,7 +406,6 @@ pub mod move_to {
             .await
             .unwrap();
 
-        // overwrite false
         assert!(src.exists());
         assert!(dest.exists());
         files::move_to(&src, &dest, Overwrite::Allow).await.unwrap();
@@ -487,10 +484,9 @@ pub mod sha256 {
 
     #[tokio::test]
     async fn large_file_multi_read_is_deterministic() {
-        // Larger than the 8 KiB streaming buffer, so hashing spans multiple reads.
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("large");
-        let contents = "a".repeat(20 * 1024);
+        let contents = "a".repeat(LARGER_THAN_READ_BUFFER);
         files::write_string(&file, &contents, WriteOptions::default())
             .await
             .unwrap();
@@ -517,7 +513,6 @@ pub mod sha256_and_crc32c {
 
     #[tokio::test]
     async fn known_vector() {
-        // 0xE3069283 is CRC-32C's published check value for "123456789".
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("check");
         files::write_string(&file, "123456789", WriteOptions::default())
@@ -525,16 +520,18 @@ pub mod sha256_and_crc32c {
             .unwrap();
 
         let (digest, crc32c) = files::sha256_and_crc32c(&file).await.unwrap();
-        assert_eq!(crc32c, 0xE306_9283);
+        assert_eq!(
+            crc32c, 0xE306_9283,
+            "CRC-32C's published check value for 123456789"
+        );
         assert_eq!(digest, files::sha256(&file).await.unwrap());
     }
 
     #[tokio::test]
     async fn checksum_spans_multiple_reads() {
-        // Larger than the 8 KiB streaming buffer, so the checksum spans multiple reads.
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("large");
-        let contents = "a".repeat(20 * 1024);
+        let contents = "a".repeat(LARGER_THAN_READ_BUFFER);
         files::write_string(&file, &contents, WriteOptions::default())
             .await
             .unwrap();
@@ -600,7 +597,6 @@ pub mod read_string {
     async fn read_invalid_utf8() {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
-        // Write invalid UTF-8 bytes directly
         files::append_bytes(
             &file,
             &[0xFF, 0xFE, 0xFD],
@@ -753,7 +749,6 @@ pub mod write_bytes {
                 .unwrap();
             assert_eq!(files::read_bytes(&file).await.unwrap(), b"arglebargle");
 
-            // should fail when writing again
             assert!(matches!(
                 write_bytes(&file, b"arglebargle", Overwrite::Deny)
                     .await
@@ -773,7 +768,6 @@ pub mod write_bytes {
                 .unwrap();
             assert_eq!(files::read_bytes(&file).await.unwrap(), b"arglebargle");
 
-            // should succeed when writing again
             write_bytes(&file, b"arglebargle", Overwrite::Allow)
                 .await
                 .unwrap();
@@ -902,7 +896,6 @@ pub mod write_string {
                 .unwrap();
             assert_eq!(files::read_string(&file).await.unwrap(), "hello world");
 
-            // should fail when writing again
             assert!(matches!(
                 write_string(&file, "new content", Overwrite::Deny)
                     .await
@@ -922,7 +915,6 @@ pub mod write_string {
                 .unwrap();
             assert_eq!(files::read_string(&file).await.unwrap(), "hello world");
 
-            // should succeed when writing again
             write_string(&file, "new content", Overwrite::Allow)
                 .await
                 .unwrap();
@@ -1020,7 +1012,6 @@ mod write_json {
             let read_data: serde_json::Value = files::read_json(&file).await.unwrap();
             assert_eq!(read_data, data);
 
-            // should fail when writing again
             let new_data = json!({
                 "name": "updated",
                 "value": 100
@@ -1047,7 +1038,6 @@ mod write_json {
             let read_data: serde_json::Value = files::read_json(&file).await.unwrap();
             assert_eq!(read_data, data);
 
-            // should succeed when writing again
             let new_data = json!({
                 "name": "updated",
                 "value": 100
@@ -1205,7 +1195,6 @@ pub mod set_permissions {
         let file = dir.file("nonexistent-file");
         let permissions = std::fs::metadata(dir.path()).unwrap().permissions();
 
-        // Should fail because file doesn't exist
         assert!(matches!(
             files::set_permissions(&file, permissions)
                 .await
@@ -1220,7 +1209,6 @@ pub mod set_permissions {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // Create the file first
         files::write_string(&file, "test content", WriteOptions::default())
             .await
             .unwrap();
@@ -1228,17 +1216,14 @@ pub mod set_permissions {
         let readwrite = std::fs::Permissions::from_mode(0o644);
         let executable = std::fs::Permissions::from_mode(0o755);
 
-        // Test read-only (444 in octal)
         files::set_permissions(&file, readonly).await.unwrap();
         let perms = files::permissions(&file).await.unwrap();
         assert_eq!(perms.mode() & 0o777, 0o444);
 
-        // Test read-write (644 in octal)
         files::set_permissions(&file, readwrite).await.unwrap();
         let perms = files::permissions(&file).await.unwrap();
         assert_eq!(perms.mode() & 0o777, 0o644);
 
-        // Test executable (755 in octal)
         files::set_permissions(&file, executable).await.unwrap();
         let perms = files::permissions(&file).await.unwrap();
         assert_eq!(perms.mode() & 0o777, 0o755);
@@ -1253,16 +1238,7 @@ pub mod set_permissions {
             .await
             .unwrap();
 
-        // Test various permission combinations
-        let permissions = [
-            0o400, // read only for owner
-            0o200, // write only for owner
-            0o100, // execute only for owner
-            0o440, // read for owner and group
-            0o444, // read for owner, group, and others
-            0o666, // read-write for all
-            0o777, // read-write-execute for all
-        ];
+        let permissions = [0o400, 0o200, 0o100, 0o440, 0o444, 0o666, 0o777];
 
         for mode in permissions {
             let expected = std::fs::Permissions::from_mode(mode);
@@ -1400,7 +1376,6 @@ pub mod permissions {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("nonexistent-file");
 
-        // Should fail because file doesn't exist
         assert!(matches!(
             files::permissions(&file).await.unwrap_err(),
             FileSysErr::PathDoesNotExistErr { .. }
@@ -1413,7 +1388,6 @@ pub mod permissions {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // Create the file first
         files::write_string(&file, "test content", WriteOptions::default())
             .await
             .unwrap();
@@ -1421,17 +1395,14 @@ pub mod permissions {
         let readwrite = std::fs::Permissions::from_mode(0o644);
         let executable = std::fs::Permissions::from_mode(0o755);
 
-        // Test read-only (444 in octal)
         files::set_permissions(&file, readonly).await.unwrap();
         let perms = files::permissions(&file).await.unwrap();
         assert_eq!(perms.mode() & 0o777, 0o444);
 
-        // Test read-write (644 in octal)
         files::set_permissions(&file, readwrite).await.unwrap();
         let perms = files::permissions(&file).await.unwrap();
         assert_eq!(perms.mode() & 0o777, 0o644);
 
-        // Test executable (755 in octal)
         files::set_permissions(&file, executable).await.unwrap();
         let perms = files::permissions(&file).await.unwrap();
         assert_eq!(perms.mode() & 0o777, 0o755);
@@ -1446,7 +1417,6 @@ pub mod last_modified {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("nonexistent-file");
 
-        // Should fail because file doesn't exist
         assert!(matches!(
             files::last_modified(&file).await.unwrap_err(),
             FileSysErr::PathDoesNotExistErr { .. }
@@ -1473,7 +1443,6 @@ pub mod size {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("nonexistent-file");
 
-        // Should fail because file doesn't exist
         assert!(matches!(
             files::size(&file).await.unwrap_err(),
             FileSysErr::PathDoesNotExistErr { .. }

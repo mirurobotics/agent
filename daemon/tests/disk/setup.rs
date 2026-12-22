@@ -16,11 +16,9 @@ pub mod bootstrap {
         let layout = Layout::new(dir.to_dir());
         let settings = Settings::default();
 
-        // create the public / private key files
         let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
         files::delete(&public_key_file).await.unwrap();
 
-        // setup the storage
         let device = Device::default();
         disk::setup::bootstrap(
             &layout,
@@ -40,11 +38,9 @@ pub mod bootstrap {
         let layout = Layout::new(dir.to_dir());
         let settings = Settings::default();
 
-        // create the public / private key files
         let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
         files::delete(&private_key_file).await.unwrap();
 
-        // setup the storage
         let device = Device::default();
         disk::setup::bootstrap(
             &layout,
@@ -64,10 +60,8 @@ pub mod bootstrap {
         let layout = Layout::new(dir.to_dir());
         let settings = Settings::default();
 
-        // create the public / private key files
         let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
 
-        // setup the storage
         let device = Device::default();
         disk::setup::bootstrap(
             &layout,
@@ -80,7 +74,6 @@ pub mod bootstrap {
         .await
         .unwrap();
 
-        // validate the storage
         validate_storage(&layout).await;
     }
 
@@ -90,10 +83,8 @@ pub mod bootstrap {
         let layout = Layout::new(dir.to_dir());
         let settings = Settings::default();
 
-        // create the public / private key files
         let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
 
-        // create the agent file
         let device_file = layout.device();
         files::write_json(
             &device_file,
@@ -103,7 +94,6 @@ pub mod bootstrap {
         .await
         .unwrap();
 
-        // setup the storage
         let device = Device::default();
         disk::setup::bootstrap(
             &layout,
@@ -116,7 +106,6 @@ pub mod bootstrap {
         .await
         .unwrap();
 
-        // validate the storage
         validate_storage(&layout).await;
     }
 
@@ -125,14 +114,11 @@ pub mod bootstrap {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
 
-        // create the public / private key files
         let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
 
-        // create the auth directory
         let auth_dir = layout.auth();
         dirs::create(&auth_dir.root).await.unwrap();
 
-        // setup the storage
         let device = Device::default();
         let settings = Settings::default();
         disk::setup::bootstrap(
@@ -146,7 +132,6 @@ pub mod bootstrap {
         .await
         .unwrap();
 
-        // validate the storage
         validate_storage(&layout).await;
     }
 
@@ -155,10 +140,8 @@ pub mod bootstrap {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
 
-        // create the public / private key files
         let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
 
-        // setup the storage
         let device = Device::default();
         let settings = Settings::default();
         disk::setup::bootstrap(
@@ -172,7 +155,6 @@ pub mod bootstrap {
         .await
         .unwrap();
 
-        // validate the storage
         validate_storage(&layout).await;
     }
 
@@ -181,10 +163,8 @@ pub mod bootstrap {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
 
-        // create the public / private key files
         let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
 
-        // setup the storage
         let device = Device::default();
         let settings = Settings::default();
         disk::setup::bootstrap(
@@ -198,7 +178,6 @@ pub mod bootstrap {
         .await
         .unwrap();
 
-        // validate the storage
         validate_storage(&layout).await;
     }
 
@@ -208,16 +187,13 @@ pub mod bootstrap {
         let layout = Layout::new(dir.to_dir());
         let settings = Settings::default();
 
-        // create the public / private key files
         let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
 
-        // create the storage directory
         let resources_dir = layout.resources();
         let subfile = resources_dir.file("test");
         test_files::seed(&subfile, "test").await;
         assert!(subfile.exists());
 
-        // setup the storage
         let device = Device::default();
         disk::setup::bootstrap(
             &layout,
@@ -230,11 +206,9 @@ pub mod bootstrap {
         .await
         .unwrap();
 
-        // validate the storage
         validate_storage(&layout).await;
 
-        // subfile should be deleted
-        assert!(!subfile.exists());
+        assert!(!subfile.exists(), "stale resources should be deleted");
     }
 
     #[tokio::test]
@@ -243,16 +217,13 @@ pub mod bootstrap {
         let layout = Layout::new(dir.to_dir());
         let settings = Settings::default();
 
-        // create the public / private key files
         let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
 
-        // create the events directory with a stale log file
         let events_dir = layout.events_dir();
         let subfile = events_dir.file("events.jsonl");
         test_files::seed(&subfile, "{\"id\":1}\n").await;
         assert!(subfile.exists());
 
-        // setup the storage
         let device = Device::default();
         disk::setup::bootstrap(
             &layout,
@@ -265,11 +236,9 @@ pub mod bootstrap {
         .await
         .unwrap();
 
-        // validate the storage
         validate_storage(&layout).await;
 
-        // stale events file should be deleted
-        assert!(!subfile.exists());
+        assert!(!subfile.exists(), "stale events should be deleted");
     }
 
     async fn create_temp_key_files(layout: &Layout) -> (filesys::File, filesys::File) {
@@ -283,38 +252,31 @@ pub mod bootstrap {
     }
 
     async fn validate_storage(layout: &Layout) {
-        // agent file
         let device_file = layout.device();
         let device_file_content = files::read_json::<Device>(&device_file).await.unwrap();
         assert_eq!(device_file_content, Device::default());
 
-        // settings file
         let settings_file = layout.settings();
         let settings_content = files::read_json::<Settings>(&settings_file).await.unwrap();
         assert_eq!(settings_content, Settings::default());
 
-        // token file
         let auth_layout = layout.auth();
         let token_file = auth_layout.token();
         assert!(token_file.exists());
 
-        // private key file
         let private_key_file = auth_layout.private_key();
         assert!(private_key_file.exists());
         let private_key_contents = files::read_string(&private_key_file).await.unwrap();
         assert!(!private_key_contents.is_empty());
 
-        // public key file
         let public_key_file = auth_layout.public_key();
         assert!(public_key_file.exists());
         let public_key_contents = files::read_string(&public_key_file).await.unwrap();
         assert!(!public_key_contents.is_empty());
 
-        // events directory
         let events_dir = layout.events_dir();
         assert!(events_dir.exists());
 
-        // marker file
         let marker = disk::agent_version::read(&layout.agent_version())
             .await
             .unwrap()
@@ -335,7 +297,6 @@ pub mod reset {
         let layout = Layout::new(dir.to_dir());
         write_existing_keys(&layout).await;
 
-        // pre-write a stale device file with arbitrary content
         test_files::seed(&layout.device(), "{\"some\":\"stale\"}").await;
 
         let device = Device::default();
@@ -346,7 +307,6 @@ pub mod reset {
 
         assert_keys_preserved(&layout).await;
 
-        // device + settings written from inputs
         let on_disk_device = files::read_json::<Device>(&layout.device()).await.unwrap();
         assert_eq!(on_disk_device, device);
         let on_disk_settings = files::read_json::<Settings>(&layout.settings())
@@ -357,9 +317,7 @@ pub mod reset {
         assert_default_token(&layout).await;
         assert_marker(&layout, "v9.9.9").await;
 
-        // resources/ wiped
         assert!(!layout.resources().exists());
-        // events/ recreated empty
         assert!(layout.events_dir().exists());
     }
 
@@ -369,7 +327,6 @@ pub mod reset {
         let layout = Layout::new(dir.to_dir());
         write_existing_keys(&layout).await;
 
-        // pre-create something under resources/config_instances/contents/
         let stale = layout.config_instance_content().file("stale.json");
         test_files::seed(&stale, "{}").await;
         assert!(stale.exists());
@@ -407,7 +364,6 @@ pub mod reset {
         let layout = Layout::new(dir.to_dir());
         write_existing_keys(&layout).await;
 
-        // pre-create something under events/
         let stale = layout.events_dir().file("events.jsonl");
         test_files::seed(&stale, "{}").await;
         assert!(stale.exists());
@@ -430,7 +386,6 @@ pub mod reset {
             .await
             .unwrap();
 
-        // device + settings + token + marker written; events dir created
         assert!(layout.device().exists());
         assert!(layout.settings().exists());
         assert!(layout.auth().token().exists());
@@ -444,7 +399,6 @@ pub mod reset {
         let layout = Layout::new(dir.to_dir());
         write_existing_keys(&layout).await;
 
-        // pre-write an old marker
         let layout_root = layout.root();
         dirs::create_if_absent(&layout_root).await.unwrap();
         disk::agent_version::write(&layout.agent_version(), "v0.0.1")

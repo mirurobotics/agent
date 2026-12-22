@@ -92,7 +92,6 @@ impl Worker {
     async fn publish(&mut self, event: EventArgs) -> Result<Event, EventsErr> {
         let result = self.store.append(event).await;
         if let Ok(ref event) = result {
-            // broadcast synchronously with append
             let _ = self.broadcast_tx.send(event.clone());
         }
         result

@@ -67,8 +67,7 @@ impl<'a, C: ClientI, T: TokenManagerExt> HttpBackend<'a, C, T> {
     }
 
     async fn token(&self) -> Result<Arc<Token>, ServiceErr> {
-        // TokenManagerExt::get_token returns AuthnErr; route through SyncErr
-        // so we don't add a new ServiceErr variant.
+        // lint:allow(funccomment) — SyncErr already carries AuthnErr
         self.token_mngr
             .get_token()
             .await
