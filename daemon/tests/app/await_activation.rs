@@ -59,10 +59,6 @@ async fn activates_after_n_cycles() {
     let counter = sleep_count.clone();
     let layout_for_sleep = Layout::new(dir.to_dir());
 
-    // The sleep_fn writes the keys on its Nth invocation. Ordering inside the
-    // production loop is: assert_activated → sleep → assert_activated → sleep
-    // → ... so writing keys during the Nth sleep means the (N+1)th
-    // assert_activated check sees them.
     let sleep_fn = move |_: StdDuration| {
         let n = counter.fetch_add(1, Ordering::SeqCst);
         let layout = layout_for_sleep.clone();
@@ -89,7 +85,6 @@ async fn activates_after_n_cycles() {
 #[tokio::test]
 async fn shutdown_during_wait_returns_shutdown_requested() {
     let (layout, _tmp) = fresh_layout("wait_shutdown_during").await;
-    // No keys are ever created.
 
     let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
 
@@ -98,7 +93,6 @@ async fn shutdown_during_wait_returns_shutdown_requested() {
     let shutdown_tx = Arc::new(tokio::sync::Mutex::new(Some(shutdown_tx)));
     let tx_for_sleep = shutdown_tx.clone();
 
-    // After 5 sleeps, fire shutdown.
     let sleep_fn = move |_: StdDuration| {
         let n = counter.fetch_add(1, Ordering::SeqCst);
         let tx = tx_for_sleep.clone();
@@ -118,17 +112,15 @@ async fn shutdown_during_wait_returns_shutdown_requested() {
     let outcome = await_activation(&layout, sleep_fn, shutdown).await;
 
     assert_eq!(outcome, Outcome::ShutdownRequested);
-    // Sleep count is "≥ 5" not "== 5" because tokio::select! polls both
-    // arms; a final sleep_fn invocation may have started before shutdown won.
-    assert!(
-        sleep_count.load(Ordering::SeqCst) >= 5,
-        "expected at least 5 sleeps before shutdown fired",
+    assert_eq!(
+        sleep_count.load(Ordering::SeqCst),
+        6,
+        "select! should call sleep_fn once more before it polls shutdown, then stop",
     );
 }
 
 #[tokio::test]
 async fn shutdown_wins_when_already_signaled_at_entry() {
-    // No keys, shutdown future is already-resolved when we enter the loop.
     let (layout, _tmp) = fresh_layout("wait_shutdown_immediate").await;
 
     let sleep_count = Arc::new(AtomicUsize::new(0));
@@ -145,7 +137,9 @@ async fn shutdown_wins_when_already_signaled_at_entry() {
     let outcome = await_activation(&layout, sleep_fn, shutdown).await;
 
     assert_eq!(outcome, Outcome::ShutdownRequested);
-    // `biased; shutdown` first means we should not have slept at all:
-    // the first `tokio::select!` iteration sees `shutdown` ready and wins.
-    assert_eq!(sleep_count.load(Ordering::SeqCst), 0);
+    assert_eq!(
+        sleep_count.load(Ordering::SeqCst),
+        0,
+        "a shutdown that is already signaled should win before the first sleep",
+    );
 }

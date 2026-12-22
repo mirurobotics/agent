@@ -27,7 +27,6 @@ pub mod run {
         let sleep_ctrl = Arc::new(SleepController::new());
         let _handle = spawn_worker(&options, &deleter, &sleep_ctrl, pending());
 
-        // the initial sweep runs immediately, before the first sleep
         sleep_ctrl.await_sleep().await;
         assert_eq!(deleter.num_sweep_calls(), 1);
         assert_eq!(
@@ -35,7 +34,6 @@ pub mod run {
             Duration::from_secs(options.sweep_interval_secs as u64)
         );
 
-        // each released sleep drives exactly one more sweep on the fixed cadence
         for i in 0..10 {
             sleep_ctrl.release().await;
             sleep_ctrl.await_sleep().await;
@@ -77,7 +75,6 @@ pub mod run {
         sleep_ctrl.await_sleep().await;
         assert_eq!(deleter.num_sweep_calls(), 1);
 
-        // sweep() failures are logged and ignored; the loop keeps driving sweeps
         deleter.set_sweep(|| Err(sweep_err()));
         for i in 0..5 {
             sleep_ctrl.release().await;
@@ -89,7 +86,6 @@ pub mod run {
             "worker must keep running through sweep() errors"
         );
 
-        // and keeps driving sweeps once sweep() succeeds again
         deleter.set_sweep(|| Ok(()));
         for i in 0..5 {
             sleep_ctrl.release().await;
@@ -111,12 +107,10 @@ pub mod run {
         };
         let handle = spawn_worker(&options, &deleter, &sleep_ctrl, shutdown_signal);
 
-        // the initial sweep ran and the worker is parked in its first sleep
         sleep_ctrl.await_sleep().await;
         let pre_shutdown_calls = deleter.num_sweep_calls();
         assert_eq!(pre_shutdown_calls, 1);
 
-        // fire the shutdown; the worker completes without sweeping again
         shutdown_tx.send(()).unwrap();
         handle.await.unwrap();
         assert_eq!(deleter.num_sweep_calls(), pre_shutdown_calls);
