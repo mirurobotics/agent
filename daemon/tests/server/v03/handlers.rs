@@ -229,10 +229,10 @@ pub mod routes {
 
         #[tokio::test]
         async fn sync_returns_500_when_syncer_channel_closed() {
-            let f = Fixture::new("handler_sync").await;
+            let fixture = Fixture::new("handler_sync").await;
 
             // The syncer's receiver is dropped in the fixture, so sync will fail
-            let (status, bytes) = f.post("/v0.3/sync").await;
+            let (status, bytes) = fixture.post("/v0.3/sync").await;
             assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
 
             let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
@@ -241,9 +241,9 @@ pub mod routes {
 
         #[tokio::test]
         async fn device_sync_returns_404() {
-            let f = Fixture::new("handler_device_sync_removed").await;
+            let fixture = Fixture::new("handler_device_sync_removed").await;
 
-            let (status, _) = f.post("/v0.3/device/sync").await;
+            let (status, _) = fixture.post("/v0.3/device/sync").await;
             assert_eq!(status, StatusCode::NOT_FOUND);
         }
     }
@@ -253,9 +253,9 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_device_returns_200() {
-            let f = Fixture::new("handler_get_device").await;
+            let fixture = Fixture::new("handler_get_device").await;
 
-            let (status, bytes) = f.get("/v0.3/device").await;
+            let (status, bytes) = fixture.get("/v0.3/device").await;
             assert_eq!(status, StatusCode::OK);
 
             let actual: openapi::Device = serde_json::from_slice(&bytes).unwrap();
@@ -265,9 +265,9 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_device_returns_null_for_times_never_set() {
-            let f = Fixture::new("handler_get_device_never_set").await;
+            let fixture = Fixture::new("handler_get_device_never_set").await;
 
-            let (status, bytes) = f.get("/v0.3/device").await;
+            let (status, bytes) = fixture.get("/v0.3/device").await;
             assert_eq!(status, StatusCode::OK);
 
             // the default device's times are the epoch, so never set
@@ -282,14 +282,14 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_device_returns_secs_ago_for_times_set() {
-            let f = Fixture::new("handler_get_device_times_set").await;
+            let fixture = Fixture::new("handler_get_device_times_set").await;
             let device = Device {
                 last_connected_at: Utc::now(),
                 ..Device::default()
             };
-            f.state.storage.device.write(device).await.unwrap();
+            fixture.state.storage.device.write(device).await.unwrap();
 
-            let (status, bytes) = f.get("/v0.3/device").await;
+            let (status, bytes) = fixture.get("/v0.3/device").await;
             assert_eq!(status, StatusCode::OK);
 
             let actual: openapi::Device = serde_json::from_slice(&bytes).unwrap();
@@ -302,8 +302,8 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_deployment_returns_200() {
-            let f = Fixture::new("handler_get_dpl").await;
-            let t = fixed_time();
+            let fixture = Fixture::new("handler_get_dpl").await;
+            let now = fixed_time();
             let dpl = Deployment {
                 id: "dpl-1".into(),
                 description: "test deploy".into(),
@@ -312,18 +312,19 @@ pub mod routes {
                 target_status: DplTarget::Deployed,
                 device_id: "dev-1".into(),
                 release_id: "rls-1".into(),
-                created_at: t,
-                updated_at: t,
+                created_at: now,
+                updated_at: now,
                 ..Default::default()
             };
-            f.state
+            fixture
+                .state
                 .storage
                 .deployments
                 .write("dpl-1".to_string(), dpl, |_, _| false, Overwrite::Allow)
                 .await
                 .unwrap();
 
-            let (status, bytes) = f.get("/v0.3/deployments/dpl-1").await;
+            let (status, bytes) = fixture.get("/v0.3/deployments/dpl-1").await;
             assert_eq!(status, StatusCode::OK);
 
             let actual: openapi::Deployment = serde_json::from_slice(&bytes).unwrap();
@@ -336,9 +337,9 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_deployment_returns_404_when_missing() {
-            let f = Fixture::new("handler_get_dpl_404").await;
+            let fixture = Fixture::new("handler_get_dpl_404").await;
 
-            let (status, bytes) = f.get("/v0.3/deployments/nonexistent").await;
+            let (status, bytes) = fixture.get("/v0.3/deployments/nonexistent").await;
             assert_eq!(status, StatusCode::NOT_FOUND);
 
             let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
@@ -347,8 +348,8 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_current_deployment_returns_200() {
-            let f = Fixture::new("handler_get_cur_dpl").await;
-            let t = fixed_time();
+            let fixture = Fixture::new("handler_get_cur_dpl").await;
+            let now = fixed_time();
             let dpl = Deployment {
                 id: "dpl-cur".into(),
                 description: "current".into(),
@@ -357,18 +358,19 @@ pub mod routes {
                 target_status: DplTarget::Deployed,
                 device_id: "dev-1".into(),
                 release_id: "rls-1".into(),
-                created_at: t,
-                updated_at: t,
+                created_at: now,
+                updated_at: now,
                 ..Default::default()
             };
-            f.state
+            fixture
+                .state
                 .storage
                 .deployments
                 .write("dpl-cur".to_string(), dpl, |_, _| false, Overwrite::Allow)
                 .await
                 .unwrap();
 
-            let (status, bytes) = f.get("/v0.3/deployments/current").await;
+            let (status, bytes) = fixture.get("/v0.3/deployments/current").await;
             assert_eq!(status, StatusCode::OK);
 
             let actual: openapi::Deployment = serde_json::from_slice(&bytes).unwrap();
@@ -377,7 +379,7 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_current_deployment_returns_404_when_queued() {
-            let f = Fixture::new("handler_get_cur_dpl_404").await;
+            let fixture = Fixture::new("handler_get_cur_dpl_404").await;
 
             // Store a queued deployment (not deployed)
             let dpl = Deployment {
@@ -385,7 +387,8 @@ pub mod routes {
                 activity_status: DplActivity::Queued,
                 ..Default::default()
             };
-            f.state
+            fixture
+                .state
                 .storage
                 .deployments
                 .write(
@@ -397,14 +400,14 @@ pub mod routes {
                 .await
                 .unwrap();
 
-            let (status, _bytes) = f.get("/v0.3/deployments/current").await;
+            let (status, _bytes) = fixture.get("/v0.3/deployments/current").await;
             assert_eq!(status, StatusCode::NOT_FOUND);
         }
 
         #[tokio::test]
         async fn current_route_not_captured_as_deployment_id() {
-            let f = Fixture::new("handler_cur_route").await;
-            let t = fixed_time();
+            let fixture = Fixture::new("handler_cur_route").await;
+            let now = fixed_time();
 
             // Store a deployment whose ID is literally "current"
             let dpl = Deployment {
@@ -415,11 +418,12 @@ pub mod routes {
                 target_status: DplTarget::Staged,
                 device_id: "dev-1".into(),
                 release_id: "rls-1".into(),
-                created_at: t,
-                updated_at: t,
+                created_at: now,
+                updated_at: now,
                 ..Default::default()
             };
-            f.state
+            fixture
+                .state
                 .storage
                 .deployments
                 .write("current".to_string(), dpl, |_, _| false, Overwrite::Allow)
@@ -428,7 +432,7 @@ pub mod routes {
 
             // GET /deployments/current should resolve via find_one("deployed")
             // and return 404 (no deployed deployment), NOT the deployment named "current"
-            let (status, _) = f.get("/v0.3/deployments/current").await;
+            let (status, _) = fixture.get("/v0.3/deployments/current").await;
             assert_eq!(status, StatusCode::NOT_FOUND);
         }
     }
@@ -438,25 +442,26 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_release_returns_200() {
-            let f = Fixture::new("handler_get_rls").await;
-            let t = fixed_time();
+            let fixture = Fixture::new("handler_get_rls").await;
+            let now = fixed_time();
             let rls = Release {
                 id: "rls-1".into(),
                 version: "1.0.0".into(),
                 git_commit_id: Some("gc-1".into()),
                 os: miru_daemon::models::Os::Linux,
-                created_at: t,
-                updated_at: t,
+                created_at: now,
+                updated_at: now,
                 file_rule_ids: Vec::new(),
             };
-            f.state
+            fixture
+                .state
                 .storage
                 .releases
                 .write("rls-1".to_string(), rls, |_, _| false, Overwrite::Allow)
                 .await
                 .unwrap();
 
-            let (status, bytes) = f.get("/v0.3/releases/rls-1").await;
+            let (status, bytes) = fixture.get("/v0.3/releases/rls-1").await;
             assert_eq!(status, StatusCode::OK);
 
             let actual: openapi::Release = serde_json::from_slice(&bytes).unwrap();
@@ -467,9 +472,9 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_release_returns_404_when_missing() {
-            let f = Fixture::new("handler_get_rls_404").await;
+            let fixture = Fixture::new("handler_get_rls_404").await;
 
-            let (status, bytes) = f.get("/v0.3/releases/nonexistent").await;
+            let (status, bytes) = fixture.get("/v0.3/releases/nonexistent").await;
             assert_eq!(status, StatusCode::NOT_FOUND);
 
             let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
@@ -478,8 +483,8 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_current_release_returns_200() {
-            let f = Fixture::new("handler_get_cur_rls").await;
-            let t = fixed_time();
+            let fixture = Fixture::new("handler_get_cur_rls").await;
+            let now = fixed_time();
 
             // Store a deployed deployment referencing rls-1
             let dpl = Deployment {
@@ -488,11 +493,12 @@ pub mod routes {
                 error_status: DplErrStatus::None,
                 target_status: DplTarget::Deployed,
                 release_id: "rls-1".into(),
-                created_at: t,
-                updated_at: t,
+                created_at: now,
+                updated_at: now,
                 ..Default::default()
             };
-            f.state
+            fixture
+                .state
                 .storage
                 .deployments
                 .write("dpl-1".to_string(), dpl, |_, _| false, Overwrite::Allow)
@@ -505,18 +511,19 @@ pub mod routes {
                 version: "2.0.0".into(),
                 git_commit_id: None,
                 os: miru_daemon::models::Os::Linux,
-                created_at: t,
-                updated_at: t,
+                created_at: now,
+                updated_at: now,
                 file_rule_ids: vec!["fr-1".into(), "fr-2".into()],
             };
-            f.state
+            fixture
+                .state
                 .storage
                 .releases
                 .write("rls-1".to_string(), rls, |_, _| false, Overwrite::Allow)
                 .await
                 .unwrap();
 
-            let (status, bytes) = f.get("/v0.3/releases/current").await;
+            let (status, bytes) = fixture.get("/v0.3/releases/current").await;
             assert_eq!(status, StatusCode::OK);
 
             let actual: openapi::Release = serde_json::from_slice(&bytes).unwrap();
@@ -527,9 +534,9 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_current_release_returns_404_when_no_deployed() {
-            let f = Fixture::new("handler_get_cur_rls_404").await;
+            let fixture = Fixture::new("handler_get_cur_rls_404").await;
 
-            let (status, _) = f.get("/v0.3/releases/current").await;
+            let (status, _) = fixture.get("/v0.3/releases/current").await;
             assert_eq!(status, StatusCode::NOT_FOUND);
         }
     }
@@ -539,9 +546,9 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_git_commit_returns_200() {
-            let f = Fixture::new("handler_get_gc").await;
-            let t = fixed_time();
-            let gc = GitCommit {
+            let fixture = Fixture::new("handler_get_gc").await;
+            let now = fixed_time();
+            let git_commit = GitCommit {
                 id: "gc-1".into(),
                 sha: "abc123".into(),
                 message: "initial commit".into(),
@@ -550,16 +557,22 @@ pub mod routes {
                 repository_type: "github".into(),
                 repository_url: "https://github.com/owner/repo".into(),
                 commit_url: "https://github.com/owner/repo/commit/abc123".into(),
-                created_at: t,
+                created_at: now,
             };
-            f.state
+            fixture
+                .state
                 .storage
                 .git_commits
-                .write("gc-1".to_string(), gc, |_, _| false, Overwrite::Allow)
+                .write(
+                    "gc-1".to_string(),
+                    git_commit,
+                    |_, _| false,
+                    Overwrite::Allow,
+                )
                 .await
                 .unwrap();
 
-            let (status, bytes) = f.get("/v0.3/git_commits/gc-1").await;
+            let (status, bytes) = fixture.get("/v0.3/git_commits/gc-1").await;
             assert_eq!(status, StatusCode::OK);
 
             let actual: openapi::GitCommit = serde_json::from_slice(&bytes).unwrap();
@@ -570,9 +583,9 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_git_commit_returns_404_when_missing() {
-            let f = Fixture::new("handler_get_gc_404").await;
+            let fixture = Fixture::new("handler_get_gc_404").await;
 
-            let (status, bytes) = f.get("/v0.3/git_commits/nonexistent").await;
+            let (status, bytes) = fixture.get("/v0.3/git_commits/nonexistent").await;
             assert_eq!(status, StatusCode::NOT_FOUND);
 
             let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
@@ -585,11 +598,11 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_file_rule_returns_200() {
-            let f = Fixture::new("handler_get_fr").await;
+            let fixture = Fixture::new("handler_get_fr").await;
             let rule = upload_rule("fr-1");
-            store_rule(&f, rule.clone()).await;
+            store_rule(&fixture, rule.clone()).await;
 
-            let (status, bytes) = f.get("/v0.3/file_rules/fr-1").await;
+            let (status, bytes) = fixture.get("/v0.3/file_rules/fr-1").await;
             assert_eq!(status, StatusCode::OK);
 
             let actual: openapi::BaseFileRule = serde_json::from_slice(&bytes).unwrap();
@@ -598,9 +611,9 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_file_rule_returns_404_when_missing() {
-            let f = Fixture::new("handler_get_fr_404").await;
+            let fixture = Fixture::new("handler_get_fr_404").await;
 
-            let (status, bytes) = f.get("/v0.3/file_rules/nonexistent").await;
+            let (status, bytes) = fixture.get("/v0.3/file_rules/nonexistent").await;
             assert_eq!(status, StatusCode::NOT_FOUND);
 
             let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
@@ -630,8 +643,9 @@ pub mod routes {
             }
         }
 
-        async fn store_rule(f: &Fixture, rule: FileRule) {
-            f.state
+        async fn store_rule(fixture: &Fixture, rule: FileRule) {
+            fixture
+                .state
                 .storage
                 .file_rules
                 .write_if_absent(rule.id.clone(), rule, |_, _| false)
@@ -648,9 +662,9 @@ pub mod routes {
 
         #[tokio::test]
         async fn create_returns_200_with_report_id_and_reported_at() {
-            let f = Fixture::new("handler_create_calibration").await;
+            let fixture = Fixture::new("handler_create_calibration").await;
 
-            let (status, bytes) = f.post_json(URI, request("yaml", "offset: 1\n")).await;
+            let (status, bytes) = fixture.post_json(URI, request("yaml", "offset: 1\n")).await;
             assert_eq!(status, StatusCode::OK);
 
             let actual: openapi::CreateCalibrationResponse =
@@ -661,64 +675,64 @@ pub mod routes {
 
         #[tokio::test]
         async fn create_accepts_1_mib_of_content_escaping_doubles() {
-            let f = Fixture::new("handler_create_calibration_1mib").await;
+            let fixture = Fixture::new("handler_create_calibration_1mib").await;
             let data = "\n".repeat(1024 * 1024);
 
-            let (status, _) = f.post_json(URI, request("text", &data)).await;
+            let (status, _) = fixture.post_json(URI, request("text", &data)).await;
             assert_eq!(status, StatusCode::OK);
         }
 
         #[tokio::test]
         async fn create_returns_413_when_content_is_over_1_mib() {
-            let f = Fixture::new("handler_create_calibration_too_large").await;
+            let fixture = Fixture::new("handler_create_calibration_too_large").await;
             let data = "x".repeat(1024 * 1024 + 1);
 
-            let (status, bytes) = f.post_json(URI, request("text", &data)).await;
+            let (status, bytes) = fixture.post_json(URI, request("text", &data)).await;
             assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
             assert_eq!(error_code(&bytes), "calibration_too_large");
         }
 
         #[tokio::test]
         async fn create_returns_413_when_body_is_over_the_limit() {
-            let f = Fixture::new("handler_create_calibration_body_too_large").await;
+            let fixture = Fixture::new("handler_create_calibration_body_too_large").await;
             let data = "x".repeat(routes::MAX_REQUEST_BYTES);
 
-            let (status, bytes) = f.post_json(URI, request("text", &data)).await;
+            let (status, bytes) = fixture.post_json(URI, request("text", &data)).await;
             assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
             assert_eq!(error_code(&bytes), "calibration_too_large");
         }
 
         #[tokio::test]
         async fn create_returns_422_for_malformed_json() {
-            let f = Fixture::new("handler_create_calibration_malformed").await;
+            let fixture = Fixture::new("handler_create_calibration_malformed").await;
 
-            let (status, bytes) = f.post_json(URI, "{".to_string()).await;
+            let (status, bytes) = fixture.post_json(URI, "{".to_string()).await;
             assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
             assert_eq!(error_code(&bytes), "invalid_request");
         }
 
         #[tokio::test]
         async fn create_returns_422_for_a_missing_required_field() {
-            let f = Fixture::new("handler_create_calibration_missing_field").await;
+            let fixture = Fixture::new("handler_create_calibration_missing_field").await;
             let body = json!({ "content": { "format": "json", "data": "{}" } }).to_string();
 
-            let (status, bytes) = f.post_json(URI, body).await;
+            let (status, bytes) = fixture.post_json(URI, body).await;
             assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
             assert_eq!(error_code(&bytes), "invalid_request");
         }
 
         #[tokio::test]
         async fn create_returns_422_for_an_unknown_format() {
-            let f = Fixture::new("handler_create_calibration_unknown_format").await;
+            let fixture = Fixture::new("handler_create_calibration_unknown_format").await;
 
-            let (status, bytes) = f.post_json(URI, request("toml", "a = 1")).await;
+            let (status, bytes) = fixture.post_json(URI, request("toml", "a = 1")).await;
             assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
             assert_eq!(error_code(&bytes), "invalid_request");
         }
 
         #[tokio::test]
         async fn create_returns_422_for_a_role_or_aspect() {
-            let f = Fixture::new("handler_create_calibration_role_or_aspect").await;
+            let fixture = Fixture::new("handler_create_calibration_role_or_aspect").await;
 
             for field in ["role", "aspect"] {
                 let mut body = json!({
@@ -727,7 +741,7 @@ pub mod routes {
                 });
                 body[field] = json!("left");
 
-                let (status, bytes) = f.post_json(URI, body.to_string()).await;
+                let (status, bytes) = fixture.post_json(URI, body.to_string()).await;
                 assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{field}");
                 assert_eq!(error_code(&bytes), "invalid_request", "{field}");
             }
@@ -741,9 +755,9 @@ pub mod routes {
             };
             let name = "handler_calibration_full";
             let capacity = latest::DEFAULT_CAPACITY;
-            let f = Fixture::with_calibration_options(name, options, capacity).await;
+            let fixture = Fixture::with_calibration_options(name, options, capacity).await;
 
-            let (status, bytes) = f.post_json(URI, request("json", "{}")).await;
+            let (status, bytes) = fixture.post_json(URI, request("json", "{}")).await;
             assert_eq!(status, StatusCode::INSUFFICIENT_STORAGE);
             assert_eq!(error_code(&bytes), "calibration_buffer_full");
         }
@@ -751,46 +765,51 @@ pub mod routes {
         #[tokio::test]
         async fn create_returns_507_when_the_store_is_full() {
             let options = UploaderOptions::default();
-            let f = Fixture::with_calibration_options("handler_store_full", options, 0).await;
+            let fixture = Fixture::with_calibration_options("handler_store_full", options, 0).await;
 
-            let (status, bytes) = f.post_json(URI, request("json", "{}")).await;
+            let (status, bytes) = fixture.post_json(URI, request("json", "{}")).await;
             assert_eq!(status, StatusCode::INSUFFICIENT_STORAGE);
             assert_eq!(error_code(&bytes), "calibration_store_full");
         }
 
         #[tokio::test]
         async fn list_latest_returns_200_with_matching_calibrations() {
-            let f = Fixture::new("handler_list_latest_calibrations").await;
-            let created = report(&f).await;
+            let fixture = Fixture::new("handler_list_latest_calibrations").await;
+            let created = report(&fixture).await;
             let leg = json!({
                 "component": "leg",
                 "content": { "format": "yaml", "data": "offset: 2\n" },
             });
-            let (status, _) = f.post_json(URI, leg.to_string()).await;
+            let (status, _) = fixture.post_json(URI, leg.to_string()).await;
             assert_eq!(status, StatusCode::OK);
 
             let uri = "/v0.3/calibrations/latest?component=arm-left,hand";
-            let (status, bytes) = f.get(uri).await;
+            let (status, bytes) = fixture.get(uri).await;
             assert_eq!(status, StatusCode::OK);
 
             let actual: openapi::LatestCalibrationsResponse =
                 serde_json::from_slice(&bytes).unwrap();
-            let ids: Vec<_> = actual.calibrations.iter().map(|c| c.report_id).collect();
+            let ids: Vec<_> = actual
+                .calibrations
+                .iter()
+                .map(|calibration| calibration.report_id)
+                .collect();
             assert_eq!(ids, [created.report_id]);
         }
 
         #[tokio::test]
         async fn list_latest_returns_200_with_invalidated_at() {
-            let f = Fixture::new("handler_list_latest_calibrations_invalidated").await;
-            let created = report(&f).await;
+            let fixture = Fixture::new("handler_list_latest_calibrations_invalidated").await;
+            let created = report(&fixture).await;
             let invalidated_at = fixed_time();
-            f.state
+            fixture
+                .state
                 .latest_cals
                 .invalidate(created.report_id, invalidated_at)
                 .await
                 .unwrap();
 
-            let (status, bytes) = f.get("/v0.3/calibrations/latest").await;
+            let (status, bytes) = fixture.get("/v0.3/calibrations/latest").await;
             assert_eq!(status, StatusCode::OK);
 
             let actual: openapi::LatestCalibrationsResponse =
@@ -804,21 +823,21 @@ pub mod routes {
 
         #[tokio::test]
         async fn list_latest_returns_422_for_a_repeated_filter() {
-            let f = Fixture::new("handler_list_latest_calibrations_repeated").await;
+            let fixture = Fixture::new("handler_list_latest_calibrations_repeated").await;
 
             let uri = "/v0.3/calibrations/latest?component=a&component=b";
-            let (status, bytes) = f.get(uri).await;
+            let (status, bytes) = fixture.get(uri).await;
             assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
             assert_eq!(error_code(&bytes), "invalid_request");
         }
 
         #[tokio::test]
         async fn list_latest_returns_422_for_a_role_or_aspect() {
-            let f = Fixture::new("handler_list_latest_calibrations_role_or_aspect").await;
+            let fixture = Fixture::new("handler_list_latest_calibrations_role_or_aspect").await;
 
             for field in ["role", "aspect"] {
                 let uri = format!("/v0.3/calibrations/latest?component=arm&{field}=left");
-                let (status, bytes) = f.get(&uri).await;
+                let (status, bytes) = fixture.get(&uri).await;
                 assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{field}");
                 assert_eq!(error_code(&bytes), "invalid_request", "{field}");
             }
@@ -826,8 +845,8 @@ pub mod routes {
 
         #[tokio::test]
         async fn invalidate_latest_returns_200_with_the_calibration() {
-            let f = Fixture::new("handler_invalidate_latest_calibration").await;
-            let created = report(&f).await;
+            let fixture = Fixture::new("handler_invalidate_latest_calibration").await;
+            let created = report(&fixture).await;
             let body = json!({
                 "component": "arm-left",
                 "report_id": created.report_id,
@@ -835,7 +854,7 @@ pub mod routes {
             });
 
             let before = Utc::now();
-            let (status, bytes) = f.post_json(INVALIDATE_URI, body.to_string()).await;
+            let (status, bytes) = fixture.post_json(INVALIDATE_URI, body.to_string()).await;
             let after = Utc::now();
             assert_eq!(status, StatusCode::OK);
 
@@ -851,8 +870,8 @@ pub mod routes {
 
         #[tokio::test]
         async fn invalidate_latest_returns_404_when_nothing_matches() {
-            let f = Fixture::new("handler_invalidate_latest_calibration_404").await;
-            report(&f).await;
+            let fixture = Fixture::new("handler_invalidate_latest_calibration_404").await;
+            report(&fixture).await;
             let unknown_component = json!({ "component": "leg", "reason": "power cycle" });
             let other_report = json!({
                 "component": "arm-left",
@@ -861,7 +880,7 @@ pub mod routes {
             });
 
             for body in [unknown_component, other_report] {
-                let (status, bytes) = f.post_json(INVALIDATE_URI, body.to_string()).await;
+                let (status, bytes) = fixture.post_json(INVALIDATE_URI, body.to_string()).await;
                 assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
                 assert_eq!(error_code(&bytes), "resource_not_found", "{body}");
             }
@@ -869,13 +888,13 @@ pub mod routes {
 
         #[tokio::test]
         async fn invalidate_latest_returns_422_without_a_reason() {
-            let f = Fixture::new("handler_invalidate_latest_calibration_422").await;
-            report(&f).await;
+            let fixture = Fixture::new("handler_invalidate_latest_calibration_422").await;
+            report(&fixture).await;
             let blank = json!({ "component": "arm-left", "reason": " " });
             let missing = json!({ "component": "arm-left" });
 
             for body in [blank, missing] {
-                let (status, bytes) = f.post_json(INVALIDATE_URI, body.to_string()).await;
+                let (status, bytes) = fixture.post_json(INVALIDATE_URI, body.to_string()).await;
                 assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
                 assert_eq!(error_code(&bytes), "invalid_request", "{body}");
             }
@@ -883,11 +902,11 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_content_returns_200_with_the_bytes_and_headers() {
-            let f = Fixture::new("handler_get_latest_calibration_content").await;
-            let created = report(&f).await;
+            let fixture = Fixture::new("handler_get_latest_calibration_content").await;
+            let created = report(&fixture).await;
             let uri = format!("{URI}/latest/{}/content", created.report_id);
 
-            let (status, headers, bytes) = f.get_with_headers(&uri).await;
+            let (status, headers, bytes) = fixture.get_with_headers(&uri).await;
             assert_eq!(status, StatusCode::OK);
             assert_eq!(headers[header::CONTENT_TYPE], "application/yaml");
             let disposition = format!("inline; filename=\"{}.yaml\"", created.report_id);
@@ -897,10 +916,10 @@ pub mod routes {
 
         #[tokio::test]
         async fn get_content_returns_404_for_a_non_uuid_report_id() {
-            let f = Fixture::new("handler_get_latest_calibration_content_404").await;
+            let fixture = Fixture::new("handler_get_latest_calibration_content_404").await;
 
             let uri = "/v0.3/calibrations/latest/not-a-report/content";
-            let (status, bytes) = f.get(uri).await;
+            let (status, bytes) = fixture.get(uri).await;
             assert_eq!(status, StatusCode::NOT_FOUND);
             assert_eq!(error_code(&bytes), "resource_not_found");
         }
@@ -910,8 +929,8 @@ pub mod routes {
             actual.error.code
         }
 
-        async fn report(f: &Fixture) -> openapi::CreateCalibrationResponse {
-            let (status, bytes) = f.post_json(URI, request("yaml", "offset: 1\n")).await;
+        async fn report(fixture: &Fixture) -> openapi::CreateCalibrationResponse {
+            let (status, bytes) = fixture.post_json(URI, request("yaml", "offset: 1\n")).await;
             assert_eq!(status, StatusCode::OK);
             serde_json::from_slice(&bytes).unwrap()
         }
