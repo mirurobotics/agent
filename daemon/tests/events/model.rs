@@ -214,15 +214,6 @@ mod deployment_removed {
 mod payload {
     use super::*;
 
-    fn stored(event_type: &str, data: serde_json::Value) -> Event {
-        Event {
-            id: 1,
-            event_type: event_type.to_string(),
-            occurred_at: fixed_time(),
-            data,
-        }
-    }
-
     #[test]
     fn parses_deployed_event() {
         let now = fixed_time().to_rfc3339();
@@ -318,5 +309,14 @@ mod payload {
 
         let result = event.payload();
         assert!(matches!(result, Err(EventsErr::SerializationErr(_))));
+    }
+
+    fn stored(event_type: &str, data: serde_json::Value) -> Event {
+        Event {
+            id: 1,
+            event_type: event_type.to_string(),
+            occurred_at: fixed_time(),
+            data,
+        }
     }
 }

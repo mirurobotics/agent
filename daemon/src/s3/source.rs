@@ -32,6 +32,19 @@ impl Source {
         })
     }
 
+    pub(super) async fn content_md5(
+        &self,
+        operation: &str,
+        dst: &Object,
+        offset: u64,
+        len: u64,
+    ) -> Result<String, S3Err> {
+        let range = self.read(operation, dst, offset, len).await?;
+        gcs::content_md5(range)
+            .await
+            .map_err(|err| errors::map_body_io_err(operation, dst, &self.file, err))
+    }
+
     pub(super) async fn read(
         &self,
         operation: &str,
@@ -46,18 +59,5 @@ impl Source {
             .build()
             .await
             .map_err(|err| errors::map_body_io_err(operation, dst, &self.file, err.into()))
-    }
-
-    pub(super) async fn content_md5(
-        &self,
-        operation: &str,
-        dst: &Object,
-        offset: u64,
-        len: u64,
-    ) -> Result<String, S3Err> {
-        let range = self.read(operation, dst, offset, len).await?;
-        gcs::content_md5(range)
-            .await
-            .map_err(|err| errors::map_body_io_err(operation, dst, &self.file, err))
     }
 }

@@ -54,20 +54,6 @@ pub async fn create(
     super::client::fetch(client, request).await
 }
 
-pub async fn list_latest(
-    client: &impl ClientI,
-    params: ListLatestParams<'_>,
-) -> Result<CalibrationList, HTTPErr> {
-    let query = QueryParams::new()
-        .paginate(params.pagination)
-        .expand(params.expansions);
-    let url = format!("{}/calibrations/latest", client.base_url());
-    let request = request::Params::get(&url)
-        .with_query(query)
-        .with_token(params.token);
-    super::client::fetch(client, request).await
-}
-
 pub async fn list_all_latest(
     client: &impl ClientI,
     params: ListAllLatestParams<'_>,
@@ -96,6 +82,20 @@ pub async fn list_all_latest(
     }
 
     Ok(all_calibrations)
+}
+
+pub async fn list_latest(
+    client: &impl ClientI,
+    params: ListLatestParams<'_>,
+) -> Result<CalibrationList, HTTPErr> {
+    let query = QueryParams::new()
+        .paginate(params.pagination)
+        .expand(params.expansions);
+    let url = format!("{}/calibrations/latest", client.base_url());
+    let request = request::Params::get(&url)
+        .with_query(query)
+        .with_token(params.token);
+    super::client::fetch(client, request).await
 }
 
 pub async fn get_content(

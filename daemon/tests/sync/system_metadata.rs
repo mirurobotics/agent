@@ -52,12 +52,6 @@ impl Fixture {
     }
 }
 
-fn network_err() -> HTTPErr {
-    HTTPErr::MockErr(HTTPMockErr {
-        is_network_conn_err: true,
-    })
-}
-
 // ============================ TESTS ============================ //
 #[tokio::test]
 async fn returns_unchanged_when_cache_matches_live() {
@@ -120,4 +114,10 @@ async fn treats_unreadable_cache_as_absent_and_updates() {
 
     assert!(matches!(err, SyncErr::HTTPClientErr(_)));
     assert_eq!(fixture.http_client.num_update_device_calls(), 1);
+}
+
+fn network_err() -> HTTPErr {
+    HTTPErr::MockErr(HTTPMockErr {
+        is_network_conn_err: true,
+    })
 }

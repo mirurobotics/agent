@@ -208,20 +208,6 @@ pub mod send {
 pub mod invalidate {
     use super::*;
 
-    fn invalidation() -> Invalidation {
-        Invalidation {
-            report_id: report_id("arm"),
-            invalidated_at: received_at() + TimeDelta::hours(1),
-            reason: "sensor was bumped".to_string(),
-        }
-    }
-
-    async fn invalidate(client: &Arc<MockClient>) -> Result<(), CalibrationsErr> {
-        sender(client, StubTokenManager::ok("tok"))
-            .invalidate(invalidation())
-            .await
-    }
-
     #[tokio::test]
     async fn posts_one_request_with_the_token() {
         let client = Arc::new(MockClient::default());
@@ -297,5 +283,19 @@ pub mod invalidate {
 
         assert!(matches!(err, CalibrationsErr::TokenErr(_)), "{err:?}");
         assert!(client.requests().is_empty());
+    }
+
+    async fn invalidate(client: &Arc<MockClient>) -> Result<(), CalibrationsErr> {
+        sender(client, StubTokenManager::ok("tok"))
+            .invalidate(invalidation())
+            .await
+    }
+
+    fn invalidation() -> Invalidation {
+        Invalidation {
+            report_id: report_id("arm"),
+            invalidated_at: received_at() + TimeDelta::hours(1),
+            reason: "sensor was bumped".to_string(),
+        }
     }
 }
