@@ -94,12 +94,16 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      windows_package: ${{ github.event_name != 'pull_request' || steps.filter.outputs.package == 'true' }}
-      release_config: ${{ github.event_name != 'pull_request' || steps.filter.outputs.release_config == 'true' }}
+      windows_package: ${{ steps.filter.outputs.package != 'false' }}
+      release_config: ${{ steps.filter.outputs.release_config != 'false' }}
     steps:
+      - name: Checkout queued commit to diff
+        if: github.event_name == 'merge_group'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Classify changes
         id: filter
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
@@ -116,7 +120,7 @@ jobs:
   # dev exe is much larger, which roughly doubled every MSI build in CI.
   windows-agent-build:
     needs: change_scope
-    if: needs.change_scope.outputs.windows_package == 'true'
+    if: ${{ !cancelled() && needs.change_scope.outputs.windows_package != 'false' }}
     runs-on: blacksmith-4vcpu-windows-2025
     timeout-minutes: 30
     # Toolchain and NASM: see windows-check.
@@ -147,8 +151,8 @@ jobs:
   # The integration tests stay on windows-latest: their non-admin probe uses
   # Start-Process -Credential, which fails in Blacksmith's session 0.
   windows-package:
-    needs: [change_scope, windows-agent-build]
-    if: needs.change_scope.outputs.windows_package == 'true'
+    needs: windows-agent-build
+    if: ${{ !cancelled() && needs.windows-agent-build.result == 'success' }}
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -250,7 +254,7 @@ jobs:
   # Skipped, not missing, when the scope is false, so it can be a required check.
   goreleaser-check:
     needs: change_scope
-    if: needs.change_scope.outputs.release_config == 'true'
+    if: ${{ !cancelled() && needs.change_scope.outputs.release_config != 'false' }}
     runs-on: ubuntu-latest # standard GitHub-hosted runners are free in public repos
     timeout-minutes: 10
     steps:
