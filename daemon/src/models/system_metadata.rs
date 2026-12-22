@@ -29,6 +29,32 @@ impl SystemMetadata {
     }
 }
 
+pub fn system_metadata() -> SystemMetadata {
+    build_system_metadata(
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        telemetry::SystemInfo::host_name(),
+        telemetry::SystemInfo::os(),
+        telemetry::SystemInfo::kernel_version(),
+    )
+}
+
+fn build_system_metadata(
+    os_name: &str,
+    arch: &str,
+    hostname: String,
+    os_version: String,
+    kernel_version: String,
+) -> SystemMetadata {
+    SystemMetadata {
+        os: map_os(os_name),
+        arch: map_arch(arch),
+        hostname: non_empty(hostname),
+        os_version: non_empty(os_version),
+        kernel_version: non_empty(kernel_version),
+    }
+}
+
 // An unknown OS or architecture is left out, so provisioning never fails on it.
 fn map_os(os_name: &str) -> Option<backend_client::Os> {
     match os_name {
@@ -52,32 +78,6 @@ fn non_empty(text: String) -> Option<String> {
     } else {
         Some(text)
     }
-}
-
-fn build_system_metadata(
-    os_name: &str,
-    arch: &str,
-    hostname: String,
-    os_version: String,
-    kernel_version: String,
-) -> SystemMetadata {
-    SystemMetadata {
-        os: map_os(os_name),
-        arch: map_arch(arch),
-        hostname: non_empty(hostname),
-        os_version: non_empty(os_version),
-        kernel_version: non_empty(kernel_version),
-    }
-}
-
-pub fn system_metadata() -> SystemMetadata {
-    build_system_metadata(
-        std::env::consts::OS,
-        std::env::consts::ARCH,
-        telemetry::SystemInfo::host_name(),
-        telemetry::SystemInfo::os(),
-        telemetry::SystemInfo::kernel_version(),
-    )
 }
 
 #[cfg(test)]
