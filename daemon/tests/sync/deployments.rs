@@ -103,6 +103,30 @@ impl Fixture {
         .await
     }
 
+    async fn seed_deployment(&self, dpl: models::Deployment) {
+        self.deployment_stor
+            .write(dpl.id.clone(), dpl, |_, _| false, Overwrite::Allow)
+            .await
+            .unwrap();
+    }
+
+    async fn seed_cfg_inst_content(&self, id: &str) {
+        self.cfg_inst_content_stor
+            .write(
+                id.to_string(),
+                "{}".to_string(),
+                |_, _| false,
+                Overwrite::Allow,
+            )
+            .await
+            .unwrap();
+    }
+
+    async fn dirty_ids(&self) -> Vec<String> {
+        let dirty = self.deployment_stor.get_dirty_entries().await.unwrap();
+        dirty.into_iter().map(|entry| entry.value.id).collect()
+    }
+
     fn fixture_path(&self, rel: &str) -> String {
         self.dir.path().join(rel).display().to_string()
     }
@@ -117,6 +141,12 @@ fn push_bodies(requests: &[CapturedRequest]) -> Vec<UpdateDeploymentRequest> {
                 .expect("push body should deserialize as UpdateDeploymentRequest")
         })
         .collect()
+}
+
+fn http_err(is_network_conn_err: bool) -> HTTPErr {
+    HTTPErr::MockErr(MockErr {
+        is_network_conn_err,
+    })
 }
 
 fn cfg_inst_args(f: &Fixture, ids: &[&str]) -> Vec<CfgInstArgs> {
@@ -408,9 +438,7 @@ mod pull_success {
         f.http_client.set_list_all_deployments(move || {
             let n = call_count.fetch_add(1, Ordering::SeqCst);
             if n < 2 {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
+                Err(http_err(true))
             } else {
                 Ok(vec![backend_dep.clone()])
             }
@@ -428,11 +456,8 @@ mod pull_success {
     #[tokio::test]
     async fn pull_deployments_no_retry_on_app_error() {
         let f = Fixture::new("sync_retry_no_app").await;
-        f.http_client.set_list_all_deployments(|| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: false,
-            }))
-        });
+        f.http_client
+            .set_list_all_deployments(|| Err(http_err(false)));
 
         f.sync().await.unwrap_err();
         assert_eq!(f.http_client.call_count(Call::ListDeployments), 1);
@@ -444,11 +469,8 @@ mod pull_success {
     #[tokio::test(start_paused = true)]
     async fn pull_deployments_exhausts_retries() {
         let f = Fixture::new("sync_retry_exhaust").await;
-        f.http_client.set_list_all_deployments(|| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: true,
-            }))
-        });
+        f.http_client
+            .set_list_all_deployments(|| Err(http_err(true)));
 
         let result = f.sync().await;
         assert!(result.is_err());
@@ -517,9 +539,7 @@ mod pull_failure {
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
         f.http_client.set_get_cfg_inst_content(|id| match id {
-            "cfg_inst_1" => Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: false,
-            })),
+            "cfg_inst_1" => Err(http_err(false)),
             "cfg_inst_2" => Ok("success content".to_string()),
             other => panic!("unexpected config instance id: {other}"),
         });
@@ -539,19 +559,7 @@ mod pull_failure {
         );
 
         // sync returns error with exactly 1 inner error
-        match err {
-            SyncErr::SyncErrors(se) => {
-                let content_err = se
-                    .errors
-                    .iter()
-                    .find(|e| matches!(e, SyncErr::SyncErrors(_)));
-                assert!(content_err.is_some(), "should contain content pull error");
-                if let Some(SyncErr::SyncErrors(inner)) = content_err {
-                    assert_eq!(inner.errors.len(), 1, "exactly 1 content fetch error");
-                }
-            }
-            other => panic!("expected SyncErrors, got: {other:?}"),
-        }
+        assert_num_content_errs(err, 1);
     }
 
     #[tokio::test]
@@ -561,11 +569,8 @@ mod pull_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_get_cfg_inst_content(|_id| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: false,
-            }))
-        });
+        f.http_client
+            .set_get_cfg_inst_content(|_id| Err(http_err(false)));
 
         let err = f.sync().await.unwrap_err();
 
@@ -581,15 +586,19 @@ mod pull_failure {
         );
 
         // error contains both failures
+        assert_num_content_errs(err, 2);
+    }
+
+    fn assert_num_content_errs(err: SyncErr, expected: usize) {
         match err {
             SyncErr::SyncErrors(se) => {
                 let content_err = se
                     .errors
                     .iter()
                     .find(|e| matches!(e, SyncErr::SyncErrors(_)));
-                assert!(content_err.is_some());
+                assert!(content_err.is_some(), "should contain content pull error");
                 if let Some(SyncErr::SyncErrors(inner)) = content_err {
-                    assert_eq!(inner.errors.len(), 2, "both content fetch errors collected");
+                    assert_eq!(inner.errors.len(), expected, "content fetch errors");
                 }
             }
             other => panic!("expected SyncErrors, got: {other:?}"),
@@ -603,11 +612,8 @@ mod pull_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &ids));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_get_cfg_inst_content(|_id| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: true,
-            }))
-        });
+        f.http_client
+            .set_get_cfg_inst_content(|_id| Err(http_err(true)));
 
         let start = tokio::time::Instant::now();
         f.sync().await.unwrap_err();
@@ -632,11 +638,8 @@ mod pull_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args);
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_get_cfg_inst_content(|_id| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: false,
-            }))
-        });
+        f.http_client
+            .set_get_cfg_inst_content(|_id| Err(http_err(false)));
 
         let err = f.sync().await.unwrap_err();
         assert!(
@@ -659,9 +662,7 @@ mod pull_failure {
         f.http_client
             .set_list_all_deployments(move || Ok(vec![dpl_1.clone(), dpl_2.clone()]));
         f.http_client.set_get_cfg_inst_content(|id| match id {
-            "cfg_inst_a" => Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: false,
-            })),
+            "cfg_inst_a" => Err(http_err(false)),
             "cfg_inst_b" => Ok("b content".to_string()),
             other => panic!("unexpected config instance id: {other}"),
         });
@@ -689,9 +690,7 @@ mod pull_failure {
             let n = call_count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             if n == 0 {
                 // won't be retried since non-network error
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                }))
+                Err(http_err(false))
             } else {
                 Ok("recovered content".to_string())
             }
@@ -720,10 +719,7 @@ mod pull_failure {
             config_instance_ids: vec!["cfg_inst_1".to_string()],
             ..Default::default()
         };
-        f.deployment_stor
-            .write("dpl_1".to_string(), seeded, |_, _| false, Overwrite::Allow)
-            .await
-            .unwrap();
+        f.seed_deployment(seeded).await;
 
         // pre-seed config instance index entry
         let cfg_inst_index_entry = models::ConfigInstance {
@@ -741,11 +737,8 @@ mod pull_failure {
             .unwrap();
 
         // list deployments fails (non-network, so no retry)
-        f.http_client.set_list_all_deployments(|| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: false,
-            }))
-        });
+        f.http_client
+            .set_list_all_deployments(|| Err(http_err(false)));
         f.http_client
             .set_get_cfg_inst_content(|_id| Ok("fetched content".to_string()));
 
@@ -803,21 +796,10 @@ pub mod apply_success {
             cooldown_ends_at: future_cooldown,
             ..Default::default()
         };
-        f.deployment_stor
-            .write("dpl_1".to_string(), seeded, |_, _| false, Overwrite::Allow)
-            .await
-            .unwrap();
+        f.seed_deployment(seeded).await;
 
         // pre-cache content so content pull doesn't fail
-        f.cfg_inst_content_stor
-            .write(
-                "cfg_inst_1".to_string(),
-                "{}".to_string(),
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
+        f.seed_cfg_inst_content("cfg_inst_1").await;
 
         // backend returns same deployment (resolve_dpl preserves cooldown)
         let backend_dep =
@@ -849,15 +831,7 @@ pub mod apply_success {
             cooldown_ends_at: cooldown_a,
             ..Default::default()
         };
-        f.deployment_stor
-            .write(
-                "dpl_a".to_string(),
-                seeded_a,
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
+        f.seed_deployment(seeded_a).await;
 
         // Deployment B: target=Archived, error=Retrying, cooldown=120s
         let cooldown_b = Utc::now() + TimeDelta::seconds(120);
@@ -870,35 +844,11 @@ pub mod apply_success {
             cooldown_ends_at: cooldown_b,
             ..Default::default()
         };
-        f.deployment_stor
-            .write(
-                "dpl_b".to_string(),
-                seeded_b,
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
+        f.seed_deployment(seeded_b).await;
 
         // pre-cache content so content pull doesn't fail
-        f.cfg_inst_content_stor
-            .write(
-                "cfg_inst_a".to_string(),
-                "{}".to_string(),
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
-        f.cfg_inst_content_stor
-            .write(
-                "cfg_inst_b".to_string(),
-                "{}".to_string(),
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
+        f.seed_cfg_inst_content("cfg_inst_a").await;
+        f.seed_cfg_inst_content("cfg_inst_b").await;
 
         // backend returns both deployments (different targets to avoid ConflictingDeployments)
         let backend_a = make_deployment("dpl_a", cfg_inst_args(&f, &["cfg_inst_a"]));
@@ -953,11 +903,8 @@ pub mod apply_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_get_cfg_inst_content(|_id| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: false,
-            }))
-        });
+        f.http_client
+            .set_get_cfg_inst_content(|_id| Err(http_err(false)));
 
         f.sync().await.unwrap_err();
 
@@ -1064,11 +1011,7 @@ mod push_success {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_update_deployment(|| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: false,
-            }))
-        });
+        f.http_client.set_update_deployment(|| Err(http_err(false)));
 
         // first sync: push fails, dirty flag should remain
         f.sync().await.unwrap_err();
@@ -1078,13 +1021,11 @@ mod push_success {
             "first sync should attempt one deployment push"
         );
 
-        let dirty = f.deployment_stor.get_dirty_entries().await.unwrap();
         assert_eq!(
-            dirty.len(),
-            1,
+            f.dirty_ids().await,
+            ["dpl_1"],
             "deployment should still be dirty after push failure"
         );
-        assert_eq!(dirty[0].value.id, "dpl_1");
 
         // second sync with fixed push: should push again
         f.http_client
@@ -1098,9 +1039,8 @@ mod push_success {
         );
 
         // now no longer dirty
-        let dirty2 = f.deployment_stor.get_dirty_entries().await.unwrap();
         assert!(
-            dirty2.is_empty(),
+            f.dirty_ids().await.is_empty(),
             "deployment should be clean after successful push"
         );
     }
@@ -1131,11 +1071,7 @@ mod push_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_update_deployment(|| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: false,
-            }))
-        });
+        f.http_client.set_update_deployment(|| Err(http_err(false)));
 
         let err = f.sync().await.unwrap_err();
         assert!(
@@ -1155,9 +1091,7 @@ mod push_failure {
         f.http_client.set_update_deployment(move || {
             let n = push_count.fetch_add(1, Ordering::SeqCst);
             if n < 2 {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
+                Err(http_err(true))
             } else {
                 Ok(BackendDeployment::default())
             }
@@ -1175,11 +1109,7 @@ mod push_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_update_deployment(|| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: false,
-            }))
-        });
+        f.http_client.set_update_deployment(|| Err(http_err(false)));
 
         f.sync().await.unwrap_err();
 
@@ -1197,11 +1127,7 @@ mod push_failure {
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_update_deployment(|| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: true,
-            }))
-        });
+        f.http_client.set_update_deployment(|| Err(http_err(true)));
 
         f.sync().await.unwrap_err();
 
@@ -1224,11 +1150,7 @@ mod push_failure {
         ];
         f.http_client
             .set_list_all_deployments(move || Ok(dpls.clone()));
-        f.http_client.set_update_deployment(|| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: true,
-            }))
-        });
+        f.http_client.set_update_deployment(|| Err(http_err(true)));
 
         let start = tokio::time::Instant::now();
         f.sync().await.unwrap_err();
@@ -1259,17 +1181,7 @@ mod push_failure {
             .set_get_cfg_inst_content(|_id| Ok("{}".to_string()));
 
         // push: fail first call, succeed second (non-network so no retry)
-        let push_count = AtomicUsize::new(0);
-        f.http_client.set_update_deployment(move || {
-            let n = push_count.fetch_add(1, Ordering::SeqCst);
-            if n == 0 {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                }))
-            } else {
-                Ok(BackendDeployment::default())
-            }
-        });
+        fail_first_push(&f.http_client);
 
         // first sync: one push fails, one succeeds
         f.sync().await.unwrap_err();
@@ -1280,9 +1192,8 @@ mod push_failure {
         );
 
         // one deployment should still be dirty (the one whose push failed)
-        let dirty = f.deployment_stor.get_dirty_entries().await.unwrap();
         assert_eq!(
-            dirty.len(),
+            f.dirty_ids().await.len(),
             1,
             "exactly one deployment should remain dirty after partial push failure"
         );
@@ -1296,11 +1207,22 @@ mod push_failure {
             "second sync should push only the previously-failed deployment (2 + 1 = 3 total)"
         );
 
-        let dirty2 = f.deployment_stor.get_dirty_entries().await.unwrap();
         assert!(
-            dirty2.is_empty(),
+            f.dirty_ids().await.is_empty(),
             "all deployments should be clean after successful retry"
         );
+    }
+
+    fn fail_first_push(http_client: &MockClient) {
+        let push_count = AtomicUsize::new(0);
+        http_client.set_update_deployment(move || {
+            let n = push_count.fetch_add(1, Ordering::SeqCst);
+            if n == 0 {
+                Err(http_err(false))
+            } else {
+                Ok(BackendDeployment::default())
+            }
+        });
     }
 }
 
@@ -1320,21 +1242,10 @@ mod cross_phase {
             config_instance_ids: vec!["cfg_inst_1".to_string()],
             ..Default::default()
         };
-        f.deployment_stor
-            .write("dpl_1".to_string(), seeded, |_, _| false, Overwrite::Allow)
-            .await
-            .unwrap();
+        f.seed_deployment(seeded).await;
 
         // seed config instance content so content pull doesn't fail
-        f.cfg_inst_content_stor
-            .write(
-                "cfg_inst_1".to_string(),
-                "{}".to_string(),
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
+        f.seed_cfg_inst_content("cfg_inst_1").await;
 
         // backend returns the same deployment but with target=Archived
         let backend_dep = make_archived_dpl("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
@@ -1381,21 +1292,10 @@ mod cross_phase {
             // no cooldown (UNIX_EPOCH is in the past)
             ..Default::default()
         };
-        f.deployment_stor
-            .write("dpl_1".to_string(), seeded, |_, _| false, Overwrite::Allow)
-            .await
-            .unwrap();
+        f.seed_deployment(seeded).await;
 
         // seed config instance content so deploy succeeds
-        f.cfg_inst_content_stor
-            .write(
-                "cfg_inst_1".to_string(),
-                "{}".to_string(),
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
+        f.seed_cfg_inst_content("cfg_inst_1").await;
 
         // backend returns same deployment
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
@@ -1436,11 +1336,8 @@ mod cross_phase {
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
         // content fetch fails (non-network error, so no retry)
-        f.http_client.set_get_cfg_inst_content(|_id| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: false,
-            }))
-        });
+        f.http_client
+            .set_get_cfg_inst_content(|_id| Err(http_err(false)));
 
         f.sync().await.unwrap_err();
 
@@ -1568,19 +1465,8 @@ mod event_emission {
             config_instance_ids: vec!["cfg_inst_1".to_string()],
             ..Default::default()
         };
-        f.deployment_stor
-            .write("dpl_1".to_string(), seeded, |_, _| false, Overwrite::Allow)
-            .await
-            .unwrap();
-        f.cfg_inst_content_stor
-            .write(
-                "cfg_inst_1".to_string(),
-                "{}".to_string(),
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
+        f.seed_deployment(seeded).await;
+        f.seed_cfg_inst_content("cfg_inst_1").await;
 
         let backend_dep = make_archived_dpl("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
@@ -1610,19 +1496,8 @@ mod event_emission {
             cooldown_ends_at: future_cooldown,
             ..Default::default()
         };
-        f.deployment_stor
-            .write("dpl_1".to_string(), seeded, |_, _| false, Overwrite::Allow)
-            .await
-            .unwrap();
-        f.cfg_inst_content_stor
-            .write(
-                "cfg_inst_1".to_string(),
-                "{}".to_string(),
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
+        f.seed_deployment(seeded).await;
+        f.seed_cfg_inst_content("cfg_inst_1").await;
 
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
@@ -1692,19 +1567,8 @@ mod event_emission {
             config_instance_ids: vec!["cfg_inst_2".to_string()],
             ..Default::default()
         };
-        f.deployment_stor
-            .write("dpl_2".to_string(), seeded, |_, _| false, Overwrite::Allow)
-            .await
-            .unwrap();
-        f.cfg_inst_content_stor
-            .write(
-                "cfg_inst_2".to_string(),
-                "{}".to_string(),
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
+        f.seed_deployment(seeded).await;
+        f.seed_cfg_inst_content("cfg_inst_2").await;
 
         // dpl_1: queued -> deployed, dpl_2: deployed -> archived
         let dpl_deploy = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
@@ -1741,19 +1605,8 @@ mod event_emission {
             config_instance_ids: vec!["cfg_inst_1".to_string()],
             ..Default::default()
         };
-        f.deployment_stor
-            .write("dpl_1".to_string(), seeded, |_, _| false, Overwrite::Allow)
-            .await
-            .unwrap();
-        f.cfg_inst_content_stor
-            .write(
-                "cfg_inst_1".to_string(),
-                "{}".to_string(),
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
+        f.seed_deployment(seeded).await;
+        f.seed_cfg_inst_content("cfg_inst_1").await;
 
         // backend returns the same deployment (no state change)
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
