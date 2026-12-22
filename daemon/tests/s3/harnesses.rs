@@ -30,8 +30,7 @@ pub trait RealBucket {
 
     fn name(&self) -> &str;
 
-    /// The production store options, with credentials that can only upload
-    /// `obj`, as the backend vends for each upload.
+    /// Credentials can only upload `obj`, as the control plane vends for each upload.
     async fn upload_options(&self, obj: &Object) -> Options;
 
     /// The metadata and bytes stored at `obj`, read back outside the store.
@@ -68,8 +67,7 @@ pub trait RealBucket {
     }
 }
 
-/// The variable's value. Panics if it is unset or empty, as the credentials
-/// are when CI can't authenticate.
+/// Panics if unset or empty, as the credentials are when CI can't authenticate.
 pub fn env_var(name: &str) -> String {
     match std::env::var(name) {
         Ok(value) if !value.is_empty() => value,
@@ -81,8 +79,7 @@ fn metadata() -> HashMap<String, String> {
     HashMap::from([("miru-ci".to_string(), "upload-test".to_string())])
 }
 
-/// A repeating pattern whose period (251, a prime) doesn't divide the part
-/// size, so a dropped or reordered part changes the bytes.
+/// The period, 251, doesn't divide the part size, so a dropped or reordered part shows.
 pub fn test_bytes(len: usize) -> Vec<u8> {
     (0..len).map(|i| (i % 251) as u8).collect()
 }
@@ -112,8 +109,7 @@ pub async fn put_stores_bytes_and_metadata<B: RealBucket>() {
     }
 }
 
-/// Resuming an upload another client started, with new credentials as after
-/// an agent restart, completes it with the exact bytes.
+/// Resumes with new credentials, as after an agent restart.
 pub async fn resume_finishes_started_upload<B: RealBucket>() {
     let bucket = B::load();
     let obj = bucket.object("resume.bin");
@@ -154,8 +150,6 @@ async fn upload_first_part(client: &Client, obj: &Object, upload_id: &str, part:
         .unwrap();
 }
 
-/// Resuming an upload the bucket no longer has fails with a no-such-upload
-/// error.
 pub async fn resume_aborted_upload_fails<B: RealBucket>() {
     let bucket = B::load();
     let obj = bucket.object("aborted.bin");
@@ -188,9 +182,7 @@ pub async fn resume_aborted_upload_fails<B: RealBucket>() {
     assert!(matches!(err, S3Err::NoSuchUploadErr(_)), "{err:?}");
 }
 
-/// A put that finds its object already written, as when a retry follows a lost
-/// success response, succeeds without overwriting it: writes are create-only
-/// and the store counts the bucket's 412 as done.
+/// Covers a retry after a lost success response: the store counts the bucket's 412 as done.
 pub async fn put_keeps_existing_object<B: RealBucket>() {
     let bucket = B::load();
     for (name, len) in [("exists-single.bin", SMALL), ("exists-multi.bin", LARGE)] {
@@ -210,12 +202,7 @@ pub async fn put_keeps_existing_object<B: RealBucket>() {
     }
 }
 
-/// Generates the shared upload tests for a `RealBucket`.
-///
-/// Usage:
-/// ```ignore
-/// real_bucket_tests!(Gcs);
-/// ```
+/// Usage: `real_bucket_tests!(Gcs);`
 macro_rules! real_bucket_tests {
     ($bucket:ty) => {
         mod harness {

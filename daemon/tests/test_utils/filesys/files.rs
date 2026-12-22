@@ -7,8 +7,7 @@ use miru_daemon::filesys::{
 };
 use miru_daemon::trace;
 
-/// RAII temp file. Owns a `tempfile::NamedTempFile` (Drop deletes the
-/// file) plus our `File` handle; the file lives exactly as long as this value.
+/// The file is deleted when this value drops.
 #[derive(Debug)]
 pub struct TempFile {
     _guard: tempfile::NamedTempFile,

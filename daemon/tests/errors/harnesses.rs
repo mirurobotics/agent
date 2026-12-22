@@ -21,8 +21,7 @@ pub struct Expected {
 }
 
 impl Expected {
-    /// Construct with the two always-present fields; optional expectations
-    /// default to `None` params and a non-network-connection error.
+    /// Defaults to `None` params and a non-network-connection error.
     pub fn new(code: Code, http_status: HTTPCode) -> Self {
         Self {
             code,
@@ -45,11 +44,7 @@ impl Expected {
     }
 }
 
-/// Assert that `err` exposes the trait-surface values declared in `want`.
-///
-/// `code` is compared via `as_str()` because `errors::Code` does not derive
-/// `PartialEq`. This is intentionally not a `#[test]` fn — see the module doc
-/// for why that keeps the harness immune to the field-by-field-assert lint.
+/// Compares `code` via `as_str()` because `errors::Code` does not derive `PartialEq`.
 pub fn assert_error(err: &dyn Error, want: Expected) {
     assert_eq!(
         err.code().as_str(),

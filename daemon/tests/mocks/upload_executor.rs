@@ -20,12 +20,9 @@ pub enum MockStep {
     TerminalErr,
     /// Fail with an error classified as a network connection error
     NetworkErr,
-    /// Await the receiver and return the sent result (or `Ok(())` if the
-    /// sender was dropped). The test holds the sender, so it controls when —
-    /// and how — the in-flight upload finishes.
+    /// Returns what the test sends, or `Ok(())` if it drops the sender.
     Hang(oneshot::Receiver<Result<(), UploadErr>>),
-    /// Return this checkpoint from `prepare` for the actor to save, then run
-    /// the inner step in `upload`.
+    /// Returns this checkpoint from `prepare`, then runs the inner step in `upload`.
     PrepareThen(UploadCheckpoint, Box<MockStep>),
 }
 
@@ -36,9 +33,7 @@ pub struct MockUploadExecutor {
 }
 
 impl MockUploadExecutor {
-    /// Returns the mock plus the receiver notified at the start of every
-    /// `prepare` and `upload` call (after the call is recorded, before the
-    /// result is produced), for deterministic sequencing in tests.
+    /// The receiver is notified once per `prepare` and per `upload`, before its result.
     pub fn new() -> (Arc<Self>, mpsc::UnboundedReceiver<()>) {
         let (started_tx, started_rx) = mpsc::unbounded_channel();
         (

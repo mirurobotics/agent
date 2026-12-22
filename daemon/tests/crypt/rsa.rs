@@ -520,11 +520,7 @@ pub mod verify {
     }
 }
 
-/// Golden-fixture parity tests. The fixtures in `testdata/crypt/` were generated
-/// once with the OpenSSL CLI (see the exec plan) and pin the on-disk formats every
-/// provisioned device depends on: PKCS#1 and PKCS#8 private-key reads, deterministic
-/// RSASSA-PKCS1-v1_5 signatures, and the SPKI fingerprint the backend uses as the
-/// JWT `kid`. They must keep passing, byte-for-byte, across any crypto-stack change.
+/// OpenSSL-generated fixtures pin formats provisioned devices rely on; these must keep passing.
 pub mod golden {
     use super::*;
 

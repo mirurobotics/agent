@@ -5,11 +5,7 @@ use miru_daemon::filesys::{dirs, files, Dir, File, PathExt};
 // external crates
 use chrono::{DateTime, Utc};
 
-/// A zero-TTL `Job` whose recorded size and mtime match a freshly created
-/// directory (`<dir>/undeletable`) represented as a `File`. Stat and the
-/// identity check succeed, but unlinking a directory through the file path
-/// fails on every platform, so a sweep reaches the delete step and fails
-/// there. Override `mtime` to force the digest branch instead.
+/// A directory posing as a file: the identity check passes, but unlinking it always fails.
 pub async fn undeletable_dir_job(dir: &Dir, observed_at: DateTime<Utc>) -> Job {
     let target = dir.subdir("undeletable");
     dirs::create(&target).await.unwrap();

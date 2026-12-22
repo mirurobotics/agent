@@ -9,10 +9,7 @@ use miru_daemon::models::{Deployment, FileRule};
 type ResultFn = Box<dyn Fn() -> Result<(), ScanErr> + Send + Sync>;
 type UpdateRulesCalls = Arc<Mutex<Vec<(Deployment, Vec<FileRule>)>>>;
 
-/// A test double for [`ScannerExt`] that records `update_rules` / `clear_rules` /
-/// `scan` calls and lets a test inject an error result for those methods (mirrors
-/// how `MockSyncer` exposes a settable `sync_fn`). All other trait methods return
-/// sensible defaults.
+/// Records calls and returns injectable results; other methods return defaults.
 pub struct MockScanner {
     update_rules_calls: UpdateRulesCalls,
     clear_rules_calls: AtomicUsize,
@@ -55,8 +52,7 @@ impl MockScanner {
         self.num_scan_calls.load(Ordering::Relaxed)
     }
 
-    /// Override the result returned by `update_rules` (the call is still
-    /// recorded before the result is produced).
+    /// The call is still recorded before the result is produced.
     pub fn set_update_rules<F>(&self, handler: F)
     where
         F: Fn() -> Result<(), ScanErr> + Send + Sync + 'static,
@@ -64,8 +60,7 @@ impl MockScanner {
         *self.update_rules_fn.lock().unwrap() = Box::new(handler);
     }
 
-    /// Override the result returned by `clear_rules` (the call is still counted
-    /// before the result is produced).
+    /// The call is still counted before the result is produced.
     pub fn set_clear_rules<F>(&self, handler: F)
     where
         F: Fn() -> Result<(), ScanErr> + Send + Sync + 'static,
@@ -73,8 +68,7 @@ impl MockScanner {
         *self.clear_rules_fn.lock().unwrap() = Box::new(handler);
     }
 
-    /// Override the result returned by `scan` (the call is still counted before
-    /// the result is produced).
+    /// The call is still counted before the result is produced.
     pub fn set_scan<F>(&self, handler: F)
     where
         F: Fn() -> Result<(), ScanErr> + Send + Sync + 'static,
