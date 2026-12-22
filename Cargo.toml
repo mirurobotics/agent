@@ -83,3 +83,6 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_
 [profile.release]
 debug = false
 opt-level = 3 # use '3' for best compute performance, 'z' for smallest binary size
+
+[profile.dev.package.aws-lc-sys]
+opt-level = 3
