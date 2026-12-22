@@ -534,7 +534,7 @@ pub mod shutdown {
         state.shutdown().await.unwrap();
         tokio::time::timeout(HANG_GUARD, state_handle)
             .await
-            .expect("the scanner should stop and its task should join");
+            .expect("every actor task, including the scanner's, should join after shutdown");
     }
 
     #[tokio::test]

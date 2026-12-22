@@ -208,7 +208,6 @@ pub mod run {
         syncer_tx
             .send(SyncEvent::CooldownEnd(CooldownEnd::DeploymentWait))
             .unwrap();
-        p.sleep_ctrl.release().await;
 
         p.sleep_ctrl.await_sleep().await;
 
