@@ -426,7 +426,6 @@ mod tests {
             let error = self.syncer.sync().await.unwrap_err();
             let after = Utc::now();
 
-            // check error type
             assert_eq!(error.is_network_conn_err(), is_network_conn_err);
 
             let state = self.syncer.get_sync_state().await.unwrap();
@@ -450,7 +449,6 @@ mod tests {
         }
 
         async fn assert_in_cooldown(&self, state: &State) {
-            // double check sync state functions
             assert_eq!(
                 self.syncer.get_cooldown_ends_at().await.unwrap(),
                 state.cooldown_ends_at
@@ -487,7 +485,6 @@ mod tests {
 
         #[tokio::test]
         async fn is_in_cooldown() {
-            // in cooldown (cooldown_ends_at is in the future)
             let state = State {
                 last_attempted_sync_at: Utc::now(),
                 last_synced_at: Utc::now(),
@@ -496,7 +493,6 @@ mod tests {
             };
             assert!(state.is_in_cooldown());
 
-            // not in cooldown (cooldown_ends_at is in the past)
             let state = State {
                 last_attempted_sync_at: Utc::now(),
                 last_synced_at: Utc::now(),
@@ -571,7 +567,6 @@ mod tests {
         #[tokio::test]
         async fn false_when_not_in_cooldown() {
             let fixture = Fixture::new("syncer_ext_cooldown_false").await;
-            // Default state has cooldown_ends_at = UNIX_EPOCH → not in cooldown
             assert!(!fixture.syncer.is_in_cooldown().await.unwrap());
         }
     }
@@ -621,7 +616,6 @@ mod tests {
         async fn deployments() {
             let fixture = Fixture::new("sync_deployments").await;
 
-            // define a backend deployment with an embedded config instance
             let backend_dep = backend_api::models::Deployment {
                 id: "dpl_1".to_string(),
                 config_instances: Some(vec![backend_api::models::ConfigInstance {
@@ -655,7 +649,6 @@ mod tests {
                 .http_client
                 .set_list_all_deployments(|| Err(http_err(false)));
 
-            // cause 3 non-network failures
             for _ in 0..3 {
                 fixture.syncer.sync().await.unwrap_err();
                 fixture.reset_cooldown().await;
@@ -664,10 +657,8 @@ mod tests {
             let state = fixture.syncer.get_sync_state().await.unwrap();
             assert_eq!(state.err_streak, 3);
 
-            // fix the mock to succeed
             fixture.http_client.set_list_all_deployments(|| Ok(vec![]));
 
-            // sync successfully
             fixture.assert_sync_succeeds().await;
         }
     }
@@ -679,7 +670,6 @@ mod tests {
         async fn in_cooldown_error() {
             let fixture = Fixture::new("sync_in_cooldown_error").await;
 
-            // set the syncer state to be in cooldown
             fixture
                 .syncer
                 .set_sync_state(State {
@@ -699,23 +689,17 @@ mod tests {
         async fn token_manager_failure() {
             let fixture = Fixture::new("sync_token_mngr_failure").await;
 
-            // Shut down the token manager so get_token() fails with AuthnErr
             fixture.token_mngr.shutdown().await.unwrap();
-            // Give the actor a moment to stop
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
 
             let error = fixture.syncer.sync().await.unwrap_err();
 
-            // check error type
             assert!(matches!(error, SyncErr::AuthnErr(_)));
 
-            // err_streak should be incremented (non-network error)
             let state = fixture.syncer.get_sync_state().await.unwrap();
             assert_eq!(state.err_streak, 1);
 
-            // no HTTP calls should have been made (sync_impl exits early)
-            assert_eq!(fixture.http_client.call_count(Call::ListDeployments), 0);
-            assert_eq!(fixture.http_client.call_count(Call::UpdateDevice), 0);
+            assert_eq!(fixture.http_client.requests(), []);
         }
 
         #[tokio::test(start_paused = true)]
@@ -734,8 +718,6 @@ mod tests {
         async fn non_network_error() {
             let fixture = Fixture::new("sync_non_network_error").await;
 
-            // all errors need to be a network connection error for the syncer to return a
-            // network connection error so only set one false to test this
             fixture
                 .http_client
                 .set_list_all_deployments(|| Err(http_err(false)));
@@ -758,7 +740,6 @@ mod tests {
 
             fixture.fail_requests(false);
 
-            // non-network connection errors
             for i in 0..10 {
                 let cooldown_secs = cooldown::calc(&fixture.backoff, i + 1);
                 let cooldown_duration = TimeDelta::seconds(cooldown_secs);
@@ -767,10 +748,8 @@ mod tests {
                     .await;
             }
 
-            // set the http client to return a network connection error
             fixture.fail_requests(true);
 
-            // network connection errors
             let cur_err_streak = 10;
             let base_cooldown = TimeDelta::seconds(fixture.backoff.base_secs);
             for _ in 0..10 {
@@ -779,13 +758,11 @@ mod tests {
                     .await;
             }
 
-            // set the http client to not return an error
             fixture.http_client.set_list_all_deployments(|| Ok(vec![]));
             fixture
                 .http_client
                 .set_update_deployment(|| Ok(backend_api::models::Deployment::default()));
 
-            // recovery
             for _ in 0..10 {
                 fixture.assert_sync_succeeds().await;
             }
@@ -799,7 +776,6 @@ mod tests {
                 .http_client
                 .set_list_all_deployments(|| Err(http_err(false)));
 
-            // Cause 3 non-network failures to build up err_streak = 3
             for _ in 0..3 {
                 fixture.syncer.sync().await.unwrap_err();
                 fixture.reset_cooldown().await;
@@ -808,10 +784,8 @@ mod tests {
             let state = fixture.syncer.get_sync_state().await.unwrap();
             assert_eq!(state.err_streak, 3);
 
-            // Switch mock to network error
             fixture.fail_requests(true);
 
-            // err_streak should be unchanged (not incremented, not reset)
             let base_cooldown = TimeDelta::seconds(fixture.backoff.base_secs);
             fixture.assert_sync_fails(true, base_cooldown, 3).await;
         }
@@ -934,7 +908,6 @@ mod tests {
 
             fixture.syncer.sync().await.unwrap();
 
-            // expect two events: 1. sync success -> 2. cooldown ended
             let cooldown_end = SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess);
             let events = handle.await.unwrap();
             assert_eq!(events, vec![SyncEvent::SyncSuccess, cooldown_end]);
@@ -951,7 +924,6 @@ mod tests {
 
             fixture.syncer.sync().await.unwrap_err();
 
-            // expect two events: 1. sync failure -> 2. cooldown ended
             let failure = SyncEvent::SyncFailed(SyncFailure {
                 is_network_conn_err: true,
             });
@@ -973,7 +945,6 @@ mod tests {
 
             fixture.syncer.sync().await.unwrap_err();
 
-            // expect two events: 1. sync failure -> 2. cooldown ended
             let failure = SyncEvent::SyncFailed(SyncFailure {
                 is_network_conn_err: false,
             });
@@ -986,8 +957,6 @@ mod tests {
         async fn deployment_wait_event() {
             let fixture = Fixture::new_with_backoff(
                 "subscribe_deployment_wait",
-                // backoff.base_secs = 1 → success_wait = 1s
-                // deployment_wait ~5s is scheduled separately
                 cooldown::Backoff {
                     base_secs: 1,
                     growth_factor: 2,
@@ -996,16 +965,12 @@ mod tests {
             )
             .await;
 
-            // Pre-seed deployment with future cooldown (5s)
             seed_waiting_deployment(&fixture).await;
 
             let mut subscriber = fixture.syncer.subscribe().await.unwrap();
 
             fixture.syncer.sync().await.unwrap();
 
-            // The syncer's own cooldown uses only the success_wait (1s),
-            // independent of the deployment's cooldown (5s). Verify the
-            // syncer's cooldown is short (success_wait = 1s, not 5s).
             let state = fixture.syncer.get_sync_state().await.unwrap();
             let syncer_cooldown = state
                 .cooldown_ends_at
@@ -1016,8 +981,6 @@ mod tests {
                 syncer_cooldown
             );
 
-            // The DeploymentWait notification is scheduled separately and
-            // fires after the deployment's cooldown (~5s + 1s grace).
             wait_for_cooldown_end(&mut subscriber, CooldownEnd::DeploymentWait).await;
         }
 
@@ -1025,10 +988,6 @@ mod tests {
         async fn success_cooldown_over_deployment_wait() {
             let fixture = Fixture::new_with_backoff(
                 "subscribe_success_over_dpl",
-                // backoff.base_secs = 10 → success_wait = 10s > deployment_wait ~5s
-                // Both SyncSuccess and DeploymentWait cooldown end notifications
-                // fire independently. DeploymentWait fires first (~6s), then
-                // SyncSuccess (~11s).
                 cooldown::Backoff {
                     base_secs: 10,
                     growth_factor: 2,
@@ -1037,15 +996,12 @@ mod tests {
             )
             .await;
 
-            // Pre-seed deployment with short cooldown (5s < base_secs)
             seed_waiting_deployment(&fixture).await;
 
             let mut subscriber = fixture.syncer.subscribe().await.unwrap();
 
             fixture.syncer.sync().await.unwrap();
 
-            // Both notifications fire: DeploymentWait (~5+1=6s) and
-            // SyncSuccess (~10+1=11s).
             wait_for_cooldown_end(&mut subscriber, CooldownEnd::DeploymentWait).await;
             wait_for_cooldown_end(&mut subscriber, CooldownEnd::SyncSuccess).await;
         }
@@ -1103,7 +1059,6 @@ mod tests {
                 .await
                 .unwrap();
 
-            // Pre-cache content so content pull doesn't fail
             fixture
                 .storage
                 .cfg_insts
@@ -1117,7 +1072,6 @@ mod tests {
                 .await
                 .unwrap();
 
-            // Backend returns matching deployment with expanded CIs
             let backend_dep = backend_api::models::Deployment {
                 id: "dpl_1".to_string(),
                 config_instances: Some(vec![backend_api::models::ConfigInstance {

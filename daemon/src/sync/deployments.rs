@@ -331,7 +331,6 @@ async fn apply_deployments<'a>(
             );
         } else if outcome.transitioned {
             debug!("successfully applied deployment {}", outcome.deployment.id);
-            // emit deployment events on success
             emit_deployment_event(event_hub, &outcome.deployment).await;
         }
         if let Some(outcome_wait) = outcome
@@ -407,7 +406,6 @@ async fn push_deployment<HTTPClientT: http::ClientI>(
     })
     .await?;
 
-    // mark as clean in storage
     storage
         .write(
             deployment.id.clone(),

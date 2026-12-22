@@ -9,7 +9,6 @@ fn main() {
     println!("cargo:rerun-if-changed=.git/HEAD");
     println!("cargo:rerun-if-changed=.git/refs/");
 
-    // Set build date (UTC, with seconds precision)
     let build_date = Command::new("date")
         .args(["-u", "+%Y-%m-%dT%H:%M:%SZ"])
         .output()
@@ -18,7 +17,6 @@ fn main() {
     let build_date = String::from_utf8(build_date).expect("Invalid UTF-8 in date output");
     println!("cargo:rustc-env={BUILD_DATE_KEY}={}", build_date.trim());
 
-    // Get the latest git commit hash
     let commit_hash = Command::new("git")
         .args(["rev-parse", "HEAD"])
         .output()
@@ -31,8 +29,6 @@ fn main() {
         commit_hash.trim()
     );
 
-    // When HEAD is tagged (release build), verify the tag matches Cargo.toml version.
-    // Prevents releasing a binary that reports the wrong version.
     check_release_tag();
 }
 

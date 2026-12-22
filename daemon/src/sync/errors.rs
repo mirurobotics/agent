@@ -19,8 +19,6 @@ pub struct SyncErrors {
 
 impl crate::errors::Error for SyncErrors {
     fn is_network_conn_err(&self) -> bool {
-        // is only a network connection error if all errors are network connection
-        // errors
         !self.errors.is_empty() && self.errors.iter().all(|err| err.is_network_conn_err())
     }
 }
