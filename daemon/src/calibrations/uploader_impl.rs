@@ -117,9 +117,9 @@ where
         let job = Job::Report(report.metadata.clone());
         let id = self.queue.enqueue(job).await?;
         let file = self.report_file(id);
-        if let Err(e) = files::write_bytes(&file, bytes, WriteOptions::OVERWRITE_ATOMIC).await {
+        if let Err(err) = files::write_bytes(&file, bytes, WriteOptions::OVERWRITE_ATOMIC).await {
             self.queue.ack(id).await;
-            return Err(e.into());
+            return Err(err.into());
         }
         Ok(id)
     }
@@ -348,8 +348,8 @@ mod tests {
             )
         }
 
-        fn advance(&self, by: TimeDelta) {
-            *self.clock.lock().unwrap() += by;
+        fn advance(&self, delta: TimeDelta) {
+            *self.clock.lock().unwrap() += delta;
         }
 
         fn advance_secs(&self, secs: u64) {
@@ -365,14 +365,14 @@ mod tests {
         }
     }
 
-    async fn preloaded(f: &Fixture, slugs: &[&str]) -> Vec<Uuid> {
-        let mut queue = Queue::from_snapshot(1000, f.snapshot_file().await, Persistence::Durable);
+    async fn preloaded(fixture: &Fixture, slugs: &[&str]) -> Vec<Uuid> {
+        let mut queue = Queue::from_snapshot(1000, fixture.snapshot_file().await, Persistence::Durable);
         let mut ids = Vec::with_capacity(slugs.len());
         for slug in slugs {
             let report = report(slug);
             let id = queue.enqueue(Job::Report(report.metadata)).await.unwrap();
             files::write_string(
-                &f.report_file(id),
+                &fixture.report_file(id),
                 &report.data,
                 WriteOptions::OVERWRITE_ATOMIC,
             )
@@ -383,32 +383,32 @@ mod tests {
         ids
     }
 
-    async fn run_next_attempt(u: &mut TestUploader) {
-        let next = u.next_attempt().await;
+    async fn run_next_attempt(uploader: &mut TestUploader) {
+        let next = uploader.next_attempt().await;
         let NextAttempt::Ready(entry) = next else {
             panic!("no report is due: {next:?}");
         };
-        let result = u.attempt(&entry).await;
-        u.finish_attempt(entry, result).await;
+        let result = uploader.attempt(&entry).await;
+        uploader.finish_attempt(entry, result).await;
     }
 
-    async fn assert_backoff(u: &mut TestUploader, secs: u64) {
+    async fn assert_backoff(uploader: &mut TestUploader, secs: u64) {
         let wait = Duration::from_secs(secs);
-        assert_eq!(u.next_attempt().await, NextAttempt::Backoff(wait));
+        assert_eq!(uploader.next_attempt().await, NextAttempt::Backoff(wait));
     }
 
-    async fn assert_empty(u: &mut TestUploader) {
-        assert_eq!(u.next_attempt().await, NextAttempt::Empty);
+    async fn assert_empty(uploader: &mut TestUploader) {
+        assert_eq!(uploader.next_attempt().await, NextAttempt::Empty);
     }
 
     fn strings(names: &[&str]) -> Vec<String> {
         names.iter().map(|name| name.to_string()).collect()
     }
 
-    fn invalidation_at(at: DateTime<Utc>) -> Invalidation {
+    fn invalidation_at(invalidated_at: DateTime<Utc>) -> Invalidation {
         Invalidation {
             report_id: report_id("a"),
-            invalidated_at: at,
+            invalidated_at,
             reason: "power cycle".to_string(),
         }
     }
@@ -424,78 +424,78 @@ mod tests {
     // ================================= NEW ================================== //
     #[tokio::test]
     async fn without_a_queue_file_the_queue_lives_in_memory() {
-        let f = Fixture::new();
-        let mut u = f.uploader_on(None, UploaderOptions::default());
+        let fixture = Fixture::new();
+        let mut uploader = fixture.uploader_on(None, UploaderOptions::default());
 
-        u.enqueue_report(&report("a")).await.unwrap();
+        uploader.enqueue_report(&report("a")).await.unwrap();
 
-        assert_eq!(u.len(), 1);
-        assert!(!f.layout.queue().exists());
+        assert_eq!(uploader.len(), 1);
+        assert!(!fixture.layout.queue().exists());
     }
 
     // ============================ PRUNE ORPHANS ============================= //
     #[tokio::test]
     async fn an_in_memory_queue_prunes_no_report_files() {
-        let f = Fixture::new();
-        let ids = preloaded(&f, &["a"]).await;
-        let u = f.uploader_on(None, UploaderOptions::default());
+        let fixture = Fixture::new();
+        let ids = preloaded(&fixture, &["a"]).await;
+        let uploader = fixture.uploader_on(None, UploaderOptions::default());
 
-        u.prune_orphans().await;
+        uploader.prune_orphans().await;
 
-        assert!(f.report_file(ids[0]).exists());
+        assert!(fixture.report_file(ids[0]).exists());
     }
 
     #[tokio::test]
     async fn a_missing_reports_directory_is_not_created() {
-        let f = Fixture::new();
-        let u = f.uploader().await;
+        let fixture = Fixture::new();
+        let uploader = fixture.uploader().await;
 
-        u.prune_orphans().await;
+        uploader.prune_orphans().await;
 
-        assert!(!f.layout.reports().exists());
+        assert!(!fixture.layout.reports().exists());
     }
 
     #[tokio::test]
     async fn an_unlistable_reports_directory_is_left_alone() {
-        let f = Fixture::new();
+        let fixture = Fixture::new();
         // a regular file where the reports directory should be
-        let blocker = File::new(f.layout.reports().path().clone());
+        let blocker = File::new(fixture.layout.reports().path().clone());
         files::write_string(&blocker, "x", WriteOptions::OVERWRITE_ATOMIC)
             .await
             .unwrap();
-        let u = f.uploader().await;
+        let uploader = fixture.uploader().await;
 
-        u.prune_orphans().await;
+        uploader.prune_orphans().await;
 
         assert!(blocker.exists());
     }
 
     #[tokio::test]
     async fn report_files_with_no_queue_entry_are_pruned() {
-        let f = Fixture::new();
-        let ids = preloaded(&f, &["a"]).await;
-        let stray = f.report_file(Uuid::new_v4());
-        let other = f.layout.reports().file("notes.txt");
+        let fixture = Fixture::new();
+        let ids = preloaded(&fixture, &["a"]).await;
+        let stray = fixture.report_file(Uuid::new_v4());
+        let other = fixture.layout.reports().file("notes.txt");
         for file in [&stray, &other] {
             files::write_string(file, "{}", WriteOptions::OVERWRITE_ATOMIC)
                 .await
                 .unwrap();
         }
-        let u = f.uploader().await;
+        let uploader = fixture.uploader().await;
 
-        u.prune_orphans().await;
+        uploader.prune_orphans().await;
 
-        let left = dirs::files(&f.layout.reports()).await.unwrap();
-        assert_eq!(left, vec![f.report_file(ids[0])]);
+        let left = dirs::files(&fixture.layout.reports()).await.unwrap();
+        assert_eq!(left, vec![fixture.report_file(ids[0])]);
     }
 
     // =============================== ENQUEUE ================================ //
     #[tokio::test]
     async fn stores_metadata_in_queue_and_data_in_report_file() {
-        let f = Fixture::new();
-        let mut u = f.uploader().await;
+        let fixture = Fixture::new();
+        let mut uploader = fixture.uploader().await;
 
-        let id = u.enqueue_report(&report("a")).await.unwrap();
+        let id = uploader.enqueue_report(&report("a")).await.unwrap();
 
         let entry = QueueEntry {
             id,
@@ -503,18 +503,18 @@ mod tests {
             attempts: 0,
             next_attempt_at: None,
         };
-        assert_eq!(f.queued_on_disk().await, [entry]);
-        let data = files::read_string(&f.report_file(id)).await.unwrap();
+        assert_eq!(fixture.queued_on_disk().await, [entry]);
+        let data = files::read_string(&fixture.report_file(id)).await.unwrap();
         assert_eq!(data, report("a").data);
     }
 
     #[tokio::test]
     async fn queues_an_invalidation_without_a_report_file() {
-        let f = Fixture::new();
-        let mut u = f.uploader().await;
+        let fixture = Fixture::new();
+        let mut uploader = fixture.uploader().await;
         let invalidation = invalidation_at(received_at());
 
-        let id = u.enqueue_invalidation(invalidation.clone()).await.unwrap();
+        let id = uploader.enqueue_invalidation(invalidation.clone()).await.unwrap();
 
         let job = Job::Invalidation(invalidation);
         let entry = QueueEntry {
@@ -523,208 +523,208 @@ mod tests {
             attempts: 0,
             next_attempt_at: None,
         };
-        assert_eq!(f.queued_on_disk().await, [entry]);
-        assert!(!f.report_file(id).exists());
+        assert_eq!(fixture.queued_on_disk().await, [entry]);
+        assert!(!fixture.report_file(id).exists());
     }
 
     #[tokio::test]
     async fn an_oversized_report_is_rejected_and_writes_nothing() {
-        let f = Fixture::new();
+        let fixture = Fixture::new();
         let options = UploaderOptions {
             max_report_bytes: 100,
             ..UploaderOptions::default()
         };
-        let mut u = f.uploader_with(options).await;
+        let mut uploader = fixture.uploader_with(options).await;
         let mut big = report("arm");
         big.data = "x".repeat(200);
 
-        let err = u.enqueue_report(&big).await.unwrap_err();
+        let err = uploader.enqueue_report(&big).await.unwrap_err();
 
         assert!(matches!(err, CalibrationsErr::TooLargeErr(_)), "{err:?}");
-        assert_eq!(u.len(), 0);
-        assert!(!f.layout.reports().exists());
+        assert_eq!(uploader.len(), 0);
+        assert!(!fixture.layout.reports().exists());
     }
 
     #[tokio::test]
     async fn a_full_queue_rejects_a_report_keeping_what_it_has() {
-        let f = Fixture::new();
+        let fixture = Fixture::new();
         let options = UploaderOptions {
             capacity: 1,
             ..UploaderOptions::default()
         };
-        let mut u = f.uploader_with(options).await;
-        u.enqueue_report(&report("a")).await.unwrap();
+        let mut uploader = fixture.uploader_with(options).await;
+        uploader.enqueue_report(&report("a")).await.unwrap();
 
-        let err = u.enqueue_report(&report("b")).await.unwrap_err();
+        let err = uploader.enqueue_report(&report("b")).await.unwrap_err();
 
         assert!(matches!(err, CalibrationsErr::QueueFullErr(_)), "{err:?}");
-        assert_eq!(u.len(), 1);
+        assert_eq!(uploader.len(), 1);
     }
 
     #[tokio::test]
     async fn a_queue_write_failure_queues_nothing() {
-        let f = Fixture::new();
-        let mut u = f.uploader().await;
+        let fixture = Fixture::new();
+        let mut uploader = fixture.uploader().await;
         // a non-empty directory where the queue file should be can't be replaced
-        files::delete(&f.layout.queue()).await.unwrap();
-        let blocker = f.layout.root.subdir("queue.json");
+        files::delete(&fixture.layout.queue()).await.unwrap();
+        let blocker = fixture.layout.root.subdir("queue.json");
         files::write_string(&blocker.file("x"), "x", WriteOptions::OVERWRITE_ATOMIC)
             .await
             .unwrap();
 
-        let err = u.enqueue_report(&report("a")).await.unwrap_err();
+        let err = uploader.enqueue_report(&report("a")).await.unwrap_err();
 
         assert!(matches!(err, CalibrationsErr::FileSysErr(_)), "{err:?}");
-        assert_eq!(u.len(), 0);
-        assert!(!f.layout.reports().exists());
+        assert_eq!(uploader.len(), 0);
+        assert!(!fixture.layout.reports().exists());
     }
 
     #[tokio::test]
     async fn a_report_file_write_failure_queues_nothing() {
-        let f = Fixture::new();
+        let fixture = Fixture::new();
         // a regular file where the reports directory should be
-        let blocker = File::new(f.layout.reports().path().clone());
+        let blocker = File::new(fixture.layout.reports().path().clone());
         files::write_string(&blocker, "x", WriteOptions::OVERWRITE_ATOMIC)
             .await
             .unwrap();
-        let mut u = f.uploader().await;
+        let mut uploader = fixture.uploader().await;
 
-        let err = u.enqueue_report(&report("a")).await.unwrap_err();
+        let err = uploader.enqueue_report(&report("a")).await.unwrap_err();
 
         assert!(matches!(err, CalibrationsErr::FileSysErr(_)), "{err:?}");
-        assert_eq!(u.len(), 0);
+        assert_eq!(uploader.len(), 0);
     }
 
     // ============================= NEXT ATTEMPT ============================= //
     #[tokio::test]
     async fn a_deadline_past_the_longest_backoff_is_pulled_in() {
-        let f = Fixture::new();
-        let ids = preloaded(&f, &["a"]).await;
+        let fixture = Fixture::new();
+        let ids = preloaded(&fixture, &["a"]).await;
         // a deadline a clock jump left far beyond the 1 h cap
-        let mut queue = Queue::from_snapshot(1000, f.snapshot_file().await, Persistence::Durable);
+        let mut queue = Queue::from_snapshot(1000, fixture.snapshot_file().await, Persistence::Durable);
         let far = received_at() + TimeDelta::days(30);
         assert!(queue.retry(ids[0], 1, far).await);
-        let mut u = f.uploader().await;
+        let mut uploader = fixture.uploader().await;
 
-        assert_backoff(&mut u, 3600).await;
+        assert_backoff(&mut uploader, 3600).await;
     }
 
     // =============================== ATTEMPT ================================ //
     #[tokio::test]
     async fn every_attempt_sends_the_reports_own_report_id() {
-        let f = Fixture::new();
-        f.sender.push(Step::Server);
-        let mut u = f.uploader().await;
+        let fixture = Fixture::new();
+        fixture.sender.push(Step::Server);
+        let mut uploader = fixture.uploader().await;
         let report = report("a");
         let id = report.metadata.report_id;
-        u.enqueue_report(&report).await.unwrap();
+        uploader.enqueue_report(&report).await.unwrap();
 
-        run_next_attempt(&mut u).await;
-        f.advance_secs(10);
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
+        fixture.advance_secs(10);
+        run_next_attempt(&mut uploader).await;
 
-        assert_eq!(f.sender.report_ids(), [id, id]);
+        assert_eq!(fixture.sender.report_ids(), [id, id]);
     }
 
     #[tokio::test]
     async fn a_report_whose_file_is_missing_is_dropped() {
-        let f = Fixture::new();
-        let ids = preloaded(&f, &["a"]).await;
-        files::delete(&f.report_file(ids[0])).await.unwrap();
-        let mut u = f.uploader().await;
+        let fixture = Fixture::new();
+        let ids = preloaded(&fixture, &["a"]).await;
+        files::delete(&fixture.report_file(ids[0])).await.unwrap();
+        let mut uploader = fixture.uploader().await;
 
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
 
-        assert!(f.sent().is_empty());
-        assert_empty(&mut u).await;
+        assert!(fixture.sent().is_empty());
+        assert_empty(&mut uploader).await;
     }
 
     #[tokio::test]
     async fn an_unreadable_report_is_dropped_without_sending() {
-        let f = Fixture::new();
-        let ids = preloaded(&f, &["a"]).await;
+        let fixture = Fixture::new();
+        let ids = preloaded(&fixture, &["a"]).await;
         files::write_bytes(
-            &f.report_file(ids[0]),
+            &fixture.report_file(ids[0]),
             &[0xff, 0xfe],
             WriteOptions::OVERWRITE_ATOMIC,
         )
         .await
         .unwrap();
-        let mut u = f.uploader().await;
+        let mut uploader = fixture.uploader().await;
 
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
 
-        assert!(f.sent().is_empty());
-        assert_empty(&mut u).await;
-        assert!(!f.report_file(ids[0]).exists());
+        assert!(fixture.sent().is_empty());
+        assert_empty(&mut uploader).await;
+        assert!(!fixture.report_file(ids[0]).exists());
     }
 
     #[tokio::test]
     async fn a_read_error_is_retried() {
-        let f = Fixture::new();
-        let ids = preloaded(&f, &["a"]).await;
+        let fixture = Fixture::new();
+        let ids = preloaded(&fixture, &["a"]).await;
         // a directory where the report file should be cannot be read
-        files::delete(&f.report_file(ids[0])).await.unwrap();
-        let dir = f.layout.reports().subdir(ids[0].to_string());
+        files::delete(&fixture.report_file(ids[0])).await.unwrap();
+        let dir = fixture.layout.reports().subdir(ids[0].to_string());
         dirs::create(&dir).await.unwrap();
-        let mut u = f.uploader().await;
+        let mut uploader = fixture.uploader().await;
 
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
 
-        assert!(f.sent().is_empty());
-        assert_backoff(&mut u, 10).await;
+        assert!(fixture.sent().is_empty());
+        assert_backoff(&mut uploader, 10).await;
     }
 
     #[tokio::test]
     async fn an_invalidation_is_sent_as_one_and_dequeued() {
-        let f = Fixture::new();
-        let mut u = f.uploader().await;
+        let fixture = Fixture::new();
+        let mut uploader = fixture.uploader().await;
         let invalidation = invalidation_at(received_at());
-        u.enqueue_invalidation(invalidation.clone()).await.unwrap();
+        uploader.enqueue_invalidation(invalidation.clone()).await.unwrap();
 
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
 
-        assert_eq!(f.sender.invalidations(), [invalidation]);
-        assert!(f.sent().is_empty());
-        assert_empty(&mut u).await;
+        assert_eq!(fixture.sender.invalidations(), [invalidation]);
+        assert!(fixture.sent().is_empty());
+        assert_empty(&mut uploader).await;
     }
 
     #[tokio::test]
     async fn an_invalidation_of_an_unrecorded_report_is_retried() {
         // the second wait doubles, so the 404 counts as an attempt
-        let f = Fixture::new();
-        f.sender.push(Step::NotRecorded);
-        f.sender.push(Step::NotRecorded);
-        let mut u = f.uploader().await;
-        u.enqueue_invalidation(invalidation_at(received_at()))
+        let fixture = Fixture::new();
+        fixture.sender.push(Step::NotRecorded);
+        fixture.sender.push(Step::NotRecorded);
+        let mut uploader = fixture.uploader().await;
+        uploader.enqueue_invalidation(invalidation_at(received_at()))
             .await
             .unwrap();
 
-        run_next_attempt(&mut u).await;
-        f.advance_secs(10);
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
+        fixture.advance_secs(10);
+        run_next_attempt(&mut uploader).await;
 
-        assert_backoff(&mut u, 20).await;
+        assert_backoff(&mut uploader, 20).await;
     }
 
     // ============================ FINISH ATTEMPT ============================ //
     #[tokio::test]
     async fn a_sent_report_is_dequeued_and_its_file_deleted() {
-        let f = Fixture::new();
-        let mut u = f.uploader().await;
-        let id = u.enqueue_report(&report("a")).await.unwrap();
+        let fixture = Fixture::new();
+        let mut uploader = fixture.uploader().await;
+        let id = uploader.enqueue_report(&report("a")).await.unwrap();
 
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
 
-        assert!(f.queued_on_disk().await.is_empty());
-        assert!(!f.report_file(id).exists());
+        assert!(fixture.queued_on_disk().await.is_empty());
+        assert!(!fixture.report_file(id).exists());
     }
 
     #[tokio::test]
     async fn a_report_with_an_undeletable_file_is_dequeued() {
-        let f = Fixture::new();
-        let ids = preloaded(&f, &["a"]).await;
-        let mut u = f.uploader().await;
+        let fixture = Fixture::new();
+        let ids = preloaded(&fixture, &["a"]).await;
+        let mut uploader = fixture.uploader().await;
         let entry = QueueEntry {
             id: ids[0],
             job: Job::Report(report("a").metadata),
@@ -732,53 +732,53 @@ mod tests {
             next_attempt_at: None,
         };
         // a directory where the report file should be can't be deleted as a file
-        files::delete(&f.report_file(ids[0])).await.unwrap();
-        dirs::create(&f.layout.reports().subdir(ids[0].to_string()))
+        files::delete(&fixture.report_file(ids[0])).await.unwrap();
+        dirs::create(&fixture.layout.reports().subdir(ids[0].to_string()))
             .await
             .unwrap();
 
-        u.finish_attempt(entry, Ok(())).await;
+        uploader.finish_attempt(entry, Ok(())).await;
 
-        assert!(f.queued_on_disk().await.is_empty());
+        assert!(fixture.queued_on_disk().await.is_empty());
     }
 
     #[tokio::test]
     async fn retryable_errors_back_off_within_bounds() {
-        let f = Fixture::new();
+        let fixture = Fixture::new();
         for _ in 0..11 {
-            f.sender.push(Step::Server);
+            fixture.sender.push(Step::Server);
         }
-        let mut u = f.uploader().await;
-        u.enqueue_report(&report("a")).await.unwrap();
+        let mut uploader = fixture.uploader().await;
+        uploader.enqueue_report(&report("a")).await.unwrap();
 
         for expected in [10, 20, 40, 80, 160, 320, 640, 1280, 2560, 3600, 3600] {
-            run_next_attempt(&mut u).await;
-            assert_backoff(&mut u, expected).await;
-            f.advance_secs(expected);
+            run_next_attempt(&mut uploader).await;
+            assert_backoff(&mut uploader, expected).await;
+            fixture.advance_secs(expected);
         }
     }
 
     #[tokio::test]
     async fn network_errors_wait_a_flat_base() {
-        let f = Fixture::new();
+        let fixture = Fixture::new();
         for _ in 0..3 {
-            f.sender.push(Step::Network);
+            fixture.sender.push(Step::Network);
         }
-        let mut u = f.uploader().await;
-        u.enqueue_report(&report("a")).await.unwrap();
+        let mut uploader = fixture.uploader().await;
+        uploader.enqueue_report(&report("a")).await.unwrap();
 
         for _ in 0..3 {
-            run_next_attempt(&mut u).await;
-            assert_backoff(&mut u, 10).await;
-            f.advance_secs(10);
+            run_next_attempt(&mut uploader).await;
+            assert_backoff(&mut uploader, 10).await;
+            fixture.advance_secs(10);
         }
     }
 
     #[tokio::test]
     async fn network_errors_do_not_use_up_attempts() {
-        let f = Fixture::new();
+        let fixture = Fixture::new();
         for _ in 0..3 {
-            f.sender.push(Step::Network);
+            fixture.sender.push(Step::Network);
         }
         let options = UploaderOptions {
             retry: RetryPolicy {
@@ -787,58 +787,58 @@ mod tests {
             },
             ..UploaderOptions::default()
         };
-        let mut u = f.uploader_with(options).await;
-        u.enqueue_report(&report("a")).await.unwrap();
+        let mut uploader = fixture.uploader_with(options).await;
+        uploader.enqueue_report(&report("a")).await.unwrap();
 
         for _ in 0..3 {
-            run_next_attempt(&mut u).await;
-            f.advance_secs(10);
+            run_next_attempt(&mut uploader).await;
+            fixture.advance_secs(10);
         }
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
 
-        assert_eq!(f.sent(), strings(&["a"; 4]));
+        assert_eq!(fixture.sent(), strings(&["a"; 4]));
     }
 
     #[tokio::test]
     async fn each_report_backs_off_on_its_own() {
-        let f = Fixture::new();
-        f.sender.push(Step::Server);
-        f.sender.push(Step::Ok);
-        f.sender.push(Step::Server);
-        preloaded(&f, &["a", "b"]).await;
-        let mut u = f.uploader().await;
+        let fixture = Fixture::new();
+        fixture.sender.push(Step::Server);
+        fixture.sender.push(Step::Ok);
+        fixture.sender.push(Step::Server);
+        preloaded(&fixture, &["a", "b"]).await;
+        let mut uploader = fixture.uploader().await;
 
         // `a` fails and waits at the tail while `b` is sent
-        run_next_attempt(&mut u).await;
-        run_next_attempt(&mut u).await;
-        assert_backoff(&mut u, 10).await;
-        f.advance_secs(10);
-        run_next_attempt(&mut u).await;
-        assert_backoff(&mut u, 20).await;
-        f.advance_secs(20);
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
+        run_next_attempt(&mut uploader).await;
+        assert_backoff(&mut uploader, 10).await;
+        fixture.advance_secs(10);
+        run_next_attempt(&mut uploader).await;
+        assert_backoff(&mut uploader, 20).await;
+        fixture.advance_secs(20);
+        run_next_attempt(&mut uploader).await;
 
-        assert_eq!(f.sent(), strings(&["a", "b", "a", "a"]));
+        assert_eq!(fixture.sent(), strings(&["a", "b", "a", "a"]));
     }
 
     #[tokio::test]
     async fn terminal_rejection_is_dropped_not_retried() {
-        let f = Fixture::new();
-        f.sender.push(Step::Terminal);
-        let mut u = f.uploader().await;
-        let id = u.enqueue_report(&report("a")).await.unwrap();
+        let fixture = Fixture::new();
+        fixture.sender.push(Step::Terminal);
+        let mut uploader = fixture.uploader().await;
+        let id = uploader.enqueue_report(&report("a")).await.unwrap();
 
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
 
-        assert_empty(&mut u).await;
-        assert!(!f.report_file(id).exists());
+        assert_empty(&mut uploader).await;
+        assert!(!fixture.report_file(id).exists());
     }
 
     #[tokio::test]
     async fn a_report_out_of_attempts_is_dropped() {
-        let f = Fixture::new();
+        let fixture = Fixture::new();
         for _ in 0..3 {
-            f.sender.push(Step::Server);
+            fixture.sender.push(Step::Server);
         }
         let options = UploaderOptions {
             retry: RetryPolicy {
@@ -847,69 +847,69 @@ mod tests {
             },
             ..UploaderOptions::default()
         };
-        let mut u = f.uploader_with(options).await;
-        u.enqueue_report(&report("a")).await.unwrap();
+        let mut uploader = fixture.uploader_with(options).await;
+        uploader.enqueue_report(&report("a")).await.unwrap();
 
         for wait in [10, 20] {
-            run_next_attempt(&mut u).await;
-            f.advance_secs(wait);
+            run_next_attempt(&mut uploader).await;
+            fixture.advance_secs(wait);
         }
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
 
-        assert_eq!(f.sent(), strings(&["a"; 3]));
-        assert_empty(&mut u).await;
+        assert_eq!(fixture.sent(), strings(&["a"; 3]));
+        assert_empty(&mut uploader).await;
     }
 
     #[tokio::test]
     async fn a_report_offline_for_weeks_is_kept() {
-        let f = Fixture::new();
-        f.sender.push(Step::Network);
-        f.advance(TimeDelta::days(89));
-        let mut u = f.uploader().await;
-        u.enqueue_report(&report("a")).await.unwrap();
+        let fixture = Fixture::new();
+        fixture.sender.push(Step::Network);
+        fixture.advance(TimeDelta::days(89));
+        let mut uploader = fixture.uploader().await;
+        uploader.enqueue_report(&report("a")).await.unwrap();
 
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
 
-        assert_backoff(&mut u, 10).await;
+        assert_backoff(&mut uploader, 10).await;
     }
 
     #[tokio::test]
     async fn a_report_unsent_past_the_age_backstop_is_dropped() {
-        let f = Fixture::new();
-        f.sender.push(Step::Network);
-        f.advance(TimeDelta::days(90));
-        let mut u = f.uploader().await;
-        u.enqueue_report(&report("a")).await.unwrap();
+        let fixture = Fixture::new();
+        fixture.sender.push(Step::Network);
+        fixture.advance(TimeDelta::days(90));
+        let mut uploader = fixture.uploader().await;
+        uploader.enqueue_report(&report("a")).await.unwrap();
 
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
 
-        assert_empty(&mut u).await;
+        assert_empty(&mut uploader).await;
     }
 
     #[tokio::test]
     async fn a_failing_report_past_the_age_cap_is_dropped() {
-        let f = Fixture::new();
-        f.sender.push(Step::Server);
-        f.advance(TimeDelta::days(90));
-        let mut u = f.uploader().await;
-        u.enqueue_report(&report("a")).await.unwrap();
+        let fixture = Fixture::new();
+        fixture.sender.push(Step::Server);
+        fixture.advance(TimeDelta::days(90));
+        let mut uploader = fixture.uploader().await;
+        uploader.enqueue_report(&report("a")).await.unwrap();
 
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
 
-        assert_empty(&mut u).await;
+        assert_empty(&mut uploader).await;
     }
 
     #[tokio::test]
     async fn an_invalidation_ages_from_when_it_was_made() {
-        let f = Fixture::new();
-        f.sender.push(Step::Network);
-        f.advance(TimeDelta::days(100));
-        let mut u = f.uploader().await;
+        let fixture = Fixture::new();
+        fixture.sender.push(Step::Network);
+        fixture.advance(TimeDelta::days(100));
+        let mut uploader = fixture.uploader().await;
         let invalidation = invalidation_at(received_at() + TimeDelta::days(99));
-        u.enqueue_invalidation(invalidation).await.unwrap();
+        uploader.enqueue_invalidation(invalidation).await.unwrap();
 
-        run_next_attempt(&mut u).await;
+        run_next_attempt(&mut uploader).await;
 
-        assert_backoff(&mut u, 10).await;
+        assert_backoff(&mut uploader, 10).await;
     }
 }
