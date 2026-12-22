@@ -637,23 +637,12 @@ mod tests {
             f.http_client
                 .set_list_all_deployments(move || Ok(vec![backend_dep_cloned.clone()]));
 
-            let before = Utc::now();
-            f.syncer.sync().await.unwrap();
-            let after = Utc::now();
+            let base_cooldown = TimeDelta::seconds(f.backoff.base_secs);
+            f.assert_sync_succeeds(base_cooldown).await;
 
             assert_deployment_stored(&f.storage.deployments, "dpl_1").await;
             assert_cfg_inst_stored(&f.storage.cfg_insts.index, "cfg_inst_1").await;
             let _content = read_content(&f.storage.cfg_insts.content, "cfg_inst_1").await;
-
-            // check the sync state
-            let state = f.syncer.get_sync_state().await.unwrap();
-            assert_eq!(
-                f.syncer.get_cooldown_ends_at().await.unwrap(),
-                state.cooldown_ends_at
-            );
-            let window = StateAssert::new(before, after);
-            let base_cooldown = TimeDelta::seconds(f.backoff.base_secs);
-            window.assert_success(&state, base_cooldown, 0);
         }
 
         #[tokio::test]
