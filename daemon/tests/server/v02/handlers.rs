@@ -538,6 +538,30 @@ pub mod routes {
     mod file_rules {
         use super::*;
 
+        #[tokio::test]
+        async fn get_file_rule_returns_200() {
+            let f = Fixture::new("handler_get_fr").await;
+            let rule = upload_rule("fr-1");
+            store_rule(&f, rule.clone()).await;
+
+            let (status, bytes) = f.get("/v0.2/file_rules/fr-1").await;
+            assert_eq!(status, StatusCode::OK);
+
+            let actual: openapi::BaseFileRule = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(actual, openapi::BaseFileRule::from(&rule));
+        }
+
+        #[tokio::test]
+        async fn get_file_rule_returns_404_when_missing() {
+            let f = Fixture::new("handler_get_fr_404").await;
+
+            let (status, bytes) = f.get("/v0.2/file_rules/nonexistent").await;
+            assert_eq!(status, StatusCode::NOT_FOUND);
+
+            let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(actual.error.code, "internal_server_error");
+        }
+
         fn upload_rule(id: &str) -> FileRule {
             FileRule {
                 id: id.into(),
@@ -569,59 +593,12 @@ pub mod routes {
                 .await
                 .unwrap();
         }
-
-        #[tokio::test]
-        async fn get_file_rule_returns_200() {
-            let f = Fixture::new("handler_get_fr").await;
-            let rule = upload_rule("fr-1");
-            store_rule(&f, rule.clone()).await;
-
-            let (status, bytes) = f.get("/v0.2/file_rules/fr-1").await;
-            assert_eq!(status, StatusCode::OK);
-
-            let actual: openapi::BaseFileRule = serde_json::from_slice(&bytes).unwrap();
-            assert_eq!(actual, openapi::BaseFileRule::from(&rule));
-        }
-
-        #[tokio::test]
-        async fn get_file_rule_returns_404_when_missing() {
-            let f = Fixture::new("handler_get_fr_404").await;
-
-            let (status, bytes) = f.get("/v0.2/file_rules/nonexistent").await;
-            assert_eq!(status, StatusCode::NOT_FOUND);
-
-            let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
-            assert_eq!(actual.error.code, "internal_server_error");
-        }
     }
 
     mod calibrations {
         use super::*;
 
         const URI: &str = "/v0.2/calibrations";
-
-        fn request(format: &str, data: &str) -> String {
-            json!({
-                "component": "arm",
-                "role": "left",
-                "aspect": "pose",
-                "serial_number": "SN-1",
-                "reported_by": "Ada Lovelace",
-                "content": { "format": format, "data": data },
-            })
-            .to_string()
-        }
-
-        fn error_code(bytes: &[u8]) -> String {
-            let actual: openapi::ErrorResponse = serde_json::from_slice(bytes).unwrap();
-            actual.error.code
-        }
-
-        async fn report(f: &Fixture) -> openapi::CreateCalibrationResponse {
-            let (status, bytes) = f.post_json(URI, request("yaml", "offset: 1\n")).await;
-            assert_eq!(status, StatusCode::OK);
-            serde_json::from_slice(&bytes).unwrap()
-        }
 
         #[tokio::test]
         async fn create_returns_200_with_report_id_and_reported_at() {
@@ -785,6 +762,29 @@ pub mod routes {
             let (status, bytes) = f.get(uri).await;
             assert_eq!(status, StatusCode::NOT_FOUND);
             assert_eq!(error_code(&bytes), "resource_not_found");
+        }
+
+        fn error_code(bytes: &[u8]) -> String {
+            let actual: openapi::ErrorResponse = serde_json::from_slice(bytes).unwrap();
+            actual.error.code
+        }
+
+        async fn report(f: &Fixture) -> openapi::CreateCalibrationResponse {
+            let (status, bytes) = f.post_json(URI, request("yaml", "offset: 1\n")).await;
+            assert_eq!(status, StatusCode::OK);
+            serde_json::from_slice(&bytes).unwrap()
+        }
+
+        fn request(format: &str, data: &str) -> String {
+            json!({
+                "component": "arm",
+                "role": "left",
+                "aspect": "pose",
+                "serial_number": "SN-1",
+                "reported_by": "Ada Lovelace",
+                "content": { "format": format, "data": data },
+            })
+            .to_string()
         }
     }
 }
