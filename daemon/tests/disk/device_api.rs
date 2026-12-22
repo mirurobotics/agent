@@ -114,18 +114,6 @@ pub mod windows_sharing {
     // FILE_SHARE_READ without FILE_SHARE_DELETE, as Python's `open` does
     const FILE_SHARE_READ: u32 = 0x1;
 
-    fn hold_open(file: &filesys::File, hold: Duration) -> std::thread::JoinHandle<()> {
-        let handle = std::fs::OpenOptions::new()
-            .read(true)
-            .share_mode(FILE_SHARE_READ)
-            .open(file.path())
-            .unwrap();
-        std::thread::spawn(move || {
-            std::thread::sleep(hold);
-            drop(handle);
-        })
-    }
-
     #[tokio::test]
     async fn write_waits_out_a_reader_without_delete_sharing() {
         let dir = test_dirs::temp("discovery_write_waits_out_reader").unwrap();
@@ -154,5 +142,17 @@ pub mod windows_sharing {
         reader.join().unwrap();
 
         assert!(!file.exists());
+    }
+
+    fn hold_open(file: &filesys::File, hold: Duration) -> std::thread::JoinHandle<()> {
+        let handle = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(file.path())
+            .unwrap();
+        std::thread::spawn(move || {
+            std::thread::sleep(hold);
+            drop(handle);
+        })
     }
 }

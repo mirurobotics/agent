@@ -102,10 +102,6 @@ impl Gcs {
 
 real_bucket_tests!(Gcs);
 
-fn md5_of(bytes: &[u8]) -> String {
-    base64::engine::general_purpose::STANDARD.encode(Md5::digest(bytes))
-}
-
 // The SDK's own checksums are off, so Content-MD5 is what catches a corrupted body.
 #[tokio::test]
 async fn wrong_content_md5_is_rejected() {
@@ -123,4 +119,8 @@ async fn wrong_content_md5_is_rejected() {
         .await
         .unwrap_err();
     assert_eq!(err.code(), Some("BadDigest"), "{err:?}");
+}
+
+fn md5_of(bytes: &[u8]) -> String {
+    base64::engine::general_purpose::STANDARD.encode(Md5::digest(bytes))
 }

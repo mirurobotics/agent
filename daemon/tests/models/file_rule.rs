@@ -113,41 +113,6 @@ fn defaults() {
 }
 
 // ─── from-backend tests ────────────────────────────────────────────────────
-fn backend_upload() -> backend_client::FileRuleUpload {
-    backend_client::FileRuleUpload {
-        upload_collection_id: "upl_col_123".to_string(),
-        upload_collection_name: "camera-logs".to_string(),
-        bucket_id: "buck_123".to_string(),
-        bucket_name: "my-bucket".to_string(),
-        path: "{device_id}/logs".to_string(),
-        timezone: backend_client::FileRuleUploadTimezone::FILE_RULE_UPLOAD_TIMEZONE_DEVICE,
-        bundle: Some(vec!["camera".to_string()]),
-    }
-}
-
-fn backend_rule(
-    created_at: &str,
-    updated_at: &str,
-    upload: Option<backend_client::FileRuleUpload>,
-    retention: Option<backend_client::FileRuleRetention>,
-) -> backend_client::BaseFileRule {
-    backend_client::BaseFileRule {
-        object: backend_client::base_file_rule::Object::FileRule,
-        id: "file_rule_123".to_string(),
-        name: "camera-logs".to_string(),
-        digest: "sha256:abc123".to_string(),
-        os: backend_client::Os::OS_WINDOWS,
-        source: Box::new(backend_client::FileRuleSource {
-            glob: "/data/*.mcap".to_string(),
-            stability_window_secs: 30,
-        }),
-        upload: upload.map(Box::new),
-        retention: retention.map(Box::new),
-        created_at: created_at.to_string(),
-        updated_at: updated_at.to_string(),
-    }
-}
-
 #[test]
 fn from_backend() {
     let created = Utc::now();
@@ -292,6 +257,41 @@ fn from_backend_invalid_dates() {
     assert_eq!(rule.id, "file_rule_123");
     assert_eq!(rule.created_at, DateTime::<Utc>::UNIX_EPOCH);
     assert_eq!(rule.updated_at, DateTime::<Utc>::UNIX_EPOCH);
+}
+
+fn backend_rule(
+    created_at: &str,
+    updated_at: &str,
+    upload: Option<backend_client::FileRuleUpload>,
+    retention: Option<backend_client::FileRuleRetention>,
+) -> backend_client::BaseFileRule {
+    backend_client::BaseFileRule {
+        object: backend_client::base_file_rule::Object::FileRule,
+        id: "file_rule_123".to_string(),
+        name: "camera-logs".to_string(),
+        digest: "sha256:abc123".to_string(),
+        os: backend_client::Os::OS_WINDOWS,
+        source: Box::new(backend_client::FileRuleSource {
+            glob: "/data/*.mcap".to_string(),
+            stability_window_secs: 30,
+        }),
+        upload: upload.map(Box::new),
+        retention: retention.map(Box::new),
+        created_at: created_at.to_string(),
+        updated_at: updated_at.to_string(),
+    }
+}
+
+fn backend_upload() -> backend_client::FileRuleUpload {
+    backend_client::FileRuleUpload {
+        upload_collection_id: "upl_col_123".to_string(),
+        upload_collection_name: "camera-logs".to_string(),
+        bucket_id: "buck_123".to_string(),
+        bucket_name: "my-bucket".to_string(),
+        path: "{device_id}/logs".to_string(),
+        timezone: backend_client::FileRuleUploadTimezone::FILE_RULE_UPLOAD_TIMEZONE_DEVICE,
+        bundle: Some(vec!["camera".to_string()]),
+    }
 }
 
 // ─── retention defaults ─────────────────────────────────────────────────────

@@ -12,13 +12,6 @@ use miru_daemon::filesys::errors::InvalidDirNameErr;
 use miru_daemon::filesys::FileSysErr;
 use miru_daemon::models::DplTarget;
 
-fn cache_err() -> CacheErr {
-    CacheErr::CacheElementNotFound(CacheElementNotFound {
-        msg: "cache miss".to_string(),
-        trace: miru_daemon::trace!(),
-    })
-}
-
 fn filesys_err() -> FileSysErr {
     FileSysErr::InvalidDirNameErr(InvalidDirNameErr {
         name: "bad/dir".to_string(),
@@ -28,6 +21,13 @@ fn filesys_err() -> FileSysErr {
 
 fn storage_err() -> DiskErr {
     DiskErr::CacheErr(cache_err())
+}
+
+fn cache_err() -> CacheErr {
+    CacheErr::CacheElementNotFound(CacheElementNotFound {
+        msg: "cache miss".to_string(),
+        trace: miru_daemon::trace!(),
+    })
 }
 
 fn empty_config_instances_err() -> EmptyConfigInstancesErr {

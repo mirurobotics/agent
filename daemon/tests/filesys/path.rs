@@ -93,18 +93,6 @@ pub mod abs_path {
     // stay per-OS: a `/` literal is not absolute on Windows.
     use super::*;
 
-    fn current() -> filesys::Dir {
-        dirs::current().unwrap()
-    }
-
-    fn host_root() -> PathBuf {
-        current().path().ancestors().last().unwrap().to_path_buf()
-    }
-
-    fn abs(input: impl AsRef<Path>) -> PathBuf {
-        filesys::Dir::new(input.as_ref()).abs_path().unwrap()
-    }
-
     #[test]
     fn empty_path_is_current_dir() {
         assert_eq!(&abs(""), current().path());
@@ -305,6 +293,18 @@ pub mod abs_path {
         assert!(verbatim.is_absolute());
         assert_eq!(abs(&verbatim), PathBuf::from(r"\\?\C:\foo\bar"));
     }
+
+    fn abs(input: impl AsRef<Path>) -> PathBuf {
+        filesys::Dir::new(input.as_ref()).abs_path().unwrap()
+    }
+
+    fn host_root() -> PathBuf {
+        current().path().ancestors().last().unwrap().to_path_buf()
+    }
+
+    fn current() -> filesys::Dir {
+        dirs::current().unwrap()
+    }
 }
 
 pub mod clean {
@@ -313,10 +313,6 @@ pub mod clean {
     // Unix path syntax (`//` is a UNC prefix on Windows), so those tables
     // stay unix-gated.
     use super::*;
-
-    fn cleaned(input: &str) -> PathBuf {
-        path::clean(PathBuf::from(input))
-    }
 
     #[test]
     fn empty_path_is_current_dir() {
@@ -463,5 +459,9 @@ pub mod clean {
             PathBuf::from(r"\\server\share\a\b")
         );
         assert_eq!(cleaned(r"\\?\C:\foo\..\bar"), PathBuf::from(r"\\?\C:\bar"));
+    }
+
+    fn cleaned(input: &str) -> PathBuf {
+        path::clean(PathBuf::from(input))
     }
 }
