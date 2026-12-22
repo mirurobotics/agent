@@ -17,12 +17,10 @@ pub enum NextAction {
 }
 
 pub fn next_action(deployment: &models::Deployment) -> NextAction {
-    // do nothing if the status is failed
     if deployment.error_status == models::DplErrStatus::Failed {
         return NextAction::None;
     }
 
-    // check for cooldown
     if deployment.is_in_cooldown() {
         return NextAction::Wait(
             deployment
@@ -31,7 +29,6 @@ pub fn next_action(deployment: &models::Deployment) -> NextAction {
         );
     }
 
-    // determine the next action
     action_for(deployment.target_status, deployment.activity_status)
 }
 
@@ -73,11 +70,11 @@ pub struct RetryPolicy {
 impl Default for RetryPolicy {
     fn default() -> Self {
         Self {
-            max_attempts: 2147483647, // a VERY large number
+            max_attempts: 2147483647,
             backoff: cooldown::Backoff {
                 base_secs: 15,
                 growth_factor: 2,
-                max_secs: 86400, // 24 hours
+                max_secs: 24 * 60 * 60,
             },
         }
     }
@@ -141,30 +138,23 @@ fn get_success_updates(
 }
 
 fn has_recovered(deployment: &models::Deployment, new_activity: models::DplActivity) -> bool {
-    // the error status only needs to be updated if it is currently retrying. If is
-    // failed then it can never exit failed and if it is None then it is already correct
     if deployment.error_status != models::DplErrStatus::Retrying {
         return false;
     }
 
-    // check if the new activity status matches the deployment's target status
     is_target_satisfied(deployment.target_status, new_activity)
 }
 
 fn is_target_satisfied(target: models::DplTarget, activity: models::DplActivity) -> bool {
     match target {
-        models::DplTarget::Staged => {
-            // for staged, we're satisfied with the deployment being in other states as
-            // long as it is not deployed.
-            match activity {
-                models::DplActivity::Drifted => true,
-                models::DplActivity::Staged => true,
-                models::DplActivity::Queued => true,
-                models::DplActivity::Deployed => false,
-                models::DplActivity::Removing => false,
-                models::DplActivity::Archived => true,
-            }
-        }
+        models::DplTarget::Staged => match activity {
+            models::DplActivity::Drifted => true,
+            models::DplActivity::Staged => true,
+            models::DplActivity::Queued => true,
+            models::DplActivity::Deployed => false,
+            models::DplActivity::Removing => false,
+            models::DplActivity::Archived => true,
+        },
         models::DplTarget::Deployed => match activity {
             models::DplActivity::Drifted => false,
             models::DplActivity::Staged => false,
@@ -357,13 +347,11 @@ mod tests {
                 ..Default::default()
             };
 
-            // actionable error statuses (None, Retrying) without cooldown
             for error_status in ACTIONABLE_ERROR_STATUSES {
                 deployment.error_status = error_status;
                 validate_next_actions(deployment.clone(), &actionable);
             }
 
-            // actionable error statuses with cooldown → always Wait
             let cooldown = TimeDelta::minutes(60);
             let wait_all = Expected {
                 staged: NextAction::Wait(cooldown),
@@ -376,7 +364,6 @@ mod tests {
                 validate_next_actions(deployment.clone(), &wait_all);
             }
 
-            // failed error status → always None
             let none_all = Expected {
                 staged: NextAction::None,
                 deployed: NextAction::None,
@@ -396,8 +383,6 @@ mod tests {
         }
 
         fn validate_next_action(expected: NextAction, actual: NextAction) {
-            // if the expected action is not a wait, then the actual action should be
-            // the same
             let expected_wait_time = match expected {
                 NextAction::Wait(expected_wait_time) => expected_wait_time,
                 _ => {
@@ -406,8 +391,6 @@ mod tests {
                 }
             };
 
-            // if the actual action is not a wait, then the expected action should be
-            // the same
             let actual_wait_time = match actual {
                 NextAction::Wait(actual_wait_time) => actual_wait_time,
                 _ => {
@@ -416,9 +399,7 @@ mod tests {
                 }
             };
 
-            // both actions are waits, so validate the wait times. The actual wait
-            // is measured against a second Utc::now() call, so the tolerance must
-            // absorb scheduler delays between the two clock reads under load.
+            // lint:allow(funccomment) — the wait is measured from a later clock read, which load can delay
             validate_eq_wait_time(
                 expected_wait_time,
                 actual_wait_time,
@@ -547,11 +528,8 @@ mod tests {
             let recovered = deployment.error_status == DplErrStatus::Retrying
                 && expected_err_status == DplErrStatus::None;
 
-            // verify cooldown behavior
             assert_success_cooldown(&actual, &deployment, recovered);
 
-            // verify timestamps: deployed_at is always freshly set; archived_at is
-            // an independent watermark preserved from the input (never cleared).
             let deployed_at = actual.deployed_at.expect("deployed_at should be set");
             assert!(
                 deployed_at >= before && deployed_at <= after,
@@ -664,11 +642,8 @@ mod tests {
             let recovered = deployment.error_status == DplErrStatus::Retrying
                 && expected_err_status == DplErrStatus::None;
 
-            // verify cooldown behavior
             assert_success_cooldown(&actual, &deployment, recovered);
 
-            // verify timestamps: archived_at is always freshly set; deployed_at is
-            // an independent watermark preserved from the input (never cleared).
             let archived_at = actual.archived_at.expect("archived_at should be set");
             assert!(
                 archived_at >= before && archived_at <= after,
@@ -749,7 +724,6 @@ mod tests {
         fn validate_removing_transition(deployment: Deployment) {
             let actual = removing(deployment.clone());
 
-            // removing is intermediate — no timestamps should change
             assert_eq!(
                 actual.deployed_at, deployment.deployed_at,
                 "deployed_at should be preserved",
@@ -759,7 +733,6 @@ mod tests {
                 "archived_at should be preserved",
             );
 
-            // removing never counts as recovery, so error_status/attempts/cooldown are preserved
             assert_eq!(
                 actual.cooldown_ends_at, deployment.cooldown_ends_at,
                 "cooldown should be unchanged",
@@ -826,13 +799,9 @@ mod tests {
             };
 
             let attempt_counts = [
-                // no failed attempts
                 0,
-                // failed attempts not reached max
                 retry_policy.max_attempts - 2,
-                // failed attempts reached max
                 retry_policy.max_attempts - 1,
-                // failed attempts exceeding max
                 retry_policy.max_attempts + 1,
             ];
             let mut deployments = Vec::new();
@@ -876,7 +845,6 @@ mod tests {
             };
             let actual = error(deployment.clone(), retry_policy, err, bump_attempts);
 
-            // check the cooldown
             let now = Utc::now();
             let cooldown = cooldown::calc(&retry_policy.backoff, attempts);
             let expected_ends_at = now + TimeDelta::seconds(cooldown);
@@ -954,7 +922,6 @@ mod tests {
         #[test]
         fn retrying_recovery_table() {
             let table = vec![
-                // target=Staged: recovered unless new_activity is Deployed
                 Case {
                     target: DplTarget::Staged,
                     new_activity: DplActivity::Drifted,
@@ -985,7 +952,6 @@ mod tests {
                     new_activity: DplActivity::Archived,
                     recovered: true,
                 },
-                // target=Deployed: recovered only when new_activity is Deployed
                 Case {
                     target: DplTarget::Deployed,
                     new_activity: DplActivity::Drifted,
@@ -1016,7 +982,6 @@ mod tests {
                     new_activity: DplActivity::Archived,
                     recovered: false,
                 },
-                // target=Archived: recovered only when new_activity is Archived
                 Case {
                     target: DplTarget::Archived,
                     new_activity: DplActivity::Drifted,
