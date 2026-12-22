@@ -94,15 +94,10 @@ async fn happy_path_creates_transfers_confirms() {
 
     attempt(&executor, &job).await.unwrap();
 
-    // Exactly one transfer, carrying the create response's credentials, its
-    // upload (the physical `bucket_name`, not the Miru `bucket_id`, plus key and
-    // metadata) and the job's file.
     assert_eq!(
         transfer.recorded_calls(),
         vec![(s3_credentials(), upload_checkpoint(), job.file.clone())]
     );
-    // The captured HTTP exchange: create (with the job's payload and the token
-    // manager's bearer string) then confirm for the created upload's id.
     let requests = client.requests();
     assert_eq!(
         requests.iter().map(|r| r.call.clone()).collect::<Vec<_>>(),
@@ -119,8 +114,6 @@ async fn happy_path_creates_transfers_confirms() {
 #[tokio::test]
 async fn unknown_status_proceeds_like_pending() {
     let client = Arc::new(MockClient::default());
-    // The serde catch-all a newer backend status deserializes into: proceed
-    // with transfer and confirm rather than stranding the file.
     client.set_create_upload(|| Ok(response_with_status(UploadStatus::UploadStatusUnknown)));
     let transfer = MockObjectTransfer::new();
     let executor = LiveExecutor::new(client.clone(), token_manager(), transfer.clone());
@@ -163,7 +156,6 @@ async fn token_network_failure_is_network_classified() {
 
     let err = attempt(&executor, &make_job("a.log")).await.unwrap_err();
 
-    // the authn network classification survives the executor's type erasure
     assert!(err.is_network_conn_err());
     assert!(!err.is_terminal());
     assert!(client.requests().is_empty());
@@ -299,7 +291,6 @@ fn new_upl_request_sends_mtime_with_device_offset() {
         file,
         size: 42,
         digest: "sha256:abc".to_string(),
-        // 01:30 UTC is 20:30 the evening before in New York (EST)
         mtime: Utc.with_ymd_and_hms(2026, 1, 15, 1, 30, 0).unwrap(),
         first_observed_at: Utc.with_ymd_and_hms(2026, 1, 15, 1, 31, 0).unwrap(),
         last_observed_at: Utc.with_ymd_and_hms(2026, 1, 15, 1, 32, 0).unwrap(),

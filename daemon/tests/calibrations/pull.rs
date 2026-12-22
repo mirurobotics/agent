@@ -148,7 +148,6 @@ async fn replaces_an_older_entry_under_another_split() {
 
     let arm_left = report("arm-left").metadata;
     assert_eq!(fx.entries().await, std::slice::from_ref(&arm_left));
-    // replaced in the index itself, not only hidden by a read
     let index_file = latest_cals_layout(&fx.dir).index();
     let index: serde_json::Value = files::read_json(&index_file).await.unwrap();
     assert_eq!(index, serde_json::json!({ "entries": [arm_left] }));
@@ -301,7 +300,7 @@ async fn pull_until_success_waits_at_most_an_hour() {
 #[tokio::test(start_paused = true)]
 async fn pull_until_success_waits_flat_10s_on_network_err() {
     let fx = Fixture::new();
-    // each pull lists three times on a network error, so this fails three pulls
+    // lint:allow(funccomment) — a pull lists three times on a network error
     let times = fail_lists(&fx, &[NETWORK; 9]);
 
     let entries = pull_until_success(&fx).await;
@@ -318,8 +317,11 @@ async fn pull_until_success_does_not_count_network_errors() {
 
     pull_until_success(&fx).await;
 
-    // the failure after a network-failed pull still waits the first backoff
-    assert_eq!(gaps(&times)[2..], [10, 10].map(Duration::from_secs));
+    assert_eq!(
+        gaps(&times)[2..],
+        [10, 10].map(Duration::from_secs),
+        "a failure after a network error should wait the first backoff"
+    );
 }
 
 #[tokio::test(start_paused = true)]

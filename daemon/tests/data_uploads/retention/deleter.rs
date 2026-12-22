@@ -47,8 +47,6 @@ async fn actor_round_trip() {
     deleter.enqueue(make_job(src.file()).await).await.unwrap();
     assert_eq!(deleter.len().await.unwrap(), 1);
 
-    // the zero-delay record is due immediately: one sweep deletes the file
-    // and drops the entry.
     deleter.sweep().await.unwrap();
     assert_eq!(deleter.len().await.unwrap(), 0);
     assert!(!src.file().exists());
@@ -111,17 +109,16 @@ async fn enqueue_after_shutdown_errors() {
 #[tokio::test]
 async fn wedged_job_is_given_up_on_through_the_actor() {
     let dir = test_dirs::temp("delete-actor-wedged").unwrap();
+    let no_backoff = cooldown::Backoff {
+        base_secs: 0,
+        growth_factor: 2,
+        max_secs: 0,
+    };
     let (deleter, handle) = Deleter::spawn(
         16,
         DeleterArgs {
             attempts: 2,
-            // zero backoff: the second sweep must reach the wedged entry
-            // rather than finding it deferred.
-            backoff: cooldown::Backoff {
-                base_secs: 0,
-                growth_factor: 2,
-                max_secs: 0,
-            },
+            backoff: no_backoff,
             ..DeleterArgs::default()
         },
     )
@@ -133,11 +130,9 @@ async fn wedged_job_is_given_up_on_through_the_actor() {
         .unwrap();
     assert_eq!(deleter.len().await.unwrap(), 1);
 
-    // one counted failure: the job stays queued rather than being dropped.
     deleter.sweep().await.unwrap();
     assert_eq!(deleter.len().await.unwrap(), 1);
 
-    // the second failure hits the budget of 2 and the job is given up on.
     deleter.sweep().await.unwrap();
     assert_eq!(deleter.len().await.unwrap(), 0);
 

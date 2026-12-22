@@ -4,10 +4,10 @@ use super::shared::{
     StorageSnapshot,
 };
 use crate::mocks::http_client as mock;
-use crate::test_utils::calibrations::report;
+use crate::test_utils::{calibrations::report, filesys::dirs as test_dirs};
 use miru_daemon::calibrations::{latest, Filter, LatestStore, ReportMetadata};
 use miru_daemon::disk::Layout;
-use miru_daemon::filesys::{files, File, PathExt, WriteOptions};
+use miru_daemon::filesys::{files, PathExt, WriteOptions};
 use miru_daemon::provisioning::{errors::*, reprovision};
 
 async fn seed_calibrations(layout: &Layout) {
@@ -126,11 +126,7 @@ pub mod reprovision_fn {
     async fn a_failed_calibrations_delete_fails_reprovision() {
         let env = Env::new("reprovision-test").await;
         env.seed_provision("initial").await;
-        // a file where the calibrations dir belongs can't be deleted as a dir
-        let cals_root = File::new(env.layout.calibrations().root.path().clone());
-        files::write_string(&cals_root, "not a dir", WriteOptions::OVERWRITE_ATOMIC)
-            .await
-            .unwrap();
+        test_dirs::block_with_file(&env.layout.calibrations().root).await;
         let mock = mock_ok_reprovision("after-reprovision");
 
         let result = reprovision::reprovision(&mock, &env.layout, &env.settings, &env.token).await;

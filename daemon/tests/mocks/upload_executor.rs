@@ -62,8 +62,7 @@ impl MockUploadExecutor {
 
     fn next_step(&self) -> Option<MockStep> {
         let step = self.script.lock().unwrap().pop_front();
-        // the mutex guard above is already dropped: never hold a
-        // std::sync::Mutex guard across an await or the future is not Send
+        // lint:allow(funccomment) — never hold a std Mutex guard across an await
         let _ = self.started_tx.send(());
         step
     }

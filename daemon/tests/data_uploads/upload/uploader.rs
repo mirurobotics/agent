@@ -149,7 +149,6 @@ async fn failed_upload_moves_on_to_next_job() {
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
-    // B is queued while A is in flight, so it lands ahead of A's requeue slot
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
     release_tx.send(scripted_err()).unwrap();
     for _ in 0..2 {
@@ -158,8 +157,11 @@ async fn failed_upload_moves_on_to_next_job() {
 
     timed(uploader.shutdown()).await.unwrap();
     timed(handle).await.unwrap();
-    // A's failure requeues it at the tail: B runs next, then A's retry succeeds
-    assert_eq!(mock.recorded_calls(), vec![job_a.clone(), job_b, job_a]);
+    assert_eq!(
+        mock.recorded_calls(),
+        vec![job_a.clone(), job_b, job_a],
+        "B was queued during A's attempt, so it should run before A's requeue"
+    );
 }
 
 #[tokio::test]
@@ -181,13 +183,11 @@ async fn attempt_cap_drops_job() {
     let job_b = make_job("b.log");
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
-    // the script is positional: enqueue B only after all three of A's attempts
-    // have started, or B would pop during A's backoff and consume A's Err step
+    // lint:allow(funccomment) — the script is positional, so B waits for A's three attempts
     for _ in 0..3 {
         timed(started_rx.recv()).await.unwrap();
     }
 
-    // A was dropped at the cap with the actor still healthy: B processes next
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
@@ -212,12 +212,10 @@ async fn terminal_failure_drops_job_without_requeue() {
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
 
-    // A was dropped on its first attempt: nothing queued for a requeue round
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
 
     timed(uploader.shutdown()).await.unwrap();
     timed(handle).await.unwrap();
-    // exactly one attempt for A (no in-place retries), then B: the worker survived
     assert_eq!(mock.recorded_calls(), vec![job_a, job_b]);
 }
 
@@ -228,7 +226,6 @@ async fn retry_backoff_follows_expected_sequence() {
         mock.push_step(MockStep::Err);
     }
     mock.push_step(MockStep::Ok);
-    // pin the backoff so the assertion is independent of production defaults
     let options = UploaderOptions {
         retry: RetryPolicy {
             attempts: 5,
@@ -250,7 +247,6 @@ async fn retry_backoff_follows_expected_sequence() {
 
     timed(uploader.shutdown()).await.unwrap();
     timed(handle).await.unwrap();
-    // the exponent is the lifetime attempt count minus one, capped at max_secs
     let expected = vec![
         Duration::from_secs(1),
         Duration::from_secs(2),
@@ -267,7 +263,6 @@ async fn network_failures_never_drop_job() {
         mock.push_step(MockStep::NetworkErr);
     }
     mock.push_step(MockStep::Ok);
-    // a budget the network failures would blow through if they counted
     let options = UploaderOptions {
         retry: RetryPolicy {
             attempts: 3,
@@ -295,7 +290,6 @@ async fn network_failure_uses_flat_cooldown() {
     mock.push_step(MockStep::NetworkErr);
     mock.push_step(MockStep::NetworkErr);
     mock.push_step(MockStep::Ok);
-    // pin the backoff so the assertion is independent of production defaults
     let options = UploaderOptions {
         retry: RetryPolicy {
             backoff: miru_daemon::cooldown::Backoff {
@@ -316,11 +310,10 @@ async fn network_failure_uses_flat_cooldown() {
 
     timed(uploader.shutdown()).await.unwrap();
     timed(handle).await.unwrap();
-    // the flat base period after each network failure; the growing backoff
-    // would be [1s, 2s]
     assert_eq!(
         *sleeps.lock().unwrap(),
-        vec![Duration::from_secs(1), Duration::from_secs(1)]
+        vec![Duration::from_secs(1), Duration::from_secs(1)],
+        "a network failure should wait the flat base period, not [1s, 2s]"
     );
 }
 
@@ -338,7 +331,6 @@ async fn network_failure_requeues_at_tail() {
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
-    // B is queued while A is in flight, so it lands ahead of A's requeue slot
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
     release_tx.send(scripted_network_err()).unwrap();
     for _ in 0..2 {
@@ -347,17 +339,16 @@ async fn network_failure_requeues_at_tail() {
 
     timed(uploader.shutdown()).await.unwrap();
     timed(handle).await.unwrap();
-    // A's network failure stamps its flat cooldown and requeues at the tail:
-    // B, eligible now, runs before A's retry
-    assert_eq!(mock.recorded_calls(), vec![job_a.clone(), job_b, job_a]);
+    assert_eq!(
+        mock.recorded_calls(),
+        vec![job_a.clone(), job_b, job_a],
+        "B was queued during A's attempt, so it should run before A's requeue"
+    );
 }
 
 #[tokio::test]
 async fn network_failures_do_not_consume_attempt_budget() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
-    // the whole 3-attempt budget in non-network failures, interleaved with two
-    // network failures that must not count toward it: A is dropped on the
-    // third non-network failure (call 5), not before
     for step in [
         MockStep::Err,
         MockStep::NetworkErr,
@@ -384,7 +375,6 @@ async fn network_failures_do_not_consume_attempt_budget() {
         timed(started_rx.recv()).await.unwrap();
     }
 
-    // A was dropped at the cap with the actor still healthy: B processes next
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
 
@@ -398,10 +388,9 @@ async fn network_failures_do_not_consume_attempt_budget() {
 #[tokio::test(start_paused = true)]
 async fn long_failures_do_not_consume_attempt_budget() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
-    // A's first two attempts fail after running 30 min and don't count; its
-    // third fails a second sooner and uses up the one-attempt budget
-    let long = Duration::from_secs(30 * 60);
-    let runs = [long, long, long - Duration::from_secs(1)];
+    let uncounted = Duration::from_secs(30 * 60);
+    let counted = uncounted - Duration::from_secs(1);
+    let runs = [uncounted, uncounted, counted];
     let mut releases = Vec::new();
     for _ in runs {
         let (release_tx, release_rx) = oneshot::channel();
@@ -427,7 +416,6 @@ async fn long_failures_do_not_consume_attempt_budget() {
         release_tx.send(scripted_err()).unwrap();
     }
 
-    // A was dropped at the cap with the actor still healthy: B processes next
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
@@ -445,8 +433,6 @@ async fn network_failure_past_max_job_age_drops_job() {
     mock.push_step(MockStep::Ok);
     let (uploader, handle, _sleeps) =
         spawn_with_test_clock(mock.clone(), UploaderOptions::default());
-    // first observed past the backstop, so the network exemption no longer
-    // applies — the only way a misclassified permanent failure ever exits
     let mut job_a = make_job("a.log");
     job_a.first_observed_at = Utc::now() - TimeDelta::days(8);
     let job_b = make_job("b.log");
@@ -454,7 +440,6 @@ async fn network_failure_past_max_job_age_drops_job() {
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
 
-    // A was dropped on its single network failure, not requeued: B runs next
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
@@ -471,7 +456,6 @@ async fn counted_failure_past_max_job_age_drops_job() {
     mock.push_step(MockStep::Ok);
     let (uploader, handle, _sleeps) =
         spawn_with_test_clock(mock.clone(), UploaderOptions::default());
-    // the age cap applies to every failure, not only network ones
     let mut job_a = make_job("a.log");
     job_a.first_observed_at = Utc::now() - TimeDelta::days(8);
     let job_b = make_job("b.log");
@@ -479,7 +463,6 @@ async fn counted_failure_past_max_job_age_drops_job() {
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
 
-    // A was dropped on its first counted failure, not requeued: B runs next
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
@@ -499,8 +482,6 @@ async fn shutdown_during_in_flight_upload_returns_promptly() {
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
 
-    // the hang is never released: shutdown must drop the in-flight future
-    // rather than await it
     timeout(Duration::from_secs(1), uploader.shutdown())
         .await
         .expect("shutdown timed out awaiting the in-flight upload")
@@ -524,7 +505,6 @@ async fn in_flight_job_holds_its_capacity_slot() {
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
-    // A still occupies the only slot, so B is rejected rather than admitted
     let err = timed(uploader.enqueue(make_job("b.log")))
         .await
         .unwrap_err();
@@ -533,7 +513,6 @@ async fn in_flight_job_holds_its_capacity_slot() {
         "expected QueueFullErr, got: {err:?}"
     );
 
-    // A's failure requeues it in place: still one job, retried after backoff
     release_tx.send(scripted_err()).unwrap();
     timed(started_rx.recv()).await.unwrap();
 
@@ -546,8 +525,6 @@ async fn in_flight_job_holds_its_capacity_slot() {
 async fn shutdown_during_backoff_sleep_returns_promptly() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     mock.push_step(MockStep::Err);
-    // a sleep that never completes: shutdown must interrupt the idle wait
-    // over the requeued entry's backoff deadline
     let (uploader, handle) = Uploader::spawn(
         16,
         mock.clone(),
@@ -580,8 +557,6 @@ async fn waiting_job_is_skipped_and_enqueue_wakes_idle_wait() {
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
-    // A is stamped with a deadline the frozen clock never reaches; the enqueue
-    // must wake the idle wait so B runs while A keeps waiting
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
     assert_eq!(timed(uploader.len()).await.unwrap(), 1);
@@ -603,8 +578,6 @@ async fn worker_exits_when_handles_dropped_during_idle_wait() {
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
 
-    // the worker is parked in its idle wait over A's backoff deadline;
-    // dropping the last handle must end it
     drop(uploader);
     timed(handle).await.unwrap();
 }
@@ -645,8 +618,6 @@ async fn command_pending_at_shutdown_returns_receive_err() {
     let (mock, _started_rx) = MockUploadExecutor::new();
     let (uploader, handle) = spawn_uploader(mock.clone());
 
-    // queue a shutdown command, then drop its response channel: the worker
-    // must still shut down even though its acknowledgement has nowhere to go
     let mut shutdown_fut = Box::pin(uploader.shutdown());
     std::future::poll_fn(|cx| {
         assert!(shutdown_fut.as_mut().poll(cx).is_pending());
@@ -655,9 +626,7 @@ async fn command_pending_at_shutdown_returns_receive_err() {
     .await;
     drop(shutdown_fut);
 
-    // on the current-thread runtime the worker only wakes once this await
-    // yields, so the len command is already queued behind the shutdown; the
-    // worker's exit drops it unanswered
+    // lint:allow(funccomment) — the worker wakes once this yields, with len already queued
     let result = timed(uploader.len()).await;
     assert!(
         matches!(result, Err(UploadErr::ReceiveActorMessageErr(_))),
@@ -674,7 +643,6 @@ async fn shutdown_after_worker_exit_returns_send_err() {
     timed(uploader.shutdown()).await.unwrap();
     timed(handle).await.unwrap();
 
-    // the worker is gone; a second shutdown can't reach it
     let result = timed(uploader.shutdown()).await;
     assert!(
         matches!(result, Err(UploadErr::SendActorMessageErr(_))),
@@ -701,7 +669,6 @@ async fn worker_exits_when_handles_dropped_mid_upload() {
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
 
-    // the in-flight upload is dropped, not awaited
     drop(uploader);
     timed(handle).await.unwrap();
     drop(release_tx);
@@ -735,7 +702,6 @@ async fn len_reports_queued_jobs() {
     timed(uploader.enqueue(make_job("b.log"))).await.unwrap();
     timed(uploader.enqueue(make_job("c.log"))).await.unwrap();
 
-    // the in-flight job stays queued until it is confirmed, so it counts
     assert_eq!(timed(uploader.len()).await.unwrap(), 3);
 
     release_tx.send(Ok(())).unwrap();
@@ -792,7 +758,6 @@ mod retention_producer {
 
         timed(uploader.shutdown()).await.unwrap();
         timed(handle).await.unwrap();
-        // no sleeps ran, so the clock still holds the confirm-time value
         let confirmed_at = *clock.lock().unwrap();
         assert_eq!(
             deleter.recorded_calls(),
@@ -875,7 +840,6 @@ mod retention_producer {
         let (uploader, handle, _sleeps, _clock) =
             spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default());
 
-        // make_job carries no retention
         timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
         timed(started_rx.recv()).await.unwrap();
         await_drained(&uploader).await;
@@ -924,8 +888,6 @@ mod retention_producer {
 
         timed(uploader.enqueue(job_a.clone())).await.unwrap();
         timed(started_rx.recv()).await.unwrap();
-        // a second job still runs and produces its delete job: the failed
-        // enqueue neither re-drove A's upload nor wedged the worker
         timed(uploader.enqueue(job_b.clone())).await.unwrap();
         timed(started_rx.recv()).await.unwrap();
         await_drained(&uploader).await;
@@ -1083,7 +1045,6 @@ mod durability {
 
         timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
         timed(started_rx.recv()).await.unwrap();
-        // shut down while the attempt is still hanging
         timed(uploader.shutdown()).await.unwrap();
         timed(handle).await.unwrap();
 
@@ -1105,7 +1066,6 @@ mod durability {
         timed(uploader.shutdown()).await.unwrap();
         timed(handle).await.unwrap();
 
-        // a second process over the same snapshot file picks the job back up
         let (mock2, mut started2_rx) = MockUploadExecutor::new();
         mock2.push_step(MockStep::Ok);
         let (uploader2, handle2) = spawn_persisted(mock2.clone(), open(&path).await);
@@ -1132,7 +1092,7 @@ mod durability {
         let (uploader, handle) = spawn_persisted(mock.clone(), open(&path).await);
 
         timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
-        // once when the attempt starts, again when its upload starts after the save
+        // lint:allow(funccomment) — signals at prepare, then at upload, which starts after the save
         timed(started_rx.recv()).await.unwrap();
         timed(started_rx.recv()).await.unwrap();
 
@@ -1190,8 +1150,6 @@ mod durability {
     async fn deadline_past_max_backoff_pulled_back_before_sleep() {
         let dir = test_dirs::temp("uploader_stranded").unwrap();
         let path = dir.to_dir().file("upload_queue.json");
-        // 48h out: unreachable under the default 1h maximum backoff, so only a
-        // clock step could have produced it
         seed(&path, Utc::now() + TimeDelta::hours(48)).await;
         let (mock, mut started_rx) = MockUploadExecutor::new();
         mock.push_step(MockStep::Ok);
@@ -1199,7 +1157,6 @@ mod durability {
         let (uploader, handle, sleeps) =
             spawn_persisted_with_clock(mock.clone(), open(&path).await);
 
-        // the worker waits one maximum backoff, not 48 hours, and then uploads
         timed(started_rx.recv()).await.unwrap();
         assert_eq!(
             *sleeps.lock().unwrap(),
@@ -1215,8 +1172,6 @@ mod durability {
     async fn a_deadline_inside_the_max_backoff_is_left_alone() {
         let dir = test_dirs::temp("uploader_backoff_kept").unwrap();
         let path = dir.to_dir().file("upload_queue.json");
-        // an ordinary backoff stamp: the worker must honor it rather than
-        // treating every future deadline as a clock anomaly
         seed(&path, Utc::now() + TimeDelta::seconds(60)).await;
         let (mock, mut started_rx) = MockUploadExecutor::new();
         mock.push_step(MockStep::Ok);

@@ -39,9 +39,7 @@ fn test_code_as_str() {
         "every Code variant must have exactly one test case; update EXPECTED_CODE_VARIANTS when adding variants"
     );
     for (code, expected) in cases {
-        // Exhaustive match with no wildcard arm: adding a new `Code` variant
-        // fails to compile here, forcing this case list (and
-        // EXPECTED_CODE_VARIANTS) to be updated in lockstep.
+        // lint:allow(funccomment) — no wildcard, so a new `Code` variant fails to compile here
         match code {
             errors::Code::InternalServerError
             | errors::Code::ResourceNotFound
@@ -81,7 +79,6 @@ fn test_error_trait_defaults() {
 
 #[test]
 fn test_impl_error_macro_dispatch() {
-    // MockErr uses trait defaults for code/http_status/params
     let mock = HTTPErr::MockErr(MockErr {
         is_network_conn_err: false,
     });
@@ -90,7 +87,6 @@ fn test_impl_error_macro_dispatch() {
         Expected::new(Code::InternalServerError, HTTPCode::INTERNAL_SERVER_ERROR),
     );
 
-    // RequestFailed has custom implementations for code/http_status/params
     let request_failed = HTTPErr::RequestFailed(RequestFailed {
         request: request::Meta {
             url: "http://test".to_string(),

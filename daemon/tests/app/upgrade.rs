@@ -25,7 +25,6 @@ async fn prepare_layout(name: &str) -> (Layout, test_dirs::TempDir) {
     let dir = test_dirs::temp(name).unwrap();
     let layout = Layout::new(dir.to_dir());
 
-    // generate a real RSA keypair under auth/
     let auth_dir = layout.auth();
     dirs::create_if_absent(&auth_dir.root).await.unwrap();
     rsa::gen_key_pair(
@@ -124,8 +123,6 @@ mod reconcile {
     async fn is_noop_when_marker_matches() {
         let (layout, _tmp) = prepare_layout("upgrade_noop").await;
 
-        // pre-write the marker with the same version we're about to call reconcile
-        // with; reconcile() should make zero HTTP calls.
         disk::agent_version::write(&layout.agent_version(), "v1.0.0")
             .await
             .unwrap();
@@ -145,7 +142,6 @@ mod reconcile {
     async fn rebootstraps_when_marker_missing() {
         let (layout, _tmp) = prepare_layout("upgrade_missing_marker").await;
 
-        // remember the keys before so we can confirm they survive
         let (priv_before, pub_before) = read_keys(&layout).await;
 
         let mock = make_mock_client(backend_device("dvc_2", "beta"));
@@ -155,23 +151,19 @@ mod reconcile {
         assert!(outcome.upgraded);
         assert_eq!(outcome.attempts, 0);
 
-        // marker present, version stamped
         let marker = disk::agent_version::read(&layout.agent_version())
             .await
             .unwrap();
         assert_eq!(marker, Some("v0.9.0".to_string()));
 
-        // keys preserved by content
         let (priv_after, pub_after) = read_keys(&layout).await;
         assert_eq!(priv_before, priv_after);
         assert_eq!(pub_before, pub_after);
 
-        // device.json reflects the mock response with the running version
         let on_disk_device = files::read_json::<Device>(&layout.device()).await.unwrap();
         assert_eq!(on_disk_device.id, "dvc_2");
         assert_eq!(on_disk_device.name, "beta");
 
-        // backend was told the new version exactly once
         assert_eq!(mock.num_update_device_calls(), 1);
         assert!(mock.num_get_device_calls() >= 1);
     }
@@ -205,7 +197,6 @@ mod reconcile {
         let device = backend_device("dvc_4", "delta");
         let mock = make_mock_client(device.clone());
 
-        // First two GET /device calls fail with a network error, third succeeds.
         let call_counter = Arc::new(Mutex::new(0u32));
         let counter_clone = call_counter.clone();
         let device_clone = device.clone();
@@ -227,13 +218,11 @@ mod reconcile {
         assert!(outcome.upgraded);
         assert_eq!(outcome.attempts, 2);
 
-        // marker now reflects the new version
         let marker = disk::agent_version::read(&layout.agent_version())
             .await
             .unwrap();
         assert_eq!(marker, Some("v1.2.3".to_string()));
 
-        // GET /device was called at least 3 times
         assert!(mock.num_get_device_calls() >= 3);
         assert_eq!(mock.num_update_device_calls(), 1);
     }
@@ -439,14 +428,7 @@ mod needs_upgrade {
     #[tokio::test]
     async fn returns_true_when_read_errors() {
         let (layout, _tmp) = prepare_layout("needs_upgrade_read_err").await;
-        // Force a read error: create a directory at the marker path. `exists()`
-        // returns true for a directory, so `read_string` runs and fails with a
-        // FileSysErr; `needs_upgrade` treats the error as "missing" and returns true.
-        dirs::create(&miru_daemon::filesys::Dir::new(
-            layout.agent_version().path().clone(),
-        ))
-        .await
-        .unwrap();
+        test_files::block_with_dir(&layout.agent_version()).await;
         assert!(needs_upgrade(&layout, "v1.0.0").await);
     }
 }
@@ -510,14 +492,7 @@ mod reconcile_impl {
     #[tokio::test]
     async fn returns_storage_err_when_reset_fails() {
         let (layout, _tmp) = prepare_layout("reconcile_impl_reset_fail").await;
-        // Place a directory at the device.json path so setup::reset's atomic
-        // write of device.json cannot replace it and returns
-        // DiskErr::FileSysErr(_).
-        dirs::create(&miru_daemon::filesys::Dir::new(
-            layout.device().path().clone(),
-        ))
-        .await
-        .unwrap();
+        test_files::block_with_dir(&layout.device()).await;
 
         let mock = make_mock_client(backend_device("dvc_ri4", "reset_fail"));
         let err = reconcile_impl(mock.as_ref(), &layout, "v1.0.0")
@@ -548,12 +523,14 @@ mod reconcile_impl {
             other => panic!("expected UpgradeErr::HTTPErr, got {other:?}"),
         }
 
-        // setup::reset wrote the marker before update_device ran, so the marker
-        // reflects the new version even though update_device failed.
         let marker = disk::agent_version::read(&layout.agent_version())
             .await
             .unwrap();
-        assert_eq!(marker, Some(version.to_string()));
+        assert_eq!(
+            marker,
+            Some(version.to_string()),
+            "the marker should be written before update_device runs"
+        );
     }
 
     #[tokio::test]

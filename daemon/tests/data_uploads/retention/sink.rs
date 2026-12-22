@@ -146,6 +146,5 @@ async fn enqueue_failure_is_swallowed() {
 
     sink.on_stable_file(stable_file("e.log"), &rule).await;
 
-    // the failed enqueue was attempted and the sink completed without panic.
     assert_eq!(deleter.recorded_calls(), [expected_job("e.log", 60)]);
 }

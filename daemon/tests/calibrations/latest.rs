@@ -4,7 +4,7 @@
 
 // internal crates
 use crate::test_utils::calibrations::{latest_cals_layout, latest_store, received_at, reported};
-use crate::test_utils::filesys::dirs as test_dirs;
+use crate::test_utils::filesys::{dirs as test_dirs, files as test_files};
 use miru_daemon::calibrations::{
     latest, CalibrationsErr, Filter, LatestStore, Report, ReportMetadata,
 };
@@ -74,10 +74,7 @@ impl Fixture {
     }
 
     async fn block_content(&self, report_id: Uuid) {
-        let file = self.content_file(report_id);
-        files::delete(&file).await.unwrap();
-        let blocker = self.layout.contents().subdir(file.name().unwrap());
-        dirs::create(&blocker).await.unwrap();
+        test_files::block_with_dir(&self.content_file(report_id)).await;
     }
 
     async fn corrupt_index(&self) {
@@ -184,7 +181,6 @@ async fn put_rejects_only_a_new_key_at_capacity() {
     let f = Fixture::with_capacity(2).await;
     let arm = reported("arm", None, None);
     let leg = reported("leg", None, None);
-    // the second key fills the store
     put_all(&f.store, &[&arm, &leg]).await;
 
     let new_arm = newer(&arm);
@@ -275,7 +271,6 @@ async fn role_and_aspect_are_part_of_the_key() {
 
     put_all(&f.store, &[&bare, &with_role, &with_aspect]).await;
 
-    // in key order: `arm`, `arm-left`, `arm-pose`
     assert_eq!(f.entries().await, [bare, with_role, with_aspect]);
 }
 
@@ -283,11 +278,7 @@ async fn role_and_aspect_are_part_of_the_key() {
 async fn put_changes_nothing_if_content_is_unwritable() {
     let f = Fixture::new().await;
     let arm = reported("arm", None, None);
-    // a regular file where the contents directory should be
-    let blocker = File::new(f.layout.contents().path().clone());
-    files::write_string(&blocker, "x", WriteOptions::OVERWRITE_ATOMIC)
-        .await
-        .unwrap();
+    test_dirs::block_with_file(&f.layout.contents()).await;
 
     let err = f.store.put(arm, DATA).await.unwrap_err();
 
@@ -402,8 +393,7 @@ async fn put_if_newer_checks_and_puts_in_one_command() {
     let old = reported("arm", None, None);
     let later = reported_after(&old, 1);
 
-    // the put is queued behind the check, so it can't land between the
-    // check and its put
+    // lint:allow(funccomment) — the queued put can't land between the check and its put
     let (put_old, put_later) = tokio::join!(
         f.store.put_if_newer(old, DATA),
         f.store.put(later.clone(), DATA),
@@ -418,8 +408,6 @@ async fn put_if_newer_checks_and_puts_in_one_command() {
 #[tokio::test]
 async fn list_sorts_by_key() {
     let f = Fixture::new().await;
-    // in key order: `arm`, `arm-left`, `arm-left-offset`, `arm-left-pose`,
-    // `arm-pose`, `arm-right`, `leg`
     let sorted = [
         reported("arm", None, None),
         reported("arm", Some("left"), None),
@@ -441,13 +429,11 @@ async fn list_sorts_by_key() {
 async fn list_filters_by_component_role_and_aspect() {
     let f = Fixture::new().await;
     let matched = reported("arm", Some("left"), Some("pose"));
-    // each misses the first filter on one slug
     let other_component = reported("leg", Some("left"), Some("pose"));
     let other_role = reported("arm", Some("right"), Some("pose"));
     let other_aspect = reported("arm", Some("left"), Some("offset"));
     let bare = reported("arm", None, None);
-    // each lacks only one of role and aspect, so a `None` that matched anything
-    // would list them
+    // lint:allow(funccomment) — a `None` that matched anything would list both
     let role_only = reported("arm", Some("left"), None);
     let aspect_only = reported("arm", None, Some("pose"));
     let reports = [
@@ -470,7 +456,6 @@ async fn list_filters_by_component_role_and_aspect() {
             },
             &matched,
         ),
-        // `None` matches an entry without the slug
         (
             Filter {
                 role: vec![None],
@@ -666,13 +651,11 @@ async fn list_retries_an_index_read_that_fails_for_a_moment() {
     put_all(&f.store, &[&arm]).await;
     let index = f.layout.index();
     let saved = files::read_string(&index).await.unwrap();
-    files::delete(&index).await.unwrap();
-    let blocker = f.layout.root.subdir("index.json");
-    dirs::create(&blocker).await.unwrap();
+    test_files::block_with_dir(&index).await;
 
     let fixer = tokio::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        tokio::fs::remove_dir(blocker.path()).await.unwrap();
+        tokio::fs::remove_dir(index.path()).await.unwrap();
         files::write_string(&index, &saved, WriteOptions::OVERWRITE_ATOMIC)
             .await
             .unwrap();
@@ -701,8 +684,9 @@ async fn commands_after_shutdown_fail() {
     let f = Fixture::new().await;
     let (store, handle) = f.spawn();
     store.shutdown().await.unwrap();
-    // joined, so the worker has dropped its receiver
-    handle.await.unwrap();
+    handle
+        .await
+        .expect("the worker should exit and drop its receiver");
     let arm = reported("arm", None, None);
 
     let errs = [
@@ -743,8 +727,10 @@ async fn a_caller_giving_up_does_not_stop_the_store() {
     let arm = reported("arm", None, None);
     let filter = Filter::default();
 
-    // polled once: the command is sent, then its reply is abandoned
-    assert!(f.store.list(&filter).now_or_never().is_none());
+    assert!(
+        f.store.list(&filter).now_or_never().is_none(),
+        "one poll should send the command without waiting for its reply"
+    );
 
     put_all(&f.store, &[&arm]).await;
     assert_eq!(f.entries().await, [arm]);

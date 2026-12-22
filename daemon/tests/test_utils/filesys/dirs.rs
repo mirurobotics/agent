@@ -1,7 +1,8 @@
 // internal crates
 use miru_daemon::filesys::{
     errors::{CreateTmpDirErr, FileSysErr},
-    Dir,
+    files::write_string,
+    Dir, File, PathExt, WriteOptions,
 };
 use miru_daemon::trace;
 
@@ -42,4 +43,11 @@ pub(crate) fn temp(prefix: &str) -> Result<TempDir, FileSysErr> {
         })?;
     let dir = Dir::new(guard.path().to_path_buf());
     Ok(TempDir { _guard: guard, dir })
+}
+
+pub async fn block_with_file(dir: &Dir) {
+    let blocker = File::new(dir.path().clone());
+    write_string(&blocker, "not a dir", WriteOptions::OVERWRITE_ATOMIC)
+        .await
+        .unwrap();
 }
