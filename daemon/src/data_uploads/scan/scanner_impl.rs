@@ -99,10 +99,7 @@ impl ScannerImpl {
         deployment: Deployment,
         rules: Vec<FileRule>,
     ) -> Result<(), ScanErr> {
-        // Reject an invalid rule set whole, before touching any scanner, and
-        // deploy nothing. Running its valid rules, or keeping the previous
-        // deployment's rules, would upload and delete under a policy nobody
-        // approved.
+        // lint:allow(funccomment) — a partly valid rule set could delete files nobody meant to
         let deployed = match validate_rules(&rules) {
             Ok(deployed) => deployed,
             Err(err) => {
@@ -111,10 +108,8 @@ impl ScannerImpl {
             }
         };
 
-        // Every rule gets a scanner, whether or not it uploads: a retention-only
-        // rule still needs its glob walked and its files ledgered so the
-        // retention engine has eligibility to act on.
         let now = (self.now_fn)();
+        // lint:allow(funccomment) — a retention-only rule needs a scanner too, to fill its ledger
         for rule in rules.iter() {
             match self.scanners.get_mut(&rule.id) {
                 Some(scanner) => scanner.set_deployment(deployment.clone()),
@@ -158,33 +153,27 @@ impl ScannerImpl {
         let deployed = self.deployed.len();
         debug!("scan: tick over {active} rule(s), {deployed} deployed");
 
-        // evaludate candidates for all scanners
         for (rule_id, scanner) in self.scanners.iter_mut() {
             stable_files.extend(evaluate_rule(rule_id, scanner, now).await);
 
-            // discover candidates for deployed scanners
             if self.deployed.contains(rule_id) {
                 let _ = scanner
                     .discover_candidates(now)
                     .await
                     .inspect_err(|err| warn!("scan: discover failed for rule {rule_id}: {err}"));
-            // if the scanner has no candidates, it is inactive
             } else if !scanner.has_candidates() {
                 inactive_rules.push(rule_id.clone());
             }
         }
 
-        // prune inactive rule scanners
         let pruned = inactive_rules.len();
         for rule_id in inactive_rules {
             info!("scan: pruned inactive rule {rule_id}");
             self.scanners.remove(&rule_id);
         }
 
-        // Dispatch before persisting. A crash in between leaves them as
-        // candidates, so the next process re-emits them. Persisting first
-        // would record them as done without ever queueing them.
         let delivered = stable_files.len();
+        // lint:allow(funccomment) — persisting first would lose the files if a crash came between
         self.dispatch_stable_files(stable_files).await;
         self.persist_snapshot().await;
 
@@ -363,8 +352,7 @@ mod tests {
             rule: &'a FileRule,
         ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
             Box::pin(async move {
-                // yield before recording: proves the scan tick awaits the sink
-                // future to completion rather than fire-and-forgetting it.
+                // lint:allow(funccomment) — yielding first proves the tick awaits the sink
                 tokio::task::yield_now().await;
                 self.events.lock().unwrap().push((file, rule.clone()));
             })
@@ -603,10 +591,8 @@ mod tests {
             let clock = Clock::new(1000);
             let mut scanner = new_persisted(&clock, &state_path).await;
 
-            // nothing carried over from the stale snapshot.
             assert!(scanner.get_rules().await.unwrap().is_empty());
 
-            // and the scanner is usable: a fresh rule-keyed snapshot is written.
             let rule = upload_rule(DEFAULT_RULE_ID, &mcap_glob(&dir), 0);
             deploy(&mut scanner, vec![rule]).await;
             write(&dir, "a.mcap", b"aaaa").await;
@@ -776,8 +762,8 @@ mod tests {
                 file_rule_id: "rule-1".to_string(),
             };
 
-            scan_once(&mut scanner).await; // discover
-            tick(&mut scanner, &clock, 1).await; // evaluate => deliver
+            scan_once(&mut scanner).await;
+            tick(&mut scanner, &clock, 1).await;
 
             let events = sink.events();
             assert_eq!(events.len(), 1);
@@ -834,12 +820,14 @@ mod tests {
             .await;
 
             write(&dir, "a.mcap", b"aaa").await;
-            scan_once(&mut scanner).await; // discover
-            tick(&mut scanner, &clock, 1).await; // evaluate => deliver
+            scan_once(&mut scanner).await;
+            tick(&mut scanner, &clock, 1).await;
 
-            // during delivery the on-disk ledger did not yet record the file...
-            assert_eq!(*seen.lock().unwrap(), vec![0]);
-            // ...and once the tick finished, it did.
+            assert_eq!(
+                *seen.lock().unwrap(),
+                vec![0],
+                "the ledger shouldn't record a file before its delivery"
+            );
             let snapshot = read_snapshot(&state_path).await;
             let ledgered: usize = snapshot
                 .rules
@@ -861,8 +849,8 @@ mod tests {
             .await;
 
             write(&dir, "keep.mcap", b"aaa").await;
-            scan_once(&mut scanner).await; // discover
-            tick(&mut scanner, &clock, 1).await; // evaluate => deliver
+            scan_once(&mut scanner).await;
+            tick(&mut scanner, &clock, 1).await;
 
             let events = sink.events();
             assert_eq!(events.len(), 1);
@@ -871,7 +859,6 @@ mod tests {
             assert_eq!(file.file_rule_id, DEFAULT_RULE_ID);
             assert_eq!(rule.upload, None);
 
-            // it reached the ledger too — the retention engine reads from there.
             assert_eq!(ledger_count(&scanner).await, 1);
         }
 
@@ -908,7 +895,7 @@ mod tests {
             write(&dir, "nosink.mcap", b"aaa").await;
 
             scan_once(&mut scanner).await;
-            tick(&mut scanner, &clock, 1).await; // delivers to zero sinks, must not error
+            tick(&mut scanner, &clock, 1).await;
             assert_eq!(ledger_count(&scanner).await, 1);
         }
 
@@ -968,19 +955,14 @@ mod tests {
             let (dir, clock, mut scanner, sink) = single_rule_with_sink(0).await;
             write(&dir, "drain.mcap", b"aaa").await;
 
-            // discover a candidate while deployed.
             scan_once(&mut scanner).await;
             scanner.clear_rules().await.unwrap();
 
-            // The rule's scanner remains active while its existing candidate drains.
             assert_eq!(active_rule_ids(&scanner).await.len(), 1);
 
-            // the evaluating scan delivers the drained StableFile — exactly one
-            // event total, since the discover tick emitted nothing.
             tick(&mut scanner, &clock, 1).await;
             sink.assert_one_stable("drain.mcap");
 
-            // the now-empty inactive scanner was pruned this tick.
             assert!(scanner.get_rules().await.unwrap().is_empty());
         }
 
@@ -991,13 +973,10 @@ mod tests {
             let (dir, clock, mut scanner) = single_rule(5).await;
             let file = write(&dir, "drain.mcap", b"aaa").await;
 
-            // discover a candidate while deployed.
             scan_once(&mut scanner).await;
             scanner.clear_rules().await.unwrap();
             assert_eq!(active_rule_ids(&scanner).await.len(), 1);
 
-            // delete the file so evaluation drops the candidate (Unstable), emptying the
-            // inactive scanner's pool.
             files::delete(&file).await.unwrap();
             clock.advance(5);
             scan_once(&mut scanner).await;
@@ -1058,11 +1037,9 @@ mod tests {
             let clock = Clock::new(1000);
             let mut scanner = new_scanner(&clock);
 
-            // seed a known-good scanner rule first.
             deploy(&mut scanner, vec![upload_rule("r0", "/none/*.mcap", 0)]).await;
             let before = active_rule_ids(&scanner).await;
 
-            // push a set with a duplicate rule id => error.
             let rules = vec![
                 upload_rule("dup", "/a/*.mcap", 0),
                 upload_rule("dup", "/b/*.mcap", 0),
@@ -1076,8 +1053,6 @@ mod tests {
                 crate::data_uploads::scan::ScanErr::DuplicateFileRuleID(_)
             ));
 
-            // No scanner was created for the duplicate set, and the previous
-            // rule drains on the next tick.
             assert_eq!(active_rule_ids(&scanner).await, before);
             scan_once(&mut scanner).await;
             assert_eq!(active_rule_ids(&scanner).await, BTreeSet::new());
@@ -1097,12 +1072,10 @@ mod tests {
             ];
             deploy(&mut scanner, rules).await;
 
-            // two scanners, one per rule id...
             assert_eq!(
                 active_rule_ids(&scanner).await,
                 BTreeSet::from(["r1".to_string(), "r2".to_string()])
             );
-            // ...both pointing at the same upload collection.
             assert_eq!(
                 collection_ids(&scanner.get_rules().await.unwrap()),
                 BTreeSet::from(["shared".to_string()])
@@ -1179,21 +1152,18 @@ mod tests {
             let (mut scanner, sink) = new_scanner_with_sink(&clock);
             deploy(&mut scanner, vec![upload_rule(DEFAULT_RULE_ID, &glob, 0)]).await;
 
-            // file appears after creation and goes stable under deployment "d".
             write(&dir, "carry.mcap", b"ccc").await;
             scan_once(&mut scanner).await;
             tick(&mut scanner, &clock, 1).await;
             assert_eq!(ledger_count(&scanner).await, 1);
             let delivered_before = sink.count();
 
-            // the same rule arrives again under a new deployment.
             let same_rule = vec![upload_rule(DEFAULT_RULE_ID, &glob, 0)];
             scanner
                 .update_rules(deployment("d2"), same_rule)
                 .await
                 .unwrap();
 
-            // the ledger carried: no re-report of the already-reported file.
             tick(&mut scanner, &clock, 1).await;
             assert_eq!(ledger_count(&scanner).await, 1);
             assert_eq!(
@@ -1203,7 +1173,6 @@ mod tests {
             );
             assert_eq!(scanner.get_rules().await.unwrap().len(), 1);
 
-            // a file arriving after the re-push is stamped with the new deployment.
             write(&dir, "after.mcap", b"aaa").await;
             scan_once(&mut scanner).await;
             tick(&mut scanner, &clock, 1).await;
@@ -1227,8 +1196,6 @@ mod tests {
 
             deploy(&mut scanner, vec![upload_rule("c", "/none/*.mcap", 0)]).await;
 
-            // A and B are no longer deployed and have no candidates, so the next scan
-            // removes them from the active scanner set.
             scan_once(&mut scanner).await;
             assert_eq!(
                 active_rule_ids(&scanner).await,
@@ -1250,7 +1217,6 @@ mod tests {
             scan_once(&mut scanner).await;
 
             deploy(&mut scanner, vec![upload_rule("current-rule", &glob, 10)]).await;
-            // The deployed rule and the draining legacy rule are both active.
             assert_eq!(
                 active_rule_ids(&scanner).await,
                 BTreeSet::from(["current-rule".to_string(), "legacy-rule".to_string()])
@@ -1260,8 +1226,6 @@ mod tests {
             scan_once(&mut scanner).await;
             tick(&mut scanner, &clock, 10).await;
 
-            // the earlier ticks only discovered (window 10), so these are the
-            // first and only deliveries.
             let delivered: BTreeSet<(String, String)> = sink
                 .events()
                 .iter()
@@ -1270,7 +1234,6 @@ mod tests {
             let event1 = ("current-rule".to_string(), "current.mcap".to_string());
             let event2 = ("legacy-rule".to_string(), "legacy.mcap".to_string());
             assert_eq!(delivered, BTreeSet::from([event1, event2]));
-            // The legacy rule is no longer active once its candidate pool drains.
             assert_eq!(
                 active_rule_ids(&scanner).await,
                 BTreeSet::from(["current-rule".to_string()])
@@ -1322,13 +1285,10 @@ mod tests {
             let (dir, clock, mut scanner) = single_rule(0).await;
             let glob = format!("{}/*.mcap", dir.path().display());
 
-            // a file appears after the scanner was created, before any scan tick...
             write(&dir, "late.mcap", b"aaa").await;
 
-            // ...and a sync re-pushes the same rule before the next tick.
             deploy(&mut scanner, vec![upload_rule(DEFAULT_RULE_ID, &glob, 0)]).await;
 
-            // the file is still discovered and reported.
             scan_once(&mut scanner).await;
             tick(&mut scanner, &clock, 100).await;
             assert_eq!(ledger_count(&scanner).await, 1);
@@ -1367,7 +1327,6 @@ mod tests {
         async fn deployed_rule_discovers_and_evaluates() {
             let (dir, clock, mut scanner) = single_rule(0).await;
 
-            // file created after the scanner => not preexisting => a candidate.
             write(&dir, "new.mcap", b"aaa").await;
 
             scan_once(&mut scanner).await;
@@ -1383,20 +1342,15 @@ mod tests {
         async fn inactive_scanner_evaluates_but_does_not_discover() {
             let (dir, clock, mut scanner, sink) = single_rule_with_sink(10).await;
 
-            // discover one candidate while deployed
             write(&dir, "first.mcap", b"aaa").await;
             scan_once(&mut scanner).await;
 
-            // inactive scanner should evaluate existing but not discover new files
             scanner.clear_rules().await.unwrap();
             write(&dir, "second.mcap", b"bbb").await;
 
             clock.advance(10);
             scan_once(&mut scanner).await;
-            // exactly one delivery across all ticks: second.mcap was never
-            // discovered, and first.mcap only went stable this tick.
             sink.assert_one_stable("first.mcap");
-            // The now-empty inactive rule is no longer active after this tick.
             assert!(!active_rule_ids(&scanner).await.contains(DEFAULT_RULE_ID));
         }
 
@@ -1429,7 +1383,6 @@ mod tests {
             tick(&mut scanner, &clock, 1).await;
             assert_eq!(ledger_count(&scanner).await, 2);
 
-            // exactly two StableFiles, one per distinct rule.
             let delivered = sink.events();
             assert_eq!(delivered.len(), 2, "expected exactly two StableFiles");
             let rule_ids: BTreeSet<String> = delivered
@@ -1455,26 +1408,22 @@ mod tests {
             })
             .unwrap();
 
-            // --- good rule: a real file, discovered as a candidate at t=1000. ---
             let good_dir = test_dirs::temp("testing").unwrap();
             let good_glob = format!("{}/*.mcap", good_dir.path().display());
             let good_cfg = Config {
                 deployment: deployment("d"),
                 rule: upload_rule("r-good", &good_glob, 0),
             };
-            // build empty (no preexisting), then create the file and discover it so it
-            // is a tracked candidate BEFORE the scan under test.
             let mut good = RuleScanner::from_state(RuleState::new(good_cfg), Options::default());
+            // lint:allow(funccomment) — written after the scanner is built, so it isn't preexisting
             write(&good_dir, "good.mcap", b"aaaa").await;
             good.discover_candidates(clock.now_fn()()).await.unwrap();
 
-            // --- bad rule: a MALFORMED glob that errors at discover time. ---
             let bad_cfg = Config {
                 deployment: deployment("d"),
                 rule: upload_rule("r-bad", "[", 0),
             };
-            // from_state skips the constructor glob, so the bad pattern only bites at
-            // scan() time (discover_candidates -> files::glob("[") -> InvalidGlobErr).
+            // lint:allow(funccomment) — `from_state` doesn't glob, so `[` only fails at discovery
             let bad = RuleScanner::from_state(RuleState::new(bad_cfg), Options::default());
 
             scanner.scanners.insert("good".to_string(), good);
@@ -1482,14 +1431,9 @@ mod tests {
             scanner.deployed.insert("good".to_string());
             scanner.deployed.insert("bad".to_string());
 
-            // advance past the window and run one tick. The bad collection's discover
-            // errors, so the good collection still delivers.
             clock.advance(1);
             scanner.scan().await.unwrap();
 
-            // the good collection's StableFile was delivered despite the
-            // sibling error — and nothing else was ("only the good rule
-            // delivers").
             let delivered = sink.events();
             assert_eq!(delivered.len(), 1, "only the good collection delivers");
             let stable_file = &delivered[0].0;
@@ -1598,8 +1542,7 @@ mod tests {
 
             let dir = test_dirs::temp("testing").unwrap();
             let live = write(&dir, "live.mcap", b"aaaa").await;
-            // a large stability window keeps the candidate (and therefore the
-            // undeployed collection) alive across the tick.
+            // lint:allow(funccomment) — a large window keeps the candidate, and so its rule, alive
             let (mut state, stale) = padded_state(&dir, &live, 10_000);
             let waiting = dir.file("waiting.mcap");
             state.candidates.insert(
@@ -1625,7 +1568,6 @@ mod tests {
                     },
                 ),
             );
-            // deliberately NOT inserted into `deployed`.
 
             scanner.scan().await.unwrap();
 

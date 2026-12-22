@@ -85,10 +85,7 @@ impl DeleterImpl {
 
     pub(crate) async fn sweep(&mut self) -> Result<(), DeleteErr> {
         let now = (self.now_fn)();
-        // Budget: one visit per entry that is due at `now`. A retried entry is
-        // requeued at the tail, behind every entry not yet visited, so this
-        // budget is exactly enough to visit each due entry once and never
-        // twice.
+        // lint:allow(funccomment) — failures requeue at the tail, so each due entry is visited once
         for _ in 0..self.queue.count_ready(now) {
             let Some(entry) = self.queue.next_ready(now) else {
                 break;
@@ -391,7 +388,7 @@ mod tests {
                 ..DeleterArgs::default()
             });
 
-            // make the snapshot path unwritable: a DIRECTORY now sits there.
+            // lint:allow(funccomment) — a directory at the snapshot path makes it unwritable
             files::delete(&state_path).await.unwrap();
             dirs::create(&Dir::new(state_path.path().clone()))
                 .await
@@ -461,14 +458,12 @@ mod tests {
             let record = make_job(tmp.file(), 1000, 500).await;
             deleter.enqueue(record.clone()).await.unwrap();
 
-            // not yet ready: both 1000 and 1499 are before ready_at (1500).
             deleter.sweep().await.unwrap();
             clock.advance(499);
             deleter.sweep().await.unwrap();
             assert_eq!(deleter.queue.entries(), [record]);
             assert!(tmp.file().exists());
 
-            // ready exactly at ready_at.
             clock.advance(1);
             deleter.sweep().await.unwrap();
             assert!(deleter.queue.is_empty());
@@ -548,7 +543,6 @@ mod tests {
                 .await
                 .unwrap();
 
-            // the file grows after the record was taken.
             files::write_bytes(tmp.file(), b"aaaa-grown", WriteOptions::OVERWRITE_NONATOMIC)
                 .await
                 .unwrap();
@@ -565,8 +559,7 @@ mod tests {
             let clock = Clock::new(1000);
             let mut deleter = deleter(&clock);
             let mut record = make_job(tmp.file(), 1000, 0).await;
-            // same size, different recorded mtime: the re-stat mismatches, but
-            // the untouched file's digest still matches, so the sweep deletes.
+            // lint:allow(funccomment) — only the mtime differs, so the digest still matches
             record.mtime += chrono::Duration::seconds(1);
             deleter.enqueue(record).await.unwrap();
 
@@ -582,12 +575,9 @@ mod tests {
             let clock = Clock::new(1000);
             let mut deleter = deleter(&clock);
             let mut record = make_job(tmp.file(), 1000, 0).await;
-            // deterministic mtime mismatch: the record carries a sentinel.
             record.mtime = DateTime::from_timestamp(1, 0).unwrap();
             deleter.enqueue(record).await.unwrap();
 
-            // same size, different content: the size check passes at 4 bytes
-            // and the digest branch drops the entry without deleting.
             files::write_bytes(tmp.file(), b"bbbb", WriteOptions::OVERWRITE_NONATOMIC)
                 .await
                 .unwrap();
@@ -605,7 +595,7 @@ mod tests {
             let dir = test_dirs::temp("delete-hash-eisdir").unwrap();
             let clock = Clock::new(1000);
             let mut deleter = deleter(&clock);
-            // sentinel mtime: the re-stat mismatches, forcing the re-hash.
+            // lint:allow(funccomment) — a wrong mtime forces a re-hash
             let job = Job {
                 mtime: at(1),
                 ..undeletable_dir_job(&dir, at(1000)).await
@@ -674,9 +664,6 @@ mod tests {
             deleter.sweep().await.unwrap();
             drop(deleter);
 
-            // the due job was acked-and-persisted (FileQueue::ack)
-            // before the waiting job was considered, so a rebuild sees only
-            // the waiting job.
             let restored = DeleterImpl::new(DeleterArgs {
                 snapshot_file: Some(snapshot_file(&state_path).await),
                 ..DeleterArgs::default()
@@ -859,12 +846,10 @@ mod tests {
                 Some(DateTime::from_timestamp(1010, 0).unwrap())
             );
 
-            // still deferred: the next sweep must not touch it.
             clock.advance(9);
             deleter.sweep().await.unwrap();
             assert_eq!(deleter.queue.queue_entries()[0].attempts, 1);
 
-            // due exactly at next_attempt_at.
             clock.advance(1);
             deleter.sweep().await.unwrap();
             assert_eq!(deleter.queue.queue_entries()[0].attempts, 2);
@@ -880,7 +865,6 @@ mod tests {
                 .await
                 .unwrap();
 
-            // 10, 20, 40, then pinned at the 40s cap.
             let mut next_attempt_secs = 1000;
             for wait in [10, 20, 40, 40, 40] {
                 deleter.sweep().await.unwrap();
@@ -958,9 +942,7 @@ mod tests {
             deleter.sweep().await.unwrap();
             drop(deleter);
 
-            // no injected clock: the wedged job's ready_at is in 1970, so the
-            // wall clock finds it ready. The cap is tightened on the rebuild so
-            // the restored entry's third attempt is its last.
+            // lint:allow(funccomment) — the job was due in 1970, so the real clock finds it ready
             let mut restored = DeleterImpl::new(DeleterArgs {
                 attempts: 3,
                 snapshot_file: Some(snapshot_file(&state_path).await),
