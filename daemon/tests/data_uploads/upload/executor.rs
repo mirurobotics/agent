@@ -457,14 +457,6 @@ async fn credentials_failure_keeps_the_upload() {
     assert!(transfer.recorded_calls().is_empty());
 }
 
-// ================================ HELPERS ======================================== //
-async fn attempt<E: UploadExecutor>(executor: &E, job: &Job) -> Result<(), UploadErr> {
-    match executor.prepare(job).await? {
-        PrepareOutcome::Ready(prepared) => executor.upload(job, &prepared).await,
-        PrepareOutcome::AlreadyUploaded => Ok(()),
-    }
-}
-
 fn ready(checkpoint: UploadCheckpoint) -> PrepareOutcome {
     PrepareOutcome::Ready(PreparedUpload {
         checkpoint,
@@ -495,6 +487,14 @@ fn job_with(checkpoint: UploadCheckpoint) -> Job {
     let mut job = make_job("a.log");
     job.checkpoint = Some(checkpoint);
     job
+}
+
+// ================================ HELPERS ======================================== //
+async fn attempt<E: UploadExecutor>(executor: &E, job: &Job) -> Result<(), UploadErr> {
+    match executor.prepare(job).await? {
+        PrepareOutcome::Ready(prepared) => executor.upload(job, &prepared).await,
+        PrepareOutcome::AlreadyUploaded => Ok(()),
+    }
 }
 
 fn request_failed_err(status: u16) -> HTTPErr {

@@ -31,18 +31,6 @@ pub fn make_job(name: &str) -> Job {
     }
 }
 
-/// The inner `s3_credentials` arm of [`s3_credentials`], as vended JSON.
-pub fn s3_credentials_json() -> Value {
-    json!({
-        "scheme": "s3",
-        "access_key_id": "AKIA_TEST",
-        "secret_access_key": "secret",
-        "session_token": "session",
-        "region": "us-east-1",
-        "expires_at": "2021-01-01T01:00:00Z"
-    })
-}
-
 pub fn pending_response() -> UploadWithCredentials {
     response_with_status(UploadStatus::UPLOAD_STATUS_PENDING)
 }
@@ -76,6 +64,18 @@ pub fn s3_credentials() -> UploadCredentials {
         "expires_at": "2021-01-01T01:00:00Z"
     }))
     .unwrap()
+}
+
+/// The inner `s3_credentials` arm of [`s3_credentials`], as vended JSON.
+pub fn s3_credentials_json() -> Value {
+    json!({
+        "scheme": "s3",
+        "access_key_id": "AKIA_TEST",
+        "secret_access_key": "secret",
+        "session_token": "session",
+        "region": "us-east-1",
+        "expires_at": "2021-01-01T01:00:00Z"
+    })
 }
 
 /// The upload a job saves from [`pending_response`].
