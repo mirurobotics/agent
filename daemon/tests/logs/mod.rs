@@ -334,7 +334,6 @@ async fn test_build_layers_uses_options_when_rust_log_unset() {
 #[tokio::test]
 #[serial(rust_log)]
 async fn test_build_layers_reload_handle_changes_filter() {
-    // lint:allow(funccomment) — the capturing layer inherits the reload handle's filter
     let _guard = RustLogGuard::cleared();
 
     let (_tmp, log_dir) = build_layers_tempdir("miru_test_build_layers_reload").await;
@@ -351,6 +350,7 @@ async fn test_build_layers_reload_handle_changes_filter() {
 
     let buf: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
     let writer = CapturingWriter(buf.clone());
+    // lint:allow(funccomment) — the capturing layer inherits the reload handle's filter
     let subscriber = Registry::default()
         .with(layer)
         .with(fmt::layer().with_writer(writer));

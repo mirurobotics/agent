@@ -1092,7 +1092,7 @@ mod durability {
         let (uploader, handle) = spawn_persisted(mock.clone(), open(&path).await);
 
         timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
-        // lint:allow(funccomment) — saved at the attempt's start and again at its upload's
+        // lint:allow(funccomment) — signals at prepare, then at upload, which starts after the save
         timed(started_rx.recv()).await.unwrap();
         timed(started_rx.recv()).await.unwrap();
 

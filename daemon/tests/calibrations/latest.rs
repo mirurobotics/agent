@@ -4,7 +4,7 @@
 
 // internal crates
 use crate::test_utils::calibrations::{latest_cals_layout, latest_store, received_at, reported};
-use crate::test_utils::filesys::dirs as test_dirs;
+use crate::test_utils::filesys::{dirs as test_dirs, files as test_files};
 use miru_daemon::calibrations::{
     latest, CalibrationsErr, Filter, LatestStore, Report, ReportMetadata,
 };
@@ -74,10 +74,7 @@ impl Fixture {
     }
 
     async fn block_content(&self, report_id: Uuid) {
-        let file = self.content_file(report_id);
-        files::delete(&file).await.unwrap();
-        let blocker = self.layout.contents().subdir(file.name().unwrap());
-        dirs::create(&blocker).await.unwrap();
+        test_files::block_with_dir(&self.content_file(report_id)).await;
     }
 
     async fn corrupt_index(&self) {
@@ -396,7 +393,7 @@ async fn put_if_newer_checks_and_puts_in_one_command() {
     let old = reported("arm", None, None);
     let later = reported_after(&old, 1);
 
-    // lint:allow(funccomment) — the put queues behind the check, so it can't land before it
+    // lint:allow(funccomment) — the queued put can't land between the check and its put
     let (put_old, put_later) = tokio::join!(
         f.store.put_if_newer(old, DATA),
         f.store.put(later.clone(), DATA),
@@ -654,13 +651,11 @@ async fn list_retries_an_index_read_that_fails_for_a_moment() {
     put_all(&f.store, &[&arm]).await;
     let index = f.layout.index();
     let saved = files::read_string(&index).await.unwrap();
-    files::delete(&index).await.unwrap();
-    let blocker = f.layout.root.subdir("index.json");
-    dirs::create(&blocker).await.unwrap();
+    test_files::block_with_dir(&index).await;
 
     let fixer = tokio::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        tokio::fs::remove_dir(blocker.path()).await.unwrap();
+        tokio::fs::remove_dir(index.path()).await.unwrap();
         files::write_string(&index, &saved, WriteOptions::OVERWRITE_ATOMIC)
             .await
             .unwrap();
