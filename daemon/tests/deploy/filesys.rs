@@ -528,7 +528,7 @@ pub mod deploy_func_validation_errs {
     }
 
     #[tokio::test]
-    async fn rejects_deployment_when_invalid_filepath_follows_valid_one() {
+    async fn rejects_invalid_filepath_after_valid_one() {
         let f = Fixture::new().await;
 
         let good_path = f.fixture_path("good.json").await;
@@ -976,7 +976,7 @@ pub mod remove_func_errs {
     }
 
     #[tokio::test]
-    async fn rejects_deployment_when_invalid_filepath_follows_valid_one() {
+    async fn rejects_invalid_filepath_after_valid_one() {
         let f = Fixture::new().await;
 
         let good_path = f.fixture_path("good.json").await;
