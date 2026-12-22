@@ -99,17 +99,7 @@ async fn read_deployments(storage: &disk::Deployments) -> Result<Categorized, De
                 categorized.wait.push(dpl.clone());
             }
             fsm::NextAction::Deploy => {
-                let Some(id) = &tgt_dpl_id else {
-                    return Err(GenericErr {
-                        msg: "found unexpected deployment desiring to be deployed which did not match initial target deployment criteria".to_string(),
-                        trace: trace!(),
-                    }.into());
-                };
-                return Err(ConflictingDeploymentsErr {
-                    ids: vec![dpl.id.clone(), id.clone()],
-                    trace: trace!(),
-                }
-                .into());
+                return Err(unexpected_deploy_err(dpl.id, tgt_dpl_id));
             }
             fsm::NextAction::Remove => {
                 categorized.remove.push(dpl.clone());
@@ -120,6 +110,26 @@ async fn read_deployments(storage: &disk::Deployments) -> Result<Categorized, De
         }
     }
     Ok(categorized)
+}
+
+fn unexpected_deploy_err(
+    id: models::DeploymentID,
+    target_id: Option<models::DeploymentID>,
+) -> DeployErr {
+    let Some(target_id) = target_id else {
+        let msg = "found unexpected deployment desiring to be deployed which did not match \
+                   initial target deployment criteria";
+        return GenericErr {
+            msg: msg.to_string(),
+            trace: trace!(),
+        }
+        .into();
+    };
+    ConflictingDeploymentsErr {
+        ids: vec![id, target_id],
+        trace: trace!(),
+    }
+    .into()
 }
 
 async fn find_target_deployed(
