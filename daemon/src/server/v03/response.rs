@@ -91,13 +91,6 @@ impl From<&models::FileRuleUpload> for device_server::FileRuleUpload {
     }
 }
 
-fn to_retention(retention: &models::FileRuleRetention) -> device_server::FileRuleRetention {
-    device_server::FileRuleRetention {
-        require_upload: retention.require_upload,
-        ttl_secs: i64::try_from(retention.ttl_secs).unwrap_or(i64::MAX),
-    }
-}
-
 impl From<&models::FileRule> for device_server::BaseFileRule {
     fn from(rule: &models::FileRule) -> Self {
         device_server::BaseFileRule {
@@ -115,6 +108,13 @@ impl From<&models::FileRule> for device_server::BaseFileRule {
             created_at: rule.created_at.to_rfc3339(),
             updated_at: rule.updated_at.to_rfc3339(),
         }
+    }
+}
+
+fn to_retention(retention: &models::FileRuleRetention) -> device_server::FileRuleRetention {
+    device_server::FileRuleRetention {
+        require_upload: retention.require_upload,
+        ttl_secs: i64::try_from(retention.ttl_secs).unwrap_or(i64::MAX),
     }
 }
 

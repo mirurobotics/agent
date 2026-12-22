@@ -8,11 +8,6 @@ use base64::{
     Engine as _,
 };
 
-// encode bytes using the specified base64 method
-fn encode_bytes(bytes: &[u8], method: base64::engine::general_purpose::GeneralPurpose) -> String {
-    method.encode(bytes)
-}
-
 pub fn encode_bytes_standard(bytes: &[u8]) -> String {
     encode_bytes(bytes, STANDARD)
 }
@@ -23,11 +18,6 @@ pub fn encode_bytes_url_safe_no_pad(bytes: &[u8]) -> String {
 
 pub fn encode_bytes_url_safe(bytes: &[u8]) -> String {
     encode_bytes(bytes, URL_SAFE)
-}
-
-// encode a string using the specified base64 method
-fn encode_string(string: &str, method: base64::engine::general_purpose::GeneralPurpose) -> String {
-    encode_bytes(string.as_bytes(), method)
 }
 
 pub fn encode_string_standard(string: &str) -> String {
@@ -42,16 +32,14 @@ pub fn encode_string_url_safe(string: &str) -> String {
     encode_string(string, URL_SAFE)
 }
 
-fn decode_bytes(
-    token: &str,
-    method: base64::engine::general_purpose::GeneralPurpose,
-) -> Result<Vec<u8>, CryptErr> {
-    method.decode(token.as_bytes()).map_err(|err| {
-        CryptErr::Base64DecodeErr(Base64DecodeErr {
-            source: err,
-            trace: trace!(),
-        })
-    })
+// encode a string using the specified base64 method
+fn encode_string(string: &str, method: base64::engine::general_purpose::GeneralPurpose) -> String {
+    encode_bytes(string.as_bytes(), method)
+}
+
+// encode bytes using the specified base64 method
+fn encode_bytes(bytes: &[u8], method: base64::engine::general_purpose::GeneralPurpose) -> String {
+    method.encode(bytes)
 }
 
 pub fn decode_bytes_standard(token: &str) -> Result<Vec<u8>, CryptErr> {
@@ -64,6 +52,18 @@ pub fn decode_bytes_url_safe_no_pad(token: &str) -> Result<Vec<u8>, CryptErr> {
 
 pub fn decode_bytes_url_safe(token: &str) -> Result<Vec<u8>, CryptErr> {
     decode_bytes(token, URL_SAFE)
+}
+
+pub fn decode_string_standard(token: &str) -> Result<String, CryptErr> {
+    decode_string(token, STANDARD)
+}
+
+pub fn decode_string_url_safe_no_pad(token: &str) -> Result<String, CryptErr> {
+    decode_string(token, URL_SAFE_NO_PAD)
+}
+
+pub fn decode_string_url_safe(token: &str) -> Result<String, CryptErr> {
+    decode_string(token, URL_SAFE)
 }
 
 fn decode_string(
@@ -80,14 +80,14 @@ fn decode_string(
     Ok(string)
 }
 
-pub fn decode_string_standard(token: &str) -> Result<String, CryptErr> {
-    decode_string(token, STANDARD)
-}
-
-pub fn decode_string_url_safe_no_pad(token: &str) -> Result<String, CryptErr> {
-    decode_string(token, URL_SAFE_NO_PAD)
-}
-
-pub fn decode_string_url_safe(token: &str) -> Result<String, CryptErr> {
-    decode_string(token, URL_SAFE)
+fn decode_bytes(
+    token: &str,
+    method: base64::engine::general_purpose::GeneralPurpose,
+) -> Result<Vec<u8>, CryptErr> {
+    method.decode(token.as_bytes()).map_err(|err| {
+        CryptErr::Base64DecodeErr(Base64DecodeErr {
+            source: err,
+            trace: trace!(),
+        })
+    })
 }

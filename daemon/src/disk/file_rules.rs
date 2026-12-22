@@ -5,19 +5,6 @@ use crate::models;
 
 pub type FileRules = cache::FileCache<models::FileRuleID, models::FileRule>;
 
-pub async fn file_rules_for_deployment(
-    releases: &super::Releases,
-    file_rules: &FileRules,
-    deployment: &models::Deployment,
-) -> Result<Vec<models::FileRule>, super::DiskErr> {
-    let release = releases.read(deployment.release_id.clone()).await?;
-    let mut rules = Vec::new();
-    for rule_id in &release.file_rule_ids {
-        rules.push(file_rules.read(rule_id.clone()).await?);
-    }
-    Ok(rules)
-}
-
 pub async fn file_rules_for_deployed(
     deployments: &Deployments,
     releases: &Releases,
@@ -30,6 +17,19 @@ pub async fn file_rules_for_deployed(
         }
         None => Ok(None),
     }
+}
+
+pub async fn file_rules_for_deployment(
+    releases: &super::Releases,
+    file_rules: &FileRules,
+    deployment: &models::Deployment,
+) -> Result<Vec<models::FileRule>, super::DiskErr> {
+    let release = releases.read(deployment.release_id.clone()).await?;
+    let mut rules = Vec::new();
+    for rule_id in &release.file_rule_ids {
+        rules.push(file_rules.read(rule_id.clone()).await?);
+    }
+    Ok(rules)
 }
 
 #[cfg(test)]

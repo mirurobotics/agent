@@ -20,6 +20,17 @@ pub struct Claims {
     pub iat: i64,
 }
 
+pub fn extract_device_id(token: &str) -> Result<DeviceID, CryptErr> {
+    let claims = decode(token)?;
+    Ok(claims.sub)
+}
+
+/// Decode a Miru JWT payload and validate the claims. The "sub" field is the device
+pub fn validate(token: &str) -> Result<String, CryptErr> {
+    let claims = decode(token)?;
+    validate_claims(claims)
+}
+
 /// Decode a Miru JWT payload without verification
 pub fn decode(token: &str) -> Result<Claims, CryptErr> {
     let parts: Vec<&str> = token.split('.').collect();
@@ -39,11 +50,6 @@ pub fn decode(token: &str) -> Result<Claims, CryptErr> {
     })?;
 
     Ok(claims)
-}
-
-pub fn extract_device_id(token: &str) -> Result<DeviceID, CryptErr> {
-    let claims = decode(token)?;
-    Ok(claims.sub)
 }
 
 /// Validate a claim's payload for a Miru JWT and returns the device_id
@@ -79,10 +85,4 @@ pub fn validate_claims(claim: Claims) -> Result<DeviceID, CryptErr> {
     }
 
     Ok(claim.sub)
-}
-
-/// Decode a Miru JWT payload and validate the claims. The "sub" field is the device
-pub fn validate(token: &str) -> Result<String, CryptErr> {
-    let claims = decode(token)?;
-    validate_claims(claims)
 }

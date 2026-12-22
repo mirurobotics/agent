@@ -4,6 +4,27 @@ use crate::disk::{self, errors::*, layout::Layout, settings::Settings};
 use crate::filesys::{self, dirs, files, Overwrite, WriteOptions};
 use crate::models;
 
+/// Resets any existing storage state.
+pub async fn bootstrap(
+    layout: &Layout,
+    device: &models::Device,
+    settings: &Settings,
+    private_key_file: &filesys::File,
+    public_key_file: &filesys::File,
+    version: &str,
+) -> Result<(), DiskErr> {
+    // create the auth directory
+    let auth_dir = layout.auth();
+    dirs::create_if_absent(&auth_dir.root).await?;
+
+    // move the private and public keys to the auth directory
+    files::move_to(private_key_file, &auth_dir.private_key(), Overwrite::Allow).await?;
+    files::move_to(public_key_file, &auth_dir.public_key(), Overwrite::Allow).await?;
+
+    // delegate to the shared wipe-and-write path
+    reset(layout, device, settings, version).await
+}
+
 /// Keeps the RSA keypair under `auth/`: it is the device's identity at the control plane.
 pub async fn reset(
     layout: &Layout,
@@ -41,25 +62,4 @@ pub async fn reset(
     disk::agent_version::write(&layout.agent_version(), agent_version).await?;
 
     Ok(())
-}
-
-/// Resets any existing storage state.
-pub async fn bootstrap(
-    layout: &Layout,
-    device: &models::Device,
-    settings: &Settings,
-    private_key_file: &filesys::File,
-    public_key_file: &filesys::File,
-    version: &str,
-) -> Result<(), DiskErr> {
-    // create the auth directory
-    let auth_dir = layout.auth();
-    dirs::create_if_absent(&auth_dir.root).await?;
-
-    // move the private and public keys to the auth directory
-    files::move_to(private_key_file, &auth_dir.private_key(), Overwrite::Allow).await?;
-    files::move_to(public_key_file, &auth_dir.public_key(), Overwrite::Allow).await?;
-
-    // delegate to the shared wipe-and-write path
-    reset(layout, device, settings, version).await
 }

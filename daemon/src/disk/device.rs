@@ -17,6 +17,16 @@ pub enum Activation {
     NotActivated,
 }
 
+pub fn assert_activated(layout: &Layout) -> Result<(), DiskErr> {
+    match activation_state(layout)? {
+        Activation::Activated => Ok(()),
+        Activation::NotActivated => Err(DiskErr::DeviceNotActivatedErr(DeviceNotActivatedErr {
+            msg: "device is not activated".to_string(),
+            trace: trace!(),
+        })),
+    }
+}
+
 pub fn activation_state(layout: &Layout) -> Result<Activation, DiskErr> {
     let auth_dir = layout.auth();
     if !auth_dir.private_key().try_exists()? {
@@ -27,16 +37,6 @@ pub fn activation_state(layout: &Layout) -> Result<Activation, DiskErr> {
     }
 
     Ok(Activation::Activated)
-}
-
-pub fn assert_activated(layout: &Layout) -> Result<(), DiskErr> {
-    match activation_state(layout)? {
-        Activation::Activated => Ok(()),
-        Activation::NotActivated => Err(DiskErr::DeviceNotActivatedErr(DeviceNotActivatedErr {
-            msg: "device is not activated".to_string(),
-            trace: trace!(),
-        })),
-    }
 }
 
 /// Resolve the device id from the on-disk state.
