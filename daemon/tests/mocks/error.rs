@@ -38,7 +38,6 @@ impl SleepController {
     }
 
     pub async fn release(&self) {
-        // lint:allow(funccomment) — a sleep ends once `target` and `last_known` differ
         self.target
             .store(!self.last_known.load(Ordering::Relaxed), Ordering::Relaxed);
     }

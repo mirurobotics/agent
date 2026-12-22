@@ -444,7 +444,6 @@ async fn init_tcp_server(
     shutdown_tx: &broadcast::Sender<()>,
 ) -> Result<(), ServerErr> {
     info!("Initializing tcp server...");
-    // lint:allow(funccomment) — a taken port must not stop the agent
     match start_tcp_server(options, server_state, shutdown_tx).await {
         Ok((handle, discovery_file)) => {
             shutdown_manager.with_tcp_server_handle(handle, discovery_file)
@@ -627,7 +626,6 @@ impl ShutdownManager {
         self.shutdown_servers(&mut first_err).await;
         self.join_workers_after_servers(&mut first_err).await;
 
-        // lint:allow(funccomment) — workers and servers use the app state, so it stops last
         self.shutdown_app_state(&mut first_err).await;
 
         match first_err {

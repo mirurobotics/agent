@@ -322,7 +322,6 @@ impl AppState {
             self.latest_cals.shutdown().await,
         );
 
-        // lint:allow(funccomment) — a scan calling this or the deleter once stopped only logs
         record_shutdown(&mut first_err, "uploader", self.uploader.shutdown().await);
 
         record_shutdown(&mut first_err, "deleter", self.deleter.shutdown().await);

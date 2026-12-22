@@ -63,7 +63,6 @@ async fn resolve_latest_entry(
         component: vec![component.clone()],
         ..Filter::default()
     };
-    // lint:allow(funccomment) — a key has at most one entry
     match latest_cals.list(&filter).await?.pop() {
         Some(entry) if report_id.is_none_or(|id| id == entry.report_id) => Ok(entry),
         _ => Err(LatestCalibrationNotFoundErr {

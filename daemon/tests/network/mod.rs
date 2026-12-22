@@ -152,7 +152,6 @@ mod backend_host_new {
 
     #[test]
     fn deserialize_rejects_invalid_host() {
-        // lint:allow(funccomment) — only `Backend::deserialize` warns and falls back; the newtype is strict
         let err = serde_json::from_str::<BackendHost>("\"evilmirurobotics.com\"").unwrap_err();
         assert!(
             err.to_string().contains("evilmirurobotics.com"),

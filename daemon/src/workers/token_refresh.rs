@@ -72,7 +72,6 @@ async fn refresh_once<TokenManagerT: TokenManagerExt>(
         }
         Err(err) if err.is_network_conn_err() => {
             debug!("unable to refresh token due to a network connection error: {err:?}");
-            // lint:allow(funccomment) — network errors are expected: retry at the base cooldown
             0
         }
         Err(err) => {

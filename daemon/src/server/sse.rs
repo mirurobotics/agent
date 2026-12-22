@@ -43,7 +43,6 @@ pub(crate) async fn event_stream(
 
     let sse_stream = stream.filter_map(move |event| to_sse_event(&event, to_sse_data));
 
-    // lint:allow(funccomment) — KeepAlive alone sends nothing until its first idle interval
     let initial_heartbeat = tokio_stream::once(Ok::<_, Infallible>(
         SseEvent::default().comment("heartbeat"),
     ));

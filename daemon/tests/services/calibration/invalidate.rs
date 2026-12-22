@@ -55,7 +55,6 @@ async fn invalidate_stamps_the_latest_and_uploads_it() {
 #[tokio::test]
 async fn invalidate_returns_invalid_one_and_queues_nothing() {
     let mut f = Fixture::new().await;
-    // lint:allow(funccomment) — the first invalidation's upload hangs, so it stays queued
     let (_hold, hang) = oneshot::channel();
     f.sender.push(Step::Ok);
     f.sender.push(Step::Hang(hang));
@@ -137,7 +136,6 @@ async fn a_full_upload_queue_fails_invalidate() {
         ..UploaderOptions::default()
     };
     let f = Fixture::with_options(options, latest::DEFAULT_CAPACITY).await;
-    // lint:allow(funccomment) — the report's upload hangs, so it fills the queue
     let (_hold, hang) = oneshot::channel();
     f.sender.push(Step::Hang(hang));
     f.create(params()).await.unwrap();
