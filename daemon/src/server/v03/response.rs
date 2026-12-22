@@ -108,7 +108,10 @@ impl From<&models::FileRule> for device_server::BaseFileRule {
             os: (&rule.os).into(),
             source: Box::new((&rule.source).into()),
             upload: rule.upload.as_ref().map(|upload| Box::new(upload.into())),
-            retention: rule.retention.as_ref().map(|retention| Box::new(to_retention(retention))),
+            retention: rule
+                .retention
+                .as_ref()
+                .map(|retention| Box::new(to_retention(retention))),
             created_at: rule.created_at.to_rfc3339(),
             updated_at: rule.updated_at.to_rfc3339(),
         }
@@ -201,7 +204,9 @@ impl From<&ReportMetadata> for device_server::Calibration {
             serial_number: metadata.serial_number.clone(),
             reported_by: metadata.reported_by.clone(),
             reported_at: metadata.reported_at.to_rfc3339(),
-            invalidated_at: metadata.invalidated_at.map(|timestamp| timestamp.to_rfc3339()),
+            invalidated_at: metadata
+                .invalidated_at
+                .map(|timestamp| timestamp.to_rfc3339()),
         }
     }
 }

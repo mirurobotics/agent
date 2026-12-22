@@ -117,7 +117,9 @@ mod tests {
         assert_eq!(raw.len(), 43);
         assert!(
             raw.chars()
-                .all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_'),
+                .all(|character| character.is_ascii_alphanumeric()
+                    || character == '-'
+                    || character == '_'),
             "token has a non-base64url character: {raw}"
         );
     }

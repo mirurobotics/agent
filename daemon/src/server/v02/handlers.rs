@@ -158,7 +158,8 @@ pub async fn get_git_commit(
     handle(
         async {
             let backend = HttpBackend::new(state.http_client.as_ref(), state.token_mngr.as_ref());
-            let git_commit = git_cmt_svc::get(&state.storage.git_commits, &backend, git_commit_id).await?;
+            let git_commit =
+                git_cmt_svc::get(&state.storage.git_commits, &backend, git_commit_id).await?;
             Ok::<_, ServerErr>(device_server::GitCommit::from(&git_commit))
         },
         "Error getting git commit",

@@ -26,7 +26,10 @@ pub async fn get<B: BackendFetcher>(
             },
         ))
     })?;
-    let cfg_inst_ids: Vec<String> = cfg_insts.iter().map(|cfg_inst| cfg_inst.id.clone()).collect();
+    let cfg_inst_ids: Vec<String> = cfg_insts
+        .iter()
+        .map(|cfg_inst| cfg_inst.id.clone())
+        .collect();
 
     let storage_dpl = models::Deployment::from_backend(backend_dpl, cfg_inst_ids);
     cache_deployment(deployments, storage_dpl.clone()).await;
