@@ -96,6 +96,26 @@ impl TestEnv {
         .await?;
         Ok((state, Box::pin(handle)))
     }
+
+    async fn assert_storage_shut_down(&self) {
+        let device = files::read_json::<Device>(&self.layout.device())
+            .await
+            .unwrap();
+        assert_eq!(
+            device.status,
+            DeviceStatus::Offline,
+            "storage shutdown should set the online device offline",
+        );
+    }
+}
+
+async fn set_device_online(state: &AppState) {
+    state
+        .storage
+        .device
+        .patch(models::device::Updates::connected())
+        .await
+        .unwrap();
 }
 
 pub mod init {
@@ -357,12 +377,7 @@ pub mod shutdown {
         let before_shutdown = Utc::now();
         let (state, state_handle) = env.init().await.unwrap();
 
-        state
-            .storage
-            .device
-            .patch(models::device::Updates::connected())
-            .await
-            .unwrap();
+        set_device_online(&state).await;
 
         state.shutdown().await.unwrap();
         state_handle.await;
@@ -379,12 +394,7 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        state
-            .storage
-            .device
-            .patch(models::device::Updates::connected())
-            .await
-            .unwrap();
+        set_device_online(&state).await;
 
         state.scanner.shutdown().await.unwrap();
 
@@ -392,14 +402,7 @@ pub mod shutdown {
         assert!(matches!(err, ServerErr::ScanErr(_)));
         state_handle.await;
 
-        let device = files::read_json::<Device>(&env.layout.device())
-            .await
-            .unwrap();
-        assert_eq!(
-            device.status,
-            DeviceStatus::Offline,
-            "storage shutdown should set the online device offline despite the scanner error",
-        );
+        env.assert_storage_shut_down().await;
     }
 
     #[tokio::test]
@@ -407,12 +410,7 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        state
-            .storage
-            .device
-            .patch(models::device::Updates::connected())
-            .await
-            .unwrap();
+        set_device_online(&state).await;
 
         state.cal_uploader.shutdown().await.unwrap();
 
@@ -423,14 +421,7 @@ pub mod shutdown {
         assert!(matches!(err, ServerErr::CalibrationsErr(_)));
         state_handle.await;
 
-        let device = files::read_json::<Device>(&env.layout.device())
-            .await
-            .unwrap();
-        assert_eq!(
-            device.status,
-            DeviceStatus::Offline,
-            "storage shutdown should set the online device offline despite the calibration uploader error",
-        );
+        env.assert_storage_shut_down().await;
     }
 
     #[tokio::test]
@@ -438,12 +429,7 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        state
-            .storage
-            .device
-            .patch(models::device::Updates::connected())
-            .await
-            .unwrap();
+        set_device_online(&state).await;
 
         state.latest_cals.shutdown().await.unwrap();
 
@@ -454,14 +440,7 @@ pub mod shutdown {
         assert!(matches!(err, ServerErr::CalibrationsErr(_)));
         state_handle.await;
 
-        let device = files::read_json::<Device>(&env.layout.device())
-            .await
-            .unwrap();
-        assert_eq!(
-            device.status,
-            DeviceStatus::Offline,
-            "storage shutdown should set the online device offline despite the latest store error",
-        );
+        env.assert_storage_shut_down().await;
     }
 
     #[tokio::test]
@@ -469,12 +448,7 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        state
-            .storage
-            .device
-            .patch(models::device::Updates::connected())
-            .await
-            .unwrap();
+        set_device_online(&state).await;
 
         state.uploader.shutdown().await.unwrap();
 
@@ -482,14 +456,7 @@ pub mod shutdown {
         assert!(matches!(err, ServerErr::UploadErr(_)));
         state_handle.await;
 
-        let device = files::read_json::<Device>(&env.layout.device())
-            .await
-            .unwrap();
-        assert_eq!(
-            device.status,
-            DeviceStatus::Offline,
-            "storage shutdown should set the online device offline despite the uploader error",
-        );
+        env.assert_storage_shut_down().await;
     }
 
     #[tokio::test]
@@ -497,12 +464,7 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        state
-            .storage
-            .device
-            .patch(models::device::Updates::connected())
-            .await
-            .unwrap();
+        set_device_online(&state).await;
 
         state.syncer.shutdown().await.unwrap();
 
@@ -510,14 +472,7 @@ pub mod shutdown {
         assert!(matches!(err, ServerErr::SyncErr(_)));
         state_handle.await;
 
-        let device = files::read_json::<Device>(&env.layout.device())
-            .await
-            .unwrap();
-        assert_eq!(
-            device.status,
-            DeviceStatus::Offline,
-            "storage shutdown should set the online device offline despite the syncer error",
-        );
+        env.assert_storage_shut_down().await;
     }
 
     #[tokio::test]
@@ -525,12 +480,7 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        state
-            .storage
-            .device
-            .patch(models::device::Updates::connected())
-            .await
-            .unwrap();
+        set_device_online(&state).await;
 
         state.event_hub.shutdown().await.unwrap();
 
@@ -541,14 +491,7 @@ pub mod shutdown {
         assert!(matches!(err, ServerErr::EventsErr(_)));
         state_handle.await;
 
-        let device = files::read_json::<Device>(&env.layout.device())
-            .await
-            .unwrap();
-        assert_eq!(
-            device.status,
-            DeviceStatus::Offline,
-            "storage shutdown should set the online device offline despite the event hub error",
-        );
+        env.assert_storage_shut_down().await;
     }
 
     #[tokio::test]
@@ -568,12 +511,7 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        state
-            .storage
-            .device
-            .patch(models::device::Updates::connected())
-            .await
-            .unwrap();
+        set_device_online(&state).await;
 
         state.token_mngr.shutdown().await.unwrap();
 
@@ -584,14 +522,7 @@ pub mod shutdown {
         assert!(matches!(err, ServerErr::AuthnErr(_)));
         state_handle.await;
 
-        let device = files::read_json::<Device>(&env.layout.device())
-            .await
-            .unwrap();
-        assert_eq!(
-            device.status,
-            DeviceStatus::Offline,
-            "storage shutdown should set the online device offline despite the token manager error",
-        );
+        env.assert_storage_shut_down().await;
     }
 
     #[tokio::test]
