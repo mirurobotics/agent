@@ -142,31 +142,29 @@ impl ClientI for Client {
 }
 
 pub async fn poll(eventloop: &mut EventLoop) -> Result<Event, MQTTError> {
-    eventloop.poll().await.map_err(|err| {
-        match err {
-            rumqttc::ConnectionError::NetworkTimeout
-            | rumqttc::ConnectionError::Io(_)
-            | rumqttc::ConnectionError::MqttState(rumqttc::StateError::AwaitPingResp)
-            | rumqttc::ConnectionError::FlushTimeout
-            | rumqttc::ConnectionError::NotConnAck(_) => {
-                MQTTError::NetworkConnectionErr(NetworkConnectionErr {
-                    source: err,
-                    trace: trace!(),
-                })
-            }
-
-            rumqttc::ConnectionError::ConnectionRefused(_) => {
-                MQTTError::AuthenticationErr(AuthenticationErr {
-                    source: err,
-                    trace: trace!(),
-                })
-            }
-
-            _ => MQTTError::PollErr(PollErr {
+    eventloop.poll().await.map_err(|err| match err {
+        rumqttc::ConnectionError::NetworkTimeout
+        | rumqttc::ConnectionError::Io(_)
+        | rumqttc::ConnectionError::MqttState(rumqttc::StateError::AwaitPingResp)
+        | rumqttc::ConnectionError::FlushTimeout
+        | rumqttc::ConnectionError::NotConnAck(_) => {
+            MQTTError::NetworkConnectionErr(NetworkConnectionErr {
                 source: err,
                 trace: trace!(),
-            }),
+            })
         }
+
+        rumqttc::ConnectionError::ConnectionRefused(_) => {
+            MQTTError::AuthenticationErr(AuthenticationErr {
+                source: err,
+                trace: trace!(),
+            })
+        }
+
+        _ => MQTTError::PollErr(PollErr {
+            source: err,
+            trace: trace!(),
+        }),
     })
 }
 
