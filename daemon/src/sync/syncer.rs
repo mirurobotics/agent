@@ -338,6 +338,12 @@ mod tests {
         Ok((Syncer::new(sender), worker_handle))
     }
 
+    fn http_err(is_network_conn_err: bool) -> HTTPErr {
+        HTTPErr::MockErr(MockErr {
+            is_network_conn_err,
+        })
+    }
+
     // ========================= FIXTURE ========================= //
     struct Fixture {
         _dir: test_dirs::TempDir,
@@ -401,6 +407,13 @@ mod tests {
                 sys_metadata_cache,
                 token_mngr,
             }
+        }
+
+        fn fail_requests(&self, is_network_conn_err: bool) {
+            self.http_client
+                .set_list_all_deployments(move || Err(http_err(is_network_conn_err)));
+            self.http_client
+                .set_update_deployment(move || Err(http_err(is_network_conn_err)));
         }
 
         /// Reset cooldown so the next sync() won't be rejected.
@@ -685,46 +698,11 @@ mod tests {
         async fn network_error() {
             let f = Fixture::new("sync_network_error").await;
 
-            f.http_client.set_list_all_deployments(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
-            f.http_client.set_update_deployment(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
+            f.fail_requests(true);
 
             let base_cooldown = TimeDelta::seconds(f.backoff.base_secs);
             for _ in 0..10 {
-                let before = Utc::now();
-                let error = f.syncer.sync().await.unwrap_err();
-                let after = Utc::now();
-
-                // check error type
-                assert!(error.is_network_conn_err());
-
-                // check the sync state
-                let state = f.syncer.get_sync_state().await.unwrap();
-                assert_eq!(
-                    f.syncer.get_cooldown_ends_at().await.unwrap(),
-                    state.cooldown_ends_at
-                );
-                let window = StateAssert::new(before, after);
-                window.assert_failed(&state, base_cooldown, 0);
-
-                // double check sync state functions
-                assert!(f.syncer.is_in_cooldown().await.unwrap());
-
-                // reset the syncer state
-                f.syncer
-                    .set_sync_state(State {
-                        cooldown_ends_at: before,
-                        ..state
-                    })
-                    .await
-                    .unwrap();
+                assert_sync_fails(&f, true, base_cooldown, 0).await;
             }
         }
 
@@ -746,35 +724,9 @@ mod tests {
             });
 
             for i in 0..10 {
-                let before = Utc::now();
-                let error = f.syncer.sync().await.unwrap_err();
-                let after = Utc::now();
-
-                // check error type
-                assert!(!error.is_network_conn_err());
-
-                // check the sync state
-                let state = f.syncer.get_sync_state().await.unwrap();
-                assert_eq!(
-                    f.syncer.get_cooldown_ends_at().await.unwrap(),
-                    state.cooldown_ends_at
-                );
                 let cooldown_secs = cooldown::calc(&f.backoff, i + 1);
                 let cooldown_duration = TimeDelta::seconds(cooldown_secs);
-                let window = StateAssert::new(before, after);
-                window.assert_failed(&state, cooldown_duration, i + 1);
-
-                // double check sync state functions
-                assert!(f.syncer.is_in_cooldown().await.unwrap());
-
-                // reset the syncer state
-                f.syncer
-                    .set_sync_state(State {
-                        cooldown_ends_at: before,
-                        ..state
-                    })
-                    .await
-                    .unwrap();
+                assert_sync_fails(&f, false, cooldown_duration, i + 1).await;
             }
         }
 
@@ -782,89 +734,23 @@ mod tests {
         async fn non_network_error_to_network_error_to_recovery() {
             let f = Fixture::new("sync_nn_to_net_to_recovery").await;
 
-            f.http_client.set_list_all_deployments(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                }))
-            });
-            f.http_client.set_update_deployment(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                }))
-            });
+            f.fail_requests(false);
 
             // non-network connection errors
             for i in 0..10 {
-                let before = Utc::now();
-                let error = f.syncer.sync().await.unwrap_err();
-                let after = Utc::now();
-
-                // check error type
-                assert!(!error.is_network_conn_err());
-
-                // check the sync state
-                let state = f.syncer.get_sync_state().await.unwrap();
-                assert_eq!(
-                    f.syncer.get_cooldown_ends_at().await.unwrap(),
-                    state.cooldown_ends_at
-                );
                 let cooldown_secs = cooldown::calc(&f.backoff, i + 1);
                 let cooldown_duration = TimeDelta::seconds(cooldown_secs);
-                let window = StateAssert::new(before, after);
-                window.assert_failed(&state, cooldown_duration, i + 1);
-
-                // double check sync state functions
-                assert!(f.syncer.is_in_cooldown().await.unwrap());
-
-                // reset the syncer state
-                f.syncer
-                    .set_sync_state(State {
-                        cooldown_ends_at: before,
-                        ..state
-                    })
-                    .await
-                    .unwrap();
+                assert_sync_fails(&f, false, cooldown_duration, i + 1).await;
             }
 
             // set the http client to return a network connection error
-            f.http_client.set_list_all_deployments(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
-            f.http_client.set_update_deployment(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
+            f.fail_requests(true);
 
             // network connection errors
             let cur_err_streak = 10;
             let base_cooldown = TimeDelta::seconds(f.backoff.base_secs);
             for _ in 0..10 {
-                let before = Utc::now();
-                let error = f.syncer.sync().await.unwrap_err();
-                let after = Utc::now();
-
-                // check error type
-                assert!(error.is_network_conn_err());
-
-                // check the sync state
-                let state = f.syncer.get_sync_state().await.unwrap();
-                let window = StateAssert::new(before, after);
-                window.assert_failed(&state, base_cooldown, cur_err_streak);
-
-                // double check sync state functions
-                assert!(f.syncer.is_in_cooldown().await.unwrap());
-
-                // reset the syncer state
-                f.syncer
-                    .set_sync_state(State {
-                        cooldown_ends_at: before,
-                        ..state
-                    })
-                    .await
-                    .unwrap();
+                assert_sync_fails(&f, true, base_cooldown, cur_err_streak).await;
             }
 
             // set the http client to not return an error
@@ -873,33 +759,61 @@ mod tests {
                 .set_update_deployment(|| Ok(backend_api::models::Deployment::default()));
 
             // recovery
-            let base_cooldown = TimeDelta::seconds(f.backoff.base_secs);
             for _ in 0..10 {
-                let before = Utc::now();
-                f.syncer.sync().await.unwrap();
-                let after = Utc::now();
-
-                // check the sync state
-                let state = f.syncer.get_sync_state().await.unwrap();
-                assert_eq!(
-                    f.syncer.get_cooldown_ends_at().await.unwrap(),
-                    state.cooldown_ends_at
-                );
-                let window = StateAssert::new(before, after);
-                window.assert_success(&state, base_cooldown, 0);
-
-                // double check sync state functions
-                assert!(f.syncer.is_in_cooldown().await.unwrap());
-
-                // reset the syncer state
-                f.syncer
-                    .set_sync_state(State {
-                        cooldown_ends_at: before,
-                        ..state
-                    })
-                    .await
-                    .unwrap();
+                assert_sync_succeeds(&f, base_cooldown).await;
             }
+        }
+
+        async fn assert_sync_fails(
+            f: &Fixture,
+            is_network_conn_err: bool,
+            cooldown: TimeDelta,
+            err_streak: u32,
+        ) {
+            let before = Utc::now();
+            let error = f.syncer.sync().await.unwrap_err();
+            let after = Utc::now();
+
+            // check error type
+            assert_eq!(error.is_network_conn_err(), is_network_conn_err);
+
+            let state = f.syncer.get_sync_state().await.unwrap();
+            let window = StateAssert::new(before, after);
+            window.assert_failed(&state, cooldown, err_streak);
+            assert_in_cooldown_then_expire(f, state, before).await;
+        }
+
+        async fn assert_sync_succeeds(f: &Fixture, cooldown: TimeDelta) {
+            let before = Utc::now();
+            f.syncer.sync().await.unwrap();
+            let after = Utc::now();
+
+            let state = f.syncer.get_sync_state().await.unwrap();
+            let window = StateAssert::new(before, after);
+            window.assert_success(&state, cooldown, 0);
+            assert_in_cooldown_then_expire(f, state, before).await;
+        }
+
+        async fn assert_in_cooldown_then_expire(
+            f: &Fixture,
+            state: State,
+            cooldown_ends_at: DateTime<Utc>,
+        ) {
+            // double check sync state functions
+            assert_eq!(
+                f.syncer.get_cooldown_ends_at().await.unwrap(),
+                state.cooldown_ends_at
+            );
+            assert!(f.syncer.is_in_cooldown().await.unwrap());
+
+            // reset the syncer state
+            f.syncer
+                .set_sync_state(State {
+                    cooldown_ends_at,
+                    ..state
+                })
+                .await
+                .unwrap();
         }
 
         #[tokio::test(start_paused = true)]
@@ -922,16 +836,7 @@ mod tests {
             assert_eq!(state.err_streak, 3);
 
             // Switch mock to network error
-            f.http_client.set_list_all_deployments(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
-            f.http_client.set_update_deployment(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
+            f.fail_requests(true);
 
             let before = Utc::now();
             let error = f.syncer.sync().await.unwrap_err();
@@ -950,12 +855,6 @@ mod tests {
         use super::*;
         use miru_daemon::disk::system_metadata as cache;
         use miru_daemon::models;
-
-        fn http_err(is_network_conn_err: bool) -> HTTPErr {
-            HTTPErr::MockErr(MockErr {
-                is_network_conn_err,
-            })
-        }
 
         #[tokio::test]
         async fn reported_after_successful_sync() {
