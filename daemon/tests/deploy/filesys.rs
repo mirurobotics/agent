@@ -519,7 +519,6 @@ pub mod deploy_func_validation_errs {
     #[tokio::test]
     async fn rejects_parent_traversal_filepath() {
         let fixture = Fixture::new().await;
-        // lint:allow(funccomment) — rooted in the temp dir so it can't hit a system file
         let base = fixture.temp_dir.path().display().to_string();
         let traversal_path = format!("{base}/myapp/../passwd");
         let cfg_inst = ConfigInstance {
@@ -892,7 +891,6 @@ pub mod remove_func_success {
     async fn delete_error_is_propagated() {
         let fixture = Fixture::new().await;
 
-        // lint:allow(funccomment) — `remove_file` on a directory fails on every platform
         let dest_dir = fixture.temp_dir.subdir("config.json");
         dirs::create(&dest_dir).await.unwrap();
         let dest = filesys::File::new(dest_dir.path().clone());

@@ -237,7 +237,6 @@ async fn pull_until_success_waits_at_most_an_hour() {
 #[tokio::test(start_paused = true)]
 async fn pull_until_success_waits_flat_10s_on_network_err() {
     let fixture = Fixture::new();
-    // lint:allow(funccomment) — a pull lists three times on a network error
     let times = fail_lists(&fixture, &[NETWORK; 9]);
 
     let entries = pull_until_success(&fixture).await;

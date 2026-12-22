@@ -77,7 +77,6 @@ impl MockUploadExecutor {
 
     fn next_step(&self) -> Option<MockStep> {
         let step = self.script.lock().unwrap().pop_front();
-        // lint:allow(funccomment) — never hold a std Mutex guard across an await
         let _ = self.started_tx.send(());
         step
     }

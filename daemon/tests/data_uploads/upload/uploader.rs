@@ -95,7 +95,6 @@ async fn attempt_cap_drops_job() {
     let job_b = make_job("b.log");
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
-    // lint:allow(funccomment) — the script is positional, so B waits for A's three attempts
     for _ in 0..3 {
         timed(started_rx.recv()).await.unwrap();
     }
@@ -538,7 +537,6 @@ async fn command_pending_at_shutdown_returns_receive_err() {
     .await;
     drop(shutdown_fut);
 
-    // lint:allow(funccomment) — the worker wakes once this yields, with len already queued
     let result = timed(uploader.len()).await;
     assert!(
         matches!(result, Err(UploadErr::ReceiveActorMessageErr(_))),
@@ -918,7 +916,6 @@ mod durability {
         let (uploader, handle) = spawn_persisted(mock.clone(), open(&path).await);
 
         timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
-        // lint:allow(funccomment) — signals at prepare, then at upload, which starts after the save
         timed(started_rx.recv()).await.unwrap();
         timed(started_rx.recv()).await.unwrap();
 

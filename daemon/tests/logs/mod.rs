@@ -139,7 +139,6 @@ impl<'a> fmt::MakeWriter<'a> for CapturingWriter {
 
 #[test]
 fn test_reload_level_changes_filter() {
-    // lint:allow(funccomment) — a thread-local subscriber is isolated from global ones
     let buf: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
     let writer = CapturingWriter(buf.clone());
 
@@ -344,7 +343,6 @@ async fn test_build_layers_reload_handle_changes_filter() {
 
     let buf: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
     let writer = CapturingWriter(buf.clone());
-    // lint:allow(funccomment) — the capturing layer inherits the reload handle's filter
     let subscriber = Registry::default()
         .with(layer)
         .with(fmt::layer().with_writer(writer));

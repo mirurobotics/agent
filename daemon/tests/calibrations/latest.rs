@@ -377,7 +377,6 @@ async fn put_if_newer_checks_and_puts_in_one_command() {
     let old = reported("arm", None, None);
     let later = reported_after(&old, 1);
 
-    // lint:allow(funccomment) — the queued put can't land between the check and its put
     let (put_old, put_later) = tokio::join!(
         fixture.store.put_if_newer(old, DATA),
         fixture.store.put(later.clone(), DATA),
@@ -417,7 +416,6 @@ async fn list_filters_by_component_role_and_aspect() {
     let other_role = reported("arm", Some("right"), Some("pose"));
     let other_aspect = reported("arm", Some("left"), Some("offset"));
     let bare = reported("arm", None, None);
-    // lint:allow(funccomment) — a `None` that matched anything would list both
     let role_only = reported("arm", Some("left"), None);
     let aspect_only = reported("arm", None, Some("pose"));
     let reports = [

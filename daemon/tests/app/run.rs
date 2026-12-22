@@ -41,7 +41,6 @@ struct RunningAgent {
 impl RunningAgent {
     // run() polls the signal only after init() finishes, so Ok means startup completed.
     async fn stop(self) -> Result<(), ServerErr> {
-        // lint:allow(funccomment) — the send fails only when run already returned an init error
         let _ = self.shutdown.send(());
         tokio::time::timeout(HANG_GUARD, self.handle)
             .await
@@ -128,7 +127,6 @@ async fn shutdown_signal_received() {
     let (_dir, layout) = activated_layout().await;
     let agent = spawn_run(options(&layout, lifecycle(), None));
 
-    // lint:allow(funccomment) — the oneshot buffers the signal, so a slower start is fine
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(
         !agent.handle.is_finished(),

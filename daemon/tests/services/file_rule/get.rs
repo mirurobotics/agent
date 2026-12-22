@@ -152,7 +152,6 @@ pub mod get_file_rule {
     async fn cache_write_failure_still_returns_value() {
         let (dir, stor) = setup("fr_cache_write_failure").await;
         let stor = Arc::new(stor);
-        // lint:allow(funccomment) — shutting down mid-fetch lets the cache read succeed and the write fail
         let stub = StubBackend::new()
             .with_file_rule(Ok(backend_value("fr_1")))
             .before_fetch({

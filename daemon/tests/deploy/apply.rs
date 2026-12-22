@@ -1581,7 +1581,6 @@ mod file_rule_validation {
             DplActivity::Queued,
             vec![cfg_inst.id.clone()],
         );
-        // lint:allow(funccomment) — a sync would also have stored the deployment's release
         fixture
             .deployments
             .write(dpl.id.clone(), dpl, |_, _| false, Overwrite::Allow)

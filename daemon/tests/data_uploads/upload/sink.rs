@@ -111,7 +111,6 @@ async fn retention_only_stable_file_becomes_no_job() {
         .await;
     harness.deliver(uploaded.clone(), &upload_rule()).await;
 
-    // lint:allow(funccomment) — awaiting one upload also orders both deliveries
     let jobs = harness.await_uploads(1).await;
     assert_eq!(jobs.len(), 1);
     assert_eq!(jobs[0].file, uploaded.file);

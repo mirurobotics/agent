@@ -147,7 +147,6 @@ enum Snapshot {
 }
 
 async fn snapshot(dst: &filesys::File, backup: &filesys::File) -> Result<Snapshot, FileSysErr> {
-    // lint:allow(funccomment) — the backup need not survive a power loss, only this process
     match files::copy_to(dst, backup, filesys::Overwrite::Allow).await {
         Ok(()) => Ok(Snapshot::Existed {
             dst: dst.clone(),
@@ -550,7 +549,6 @@ mod tests {
 
         let _read_only = make_read_only(&existed_parent);
 
-        // lint:allow(funccomment) — rollback runs in reverse, so the failing restore goes first
         let snapshots = vec![
             Snapshot::DidNotExist {
                 dst: dne_parent.file("dst.json"),
