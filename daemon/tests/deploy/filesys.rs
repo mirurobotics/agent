@@ -1029,9 +1029,7 @@ pub mod remove_func_errs {
         fixture
             .seed_cfg_inst(&good_cfg, "good content".to_string())
             .await;
-        fixture
-            .seed_cfg_inst(&bad_cfg, "bad content".to_string())
-            .await;
+        fixture.seed_cfg_inst(&bad_cfg, "bad".to_string()).await;
 
         test_files::seed(&filesys::File::new(&good_path), "on_disk_before_remove").await;
 
