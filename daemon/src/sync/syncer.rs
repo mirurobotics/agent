@@ -149,6 +149,7 @@ impl<HTTPClientT: Send> Worker<HTTPClientT> {
 }
 
 impl<HTTPClientT: http::ClientI> Worker<HTTPClientT> {
+    // lint:allow(funclen) — actor dispatch table; one arm per Command variant
     pub async fn run(mut self) {
         while let Some(cmd) = self.receiver.recv().await {
             match cmd {
@@ -297,7 +298,7 @@ impl SyncerExt for Syncer {
 #[cfg(test)]
 mod tests {
     // standard crates
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
     use std::time::Duration;
 
     // internal crates
@@ -325,7 +326,7 @@ mod tests {
 
     // external crates
     use chrono::{DateTime, TimeDelta, Utc};
-    use tokio::sync::mpsc;
+    use tokio::sync::{mpsc, watch};
     use tokio::task::JoinHandle;
 
     fn spawn(
@@ -911,41 +912,16 @@ mod tests {
             let f = Fixture::new("subscribe_sync_success").await;
 
             let mut subscriber = f.syncer.subscribe().await.unwrap();
-            let events = Arc::new(Mutex::new(vec![]));
-
-            let mut subscriber_for_spawn = subscriber.clone();
-            let events_for_spawn = events.clone();
-            let handle = tokio::spawn(async move {
-                // expect two events: 1. sync success -> 2. cooldown ended
-                for _ in 0..2 {
-                    subscriber_for_spawn.changed().await.unwrap();
-                    events_for_spawn
-                        .lock()
-                        .unwrap()
-                        .push(subscriber_for_spawn.borrow().clone());
-                }
-            });
+            let handle = record_events(subscriber.clone(), 2);
 
             f.syncer.sync().await.unwrap();
             // wait for the cooldown end event
-            tokio::time::timeout(Duration::from_secs(10), async {
-                loop {
-                    subscriber.changed().await.unwrap();
-                    let event = subscriber.borrow().clone();
-                    if matches!(event, SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess)) {
-                        break;
-                    }
-                }
-            })
-            .await
-            .expect("timed out waiting for CooldownEnd::SyncSuccess");
+            wait_for_cooldown_end(&mut subscriber, CooldownEnd::SyncSuccess).await;
 
-            let events = events.lock().unwrap().clone();
-            assert_eq!(events.len(), 2);
-            assert_eq!(events[0], SyncEvent::SyncSuccess);
-            assert_eq!(events[1], SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess));
-
-            handle.await.unwrap();
+            // expect two events: 1. sync success -> 2. cooldown ended
+            let cooldown_end = SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess);
+            let events = handle.await.unwrap();
+            assert_eq!(events, vec![SyncEvent::SyncSuccess, cooldown_end]);
         }
 
         #[tokio::test(start_paused = true)]
@@ -955,42 +931,19 @@ mod tests {
             f.fail_requests(true);
 
             let mut subscriber = f.syncer.subscribe().await.unwrap();
-            let events = Arc::new(Mutex::new(vec![]));
-
-            let mut subscriber_for_spawn = subscriber.clone();
-            let events_for_spawn = events.clone();
-            let handle = tokio::spawn(async move {
-                // expect two events: 1. sync failure -> 2. cooldown ended
-                for _ in 0..2 {
-                    subscriber_for_spawn.changed().await.unwrap();
-                    events_for_spawn
-                        .lock()
-                        .unwrap()
-                        .push(subscriber_for_spawn.borrow().clone());
-                }
-            });
+            let handle = record_events(subscriber.clone(), 2);
 
             f.syncer.sync().await.unwrap_err();
             // wait for the cooldown to end
-            loop {
-                subscriber.changed().await.unwrap();
-                let event = subscriber.borrow().clone();
-                if matches!(event, SyncEvent::CooldownEnd(CooldownEnd::SyncFailure)) {
-                    break;
-                }
-            }
+            wait_for_cooldown_end(&mut subscriber, CooldownEnd::SyncFailure).await;
 
-            let events = events.lock().unwrap().clone();
-            assert_eq!(events.len(), 2);
-            assert_eq!(
-                events[0],
-                SyncEvent::SyncFailed(SyncFailure {
-                    is_network_conn_err: true,
-                })
-            );
-            assert_eq!(events[1], SyncEvent::CooldownEnd(CooldownEnd::SyncFailure));
-
-            handle.await.unwrap();
+            // expect two events: 1. sync failure -> 2. cooldown ended
+            let failure = SyncEvent::SyncFailed(SyncFailure {
+                is_network_conn_err: true,
+            });
+            let cooldown_end = SyncEvent::CooldownEnd(CooldownEnd::SyncFailure);
+            let events = handle.await.unwrap();
+            assert_eq!(events, vec![failure, cooldown_end]);
         }
 
         #[tokio::test(start_paused = true)]
@@ -1001,41 +954,19 @@ mod tests {
                 .set_list_all_deployments(|| Err(http_err(false)));
 
             let mut subscriber = f.syncer.subscribe().await.unwrap();
-            let events = Arc::new(Mutex::new(vec![]));
-
-            let mut subscriber_for_spawn = subscriber.clone();
-            let events_for_spawn = events.clone();
-            let handle = tokio::spawn(async move {
-                for _ in 0..2 {
-                    subscriber_for_spawn.changed().await.unwrap();
-                    events_for_spawn
-                        .lock()
-                        .unwrap()
-                        .push(subscriber_for_spawn.borrow().clone());
-                }
-            });
+            let handle = record_events(subscriber.clone(), 2);
 
             f.syncer.sync().await.unwrap_err();
             // wait for the cooldown to end
-            loop {
-                subscriber.changed().await.unwrap();
-                let event = subscriber.borrow().clone();
-                if matches!(event, SyncEvent::CooldownEnd(CooldownEnd::SyncFailure)) {
-                    break;
-                }
-            }
+            wait_for_cooldown_end(&mut subscriber, CooldownEnd::SyncFailure).await;
 
-            let events = events.lock().unwrap().clone();
-            assert_eq!(events.len(), 2);
-            assert_eq!(
-                events[0],
-                SyncEvent::SyncFailed(SyncFailure {
-                    is_network_conn_err: false,
-                })
-            );
-            assert_eq!(events[1], SyncEvent::CooldownEnd(CooldownEnd::SyncFailure));
-
-            handle.await.unwrap();
+            // expect two events: 1. sync failure -> 2. cooldown ended
+            let failure = SyncEvent::SyncFailed(SyncFailure {
+                is_network_conn_err: false,
+            });
+            let cooldown_end = SyncEvent::CooldownEnd(CooldownEnd::SyncFailure);
+            let events = handle.await.unwrap();
+            assert_eq!(events, vec![failure, cooldown_end]);
         }
 
         #[tokio::test(start_paused = true)]
@@ -1053,47 +984,7 @@ mod tests {
             .await;
 
             // Pre-seed deployment with future cooldown (5s)
-            let seeded = miru_daemon::models::deployment::Deployment {
-                id: "dpl_1".to_string(),
-                activity_status: DplActivity::Queued,
-                error_status: DplErrStatus::Retrying,
-                target_status: DplTarget::Deployed,
-                config_instance_ids: vec!["cfg_inst_1".to_string()],
-                attempts: 1,
-                cooldown_ends_at: Utc::now() + TimeDelta::seconds(5),
-                ..Default::default()
-            };
-            f.storage
-                .deployments
-                .write("dpl_1".to_string(), seeded, |_, _| false, Overwrite::Allow)
-                .await
-                .unwrap();
-
-            // Pre-cache content so content pull doesn't fail
-            f.storage
-                .cfg_insts
-                .content
-                .write(
-                    "cfg_inst_1".to_string(),
-                    "{}".to_string(),
-                    |_, _| false,
-                    Overwrite::Allow,
-                )
-                .await
-                .unwrap();
-
-            // Backend returns matching deployment with expanded CIs
-            let backend_dep = backend_api::models::Deployment {
-                id: "dpl_1".to_string(),
-                config_instances: Some(vec![backend_api::models::ConfigInstance {
-                    id: "cfg_inst_1".to_string(),
-                    ..Default::default()
-                }]),
-                ..Default::default()
-            };
-            let backend_dep_cloned = backend_dep.clone();
-            f.http_client
-                .set_list_all_deployments(move || Ok(vec![backend_dep_cloned.clone()]));
+            seed_waiting_deployment(&f).await;
 
             let mut subscriber = f.syncer.subscribe().await.unwrap();
 
@@ -1114,17 +1005,7 @@ mod tests {
 
             // The DeploymentWait notification is scheduled separately and
             // fires after the deployment's cooldown (~5s + 1s grace).
-            tokio::time::timeout(Duration::from_secs(10), async {
-                loop {
-                    subscriber.changed().await.unwrap();
-                    let event = subscriber.borrow().clone();
-                    if matches!(event, SyncEvent::CooldownEnd(CooldownEnd::DeploymentWait)) {
-                        break;
-                    }
-                }
-            })
-            .await
-            .expect("timed out waiting for CooldownEnd::DeploymentWait");
+            wait_for_cooldown_end(&mut subscriber, CooldownEnd::DeploymentWait).await;
         }
 
         #[tokio::test(start_paused = true)]
@@ -1144,47 +1025,7 @@ mod tests {
             .await;
 
             // Pre-seed deployment with short cooldown (5s < base_secs)
-            let seeded = miru_daemon::models::deployment::Deployment {
-                id: "dpl_1".to_string(),
-                activity_status: DplActivity::Queued,
-                error_status: DplErrStatus::Retrying,
-                target_status: DplTarget::Deployed,
-                config_instance_ids: vec!["cfg_inst_1".to_string()],
-                attempts: 1,
-                cooldown_ends_at: Utc::now() + TimeDelta::seconds(5),
-                ..Default::default()
-            };
-            f.storage
-                .deployments
-                .write("dpl_1".to_string(), seeded, |_, _| false, Overwrite::Allow)
-                .await
-                .unwrap();
-
-            // Pre-cache content so content pull doesn't fail
-            f.storage
-                .cfg_insts
-                .content
-                .write(
-                    "cfg_inst_1".to_string(),
-                    "{}".to_string(),
-                    |_, _| false,
-                    Overwrite::Allow,
-                )
-                .await
-                .unwrap();
-
-            // Backend returns matching deployment with expanded CIs
-            let backend_dep = backend_api::models::Deployment {
-                id: "dpl_1".to_string(),
-                config_instances: Some(vec![backend_api::models::ConfigInstance {
-                    id: "cfg_inst_1".to_string(),
-                    ..Default::default()
-                }]),
-                ..Default::default()
-            };
-            let backend_dep_cloned = backend_dep.clone();
-            f.http_client
-                .set_list_all_deployments(move || Ok(vec![backend_dep_cloned.clone()]));
+            seed_waiting_deployment(&f).await;
 
             let mut subscriber = f.syncer.subscribe().await.unwrap();
 
@@ -1192,6 +1033,41 @@ mod tests {
 
             // Both notifications fire: DeploymentWait (~5+1=6s) and
             // SyncSuccess (~10+1=11s).
+            wait_for_both_cooldown_ends(&mut subscriber).await;
+        }
+
+        fn record_events(
+            mut subscriber: watch::Receiver<SyncEvent>,
+            count: usize,
+        ) -> JoinHandle<Vec<SyncEvent>> {
+            tokio::spawn(async move {
+                let mut events = Vec::new();
+                for _ in 0..count {
+                    subscriber.changed().await.unwrap();
+                    events.push(subscriber.borrow().clone());
+                }
+                events
+            })
+        }
+
+        async fn wait_for_cooldown_end(
+            subscriber: &mut watch::Receiver<SyncEvent>,
+            cooldown_end: CooldownEnd,
+        ) {
+            let target = SyncEvent::CooldownEnd(cooldown_end);
+            tokio::time::timeout(Duration::from_secs(10), async {
+                loop {
+                    subscriber.changed().await.unwrap();
+                    if *subscriber.borrow() == target {
+                        break;
+                    }
+                }
+            })
+            .await
+            .unwrap_or_else(|_| panic!("timed out waiting for {target:?}"));
+        }
+
+        async fn wait_for_both_cooldown_ends(subscriber: &mut watch::Receiver<SyncEvent>) {
             let mut saw_deployment_wait = false;
             let mut saw_sync_success = false;
             tokio::time::timeout(Duration::from_secs(15), async {
@@ -1217,6 +1093,49 @@ mod tests {
 
             assert!(saw_deployment_wait);
             assert!(saw_sync_success);
+        }
+
+        async fn seed_waiting_deployment(f: &Fixture) {
+            let seeded = miru_daemon::models::deployment::Deployment {
+                id: "dpl_1".to_string(),
+                activity_status: DplActivity::Queued,
+                error_status: DplErrStatus::Retrying,
+                target_status: DplTarget::Deployed,
+                config_instance_ids: vec!["cfg_inst_1".to_string()],
+                attempts: 1,
+                cooldown_ends_at: Utc::now() + TimeDelta::seconds(5),
+                ..Default::default()
+            };
+            f.storage
+                .deployments
+                .write("dpl_1".to_string(), seeded, |_, _| false, Overwrite::Allow)
+                .await
+                .unwrap();
+
+            // Pre-cache content so content pull doesn't fail
+            f.storage
+                .cfg_insts
+                .content
+                .write(
+                    "cfg_inst_1".to_string(),
+                    "{}".to_string(),
+                    |_, _| false,
+                    Overwrite::Allow,
+                )
+                .await
+                .unwrap();
+
+            // Backend returns matching deployment with expanded CIs
+            let backend_dep = backend_api::models::Deployment {
+                id: "dpl_1".to_string(),
+                config_instances: Some(vec![backend_api::models::ConfigInstance {
+                    id: "cfg_inst_1".to_string(),
+                    ..Default::default()
+                }]),
+                ..Default::default()
+            };
+            f.http_client
+                .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
         }
     }
 
