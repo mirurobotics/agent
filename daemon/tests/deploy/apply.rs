@@ -1325,7 +1325,7 @@ mod archive_action {
 
     #[tokio::test]
     async fn staged_target_queued_activity() {
-        let fixture = Fixture::new().await;
+        let f = Fixture::new().await;
 
         let dpl = make_deployment(
             "dpl-archive-1",
@@ -1333,9 +1333,9 @@ mod archive_action {
             DplActivity::Queued,
             vec![],
         );
-        fixture.seed_deployment(&dpl).await;
+        f.seed_deployment(&dpl).await;
 
-        let outcomes = fixture.apply().await.unwrap();
+        let outcomes = f.apply().await.unwrap();
         assert_eq!(outcomes.len(), 1);
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
@@ -1354,7 +1354,7 @@ mod archive_action {
 
     #[tokio::test]
     async fn archived_target_queued_activity() {
-        let fixture = Fixture::new().await;
+        let f = Fixture::new().await;
 
         let dpl = make_deployment(
             "dpl-archive-2",
@@ -1362,9 +1362,9 @@ mod archive_action {
             DplActivity::Queued,
             vec![],
         );
-        fixture.seed_deployment(&dpl).await;
+        f.seed_deployment(&dpl).await;
 
-        let outcomes = fixture.apply().await.unwrap();
+        let outcomes = f.apply().await.unwrap();
         assert_eq!(outcomes.len(), 1);
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
@@ -1383,7 +1383,7 @@ mod archive_action {
 
     #[tokio::test]
     async fn archived_target_drifted_activity() {
-        let fixture = Fixture::new().await;
+        let f = Fixture::new().await;
 
         let dpl = make_deployment(
             "dpl-archive-3",
@@ -1391,9 +1391,9 @@ mod archive_action {
             DplActivity::Drifted,
             vec![],
         );
-        fixture.seed_deployment(&dpl).await;
+        f.seed_deployment(&dpl).await;
 
-        let outcomes = fixture.apply().await.unwrap();
+        let outcomes = f.apply().await.unwrap();
         assert_eq!(outcomes.len(), 1);
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
@@ -1412,7 +1412,7 @@ mod archive_action {
 
     #[tokio::test]
     async fn archived_target_staged_activity() {
-        let fixture = Fixture::new().await;
+        let f = Fixture::new().await;
 
         let dpl = make_deployment(
             "dpl-archive-4",
@@ -1420,9 +1420,9 @@ mod archive_action {
             DplActivity::Staged,
             vec![],
         );
-        fixture.seed_deployment(&dpl).await;
+        f.seed_deployment(&dpl).await;
 
-        let outcomes = fixture.apply().await.unwrap();
+        let outcomes = f.apply().await.unwrap();
         assert_eq!(outcomes.len(), 1);
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
@@ -1445,35 +1445,33 @@ mod no_action {
 
     #[tokio::test]
     async fn non_actionable_deployments_skipped() {
-        let fixture = Fixture::new().await;
+        let f = Fixture::new().await;
 
-        let deployment1 =
-            make_deployment("dpl-noop-1", DplTarget::Staged, DplActivity::Staged, vec![]);
-        let deployment2 =
-            make_deployment("dpl-noop-2", DplTarget::Staged, DplActivity::Staged, vec![]);
-        fixture.seed_deployment(&deployment1).await;
-        fixture.seed_deployment(&deployment2).await;
+        let d1 = make_deployment("dpl-noop-1", DplTarget::Staged, DplActivity::Staged, vec![]);
+        let d2 = make_deployment("dpl-noop-2", DplTarget::Staged, DplActivity::Staged, vec![]);
+        f.seed_deployment(&d1).await;
+        f.seed_deployment(&d2).await;
 
-        let outcomes = fixture.apply().await.unwrap();
+        let outcomes = f.apply().await.unwrap();
         assert!(outcomes.is_empty());
     }
 
     #[tokio::test]
     async fn steady_state_deployed_is_noop() {
-        let fixture = Fixture::new().await;
+        let f = Fixture::new().await;
 
-        let cfg_inst = make_cfg_inst(fixture.fixture_path("already-deployed.json"));
-        fixture.seed_cfg_inst(&cfg_inst, "content".into()).await;
+        let ci = make_cfg_inst(f.fixture_path("already-deployed.json"));
+        f.seed_cfg_inst(&ci, "content".into()).await;
 
         let dpl = make_deployment(
             "dpl-steady",
             DplTarget::Deployed,
             DplActivity::Deployed,
-            vec![cfg_inst.id.clone()],
+            vec![ci.id.clone()],
         );
-        fixture.seed_deployment(&dpl).await;
+        f.seed_deployment(&dpl).await;
 
-        let outcomes = fixture.apply().await.unwrap();
+        let outcomes = f.apply().await.unwrap();
         assert_eq!(outcomes.len(), 1);
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
