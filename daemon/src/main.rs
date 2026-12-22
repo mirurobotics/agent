@@ -74,13 +74,6 @@ fn run_check() -> ! {
     std::process::exit(report.exit_code());
 }
 
-fn runtime() -> tokio::runtime::Runtime {
-    tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-        .expect("failed to build tokio runtime")
-}
-
 async fn run_provision(args: cli::ProvisionArgs) -> Result<backend_client::Device, ProvisionErr> {
     let tmp_dir = dirs::create_temp("miru-agent-provision-logs").await?;
     let options = logs::Options {
@@ -220,6 +213,13 @@ fn windows_service_body(latch: Latch) -> RunOutcome {
         ..Default::default()
     };
     runtime().block_on(run_agent(options, latch))
+}
+
+fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .expect("failed to build tokio runtime")
 }
 
 async fn run_agent(log_options: logs::Options, latch: Latch) -> RunOutcome {
