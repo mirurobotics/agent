@@ -55,10 +55,10 @@ async fn retries_on_network_error_then_succeeds() {
     let attempts = RefCell::new(Vec::new());
     let start = Instant::now();
     let result = with_retry(|| {
-        let n = attempts.borrow().len();
+        let attempt_count = attempts.borrow().len();
         attempts.borrow_mut().push(Instant::now());
         async move {
-            if n < 2 {
+            if attempt_count < 2 {
                 Err(network_err())
             } else {
                 Ok("recovered")
@@ -122,10 +122,10 @@ async fn network_error_then_app_error_stops_immediately() {
     let attempts = RefCell::new(Vec::new());
     let start = Instant::now();
     let result = with_retry(|| {
-        let n = attempts.borrow().len();
+        let attempt_count = attempts.borrow().len();
         attempts.borrow_mut().push(Instant::now());
         async move {
-            if n == 0 {
+            if attempt_count == 0 {
                 Err::<&str, RetryErr>(network_err())
             } else {
                 Err(app_err())
@@ -151,10 +151,10 @@ async fn recovers_on_last_attempt() {
     let attempts = RefCell::new(Vec::new());
     let start = Instant::now();
     let result: Result<&str, RetryErr> = with_retry(|| {
-        let n = attempts.borrow().len();
+        let attempt_count = attempts.borrow().len();
         attempts.borrow_mut().push(Instant::now());
         async move {
-            if n < 2 {
+            if attempt_count < 2 {
                 Err(network_err())
             } else {
                 Ok("last chance")

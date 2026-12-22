@@ -21,16 +21,16 @@ pub mod device_response {
 
     #[test]
     fn converts_offline_device() {
-        let t = fixed_time();
+        let now = fixed_time();
         let device = Device {
             id: "dev-1".into(),
             session_id: "sess-1".into(),
             name: "robot-1".into(),
             activated: false,
             status: DeviceStatus::Offline,
-            last_synced_at: t,
-            last_connected_at: t,
-            last_disconnected_at: t,
+            last_synced_at: now,
+            last_connected_at: now,
+            last_disconnected_at: now,
         };
 
         let expected = openapi::Device {
@@ -38,9 +38,9 @@ pub mod device_response {
             id: "dev-1".into(),
             name: "robot-1".into(),
             status: openapi::DeviceStatus::DEVICE_STATUS_OFFLINE,
-            last_synced_at: t.to_rfc3339(),
-            last_connected_at: t.to_rfc3339(),
-            last_disconnected_at: t.to_rfc3339(),
+            last_synced_at: now.to_rfc3339(),
+            last_connected_at: now.to_rfc3339(),
+            last_disconnected_at: now.to_rfc3339(),
         };
 
         let sdk: openapi::Device = (&device).into();
@@ -49,16 +49,16 @@ pub mod device_response {
 
     #[test]
     fn converts_online_device() {
-        let t = fixed_time();
+        let now = fixed_time();
         let device = Device {
             id: "dev-2".into(),
             session_id: "sess-2".into(),
             name: "robot-2".into(),
             activated: true,
             status: DeviceStatus::Online,
-            last_synced_at: t,
-            last_connected_at: t,
-            last_disconnected_at: t,
+            last_synced_at: now,
+            last_connected_at: now,
+            last_disconnected_at: now,
         };
 
         let expected = openapi::Device {
@@ -66,9 +66,9 @@ pub mod device_response {
             id: "dev-2".into(),
             name: "robot-2".into(),
             status: openapi::DeviceStatus::DEVICE_STATUS_ONLINE,
-            last_synced_at: t.to_rfc3339(),
-            last_connected_at: t.to_rfc3339(),
-            last_disconnected_at: t.to_rfc3339(),
+            last_synced_at: now.to_rfc3339(),
+            last_connected_at: now.to_rfc3339(),
+            last_disconnected_at: now.to_rfc3339(),
         };
 
         let sdk: openapi::Device = (&device).into();
@@ -103,25 +103,25 @@ pub mod sync_device_response {
         cooldown_ends_at: DateTime<Utc>,
         in_cooldown: bool,
     ) -> openapi::SyncDeviceResponse {
-        let t = fixed_time();
+        let now = fixed_time();
         openapi::SyncDeviceResponse {
             code,
             message: "sync message".into(),
-            last_synced_at: (t - Duration::minutes(5)).to_rfc3339(),
-            last_attempted_sync_at: t.to_rfc3339(),
+            last_synced_at: (now - Duration::minutes(5)).to_rfc3339(),
+            last_attempted_sync_at: now.to_rfc3339(),
             in_cooldown,
             cooldown_ends_at: cooldown_ends_at.to_rfc3339(),
         }
     }
 
     fn outcome(code: SyncCode, cooldown_ends_at: DateTime<Utc>) -> SyncOutcome {
-        let t = fixed_time();
+        let now = fixed_time();
         SyncOutcome {
             code,
             message: "sync message".into(),
             state: State {
-                last_attempted_sync_at: t,
-                last_synced_at: t - Duration::minutes(5),
+                last_attempted_sync_at: now,
+                last_synced_at: now - Duration::minutes(5),
                 cooldown_ends_at,
                 err_streak: 0,
             },
@@ -134,7 +134,7 @@ pub mod deployment_response {
 
     #[test]
     fn converts_staged_deployment() {
-        let t = fixed_time();
+        let now = fixed_time();
         let dpl = Deployment {
             id: "dpl-1".into(),
             description: "staging deploy".into(),
@@ -143,8 +143,8 @@ pub mod deployment_response {
             target_status: DplTarget::Staged,
             device_id: "dev-1".into(),
             release_id: "rls-1".into(),
-            created_at: t,
-            updated_at: t,
+            created_at: now,
+            updated_at: now,
             ..Default::default()
         };
 
@@ -158,7 +158,7 @@ pub mod deployment_response {
             target_status: openapi::DeploymentTargetStatus::DEPLOYMENT_TARGET_STATUS_STAGED,
             device_id: "dev-1".into(),
             release_id: "rls-1".into(),
-            created_at: t.to_rfc3339(),
+            created_at: now.to_rfc3339(),
         };
 
         let sdk: openapi::Deployment = (&dpl).into();
@@ -167,7 +167,7 @@ pub mod deployment_response {
 
     #[test]
     fn converts_deployed_deployment() {
-        let t = fixed_time();
+        let now = fixed_time();
         let dpl = Deployment {
             id: "dpl-2".into(),
             description: "production deploy".into(),
@@ -176,8 +176,8 @@ pub mod deployment_response {
             target_status: DplTarget::Deployed,
             device_id: "dev-1".into(),
             release_id: "rls-1".into(),
-            created_at: t,
-            updated_at: t,
+            created_at: now,
+            updated_at: now,
             ..Default::default()
         };
 
@@ -191,7 +191,7 @@ pub mod deployment_response {
             target_status: openapi::DeploymentTargetStatus::DEPLOYMENT_TARGET_STATUS_DEPLOYED,
             device_id: "dev-1".into(),
             release_id: "rls-1".into(),
-            created_at: t.to_rfc3339(),
+            created_at: now.to_rfc3339(),
         };
 
         let sdk: openapi::Deployment = (&dpl).into();
@@ -200,7 +200,7 @@ pub mod deployment_response {
 
     #[test]
     fn converts_failed_deployment() {
-        let t = fixed_time();
+        let now = fixed_time();
         let dpl = Deployment {
             id: "dpl-3".into(),
             description: "broken deploy".into(),
@@ -209,8 +209,8 @@ pub mod deployment_response {
             target_status: DplTarget::Deployed,
             device_id: "dev-1".into(),
             release_id: "rls-1".into(),
-            created_at: t,
-            updated_at: t,
+            created_at: now,
+            updated_at: now,
             ..Default::default()
         };
 
@@ -224,7 +224,7 @@ pub mod deployment_response {
             target_status: openapi::DeploymentTargetStatus::DEPLOYMENT_TARGET_STATUS_DEPLOYED,
             device_id: "dev-1".into(),
             release_id: "rls-1".into(),
-            created_at: t.to_rfc3339(),
+            created_at: now.to_rfc3339(),
         };
 
         let sdk: openapi::Deployment = (&dpl).into();
@@ -233,7 +233,7 @@ pub mod deployment_response {
 
     #[test]
     fn converts_retrying_deployment() {
-        let t = fixed_time();
+        let now = fixed_time();
         let dpl = Deployment {
             id: "dpl-4".into(),
             description: "retrying deploy".into(),
@@ -242,8 +242,8 @@ pub mod deployment_response {
             target_status: DplTarget::Deployed,
             device_id: "dev-1".into(),
             release_id: "rls-1".into(),
-            created_at: t,
-            updated_at: t,
+            created_at: now,
+            updated_at: now,
             ..Default::default()
         };
 
@@ -257,7 +257,7 @@ pub mod deployment_response {
             target_status: openapi::DeploymentTargetStatus::DEPLOYMENT_TARGET_STATUS_DEPLOYED,
             device_id: "dev-1".into(),
             release_id: "rls-1".into(),
-            created_at: t.to_rfc3339(),
+            created_at: now.to_rfc3339(),
         };
 
         let sdk: openapi::Deployment = (&dpl).into();
@@ -270,14 +270,14 @@ pub mod release_response {
 
     #[test]
     fn converts_release_without_git_commit() {
-        let t = fixed_time();
+        let now = fixed_time();
         let rls = Release {
             id: "rls-1".into(),
             version: "1.0.0".into(),
             git_commit_id: None,
             os: miru_daemon::models::Os::Linux,
-            created_at: t,
-            updated_at: t,
+            created_at: now,
+            updated_at: now,
             file_rule_ids: Vec::new(),
         };
 
@@ -288,7 +288,7 @@ pub mod release_response {
             git_commit_id: None,
             os: openapi::Os::OS_LINUX,
             file_rule_ids: Vec::new(),
-            created_at: t.to_rfc3339(),
+            created_at: now.to_rfc3339(),
         };
 
         let sdk: openapi::Release = (&rls).into();
@@ -297,14 +297,14 @@ pub mod release_response {
 
     #[test]
     fn converts_release_with_git_commit() {
-        let t = fixed_time();
+        let now = fixed_time();
         let rls = Release {
             id: "rls-2".into(),
             version: "2.0.0".into(),
             git_commit_id: Some("gc-1".into()),
             os: miru_daemon::models::Os::Linux,
-            created_at: t,
-            updated_at: t,
+            created_at: now,
+            updated_at: now,
             file_rule_ids: Vec::new(),
         };
 
@@ -315,7 +315,7 @@ pub mod release_response {
             git_commit_id: Some("gc-1".into()),
             os: openapi::Os::OS_LINUX,
             file_rule_ids: Vec::new(),
-            created_at: t.to_rfc3339(),
+            created_at: now.to_rfc3339(),
         };
 
         let sdk: openapi::Release = (&rls).into();
@@ -324,14 +324,14 @@ pub mod release_response {
 
     #[test]
     fn converts_release_with_file_rule_ids() {
-        let t = fixed_time();
+        let now = fixed_time();
         let rls = Release {
             id: "rls-3".into(),
             version: "3.0.0".into(),
             git_commit_id: None,
             os: miru_daemon::models::Os::Windows,
-            created_at: t,
-            updated_at: t,
+            created_at: now,
+            updated_at: now,
             file_rule_ids: vec!["fr-1".into(), "fr-2".into()],
         };
 
@@ -342,7 +342,7 @@ pub mod release_response {
             git_commit_id: None,
             os: openapi::Os::OS_WINDOWS,
             file_rule_ids: vec!["fr-1".into(), "fr-2".into()],
-            created_at: t.to_rfc3339(),
+            created_at: now.to_rfc3339(),
         };
 
         let sdk: openapi::Release = (&rls).into();
@@ -355,7 +355,7 @@ pub mod file_rule_response {
 
     #[test]
     fn converts_upload_rule_with_retention() {
-        let t = fixed_time();
+        let now = fixed_time();
         let rule = rule(
             Some(upload()),
             Some(FileRuleRetention {
@@ -387,8 +387,8 @@ pub mod file_rule_response {
                 require_upload: Some(true),
                 ttl_secs: 3600,
             })),
-            created_at: t.to_rfc3339(),
-            updated_at: t.to_rfc3339(),
+            created_at: now.to_rfc3339(),
+            updated_at: now.to_rfc3339(),
         };
 
         let sdk: openapi::BaseFileRule = (&rule).into();
@@ -466,7 +466,7 @@ pub mod file_rule_response {
     }
 
     fn rule(upload: Option<FileRuleUpload>, retention: Option<FileRuleRetention>) -> FileRule {
-        let t = fixed_time();
+        let now = fixed_time();
         FileRule {
             id: "fr-1".into(),
             name: "logs".into(),
@@ -478,8 +478,8 @@ pub mod file_rule_response {
             },
             upload,
             retention,
-            created_at: t,
-            updated_at: t,
+            created_at: now,
+            updated_at: now,
         }
     }
 
@@ -501,8 +501,8 @@ pub mod git_commit_response {
 
     #[test]
     fn converts_git_commit() {
-        let t = fixed_time();
-        let gc = GitCommit {
+        let now = fixed_time();
+        let git_commit = GitCommit {
             id: "gc-1".into(),
             sha: "abc123def456".into(),
             message: "feat: add new feature".into(),
@@ -511,7 +511,7 @@ pub mod git_commit_response {
             repository_type: "github".into(),
             repository_url: "https://github.com/owner/repo".into(),
             commit_url: "https://github.com/owner/repo/commit/abc123".into(),
-            created_at: t,
+            created_at: now,
         };
 
         let expected = openapi::GitCommit {
@@ -520,10 +520,10 @@ pub mod git_commit_response {
             sha: "abc123def456".into(),
             message: "feat: add new feature".into(),
             commit_url: "https://github.com/owner/repo/commit/abc123".into(),
-            created_at: t.to_rfc3339(),
+            created_at: now.to_rfc3339(),
         };
 
-        let sdk: openapi::GitCommit = (&gc).into();
+        let sdk: openapi::GitCommit = (&git_commit).into();
         assert_eq!(sdk, expected);
     }
 }
@@ -535,9 +535,9 @@ pub mod event_response {
 
     #[test]
     fn converts_deployed_event() {
-        let t = fixed_time();
+        let now = fixed_time();
         let dpl = Deployment {
-            deployed_at: Some(t),
+            deployed_at: Some(now),
             ..deployment()
         };
         let event = stored(7, EventArgs::deployed(&dpl).unwrap());
@@ -549,13 +549,13 @@ pub mod event_response {
             activity_status: openapi::DeploymentActivityStatus::DEPLOYMENT_ACTIVITY_STATUS_DEPLOYED,
             error_status: openapi::DeploymentErrorStatus::DEPLOYMENT_ERROR_STATUS_NONE,
             target_status: openapi::DeploymentTargetStatus::DEPLOYMENT_TARGET_STATUS_DEPLOYED,
-            deployed_at: Some(t.to_rfc3339()),
+            deployed_at: Some(now.to_rfc3339()),
         };
         let expected = openapi::Event {
             object: openapi::event::Object::Event,
             id: 7,
             r#type: "deployment.deployed".into(),
-            occurred_at: t.to_rfc3339(),
+            occurred_at: now.to_rfc3339(),
             data: serde_json::to_value(data).unwrap(),
         };
 
@@ -581,11 +581,11 @@ pub mod event_response {
 
     #[test]
     fn converts_removed_event() {
-        let t = fixed_time();
+        let now = fixed_time();
         let dpl = Deployment {
             activity_status: DplActivity::Archived,
             target_status: DplTarget::Archived,
-            archived_at: Some(t),
+            archived_at: Some(now),
             ..deployment()
         };
         let event = stored(8, EventArgs::removed(&dpl).unwrap());
@@ -597,13 +597,13 @@ pub mod event_response {
             activity_status: openapi::DeploymentActivityStatus::DEPLOYMENT_ACTIVITY_STATUS_ARCHIVED,
             error_status: openapi::DeploymentErrorStatus::DEPLOYMENT_ERROR_STATUS_NONE,
             target_status: openapi::DeploymentTargetStatus::DEPLOYMENT_TARGET_STATUS_ARCHIVED,
-            archived_at: Some(t.to_rfc3339()),
+            archived_at: Some(now.to_rfc3339()),
         };
         let expected = openapi::Event {
             object: openapi::event::Object::Event,
             id: 8,
             r#type: "deployment.removed".into(),
-            occurred_at: t.to_rfc3339(),
+            occurred_at: now.to_rfc3339(),
             data: serde_json::to_value(data).unwrap(),
         };
 
@@ -650,16 +650,16 @@ pub mod create_calibration_response {
 
     #[test]
     fn converts_created() {
-        let t = fixed_time();
+        let now = fixed_time();
         let report_id = Uuid::new_v4();
         let created = Created {
             report_id,
-            reported_at: t,
+            reported_at: now,
         };
 
         let expected = openapi::CreateCalibrationResponse {
             report_id,
-            reported_at: t.to_rfc3339(),
+            reported_at: now.to_rfc3339(),
         };
 
         let sdk: openapi::CreateCalibrationResponse = (&created).into();
@@ -700,7 +700,7 @@ pub mod latest_calibrations_response {
         let response = latest_calibrations(&[metadata(first), metadata(second)]);
 
         let calibrations = response.calibrations;
-        let ids: Vec<Uuid> = calibrations.iter().map(|c| c.report_id).collect();
+        let ids: Vec<Uuid> = calibrations.iter().map(|calibration| calibration.report_id).collect();
         assert_eq!(ids, [first, second]);
     }
 

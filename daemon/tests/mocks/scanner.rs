@@ -57,29 +57,29 @@ impl MockScanner {
 
     /// Override the result returned by `update_rules` (the call is still
     /// recorded before the result is produced).
-    pub fn set_update_rules<F>(&self, f: F)
+    pub fn set_update_rules<F>(&self, handler: F)
     where
         F: Fn() -> Result<(), ScanErr> + Send + Sync + 'static,
     {
-        *self.update_rules_fn.lock().unwrap() = Box::new(f);
+        *self.update_rules_fn.lock().unwrap() = Box::new(handler);
     }
 
     /// Override the result returned by `clear_rules` (the call is still counted
     /// before the result is produced).
-    pub fn set_clear_rules<F>(&self, f: F)
+    pub fn set_clear_rules<F>(&self, handler: F)
     where
         F: Fn() -> Result<(), ScanErr> + Send + Sync + 'static,
     {
-        *self.clear_rules_fn.lock().unwrap() = Box::new(f);
+        *self.clear_rules_fn.lock().unwrap() = Box::new(handler);
     }
 
     /// Override the result returned by `scan` (the call is still counted before
     /// the result is produced).
-    pub fn set_scan<F>(&self, f: F)
+    pub fn set_scan<F>(&self, handler: F)
     where
         F: Fn() -> Result<(), ScanErr> + Send + Sync + 'static,
     {
-        *self.scan_fn.lock().unwrap() = Box::new(f);
+        *self.scan_fn.lock().unwrap() = Box::new(handler);
     }
 }
 

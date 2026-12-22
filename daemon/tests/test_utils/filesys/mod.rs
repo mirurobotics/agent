@@ -17,7 +17,7 @@ use miru_daemon::filesys::File;
 /// only for a raw `PathBuf` that will be compared or displayed.
 pub fn abs_path(path: &str) -> PathBuf {
     let mut out = PathBuf::from(std::path::MAIN_SEPARATOR_STR);
-    for part in path.split('/').filter(|p| !p.is_empty()) {
+    for part in path.split('/').filter(|part| !part.is_empty()) {
         out.push(part);
     }
     out

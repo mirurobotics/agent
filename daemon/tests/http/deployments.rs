@@ -211,8 +211,8 @@ pub mod list_all {
         let mock = MockClient::default();
         let call_num = AtomicUsize::new(0);
         mock.set_list_deployments_page(move || {
-            let n = call_num.fetch_add(1, Ordering::SeqCst);
-            if n == 0 {
+            let call_index = call_num.fetch_add(1, Ordering::SeqCst);
+            if call_index == 0 {
                 Ok(DeploymentList {
                     has_more: true,
                     data: vec![BackendDeployment {

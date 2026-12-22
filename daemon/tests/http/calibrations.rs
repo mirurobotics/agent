@@ -288,10 +288,10 @@ pub mod list_all_latest {
         let mock = MockClient::default();
         let call_num = AtomicUsize::new(0);
         mock.set_list_latest_calibrations(move || {
-            let n = call_num.fetch_add(1, Ordering::SeqCst);
+            let call_index = call_num.fetch_add(1, Ordering::SeqCst);
             Ok(CalibrationList {
-                has_more: n == 0,
-                data: vec![calibration_with_id(&format!("cal_{n}"))],
+                has_more: call_index == 0,
+                data: vec![calibration_with_id(&format!("cal_{call_index}"))],
                 ..CalibrationList::default()
             })
         });
