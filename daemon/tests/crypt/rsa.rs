@@ -9,19 +9,32 @@ pub use crate::test_utils::testdata::testdata_dir;
 use miru_daemon::crypt::{rsa, CryptErr};
 use miru_daemon::filesys::{self, files, Overwrite, PathExt, WriteOptions};
 
-async fn temp_key_pair() -> (test_dirs::TempDir, filesys::File, filesys::File) {
-    let dir = test_dirs::temp("crypt_rsa_test").unwrap();
-    let private_key_file = dir.file("private_key.pem");
-    let public_key_file = dir.file("public_key.pem");
+async fn temp_key_pair() -> KeyFiles {
+    let keys = key_files();
     rsa::gen_key_pair(
         rsa::KeySize::Rsa2048,
-        &private_key_file,
-        &public_key_file,
+        &keys.private_key,
+        &keys.public_key,
         Overwrite::Allow,
     )
     .await
     .unwrap();
-    (dir, private_key_file, public_key_file)
+    keys
+}
+
+struct KeyFiles {
+    _dir: test_dirs::TempDir,
+    private_key: filesys::File,
+    public_key: filesys::File,
+}
+
+fn key_files() -> KeyFiles {
+    let dir = test_dirs::temp("crypt_rsa_test").unwrap();
+    KeyFiles {
+        private_key: dir.file("private_key.pem"),
+        public_key: dir.file("public_key.pem"),
+        _dir: dir,
+    }
 }
 
 fn crypt_testdata() -> filesys::Dir {
@@ -86,7 +99,7 @@ pub mod gen_key_pair {
 
     #[tokio::test]
     async fn success_doesnt_exist_overwrite_true() {
-        let keys = absent_key_files().await;
+        let keys = key_files();
 
         let result = rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
@@ -101,28 +114,9 @@ pub mod gen_key_pair {
         assert!(keys.public_key.exists());
     }
 
-    struct KeyFiles {
-        _dir: test_dirs::TempDir,
-        private_key: filesys::File,
-        public_key: filesys::File,
-    }
-
-    async fn absent_key_files() -> KeyFiles {
-        let dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let private_key = dir.file("private_key.pem");
-        let public_key = dir.file("public_key.pem");
-        files::delete(&private_key).await.unwrap();
-        files::delete(&public_key).await.unwrap();
-        KeyFiles {
-            _dir: dir,
-            private_key,
-            public_key,
-        }
-    }
-
     #[tokio::test]
     async fn success_doesnt_exist_overwrite_false() {
-        let keys = absent_key_files().await;
+        let keys = key_files();
 
         let result = rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
@@ -139,7 +133,7 @@ pub mod gen_key_pair {
 
     #[tokio::test]
     async fn success_existing_files_overwrite_true() {
-        let keys = absent_key_files().await;
+        let keys = key_files();
 
         // public key file exists
         write_stub(&keys.public_key).await;
@@ -177,7 +171,7 @@ pub mod gen_key_pair {
 
     #[tokio::test]
     async fn failure_existing_files_overwrite_false() {
-        let keys = absent_key_files().await;
+        let keys = key_files();
 
         // public key file exists
         write_stub(&keys.public_key).await;
@@ -450,20 +444,20 @@ pub mod sign {
 
     #[tokio::test]
     async fn round_trip_rs256() {
-        let (_dir, private_key_file, public_key_file) = super::temp_key_pair().await;
+        let keys = super::temp_key_pair().await;
         let data = b"hello world";
-        let signature = rsa::sign_rs256(&private_key_file, data).await.unwrap();
-        assert!(rsa::verify_rs256(&public_key_file, data, &signature)
+        let signature = rsa::sign_rs256(&keys.private_key, data).await.unwrap();
+        assert!(rsa::verify_rs256(&keys.public_key, data, &signature)
             .await
             .unwrap());
     }
 
     #[tokio::test]
     async fn round_trip_rs512() {
-        let (_dir, private_key_file, public_key_file) = super::temp_key_pair().await;
+        let keys = super::temp_key_pair().await;
         let data = b"hello world";
-        let signature = rsa::sign_rs512(&private_key_file, data).await.unwrap();
-        assert!(rsa::verify_rs512(&public_key_file, data, &signature)
+        let signature = rsa::sign_rs512(&keys.private_key, data).await.unwrap();
+        assert!(rsa::verify_rs512(&keys.public_key, data, &signature)
             .await
             .unwrap());
     }
@@ -500,11 +494,11 @@ pub mod verify {
 
     #[tokio::test]
     async fn wrong_data_returns_false() {
-        let (_dir, private_key_file, public_key_file) = super::temp_key_pair().await;
-        let signature = rsa::sign_rs256(&private_key_file, b"hello world")
+        let keys = super::temp_key_pair().await;
+        let signature = rsa::sign_rs256(&keys.private_key, b"hello world")
             .await
             .unwrap();
-        let is_valid = rsa::verify_rs256(&public_key_file, b"different data", &signature)
+        let is_valid = rsa::verify_rs256(&keys.public_key, b"different data", &signature)
             .await
             .unwrap();
         assert!(!is_valid);
@@ -532,11 +526,11 @@ pub mod verify {
 
     #[tokio::test]
     async fn empty_data() {
-        let (_dir, private_key_file, public_key_file) = super::temp_key_pair().await;
+        let keys = super::temp_key_pair().await;
         let data = b"";
-        let signature = rsa::sign_rs256(&private_key_file, data).await.unwrap();
+        let signature = rsa::sign_rs256(&keys.private_key, data).await.unwrap();
         assert!(!signature.is_empty());
-        let is_valid = rsa::verify_rs256(&public_key_file, data, &signature)
+        let is_valid = rsa::verify_rs256(&keys.public_key, data, &signature)
             .await
             .unwrap();
         assert!(is_valid);
