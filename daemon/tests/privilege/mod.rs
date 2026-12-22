@@ -3,14 +3,6 @@ use miru_daemon::errors::Trace;
 use miru_daemon::privilege;
 use miru_daemon::privilege::PrivilegeErr;
 
-fn dummy_trace() -> Box<Trace> {
-    Box::new(Trace {
-        file: file!(),
-        line: line!(),
-        backtrace: std::backtrace::Backtrace::disabled(),
-    })
-}
-
 #[test]
 fn verify_effective_user_rejects_others_when_not_root() {
     // The CI runner / dev machine is not root and is not the `miru` user, so
@@ -86,4 +78,12 @@ fn privilege_err_display_messages_are_human_readable() {
     let s = format!("{syscall}");
     assert!(s.contains("setuid"));
     assert!(s.contains("EPERM"));
+}
+
+fn dummy_trace() -> Box<Trace> {
+    Box::new(Trace {
+        file: file!(),
+        line: line!(),
+        backtrace: std::backtrace::Backtrace::disabled(),
+    })
 }

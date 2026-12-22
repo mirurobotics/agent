@@ -136,6 +136,36 @@ impl Default for MockClient {
     }
 }
 
+impl http::ClientI for MockClient {
+    fn base_url(&self) -> &str {
+        "http://mock"
+    }
+
+    async fn execute(
+        &self,
+        params: Params<'_>,
+    ) -> Result<(String, miru_daemon::http::request::Meta), HTTPErr> {
+        let meta = params.meta()?;
+        let url_str = params.url;
+        let path = url_str
+            .strip_prefix(http::ClientI::base_url(self))
+            .unwrap_or(url_str);
+        let path = path.split('?').next().unwrap_or(path);
+        let call = Self::match_route(&params.method, path);
+        self.requests.lock().unwrap().push(CapturedRequest {
+            call: call.clone(),
+            method: params.method.clone(),
+            path: path.to_string(),
+            url: url_str.to_string(),
+            query: params.query.clone(),
+            body: params.body.clone(),
+            token: params.token.map(|t| t.to_string()),
+        });
+        let text = self.handle_route(&call, path)?;
+        Ok((text, meta))
+    }
+}
+
 impl MockClient {
     pub fn set_update_device<F>(&self, f: F)
     where
@@ -263,6 +293,14 @@ impl MockClient {
         *self.get_calibration_content_fn.lock().unwrap() = Box::new(f);
     }
 
+    pub fn num_update_device_calls(&self) -> usize {
+        self.call_count(Call::UpdateDevice)
+    }
+
+    pub fn num_get_device_calls(&self) -> usize {
+        self.call_count(Call::GetDevice)
+    }
+
     pub fn call_count(&self, target: Call) -> usize {
         self.requests
             .lock()
@@ -270,14 +308,6 @@ impl MockClient {
             .iter()
             .filter(|r| r.call == target)
             .count()
-    }
-
-    pub fn num_update_device_calls(&self) -> usize {
-        self.call_count(Call::UpdateDevice)
-    }
-
-    pub fn num_get_device_calls(&self) -> usize {
-        self.call_count(Call::GetDevice)
     }
 
     pub fn requests(&self) -> Vec<CapturedRequest> {
@@ -388,36 +418,6 @@ impl MockClient {
 
 fn json<T: Serialize>(val: &T) -> Result<String, HTTPErr> {
     Ok(serde_json::to_string(val).unwrap())
-}
-
-impl http::ClientI for MockClient {
-    fn base_url(&self) -> &str {
-        "http://mock"
-    }
-
-    async fn execute(
-        &self,
-        params: Params<'_>,
-    ) -> Result<(String, miru_daemon::http::request::Meta), HTTPErr> {
-        let meta = params.meta()?;
-        let url_str = params.url;
-        let path = url_str
-            .strip_prefix(http::ClientI::base_url(self))
-            .unwrap_or(url_str);
-        let path = path.split('?').next().unwrap_or(path);
-        let call = Self::match_route(&params.method, path);
-        self.requests.lock().unwrap().push(CapturedRequest {
-            call: call.clone(),
-            method: params.method.clone(),
-            path: path.to_string(),
-            url: url_str.to_string(),
-            query: params.query.clone(),
-            body: params.body.clone(),
-            token: params.token.map(|t| t.to_string()),
-        });
-        let text = self.handle_route(&call, path)?;
-        Ok((text, meta))
-    }
 }
 
 // ================================ MOCK SERVER ==================================== //

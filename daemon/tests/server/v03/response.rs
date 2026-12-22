@@ -20,27 +20,6 @@ pub mod device_response {
     use super::*;
     use miru_daemon::server::v03::response;
 
-    fn device_at(status: DeviceStatus, at: DateTime<Utc>) -> Device {
-        Device {
-            id: "dev-1".into(),
-            session_id: "sess-1".into(),
-            name: "robot-1".into(),
-            activated: true,
-            status,
-            last_synced_at: at,
-            last_connected_at: at,
-            last_disconnected_at: at,
-        }
-    }
-
-    fn device_times(device: &openapi::Device) -> (Option<i64>, Option<i64>, Option<i64>) {
-        (
-            device.last_synced_secs_ago,
-            device.last_connected_secs_ago,
-            device.last_disconnected_secs_ago,
-        )
-    }
-
     #[test]
     fn converts_offline_device() {
         let now = fixed_time();
@@ -80,25 +59,32 @@ pub mod device_response {
         let actual = response::device(&device, fixed_time());
         assert_eq!(device_times(&actual), (None, None, None));
     }
+
+    fn device_times(device: &openapi::Device) -> (Option<i64>, Option<i64>, Option<i64>) {
+        (
+            device.last_synced_secs_ago,
+            device.last_connected_secs_ago,
+            device.last_disconnected_secs_ago,
+        )
+    }
+
+    fn device_at(status: DeviceStatus, at: DateTime<Utc>) -> Device {
+        Device {
+            id: "dev-1".into(),
+            session_id: "sess-1".into(),
+            name: "robot-1".into(),
+            activated: true,
+            status,
+            last_synced_at: at,
+            last_connected_at: at,
+            last_disconnected_at: at,
+        }
+    }
 }
 
 pub mod sync_response {
     use super::*;
     use miru_daemon::server::v03::response;
-
-    fn outcome(code: SyncCode, cooldown_ends_at: DateTime<Utc>) -> SyncOutcome {
-        let now = fixed_time();
-        SyncOutcome {
-            code,
-            message: "sync message".into(),
-            state: State {
-                last_attempted_sync_at: now - Duration::seconds(10),
-                last_synced_at: now - Duration::minutes(5),
-                cooldown_ends_at,
-                err_streak: 0,
-            },
-        }
-    }
 
     #[test]
     fn converts_outcome_in_cooldown() {
@@ -142,6 +128,20 @@ pub mod sync_response {
 
         let actual = response::sync(&outcome, now);
         assert_eq!(actual.last_synced_secs_ago, None);
+    }
+
+    fn outcome(code: SyncCode, cooldown_ends_at: DateTime<Utc>) -> SyncOutcome {
+        let now = fixed_time();
+        SyncOutcome {
+            code,
+            message: "sync message".into(),
+            state: State {
+                last_attempted_sync_at: now - Duration::seconds(10),
+                last_synced_at: now - Duration::minutes(5),
+                cooldown_ends_at,
+                err_streak: 0,
+            },
+        }
     }
 }
 
@@ -369,36 +369,6 @@ pub mod release_response {
 pub mod file_rule_response {
     use super::*;
 
-    fn upload() -> FileRuleUpload {
-        FileRuleUpload {
-            upload_collection_id: "uc-1".into(),
-            upload_collection_name: "logs".into(),
-            bucket_id: "bkt-1".into(),
-            bucket_name: "fleet-logs".into(),
-            path: "robots/".into(),
-            timezone: UploadTimezone::Device,
-            bundle: Some(vec!["robot".into()]),
-        }
-    }
-
-    fn rule(upload: Option<FileRuleUpload>, retention: Option<FileRuleRetention>) -> FileRule {
-        let t = fixed_time();
-        FileRule {
-            id: "fr-1".into(),
-            name: "logs".into(),
-            digest: "digest-1".into(),
-            os: miru_daemon::models::Os::Windows,
-            source: FileRuleSource {
-                glob: "/var/log/app/*.log".into(),
-                stability_window_secs: 30,
-            },
-            upload,
-            retention,
-            created_at: t,
-            updated_at: t,
-        }
-    }
-
     #[test]
     fn converts_upload_rule_with_retention() {
         let t = fixed_time();
@@ -510,6 +480,36 @@ pub mod file_rule_response {
         let sdk: openapi::BaseFileRule = (&rule).into();
         assert_eq!(sdk.retention.unwrap().ttl_secs, i64::MAX);
     }
+
+    fn rule(upload: Option<FileRuleUpload>, retention: Option<FileRuleRetention>) -> FileRule {
+        let t = fixed_time();
+        FileRule {
+            id: "fr-1".into(),
+            name: "logs".into(),
+            digest: "digest-1".into(),
+            os: miru_daemon::models::Os::Windows,
+            source: FileRuleSource {
+                glob: "/var/log/app/*.log".into(),
+                stability_window_secs: 30,
+            },
+            upload,
+            retention,
+            created_at: t,
+            updated_at: t,
+        }
+    }
+
+    fn upload() -> FileRuleUpload {
+        FileRuleUpload {
+            upload_collection_id: "uc-1".into(),
+            upload_collection_name: "logs".into(),
+            bucket_id: "bkt-1".into(),
+            bucket_name: "fleet-logs".into(),
+            path: "robots/".into(),
+            timezone: UploadTimezone::Device,
+            bundle: Some(vec!["robot".into()]),
+        }
+    }
 }
 
 pub mod git_commit_response {
@@ -548,26 +548,6 @@ pub mod event_response {
     use super::*;
     use miru_daemon::events::errors::EventsErr;
     use miru_daemon::events::model::{Event, EventArgs};
-
-    fn stored(id: i64, args: EventArgs) -> Event {
-        Event {
-            id,
-            event_type: args.event_type,
-            occurred_at: fixed_time(),
-            data: args.data,
-        }
-    }
-
-    fn deployment() -> Deployment {
-        Deployment {
-            id: "dpl-1".into(),
-            release_id: "rls-1".into(),
-            activity_status: DplActivity::Deployed,
-            error_status: DplErrStatus::None,
-            target_status: DplTarget::Deployed,
-            ..Default::default()
-        }
-    }
 
     #[test]
     fn converts_deployed_event() {
@@ -659,6 +639,26 @@ pub mod event_response {
         let result = openapi::Event::try_from(&event);
         assert!(matches!(result, Err(EventsErr::UnknownEventTypeErr(_))));
     }
+
+    fn deployment() -> Deployment {
+        Deployment {
+            id: "dpl-1".into(),
+            release_id: "rls-1".into(),
+            activity_status: DplActivity::Deployed,
+            error_status: DplErrStatus::None,
+            target_status: DplTarget::Deployed,
+            ..Default::default()
+        }
+    }
+
+    fn stored(id: i64, args: EventArgs) -> Event {
+        Event {
+            id,
+            event_type: args.event_type,
+            occurred_at: fixed_time(),
+            data: args.data,
+        }
+    }
 }
 
 pub mod create_calibration_response {
@@ -688,21 +688,6 @@ pub mod latest_calibrations_response {
     use miru_daemon::calibrations::ReportMetadata;
     use miru_daemon::models::InstanceFormat;
     use miru_daemon::server::v03::response::latest_calibrations;
-
-    fn metadata(report_id: Uuid) -> ReportMetadata {
-        ReportMetadata {
-            report_id,
-            component: "arm".into(),
-            format: InstanceFormat::Yaml,
-            role: Some("left".into()),
-            aspect: None,
-            serial_number: Some("SN-1".into()),
-            reported_by: Some("Ada Lovelace".into()),
-            deployment_id: Some("dpl_1".into()),
-            reported_at: fixed_time(),
-            invalidated_at: None,
-        }
-    }
 
     #[test]
     fn converts_report_metadata() {
@@ -744,5 +729,20 @@ pub mod latest_calibrations_response {
         let calibrations = response.calibrations;
         let ids: Vec<Uuid> = calibrations.iter().map(|c| c.report_id).collect();
         assert_eq!(ids, [first, second]);
+    }
+
+    fn metadata(report_id: Uuid) -> ReportMetadata {
+        ReportMetadata {
+            report_id,
+            component: "arm".into(),
+            format: InstanceFormat::Yaml,
+            role: Some("left".into()),
+            aspect: None,
+            serial_number: Some("SN-1".into()),
+            reported_by: Some("Ada Lovelace".into()),
+            deployment_id: Some("dpl_1".into()),
+            reported_at: fixed_time(),
+            invalidated_at: None,
+        }
     }
 }
