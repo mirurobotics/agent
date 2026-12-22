@@ -24,7 +24,6 @@ const STS_URL: &str = "https://sts.googleapis.com/v1/token";
 const TOKEN_EXCHANGE: &str = "urn:ietf:params:oauth:grant-type:token-exchange";
 const ACCESS_TOKEN: &str = "urn:ietf:params:oauth:token-type:access_token";
 
-/// The test bucket, and a token that can read and write objects in it.
 struct Gcs {
     bucket: String,
     source_token: String,
@@ -48,7 +47,6 @@ impl RealBucket for Gcs {
         Options { config, gcs: true }
     }
 
-    /// Reads with the source token, outside the SDK under test.
     async fn read(&self, obj: &Object) -> (HashMap<String, String>, Vec<u8>) {
         let resp = reqwest::Client::new()
             .get(format!("{GCS_URL}/{}/{}", obj.bucket, obj.key))
@@ -72,8 +70,6 @@ impl RealBucket for Gcs {
 }
 
 impl Gcs {
-    /// Downscopes the source token to creating `obj` alone, as the backend
-    /// does for each upload.
     async fn upload_token(&self, obj: &Object) -> String {
         let bucket = format!("projects/_/buckets/{}", obj.bucket);
         let rule = json!({
@@ -106,13 +102,11 @@ impl Gcs {
 
 real_bucket_tests!(Gcs);
 
-/// Base64 MD5 of `bytes`, for a `Content-MD5` header.
 fn md5_of(bytes: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(Md5::digest(bytes))
 }
 
-/// GCS rejects a body that doesn't match its Content-MD5. With the SDK's own
-/// checksums off, that is what catches a corrupted body.
+// The SDK's own checksums are off, so Content-MD5 is what catches a corrupted body.
 #[tokio::test]
 async fn wrong_content_md5_is_rejected() {
     let gcs = Gcs::load();

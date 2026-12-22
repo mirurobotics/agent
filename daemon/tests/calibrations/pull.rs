@@ -35,8 +35,6 @@ impl Fixture {
         }
     }
 
-    /// The control plane serves the fixture calibration for each of `slugs`,
-    /// and a content named by its calibration's id.
     fn serve(&self, slugs: &[&str]) {
         let list = CalibrationList {
             data: slugs.iter().map(|slug| miru_calibration(slug)).collect(),
@@ -53,14 +51,12 @@ impl Fixture {
         calibrations::pull_latest(&store, &self.client, "tok").await
     }
 
-    /// Every entry in the store, in key order.
     async fn entries(&self) -> Vec<ReportMetadata> {
         let store = latest_store(&self.dir, latest::DEFAULT_CAPACITY).await;
         store.list(&Filter::default()).await.unwrap()
     }
 }
 
-/// The content the control plane serves for the calibration `id`.
 fn content(id: &str) -> String {
     format!("content of {id}")
 }
@@ -94,7 +90,6 @@ async fn writes_the_control_planes_latest_into_the_store() {
     assert!(requests[0].query.contains(&expand));
 }
 
-/// Seed the store with `entries`, each with content named by its component.
 async fn seed(fx: &Fixture, entries: &[ReportMetadata]) {
     let store = latest_store(&fx.dir, latest::DEFAULT_CAPACITY).await;
     for entry in entries {
@@ -104,7 +99,6 @@ async fn seed(fx: &Fixture, entries: &[ReportMetadata]) {
     store.shutdown().await.unwrap();
 }
 
-/// A report for `component` reported `secs` after the control plane's for that key.
 fn reported_after(component: &str, secs: i64) -> ReportMetadata {
     let metadata = reported(component, None, None);
     ReportMetadata {
@@ -137,7 +131,6 @@ async fn keeps_an_entry_as_new_or_newer_without_downloading() {
     assert_eq!(fx.client.call_count(Call::GetCalibrationContent), 0);
 }
 
-/// `arm` with role `left`, reported `secs` after the control plane's `arm-left`.
 fn left_arm_after(secs: i64) -> ReportMetadata {
     ReportMetadata {
         role: Some("left".to_string()),
@@ -250,8 +243,6 @@ async fn a_failed_download_fails_the_call() {
 const NETWORK: bool = true;
 const OTHER: bool = false;
 
-/// The control plane fails a list for each of `failures`, with a network error
-/// where it is `NETWORK`, and then serves `arm`. Returns when each list came.
 fn fail_lists(fx: &Fixture, failures: &[bool]) -> Arc<Mutex<Vec<Instant>>> {
     let failures = failures.to_vec();
     let list = CalibrationList {
@@ -274,13 +265,11 @@ fn fail_lists(fx: &Fixture, failures: &[bool]) -> Arc<Mutex<Vec<Instant>>> {
     times
 }
 
-/// The waits between consecutive `times`.
 fn gaps(times: &Mutex<Vec<Instant>>) -> Vec<Duration> {
     let times = times.lock().unwrap();
     times.windows(2).map(|pair| pair[1] - pair[0]).collect()
 }
 
-/// Run `pull_latest_until_success` into a fresh store and return its entries.
 async fn pull_until_success(fx: &Fixture) -> Vec<ReportMetadata> {
     let store = latest_store(&fx.dir, latest::DEFAULT_CAPACITY).await;
     calibrations::pull_latest_until_success(&store, &fx.client, token_manager().as_ref()).await;

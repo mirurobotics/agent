@@ -10,8 +10,6 @@ use miru_daemon::disk::Layout;
 use miru_daemon::filesys::{files, File, PathExt, WriteOptions};
 use miru_daemon::provisioning::{errors::*, reprovision};
 
-/// Seed an upload queue, a queued report's file and a latest store entry for
-/// `leg`.
 async fn seed_calibrations(layout: &Layout) {
     let cals = layout.calibrations();
     let opts = WriteOptions::OVERWRITE_ATOMIC;
@@ -27,7 +25,6 @@ async fn seed_calibrations(layout: &Layout) {
     worker.await.unwrap();
 }
 
-/// Every entry in the device's latest store, in key order.
 async fn latest_entries(layout: &Layout) -> Vec<ReportMetadata> {
     let latest_layout = layout.calibrations().latest();
     let (store, _) = LatestStore::spawn(64, latest_layout, latest::DEFAULT_CAPACITY);

@@ -18,9 +18,6 @@ use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
 // =============================== TEST HELPERS ================================= //
-/// Real disk stores (deployments / releases / file_rules) backed by a temp
-/// dir, seeded via `write_if_absent` — the same pattern as the
-/// `disk/file_rules.rs` inline tests.
 struct Stores {
     _dir: test_dirs::TempDir,
     deployments: Arc<disk::Deployments>,
@@ -49,8 +46,6 @@ impl Stores {
         }
     }
 
-    /// Seed a Deployed deployment -> release -> file rule bodies so the
-    /// deployment-scoped traversal resolves to the given rules.
     async fn seed_deployed(&self, dpl_id: &str, release_id: &str, rules: &[FileRule]) {
         self.deployments
             .write_if_absent(
@@ -85,7 +80,6 @@ impl Stores {
         }
     }
 
-    /// Seed a Queued (NOT Deployed) deployment: `find_deployed` returns None.
     async fn seed_queued(&self, dpl_id: &str, release_id: &str) {
         self.deployments
             .write_if_absent(
@@ -102,8 +96,6 @@ impl Stores {
             .unwrap();
     }
 
-    /// Add a file rule body (glob only) under `id`, leaving any existing
-    /// release wiring untouched.
     async fn put_rule(&self, id: &str, glob: &str) {
         self.file_rules
             .write_if_absent(id.to_string(), rule_with(id, glob, 0), |_, _| false)
@@ -111,8 +103,6 @@ impl Stores {
             .unwrap();
     }
 
-    /// Point the release at exactly `rule_ids`, overwriting whatever it
-    /// referenced before.
     async fn set_release_rules(&self, release_id: &str, rule_ids: &[&str]) {
         self.releases
             .write(
@@ -130,7 +120,6 @@ impl Stores {
     }
 }
 
-/// Build a FileRule with only its id + source fields set.
 fn rule_with(id: &str, glob: &str, window_secs: i64) -> FileRule {
     FileRule {
         id: id.to_string(),
@@ -142,20 +131,14 @@ fn rule_with(id: &str, glob: &str, window_secs: i64) -> FileRule {
     }
 }
 
-/// The set of rule ids of an update_rules call payload, order-independent.
 fn rule_ids(rules: &[FileRule]) -> BTreeSet<String> {
     rules.iter().map(|r| r.id.clone()).collect()
 }
 
-/// The expected rule-id set built from `&str` literals — complements
-/// `rule_ids` (which reads a payload) for `assert_eq!` comparisons.
 fn rule_id_set<const N: usize>(ids: [&str; N]) -> BTreeSet<String> {
     ids.iter().map(|id| id.to_string()).collect()
 }
 
-/// Poll `cond` until it returns true, yielding between attempts. Fails the
-/// test (panics) after a bounded timeout so a broken worker can never hang
-/// the suite. Avoids fixed sleeps that could flake under load.
 async fn wait_until<F>(cond: F)
 where
     F: Fn() -> bool,
@@ -170,16 +153,11 @@ where
         .expect("condition not met within timeout");
 }
 
-/// Wait until the scanner has recorded `n` update_rules calls, then return
-/// the nth call's rules payload. Fuses the `wait_until(len == n)` +
-/// `[n - 1].1` idiom used by the resolution assertions.
 async fn await_nth_update_rules(scanner: &MockScanner, n: usize) -> Vec<FileRule> {
     wait_until(|| scanner.update_rules_calls().len() == n).await;
     scanner.update_rules_calls()[n - 1].1.clone()
 }
 
-/// Fire a SyncSuccess event on the syncer's watch channel; the worker
-/// re-resolves from disk in response.
 fn fire_sync_success(syncer: &MockSyncer) {
     syncer
         .get_transmitter()
@@ -187,9 +165,6 @@ fn fire_sync_success(syncer: &MockSyncer) {
         .unwrap();
 }
 
-/// Spawn the sync-scan bridge worker against the given mocks/stores with a
-/// oneshot-driven shutdown. Returns the run task handle and the shutdown
-/// trigger; sending on the trigger fires the shutdown future.
 fn spawn_bridge(
     scanner: Arc<MockScanner>,
     syncer: Arc<MockSyncer>,
@@ -210,11 +185,6 @@ fn spawn_bridge(
     (handle, shutdown_tx)
 }
 
-/// A running sync-scan bridge worker plus the mocks/stores it drives. Built with
-/// [`Bridge::start`] over an already-seeded `Arc<Stores>` — the worker does a
-/// single startup disk read before its event loop, so seeding must precede
-/// start. Dropping the fixture resolves the retained shutdown sender (which
-/// fires the worker's shutdown select) and aborts the task as a backstop.
 struct Bridge {
     stores: Arc<Stores>,
     scanner: Arc<MockScanner>,
@@ -224,9 +194,7 @@ struct Bridge {
 }
 
 impl Bridge {
-    /// Spawn the worker over the (already-seeded) stores. Seed the stores
-    /// first: the worker reads disk once at startup, so spawning before
-    /// seeding would race that read.
+    // The worker reads disk once at startup, so seed the stores first.
     async fn start(
         stores: Arc<Stores>,
         scanner: Arc<MockScanner>,

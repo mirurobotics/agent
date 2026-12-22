@@ -37,8 +37,6 @@ pub fn now() -> DateTime<Utc> {
     DateTime::from_timestamp(2000, 0).unwrap()
 }
 
-/// A fresh snapshot handle over `path`. Reopening the same path returns a
-/// handle whose in-memory cache reflects what was previously persisted.
 async fn open<J: QueueJob>(path: &File) -> QueueSnapshotFile<J> {
     QueueSnapshotFile::<J>::new_with_default(path.clone(), QueueSnapshot::<J>::default())
         .await
@@ -53,7 +51,6 @@ pub async fn enqueue<J: QueueJob>(queue: &mut FileQueue<J>, job: J) -> Uuid {
     id
 }
 
-/// Enqueue `job` already retried: `attempts` spent, waiting for `next_attempt_at`.
 async fn enqueue_waiting<J: QueueJob>(
     queue: &mut FileQueue<J>,
     job: J,
@@ -64,8 +61,6 @@ async fn enqueue_waiting<J: QueueJob>(
     assert!(queue.retry(id, attempts, next_attempt_at).await);
 }
 
-/// The ready jobs, in selection order. `next_ready` leaves the entry in place,
-/// so draining without acking would return the same entry forever.
 async fn drain<J: QueueJob>(queue: &mut FileQueue<J>) -> Vec<J> {
     let mut out = Vec::new();
     while let Some(entry) = queue.next_ready(now()) {
@@ -75,8 +70,6 @@ async fn drain<J: QueueJob>(queue: &mut FileQueue<J>) -> Vec<J> {
     out
 }
 
-/// The jobs persisted at `path`, in queue order. Non-destructive: it reads
-/// the snapshot through a fresh handle rather than draining a queue.
 async fn on_disk<J: QueueJob>(path: &File) -> Vec<J> {
     open::<J>(path)
         .await
@@ -87,7 +80,6 @@ async fn on_disk<J: QueueJob>(path: &File) -> Vec<J> {
         .collect()
 }
 
-/// The queued jobs in queue order, read through [`FileQueue::iter`].
 fn queued<J: QueueJob>(queue: &FileQueue<J>) -> Vec<J> {
     queue.iter().map(|entry| entry.job.clone()).collect()
 }

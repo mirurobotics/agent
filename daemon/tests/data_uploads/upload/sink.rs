@@ -20,7 +20,6 @@ use tokio::time::timeout;
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Await `fut` with a timeout so sequencing bugs surface as panics, not hangs.
 async fn within<T>(fut: impl Future<Output = T>) -> T {
     timeout(TEST_TIMEOUT, fut).await.expect("test timed out")
 }
@@ -39,8 +38,6 @@ fn stable_file(name: &str, deployment_id: &str, rule_id: &str) -> StableFile {
     }
 }
 
-/// An upload-bearing FileRule with a retention block, so the sink's
-/// rule-to-job retention stamping is observable.
 fn upload_rule() -> FileRule {
     FileRule {
         upload: Some(FileRuleUpload::default()),
@@ -52,7 +49,6 @@ fn upload_rule() -> FileRule {
     }
 }
 
-/// A retention-only FileRule (no upload block).
 fn retention_only_rule() -> FileRule {
     FileRule {
         upload: None,
@@ -60,8 +56,6 @@ fn retention_only_rule() -> FileRule {
     }
 }
 
-/// An `UploadStableFileSink` over a real `Uploader` backed by a recording
-/// `MockUploadExecutor`.
 struct Harness {
     executor: Arc<MockUploadExecutor>,
     started_rx: UnboundedReceiver<()>,
@@ -95,14 +89,10 @@ impl Harness {
         }
     }
 
-    /// Deliver a stable file to the sink under `rule`, awaiting it as the
-    /// scanner's tick would.
     async fn deliver(&self, stable: StableFile, rule: &FileRule) {
         self.sink.on_stable_file(stable, rule).await;
     }
 
-    /// Wait until the executor has been driven `n` times (it records each job
-    /// before signalling), then return the recorded jobs in order.
     async fn await_uploads(&mut self, n: usize) -> Vec<Job> {
         for _ in 0..n {
             within(self.started_rx.recv())
@@ -146,9 +136,7 @@ async fn stable_file_becomes_upload_job() {
     harness.shutdown().await;
 }
 
-/// A retention-only rule's files are scanned and ledgered, but the sink must
-/// not mint an upload job for them. Interleaved with an upload-bearing file so
-/// the assertion cannot pass merely because nothing was processed.
+// The upload-bearing file proves the sink ran, so the test can't pass by processing nothing.
 #[tokio::test]
 async fn retention_only_stable_file_becomes_no_job() {
     let mut harness = Harness::start();
@@ -186,9 +174,6 @@ async fn each_stable_file_becomes_a_job_in_order() {
     harness.shutdown().await;
 }
 
-/// Enqueue failures are the sink's own problem: it logs and returns `()`. Here
-/// the uploader is already shut down, so the enqueue errors — the sink call
-/// must still complete without panicking or propagating anything.
 #[tokio::test]
 async fn enqueue_failure_is_swallowed() {
     let harness = Harness::start();

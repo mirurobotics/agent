@@ -196,10 +196,7 @@ fn test_logs_err_uses_default_error_trait() {
 }
 
 // ========================= build_layers ========================= //
-/// RAII guard that restores `RUST_LOG` to its prior value (or unset state)
-/// when dropped. Tests that mutate `RUST_LOG` must hold one of these for the
-/// duration of the test and serialize via `#[serial(rust_log)]` because the
-/// env var is process-wide.
+// Hold this under `#[serial(rust_log)]`, since the env var is process-wide.
 struct RustLogGuard {
     prior: Option<String>,
 }

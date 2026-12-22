@@ -11,7 +11,7 @@ use miru_daemon::http::errors::{MockErr, RequestFailed};
 use miru_daemon::http::request;
 use miru_daemon::http::HTTPErr;
 
-/// Number of variants in errors::Code; keep in sync so every arm has a test case.
+// Keep in sync with `errors::Code`, so every variant has a test case.
 const EXPECTED_CODE_VARIANTS: usize = 9;
 
 #[test]

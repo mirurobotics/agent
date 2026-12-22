@@ -40,12 +40,7 @@ pub(super) fn new_device(id: &str, name: &str) -> Device {
     }
 }
 
-/// Per-test fixture: a fresh temp-dir layout, default settings, and a JWT
-/// provisioning token. Tests should call `env.cleanup().await` at the end
-/// to remove the temp dir.
 pub(super) struct Env {
-    /// Held only for RAII: the `TempDir` guard deletes the temp directory when
-    /// the `Env` is dropped (or `cleanup` is called).
     _root: test_dirs::TempDir,
     pub layout: Layout,
     pub settings: Settings,
@@ -88,7 +83,6 @@ impl Env {
     }
 }
 
-/// MockClient that succeeds with a `Device` named `name` for `/devices/provision`.
 pub(super) fn mock_ok_provision(name: impl Into<String>) -> MockClient {
     let name = name.into();
     MockClient {
@@ -97,7 +91,6 @@ pub(super) fn mock_ok_provision(name: impl Into<String>) -> MockClient {
     }
 }
 
-/// MockClient that returns a network-flagged HTTP error for `/devices/provision`.
 pub(super) fn mock_failing_provision() -> MockClient {
     MockClient {
         provision_device_fn: Box::new(|| {
@@ -109,8 +102,6 @@ pub(super) fn mock_failing_provision() -> MockClient {
     }
 }
 
-/// MockClient that succeeds with a `Device` named `name` for `/devices/reprovision`,
-/// issues a device token, and has no latest calibrations.
 pub(super) fn mock_ok_reprovision(name: impl Into<String>) -> MockClient {
     let name = name.into();
     MockClient {
@@ -125,7 +116,6 @@ pub(super) fn mock_ok_reprovision(name: impl Into<String>) -> MockClient {
     }
 }
 
-/// MockClient that returns a network-flagged HTTP error for `/devices/reprovision`.
 pub(super) fn mock_failing_reprovision() -> MockClient {
     MockClient {
         reprovision_device_fn: Box::new(|| {
@@ -137,10 +127,6 @@ pub(super) fn mock_failing_reprovision() -> MockClient {
     }
 }
 
-/// Asserts that a successful provision/reprovision persisted every required
-/// blob (`device.json`, `settings.json`, both keys, the token), that the
-/// device record carries `DEVICE_ID` and `expected_name`, and that the temp
-/// dir was cleaned up.
 pub(super) async fn validate_storage(layout: &Layout, expected_name: &str) {
     let device_file = layout.device();
     assert!(device_file.exists(), "device.json missing");
@@ -173,8 +159,6 @@ pub(super) async fn assert_temp_dir_cleaned(layout: &Layout) {
     assert_eq!(subdirs, vec![TEMP_SENTINEL.to_string()]);
 }
 
-/// Byte-exact snapshot of every persisted blob, used to verify a failing
-/// provision/reprovision doesn't mutate on-disk state.
 pub(super) struct StorageSnapshot {
     device: Option<String>,
     settings: Option<String>,

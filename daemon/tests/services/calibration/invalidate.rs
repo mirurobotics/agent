@@ -14,7 +14,6 @@ use chrono::TimeDelta;
 use tokio::sync::oneshot;
 use uuid::Uuid;
 
-/// The flat component `params()` is reported under.
 const COMPONENT: &str = "arm-left-pose";
 
 fn invalidate_params(component: &str, report_id: Option<Uuid>) -> InvalidateParams {

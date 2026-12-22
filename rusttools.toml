@@ -4,7 +4,6 @@ exclude = [
     "filelen",
     "funccomment",
     "funcorder",
-    "privdoc",
     "varname",
 ]
 

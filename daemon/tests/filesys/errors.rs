@@ -3,8 +3,6 @@ use crate::test_utils::filesys::abs_path;
 use miru_daemon::filesys;
 use miru_daemon::filesys::errors::*;
 
-/// Verify that error Display implementations produce meaningful messages
-/// containing the relevant context (file paths, directory names, etc.).
 mod display {
     use super::*;
 

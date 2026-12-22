@@ -12,8 +12,6 @@ use miru_daemon::filesys::{files, File, PathExt, WriteOptions};
 use chrono::{DateTime, Utc};
 use tokio::task::JoinHandle;
 
-/// A real on-disk temp file holding `contents`; the returned guard deletes it
-/// on drop.
 async fn temp_file(contents: &[u8]) -> test_files::TempFile {
     let tmp = test_files::temp("delete-actor-test").unwrap();
     files::write_bytes(tmp.file(), contents, WriteOptions::OVERWRITE_NONATOMIC)
@@ -22,8 +20,6 @@ async fn temp_file(contents: &[u8]) -> test_files::TempFile {
     tmp
 }
 
-/// A zero-delay `Job` for `file` that is due immediately: its
-/// size/mtime/digest reflect the file's current on-disk state.
 async fn make_job(file: &File) -> Job {
     let now = Utc::now();
     Job {
@@ -39,7 +35,6 @@ async fn make_job(file: &File) -> Job {
     }
 }
 
-/// Spawn a deleter actor with default args (wall clock, no persistence).
 fn spawn_deleter() -> (Deleter, JoinHandle<()>) {
     Deleter::spawn(16, DeleterArgs::default()).unwrap()
 }

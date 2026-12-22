@@ -21,10 +21,6 @@ use chrono::{Duration, Utc};
 use tokio::sync::oneshot;
 
 // ============================ TEST HARNESS ============================ //
-/// Build a Layout backed by a temp dir, generate a real RSA keypair under
-/// `auth/`, and pre-populate `device.json` with a known device id so that
-/// `resolve_device_id` and the JWT-signing path inside `reconcile` both work
-/// without contacting a real backend.
 async fn prepare_layout(name: &str) -> (Layout, test_dirs::TempDir) {
     let dir = test_dirs::temp(name).unwrap();
     let layout = Layout::new(dir.to_dir());
@@ -44,8 +40,6 @@ async fn prepare_layout(name: &str) -> (Layout, test_dirs::TempDir) {
     (layout, dir)
 }
 
-/// MockClient pre-wired so JWT issuance succeeds (an RFC3339 expires_at) and
-/// `GET /device` returns the supplied backend device.
 fn make_mock_client(device: backend_client::Device) -> Arc<MockClient> {
     Arc::new(MockClient {
         issue_device_token_fn: Box::new(|| {
