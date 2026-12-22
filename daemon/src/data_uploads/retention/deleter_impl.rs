@@ -307,14 +307,14 @@ mod tests {
     }
 
     fn wedged_job(file: File) -> Job {
-        let deleted_at = DateTime::from_timestamp(1000, 0).unwrap();
+        let observed_at = DateTime::from_timestamp(1000, 0).unwrap();
         Job {
             file,
             size: 0,
             digest: "sha256:unused".to_string(),
             mtime: DateTime::from_timestamp(1000, 0).unwrap(),
-            first_observed_at: deleted_at,
-            last_observed_at: deleted_at,
+            first_observed_at: observed_at,
+            last_observed_at: observed_at,
             ttl_secs: 0,
             file_rule_id: "rule_1".to_string(),
             deployment_id: "dpl_1".to_string(),

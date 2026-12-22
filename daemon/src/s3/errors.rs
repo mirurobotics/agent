@@ -70,7 +70,7 @@ impl std::fmt::Display for RequestFailedErr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let status = self
             .status
-            .map(|message| message.to_string())
+            .map(|code| code.to_string())
             .unwrap_or_else(|| "unknown".to_string());
         write!(
             f,
