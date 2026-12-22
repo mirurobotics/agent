@@ -320,7 +320,6 @@ pub mod deploy_func_success {
         let a_path = f.temp_dir.path().join("a.json").display().to_string();
         test_files::seed(&filesys::File::new(&a_path), "old_a").await;
 
-        // lint:allow(funccomment) — an interrupted deploy leaves a stale backup like this
         let stale_backup = f.temp_dir.path().join("miru.backup.a.json");
         test_files::seed(&filesys::File::new(&stale_backup), "stale_backup").await;
         assert!(stale_backup.exists());
@@ -544,7 +543,6 @@ pub mod deploy_func_validation_errs {
         f.seed_cfg_inst(&good_cfg, "good content".to_string()).await;
         f.seed_cfg_inst(&bad_cfg, "bad content".to_string()).await;
 
-        // lint:allow(funccomment) — validating inside the loop would write good.json first
         let deployment = f.new_queued(&[good_cfg.clone(), bad_cfg.clone()]);
         let result = f.deploy(&deployment).await;
         assert!(
@@ -618,7 +616,6 @@ pub mod deploy_func_backup_errs {
         test_files::seed(&filesys::File::new(&a_path), "old_a").await;
         test_files::seed(&filesys::File::new(&b_path), "old_b").await;
 
-        // lint:allow(funccomment) — c.json is a directory, so its backup copy fails
         let (c_dir, c_path) = create_subdir(&f, "c.json").await;
 
         let a_cfg = f.seed_new_cfg_inst(&a_path, "new_a").await;
@@ -994,7 +991,6 @@ pub mod remove_func_errs {
         f.seed_cfg_inst(&good_cfg, "good content".to_string()).await;
         f.seed_cfg_inst(&bad_cfg, "bad content".to_string()).await;
 
-        // lint:allow(funccomment) — validating inside the loop would remove this file first
         test_files::seed(&filesys::File::new(&good_path), "on_disk_before_remove").await;
 
         let deployment = f.new_removing(&[good_cfg, bad_cfg]);

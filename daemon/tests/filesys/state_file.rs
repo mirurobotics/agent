@@ -275,8 +275,11 @@ pub mod read {
         files::delete(&file).await.unwrap();
         assert!(!file.exists());
 
-        // lint:allow(funccomment) — the file's contents are cached in memory
-        assert_eq!(state_file.read().as_ref(), &Token::default());
+        assert_eq!(
+            state_file.read().as_ref(),
+            &Token::default(),
+            "a deleted file should still be read from memory"
+        );
     }
 }
 
@@ -361,14 +364,13 @@ pub mod patch {
             .await
             .unwrap();
 
-        // lint:allow(funccomment) — with no file, a real write would fail
         files::delete(&file).await.unwrap();
         assert!(!file.exists());
 
         state_file.patch(Updates::empty()).await.unwrap();
         assert_eq!(state_file.read().as_ref(), &token);
 
-        assert!(!file.exists());
+        assert!(!file.exists(), "an empty patch should not write");
     }
 
     #[tokio::test]

@@ -346,7 +346,6 @@ mod pull_success {
     async fn pull_preserves_existing_dirty_flag_for_push() {
         let f = Fixture::new("pull_preserves_dirty_flag").await;
 
-        // lint:allow(funccomment) — a dirty flag kept across the pull is the only cause to push
         let seeded = models::Deployment {
             id: "dpl_1".to_string(),
             activity_status: DplActivity::Staged,
@@ -577,11 +576,10 @@ mod pull_failure {
         let start = tokio::time::Instant::now();
         f.sync().await.unwrap_err();
 
-        // lint:allow(funccomment) — one at a time, the four fetches' backoffs take at least 4s
         let elapsed = start.elapsed();
         assert!(
             elapsed < Duration::from_secs(3),
-            "content fetches should overlap, took {elapsed:?}"
+            "content fetches should overlap: one at a time takes at least 4s, took {elapsed:?}"
         );
         assert_eq!(
             f.http_client.call_count(Call::GetConfigInstanceContent),
@@ -1079,11 +1077,10 @@ mod push_failure {
         let start = tokio::time::Instant::now();
         f.sync().await.unwrap_err();
 
-        // lint:allow(funccomment) — one at a time, the four pushes' backoffs take at least 4s
         let elapsed = start.elapsed();
         assert!(
             elapsed < Duration::from_secs(3),
-            "pushes should overlap, took {elapsed:?}"
+            "pushes should overlap: one at a time takes at least 4s, took {elapsed:?}"
         );
         assert_eq!(
             f.http_client.call_count(Call::UpdateDeployment),

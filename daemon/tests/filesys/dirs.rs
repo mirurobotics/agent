@@ -709,7 +709,6 @@ mod move_to {
 
     #[tokio::test]
     async fn overwrite_rollback_on_missing_src() {
-        // lint:allow(funccomment) — the failed second rename rolls back the first
         let base_dir = test_dirs::temp("testing").unwrap();
 
         let src = base_dir.subdir("src-dir");

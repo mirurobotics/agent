@@ -322,8 +322,10 @@ mod find_target_deployed {
         f.seed_deployment(&dpl).await;
 
         let outcomes = f.apply().await.unwrap();
-        // lint:allow(funccomment) — find_target_deployed excludes failed deployments
-        assert!(outcomes.is_empty());
+        assert!(
+            outcomes.is_empty(),
+            "find_target_deployed should exclude a failed deployment"
+        );
     }
 
     #[tokio::test]
@@ -603,9 +605,11 @@ mod deploy_errors {
         ))
         .await;
 
-        // lint:allow(funccomment) — read_cfg_insts fails before any deployment is attempted
         let result = f.apply().await;
-        assert!(matches!(result, Err(DeployErr::CacheErr(_))));
+        assert!(
+            matches!(result, Err(DeployErr::CacheErr(_))),
+            "read_cfg_insts should fail before any deployment is attempted"
+        );
     }
 
     #[tokio::test]
@@ -673,8 +677,11 @@ mod deploy_errors {
 
         let outcomes = f.apply().await.unwrap();
 
-        // lint:allow(funccomment) — the old removal is skipped because the deploy phase failed
-        assert_eq!(outcomes.len(), 1);
+        assert_eq!(
+            outcomes.len(),
+            1,
+            "the removal should be skipped because the deploy failed"
+        );
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
             ComparableOutcome {
@@ -892,12 +899,15 @@ mod deploy_errors {
         ))
         .await;
 
-        // lint:allow(funccomment) — a removal is unsafe while the target has failed
         f.seed_for_removal("dpl-to-remove", &[]).await;
 
         let outcomes = f.apply().await.unwrap();
 
-        assert_eq!(outcomes.len(), 2);
+        assert_eq!(
+            outcomes.len(),
+            2,
+            "a removal is unsafe while the target has failed, so it should be skipped"
+        );
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
             ComparableOutcome {
@@ -932,7 +942,6 @@ mod deploy_errors {
 
         f.seed_for_deploy("dpl-target", &[]).await;
 
-        // lint:allow(funccomment) — the cooldown turns the FSM's Remove into Wait
         let mut dpl_wait = make_deployment(
             "dpl-in-cooldown",
             DplTarget::Archived,
@@ -1529,7 +1538,6 @@ mod ordering_and_composition {
 
         let outcomes = f.apply().await.unwrap();
         assert_eq!(outcomes.len(), 2);
-        // lint:allow(funccomment) — the deployed target always comes first
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
             ComparableOutcome {
@@ -1541,7 +1549,8 @@ mod ordering_and_composition {
                 has_wait: false,
                 in_cooldown: false,
                 transitioned: true,
-            }
+            },
+            "the deployed target should come first"
         );
         assert_eq!(
             ComparableOutcome::from(&outcomes[1]),
