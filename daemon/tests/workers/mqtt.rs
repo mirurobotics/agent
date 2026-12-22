@@ -477,16 +477,16 @@ pub mod handle_mqtt_error {
         .await;
         assert_eq!(f.token_mngr.num_refresh_token_calls(), 1);
 
-        // should increment the error streak
         assert_eq!(state.err_streak, 3);
 
-        // should reinitialize the mqtt client
         assert_ne!(state.client.created_at, created_at);
 
-        // shouldn't update the last disconnected at time since it was already offline
         let device = f.device_file.read().await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);
-        assert!(device.last_disconnected_at <= before_patch);
+        assert!(
+            device.last_disconnected_at <= before_patch,
+            "a device that was already offline should keep its disconnect time"
+        );
     }
 
     #[tokio::test]
@@ -517,16 +517,12 @@ pub mod handle_mqtt_error {
         )
         .await;
 
-        // should not refresh the token
         assert_eq!(f.token_mngr.num_refresh_token_calls(), 0);
 
-        // should increment the error streak
         assert_eq!(state.err_streak, 6);
 
-        // should not reinitialize the mqtt client
         assert_eq!(state.client.created_at, created_at);
 
-        // should patch device to offline since it was online
         let device = f.device_file.read().await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);
         assert!(device.last_disconnected_at >= before_patch);
@@ -562,13 +558,10 @@ pub mod handle_mqtt_error {
         .await;
         assert_eq!(f.token_mngr.num_refresh_token_calls(), 0);
 
-        // should not increment the error streak
         assert_eq!(state.err_streak, 1);
 
-        // should not reinitialize the mqtt client
         assert_eq!(state.client.created_at, created_at);
 
-        // should patch the device file to disconnected since it was online
         let device = f.device_file.read().await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);
         assert!(device.last_disconnected_at >= before_patch);

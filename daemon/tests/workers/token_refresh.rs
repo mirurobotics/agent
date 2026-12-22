@@ -103,14 +103,10 @@ pub mod run_refresh_token_worker {
 
     #[tokio::test]
     async fn success() {
-        // create the token manager
         let token_mngr = expired_token_mngr();
 
-        // run the worker
         let worker = Worker::spawn(token_mngr);
 
-        // these sleeps should wait for the number of base secs since the token is
-        // expired
         let mut expected_calls = 0;
         for _ in 0..10 {
             expected_calls += 1;
@@ -124,8 +120,6 @@ pub mod run_refresh_token_worker {
             worker.sleep_ctrl.release().await;
         }
 
-        // these sleeps should wait until token exp - refresh_advance_secs since we set
-        // the token to expire in 100 minutes
         let token_exp_duration = TimeDelta::minutes(100);
         worker.token_mngr.set_token(Token {
             token: "token".to_string(),
@@ -143,20 +137,16 @@ pub mod run_refresh_token_worker {
             worker.sleep_ctrl.release().await;
         }
 
-        // shutdown the token manager and refresh loop
         worker.shutdown().await;
     }
 
     #[tokio::test]
     async fn network_error() {
-        // create the token manager
         let token_mngr = expired_token_mngr();
         token_mngr.set_refresh_token(Box::new(|| Err(refresh_err(true))));
 
-        // run the worker
         let worker = Worker::spawn(token_mngr);
 
-        // all sleeps should wait the base number of seconds
         let mut expected_calls = 0;
         for _ in 0..10 {
             worker.sleep_ctrl.release().await;
@@ -166,20 +156,16 @@ pub mod run_refresh_token_worker {
                 .await;
         }
 
-        // shutdown the token manager and refresh loop
         worker.shutdown().await;
     }
 
     #[tokio::test]
     async fn non_network_error() {
-        // create the token manager
         let token_mngr = expired_token_mngr();
         token_mngr.set_refresh_token(Box::new(|| Err(refresh_err(false))));
 
-        // run the worker
         let worker = Worker::spawn(token_mngr);
 
-        // sleeps should wait according to the exp backoff
         let mut expected_calls = 0;
         for i in 0..10 {
             worker.sleep_ctrl.release().await;
@@ -190,20 +176,16 @@ pub mod run_refresh_token_worker {
                 .await;
         }
 
-        // shutdown the token manager and refresh loop
         worker.shutdown().await;
     }
 
     #[tokio::test]
     async fn error_recovery() {
-        // create the token manager
         let token_mngr = expired_token_mngr();
         token_mngr.set_refresh_token(Box::new(|| Err(refresh_err(false))));
 
-        // run the worker
         let worker = Worker::spawn(token_mngr);
 
-        // sleeps should wait according to the exp backoff
         let mut expected_calls = 0;
         for i in 0..10 {
             worker.sleep_ctrl.release().await;
@@ -216,7 +198,6 @@ pub mod run_refresh_token_worker {
 
         worker.token_mngr.set_refresh_token(Box::new(|| Ok(())));
 
-        // all sleeps should wait the base number of seconds after recovery
         worker.sleep_ctrl.release().await;
         for _ in 0..10 {
             worker.sleep_ctrl.release().await;
@@ -226,7 +207,6 @@ pub mod run_refresh_token_worker {
                 .await;
         }
 
-        // shutdown the token manager and refresh loop
         worker.shutdown().await;
     }
 }
@@ -278,12 +258,12 @@ pub mod calc_refresh_wait {
         };
         let token_mngr = MockTokenManager::new(token);
 
-        // expect to wait until 10 minutes before expiration (25 minutes)
         for i in 0..10 {
             let err_streak = i;
             let actual =
                 calc_refresh_wait(&token_mngr, REFRESH_ADVANCE_SECS, err_streak, BACKOFF).await;
-            let expected = Duration::from_secs(25 * 60);
+            let expected_secs = 35 * 60 - REFRESH_ADVANCE_SECS;
+            let expected = Duration::from_secs(expected_secs as u64);
             assert!(actual < expected);
             assert!(actual > expected - Duration::from_secs(5));
         }

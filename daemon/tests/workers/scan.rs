@@ -31,7 +31,6 @@ pub mod run {
         let sleep_ctrl = Arc::new(SleepController::new());
         let _handle = spawn_worker(&options, &scanner, &sleep_ctrl, pending());
 
-        // the initial scan runs immediately, before the first sleep
         sleep_ctrl.await_sleep().await;
         assert_eq!(scanner.num_scan_calls(), 1);
         assert_eq!(
@@ -39,7 +38,6 @@ pub mod run {
             Duration::from_secs(options.scan_interval_secs as u64)
         );
 
-        // each released sleep drives exactly one more scan on the fixed cadence
         for i in 0..10 {
             sleep_ctrl.release().await;
             sleep_ctrl.await_sleep().await;
@@ -81,7 +79,6 @@ pub mod run {
         sleep_ctrl.await_sleep().await;
         assert_eq!(scanner.num_scan_calls(), 1);
 
-        // scan() failures are logged and ignored; the loop keeps driving scans
         scanner.set_scan(|| Err(scan_err()));
         for i in 0..5 {
             sleep_ctrl.release().await;
@@ -93,7 +90,6 @@ pub mod run {
             "worker must keep running through scan() errors"
         );
 
-        // and keeps driving scans once scan() succeeds again
         scanner.set_scan(|| Ok(()));
         for i in 0..5 {
             sleep_ctrl.release().await;
@@ -115,12 +111,10 @@ pub mod run {
         };
         let handle = spawn_worker(&options, &scanner, &sleep_ctrl, shutdown_signal);
 
-        // the initial scan ran and the worker is parked in its first sleep
         sleep_ctrl.await_sleep().await;
         let pre_shutdown_calls = scanner.num_scan_calls();
         assert_eq!(pre_shutdown_calls, 1);
 
-        // fire the shutdown; the worker completes without scanning again
         shutdown_tx.send(()).unwrap();
         handle.await.unwrap();
         assert_eq!(scanner.num_scan_calls(), pre_shutdown_calls);

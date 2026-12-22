@@ -152,7 +152,6 @@ pub mod init {
         let env = TestEnv::new();
         env.write_keys().await;
 
-        // create the token file with a token containing a device id
         let token_file = env.layout.auth().token();
         let token = Token {
                 token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE3NDU2MzgzMTUsInN1YiI6ImNsaV8xMjMiLCJpc3MiOiJtaXJ1IiwiYXVkIjoiY2xpZW50IiwiZXhwIjoxNzIxNTE3MDM0fQ.4ARFzYZSF_i9PjPZRJtH7HcmE_vv5tuZIpKkniua6BY".to_string(),
@@ -164,7 +163,6 @@ pub mod init {
 
         let (_state, _) = env.init().await.unwrap();
 
-        // the device file should now exist with some reasonable defaults
         let device_file = env.layout.device();
         let expected_device = Device {
             id: "cli_123".to_string(),
@@ -182,7 +180,6 @@ pub mod init {
 
         let (_state, _) = env.init().await.unwrap();
 
-        // the token file should now have the default token
         let token_file = env.layout.auth().token();
         let token = files::read_json::<Token>(&token_file).await.unwrap();
         assert_eq!(token.token, Token::default().token);
@@ -202,7 +199,6 @@ pub mod init {
 
         let _ = env.init().await.unwrap();
 
-        // the device file should now have the device set to offline
         let device_file = env.layout.device();
         let device = files::read_json::<Device>(&device_file).await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);
@@ -214,11 +210,9 @@ pub mod init {
 
         let (state, state_handle) = env.init().await.unwrap();
 
-        // the scanner actor is spawned and its snapshot file is seeded on disk
         state.scanner.scan().await.unwrap();
         assert!(env.layout.scanner_snapshot().exists());
 
-        // clean up the spawned actors so they don't leak
         state.shutdown().await.unwrap();
         state_handle.await;
     }
@@ -226,22 +220,17 @@ pub mod init {
     #[tokio::test]
     async fn scanner_degrades_when_snapshot_path_unwritable() {
         let env = TestEnv::valid().await;
-        // a directory at the snapshot FILE path makes
-        // ScanSnapshotFile::new_with_default fail on both read and create
-        dirs::create(&Dir::new(env.layout.scanner_snapshot().path().clone()))
-            .await
-            .unwrap();
+        let blocking_dir = Dir::new(env.layout.scanner_snapshot().path().clone());
+        dirs::create(&blocking_dir).await.unwrap();
 
         let (state, state_handle) = env.init().await.unwrap();
 
-        // fail-open: the agent boots and the scanner runs without persistence
         state.scanner.scan().await.unwrap();
 
         state.shutdown().await.unwrap();
         state_handle.await;
 
-        // nothing replaced the blocking directory with a snapshot file
-        assert!(env.layout.scanner_snapshot().path().is_dir());
+        assert!(blocking_dir.path().is_dir());
     }
 
     #[tokio::test]
@@ -250,7 +239,6 @@ pub mod init {
 
         let (state, state_handle) = env.init().await.unwrap();
 
-        // the uploader is always spawned alongside the scanner that feeds it
         state.uploader.len().await.unwrap();
 
         state.shutdown().await.unwrap();
@@ -263,7 +251,6 @@ pub mod init {
 
         let (state, state_handle) = env.init().await.unwrap();
 
-        // the actor is spawned and its queue snapshot file is seeded on disk
         state.deleter.len().await.unwrap();
         assert!(env.layout.delete_queue().exists());
 
@@ -274,22 +261,17 @@ pub mod init {
     #[tokio::test]
     async fn deleter_degrades_when_snapshot_path_unwritable() {
         let env = TestEnv::valid().await;
-        // a directory at the snapshot FILE path makes
-        // DeleteQueueSnapshotFile::new_with_default fail on both read and create
-        dirs::create(&Dir::new(env.layout.delete_queue().path().clone()))
-            .await
-            .unwrap();
+        let blocking_dir = Dir::new(env.layout.delete_queue().path().clone());
+        dirs::create(&blocking_dir).await.unwrap();
 
         let (state, state_handle) = env.init().await.unwrap();
 
-        // fail-open: the agent boots and the deleter runs without persistence
         state.deleter.len().await.unwrap();
 
         state.shutdown().await.unwrap();
         state_handle.await;
 
-        // nothing replaced the blocking directory with a snapshot file
-        assert!(env.layout.delete_queue().path().is_dir());
+        assert!(blocking_dir.path().is_dir());
     }
 
     #[tokio::test]
@@ -298,7 +280,6 @@ pub mod init {
 
         let (state, state_handle) = env.init().await.unwrap();
 
-        // the actor is spawned and its queue snapshot file is seeded on disk
         state.cal_uploader.num_queued_uploads().await.unwrap();
         assert!(env.layout.calibrations().queue().exists());
 
@@ -323,21 +304,18 @@ pub mod init {
     #[tokio::test]
     async fn cal_uploader_degrades_when_queue_path_unwritable() {
         let env = TestEnv::valid().await;
-        // a directory at the queue FILE path makes
-        // QueueSnapshotFile::new_with_default fail on both read and create
         let queue = env.layout.calibrations().queue();
-        dirs::create(&Dir::new(queue.path().clone())).await.unwrap();
+        let blocking_dir = Dir::new(queue.path().clone());
+        dirs::create(&blocking_dir).await.unwrap();
 
         let (state, state_handle) = env.init().await.unwrap();
 
-        // fail-open: the agent boots and the uploader runs without persistence
         state.cal_uploader.num_queued_uploads().await.unwrap();
 
         state.shutdown().await.unwrap();
         state_handle.await;
 
-        // nothing replaced the blocking directory with a snapshot file
-        assert!(queue.path().is_dir());
+        assert!(blocking_dir.path().is_dir());
     }
 }
 
@@ -367,7 +345,6 @@ pub mod shutdown {
         let before_shutdown = Utc::now();
         let (state, state_handle) = env.init().await.unwrap();
 
-        // set the device to be online
         state
             .storage
             .device
@@ -378,7 +355,6 @@ pub mod shutdown {
         state.shutdown().await.unwrap();
         state_handle.await;
 
-        // the device file should now have the device set to offline
         let device_file = env.layout.device();
         let device = files::read_json::<Device>(&device_file).await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);
@@ -391,8 +367,6 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        // set the device online so the offline assertion below proves the
-        // storage shutdown actually ran
         state
             .storage
             .device
@@ -400,7 +374,6 @@ pub mod shutdown {
             .await
             .unwrap();
 
-        // stop the scanner actor directly so AppState::shutdown errors
         state.scanner.shutdown().await.unwrap();
 
         let err = state.shutdown().await.expect_err("scanner error surfaces");
@@ -410,7 +383,11 @@ pub mod shutdown {
         let device = files::read_json::<Device>(&env.layout.device())
             .await
             .unwrap();
-        assert_eq!(device.status, DeviceStatus::Offline);
+        assert_eq!(
+            device.status,
+            DeviceStatus::Offline,
+            "storage should still shut down after the scanner error",
+        );
     }
 
     #[tokio::test]
@@ -418,8 +395,6 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        // set the device online so the offline assertion below proves teardown
-        // continued through storage after the calibration uploader error
         state
             .storage
             .device
@@ -427,8 +402,6 @@ pub mod shutdown {
             .await
             .unwrap();
 
-        // stop the calibration uploader directly so AppState::shutdown errors
-        // on it (it is torn down first, so its error is the one surfaced)
         state.cal_uploader.shutdown().await.unwrap();
 
         let err = state
@@ -441,7 +414,11 @@ pub mod shutdown {
         let device = files::read_json::<Device>(&env.layout.device())
             .await
             .unwrap();
-        assert_eq!(device.status, DeviceStatus::Offline);
+        assert_eq!(
+            device.status,
+            DeviceStatus::Offline,
+            "storage should still shut down after the calibration uploader error",
+        );
     }
 
     #[tokio::test]
@@ -449,8 +426,6 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        // set the device online so the offline assertion below proves teardown
-        // continued through storage after the latest store error
         state
             .storage
             .device
@@ -458,7 +433,6 @@ pub mod shutdown {
             .await
             .unwrap();
 
-        // stop the latest store directly so AppState::shutdown errors on it
         state.latest_cals.shutdown().await.unwrap();
 
         let err = state
@@ -471,7 +445,11 @@ pub mod shutdown {
         let device = files::read_json::<Device>(&env.layout.device())
             .await
             .unwrap();
-        assert_eq!(device.status, DeviceStatus::Offline);
+        assert_eq!(
+            device.status,
+            DeviceStatus::Offline,
+            "storage should still shut down after the latest store error",
+        );
     }
 
     #[tokio::test]
@@ -479,8 +457,6 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        // set the device online so the offline assertion below proves teardown
-        // continued through storage after the uploader error
         state
             .storage
             .device
@@ -488,8 +464,6 @@ pub mod shutdown {
             .await
             .unwrap();
 
-        // stop the uploader actor directly so AppState::shutdown errors on it
-        // (the uploader is torn down first, so its error is the one surfaced)
         state.uploader.shutdown().await.unwrap();
 
         let err = state.shutdown().await.expect_err("uploader error surfaces");
@@ -499,7 +473,11 @@ pub mod shutdown {
         let device = files::read_json::<Device>(&env.layout.device())
             .await
             .unwrap();
-        assert_eq!(device.status, DeviceStatus::Offline);
+        assert_eq!(
+            device.status,
+            DeviceStatus::Offline,
+            "storage should still shut down after the uploader error",
+        );
     }
 
     #[tokio::test]
@@ -507,8 +485,6 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        // set the device online so the offline assertion below proves the
-        // storage shutdown actually ran
         state
             .storage
             .device
@@ -516,7 +492,6 @@ pub mod shutdown {
             .await
             .unwrap();
 
-        // stop the syncer actor directly so AppState::shutdown errors
         state.syncer.shutdown().await.unwrap();
 
         let err = state.shutdown().await.expect_err("syncer error surfaces");
@@ -526,7 +501,11 @@ pub mod shutdown {
         let device = files::read_json::<Device>(&env.layout.device())
             .await
             .unwrap();
-        assert_eq!(device.status, DeviceStatus::Offline);
+        assert_eq!(
+            device.status,
+            DeviceStatus::Offline,
+            "storage should still shut down after the syncer error",
+        );
     }
 
     #[tokio::test]
@@ -534,8 +513,6 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        // set the device online so the offline assertion below proves the
-        // storage shutdown actually ran
         state
             .storage
             .device
@@ -543,7 +520,6 @@ pub mod shutdown {
             .await
             .unwrap();
 
-        // stop the event hub actor directly so AppState::shutdown errors
         state.event_hub.shutdown().await.unwrap();
 
         let err = state
@@ -556,7 +532,11 @@ pub mod shutdown {
         let device = files::read_json::<Device>(&env.layout.device())
             .await
             .unwrap();
-        assert_eq!(device.status, DeviceStatus::Offline);
+        assert_eq!(
+            device.status,
+            DeviceStatus::Offline,
+            "storage should still shut down after the event hub error",
+        );
     }
 
     #[tokio::test]
@@ -564,7 +544,6 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        // shut storage down directly so AppState::shutdown errors
         state.storage.shutdown().await.unwrap();
 
         let err = state.shutdown().await.expect_err("storage error surfaces");
@@ -577,8 +556,6 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        // set the device online so the offline assertion below proves the
-        // storage shutdown actually ran
         state
             .storage
             .device
@@ -586,7 +563,6 @@ pub mod shutdown {
             .await
             .unwrap();
 
-        // stop the token manager actor directly so AppState::shutdown errors
         state.token_mngr.shutdown().await.unwrap();
 
         let err = state
@@ -599,7 +575,11 @@ pub mod shutdown {
         let device = files::read_json::<Device>(&env.layout.device())
             .await
             .unwrap();
-        assert_eq!(device.status, DeviceStatus::Offline);
+        assert_eq!(
+            device.status,
+            DeviceStatus::Offline,
+            "storage should shut down before the token manager error",
+        );
     }
 
     #[tokio::test]
@@ -608,9 +588,6 @@ pub mod shutdown {
 
         let (state, state_handle) = env.init().await.unwrap();
 
-        // shutdown completing (and the bundled shutdown handle resolving)
-        // proves the scanner actor shut down and its JoinHandle joined; a hung
-        // bundle would hang the test and trip the suite-level timeout
         state.shutdown().await.unwrap();
         state_handle.await;
     }
@@ -620,11 +597,9 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        // pre-close the syncer (fails first) and token manager (fails last)
         state.syncer.shutdown().await.unwrap();
         state.token_mngr.shutdown().await.unwrap();
 
-        // the FIRST error (the syncer's) is returned, not the token manager's
         let err = state.shutdown().await.unwrap_err();
         assert!(matches!(err, ServerErr::SyncErr(_)));
 
@@ -638,18 +613,13 @@ pub mod shutdown {
         let env = TestEnv::valid().await;
         let (state, state_handle) = env.init().await.unwrap();
 
-        // pre-close one storage substore so the storage step fails partway
-        // through Storage::shutdown
         state.storage.git_commits.shutdown().await.unwrap();
 
-        // shutdown reports the storage failure...
         let err = state.shutdown().await.unwrap_err();
         assert!(matches!(err, ServerErr::DiskErr(_)));
 
-        // ...but the remaining stores and the token manager were still shut
-        // down, so the state handle completes (pre-fix: times out)
         tokio::time::timeout(HANG_GUARD, state_handle)
             .await
-            .unwrap();
+            .expect("the other stores and the token manager should still shut down");
     }
 }
