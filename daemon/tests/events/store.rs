@@ -38,7 +38,6 @@ mod init {
         let dir = test_dirs::temp("ev_init_load").unwrap();
         let log_file = dir.file("events.jsonl");
 
-        // write two events manually
         let e1 = Event {
             id: 5,
             event_type: "test.a".to_string(),
@@ -65,7 +64,6 @@ mod init {
         assert_eq!(store.earliest_id(), Some(5));
         assert_eq!(store.latest_id(), Some(10));
 
-        // next append should get id 11
         let mut store = store;
         let env = store.append(make_event("test.c")).await.unwrap();
         assert_eq!(env.id, 11);
@@ -115,7 +113,6 @@ mod init {
         assert_eq!(store.earliest_id(), None);
         assert_eq!(store.latest_id(), None);
 
-        // first append should get id=1
         let e = store.append(make_event("first")).await.unwrap();
         assert_eq!(
             e.id, 1,
@@ -153,7 +150,6 @@ mod append {
             store.append(make_event("test.b")).await.unwrap();
         }
 
-        // reload from disk
         let store = EventStore::init(log_file, DEFAULT_MAX_RETAINED)
             .await
             .unwrap();
@@ -255,22 +251,18 @@ mod replay {
     #[tokio::test]
     async fn expired_cursor_returns_error() {
         let dir = test_dirs::temp("ev_replay_expired").unwrap();
-        // small max_retained to force compaction
         let mut store = make_store(&dir, 4).await;
 
-        // append enough to trigger compaction (> max_retained)
         for i in 0..5 {
             store.append(make_event(&format!("evt-{i}"))).await.unwrap();
         }
 
-        // after compaction, earliest id should be > 1
         let earliest = store.earliest_id().unwrap();
         assert!(
             earliest > 1,
             "expected compaction to have removed early events"
         );
 
-        // cursor before earliest should fail
         let result = store.replay_after(1);
         assert!(
             matches!(result, Err(EventsErr::CursorExpiredErr(_))),
@@ -289,12 +281,10 @@ mod compaction {
         let max_retained = 10;
         let mut store = make_store(&dir, max_retained).await;
 
-        // append max_retained + 1 events to trigger compaction
         for i in 0..=max_retained {
             store.append(make_event(&format!("evt-{i}"))).await.unwrap();
         }
 
-        // compaction keeps 80% of max_retained events
         let keep_count = (max_retained * 80) / 100;
         let expected_earliest = (max_retained + 1) - keep_count + 1;
         assert_eq!(store.earliest_id(), Some(expected_earliest as i64));
@@ -314,7 +304,6 @@ mod compaction {
         let earliest_before = store.earliest_id().unwrap();
         let latest_before = store.latest_id().unwrap();
 
-        // reload from disk
         let log_file = dir.file("events.jsonl");
         let reloaded = EventStore::init(log_file, max_retained).await.unwrap();
         assert_eq!(reloaded.earliest_id(), Some(earliest_before));
@@ -326,12 +315,10 @@ mod compaction {
         let dir = test_dirs::temp("ev_compact_ids").unwrap();
         let mut store = make_store(&dir, 4).await;
 
-        // append 5 events (triggers compaction at > 4)
         for i in 0..5 {
             store.append(make_event(&format!("evt-{i}"))).await.unwrap();
         }
 
-        // 6th event should get id=6, not restart
         let e6 = store.append(make_event("after-compact")).await.unwrap();
         assert_eq!(
             e6.id, 6,

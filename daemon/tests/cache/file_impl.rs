@@ -31,7 +31,6 @@ pub mod new {
         TestCache::new(file.clone(), 1000).await.unwrap();
         assert!(file.exists());
 
-        // create again should not fail
         TestCache::new(file.clone(), 1000).await.unwrap();
     }
 }
