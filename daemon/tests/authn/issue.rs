@@ -77,7 +77,7 @@ mod issue_token {
         let requests = mock_client.requests();
         let captured = requests
             .iter()
-            .find(|r| r.call == Call::IssueDeviceToken)
+            .find(|request| request.call == Call::IssueDeviceToken)
             .unwrap();
         let bearer = captured.token.as_ref().unwrap();
         assert_eq!(bearer.split('.').count(), 3);

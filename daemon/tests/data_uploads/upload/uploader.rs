@@ -619,8 +619,8 @@ async fn command_pending_at_shutdown_returns_receive_err() {
     let (uploader, handle) = spawn_uploader(mock.clone());
 
     let mut shutdown_fut = Box::pin(uploader.shutdown());
-    std::future::poll_fn(|cx| {
-        assert!(shutdown_fut.as_mut().poll(cx).is_pending());
+    std::future::poll_fn(|context| {
+        assert!(shutdown_fut.as_mut().poll(context).is_pending());
         std::task::Poll::Ready(())
     })
     .await;

@@ -170,14 +170,14 @@ fn test_reload_level_changes_filter() {
 #[test]
 fn test_logs_err_reload_failed_display() {
     let err = LogsErr::ReloadFailed("handle dropped".to_string());
-    let s = format!("{err}");
+    let message = format!("{err}");
     assert!(
-        s.contains("failed to reload tracing filter"),
-        "Display should include the prefix, got: {s}"
+        message.contains("failed to reload tracing filter"),
+        "Display should include the prefix, got: {message}"
     );
     assert!(
-        s.contains("handle dropped"),
-        "Display should include the inner message, got: {s}"
+        message.contains("handle dropped"),
+        "Display should include the inner message, got: {message}"
     );
 }
 
@@ -220,7 +220,7 @@ impl Drop for RustLogGuard {
         // env-filter constructors invoked synchronously inside the test body.
         unsafe {
             match &self.prior {
-                Some(v) => std::env::set_var("RUST_LOG", v),
+                Some(level) => std::env::set_var("RUST_LOG", level),
                 None => std::env::remove_var("RUST_LOG"),
             }
         }
