@@ -17,329 +17,217 @@ use miru_daemon::workers::token_refresh::{
 
 // external crates
 use chrono::{TimeDelta, Utc};
+use tokio::sync::broadcast;
+use tokio::task::JoinHandle;
 
 pub mod run_refresh_token_worker {
     use super::*;
 
+    const REFRESH_ADVANCE_SECS: i64 = 10 * 60; // 10 minutes
+    const BACKOFF: cooldown::Backoff = cooldown::Backoff {
+        base_secs: 30,
+        growth_factor: 2,
+        max_secs: 12 * 60 * 60,
+    };
+
+    struct Worker {
+        token_mngr: Arc<MockTokenManager>,
+        sleep_ctrl: Arc<SleepController>,
+        shutdown_tx: broadcast::Sender<()>,
+        handle: JoinHandle<()>,
+    }
+
+    impl Worker {
+        fn spawn(token_mngr: Arc<MockTokenManager>) -> Self {
+            let sleep_ctrl = Arc::new(SleepController::new());
+            let (shutdown_tx, mut shutdown_rx) = broadcast::channel(1);
+            let shutdown_signal = async move {
+                let _ = shutdown_rx.recv().await;
+            };
+
+            let token_mngr_for_spawn = token_mngr.clone();
+            let sleep_ctrl_for_spawn = sleep_ctrl.clone();
+            let options = TokenRefreshWorkerOptions {
+                refresh_advance_secs: REFRESH_ADVANCE_SECS,
+                backoff: BACKOFF,
+            };
+            let handle = tokio::spawn(async move {
+                run_token_refresh_worker(
+                    &options,
+                    token_mngr_for_spawn.as_ref(),
+                    sleep_ctrl_for_spawn.sleep_fn(),
+                    Box::pin(shutdown_signal),
+                )
+                .await;
+            });
+
+            Self {
+                token_mngr,
+                sleep_ctrl,
+                shutdown_tx,
+                handle,
+            }
+        }
+
+        fn assert_num_calls(&self, expected: usize) {
+            assert_eq!(self.token_mngr.num_get_token_calls(), expected);
+            assert_eq!(self.token_mngr.num_refresh_token_calls(), expected);
+        }
+
+        async fn shutdown(self) {
+            self.shutdown_tx.send(()).unwrap();
+            self.handle.await.unwrap();
+        }
+    }
+
+    fn expired_token_mngr() -> Arc<MockTokenManager> {
+        Arc::new(MockTokenManager::new(Token {
+            token: "token".to_string(),
+            expires_at: Utc::now(),
+        }))
+    }
+
+    fn refresh_err(is_network_conn_err: bool) -> AuthnErr {
+        AuthnErr::MockError(MockError {
+            is_network_conn_err,
+            trace: trace!(),
+        })
+    }
+
     #[tokio::test]
     async fn success() {
         // create the token manager
-        let token = Token {
-            token: "token".to_string(),
-            expires_at: Utc::now(),
-        };
-        let token_mngr = Arc::new(MockTokenManager::new(token));
-
-        // create a controllable sleep function
-        let sleep_ctrl = Arc::new(SleepController::new());
-
-        // create the shutdown signal
-        let (shutdown_tx, _shutdown_rx): (tokio::sync::broadcast::Sender<()>, _) =
-            tokio::sync::broadcast::channel(1);
-        let mut shutdown_rx = shutdown_tx.subscribe();
-        let shutdown_signal = async move {
-            let _ = shutdown_rx.recv().await;
-        };
-
-        // set the cooldown options
-        let refresh_advance_secs = 10 * 60; // 10 minutes
-        let cooldown = cooldown::Backoff {
-            base_secs: 30,
-            growth_factor: 2,
-            max_secs: 12 * 60 * 60,
-        };
+        let token_mngr = expired_token_mngr();
 
         // run the worker
-        let token_mngr_for_spawn = token_mngr.clone();
-        let sleep_ctrl_for_spawn = sleep_ctrl.clone();
-        let options = TokenRefreshWorkerOptions {
-            refresh_advance_secs,
-            backoff: cooldown,
-        };
-        let token_refresh_handle = tokio::spawn(async move {
-            run_token_refresh_worker(
-                &options,
-                token_mngr_for_spawn.as_ref(),
-                sleep_ctrl_for_spawn.sleep_fn(),
-                Box::pin(shutdown_signal),
-            )
-            .await;
-        });
+        let worker = Worker::spawn(token_mngr);
 
         // these sleeps should wait for the number of base secs since the token is
         // expired
-        let mut expected_gets = 0;
-        let mut expected_refreshes = 0;
+        let mut expected_calls = 0;
         for _ in 0..10 {
-            sleep_ctrl.await_sleep().await;
-            let last_sleep = sleep_ctrl.get_last_attempted_sleep().unwrap();
-            assert_eq!(last_sleep.as_secs(), cooldown.base_secs as u64);
-            expected_gets += 1;
-            expected_refreshes += 1;
-            assert_eq!(token_mngr.num_get_token_calls(), expected_gets);
-            assert_eq!(token_mngr.num_refresh_token_calls(), expected_refreshes);
+            worker.sleep_ctrl.await_sleep().await;
+            let last_sleep = worker.sleep_ctrl.get_last_attempted_sleep().unwrap();
+            assert_eq!(last_sleep.as_secs(), BACKOFF.base_secs as u64);
+            expected_calls += 1;
+            worker.assert_num_calls(expected_calls);
             assert_eq!(
-                token_mngr.get_calls(),
-                [TokenManagerCall::RefreshToken, TokenManagerCall::GetToken].repeat(expected_gets)
+                worker.token_mngr.get_calls(),
+                [TokenManagerCall::RefreshToken, TokenManagerCall::GetToken].repeat(expected_calls)
             );
-            sleep_ctrl.release().await;
+            worker.sleep_ctrl.release().await;
         }
 
         // these sleeps should wait until token exp - refresh_advance_secs since we set
         // the token to expire in 100 minutes
         let token_exp_duration = TimeDelta::minutes(100);
-        token_mngr.set_token(Token {
+        worker.token_mngr.set_token(Token {
             token: "token".to_string(),
             expires_at: Utc::now() + token_exp_duration,
         });
-        sleep_ctrl.release().await;
+        worker.sleep_ctrl.release().await;
         for _ in 0..10 {
-            sleep_ctrl.await_sleep().await;
-            let last_sleep = sleep_ctrl.get_last_attempted_sleep().unwrap();
-            let expected_sleep_secs = token_exp_duration.num_seconds() - refresh_advance_secs;
+            worker.sleep_ctrl.await_sleep().await;
+            let last_sleep = worker.sleep_ctrl.get_last_attempted_sleep().unwrap();
+            let expected_sleep_secs = token_exp_duration.num_seconds() - REFRESH_ADVANCE_SECS;
             assert!(last_sleep.as_secs() <= expected_sleep_secs as u64);
             assert!(last_sleep.as_secs() >= expected_sleep_secs as u64 - 2);
-            expected_gets += 1;
-            expected_refreshes += 1;
-            assert_eq!(token_mngr.num_get_token_calls(), expected_gets);
-            assert_eq!(token_mngr.num_refresh_token_calls(), expected_refreshes);
-            sleep_ctrl.release().await;
+            expected_calls += 1;
+            worker.assert_num_calls(expected_calls);
+            worker.sleep_ctrl.release().await;
         }
 
         // shutdown the token manager and refresh loop
-        shutdown_tx.send(()).unwrap();
-        token_refresh_handle.await.unwrap();
+        worker.shutdown().await;
     }
 
     #[tokio::test]
     async fn network_error() {
         // create the token manager
-        let token = Token {
-            token: "token".to_string(),
-            expires_at: Utc::now(),
-        };
-        let token_mngr = MockTokenManager::new(token);
-        token_mngr.set_refresh_token(Box::new(|| {
-            Err(AuthnErr::MockError(MockError {
-                is_network_conn_err: true,
-                trace: trace!(),
-            }))
-        }));
-        let token_mngr = Arc::new(token_mngr);
-
-        // create a controllable sleep function
-        let sleep_ctrl = Arc::new(SleepController::new());
-
-        // create the shutdown signal
-        let (shutdown_tx, _shutdown_rx): (tokio::sync::broadcast::Sender<()>, _) =
-            tokio::sync::broadcast::channel(1);
-        let mut shutdown_rx = shutdown_tx.subscribe();
-        let shutdown_signal = async move {
-            let _ = shutdown_rx.recv().await;
-        };
-
-        // set the cooldown options
-        let refresh_advance_secs = 10 * 60; // 10 minutes
-        let cooldown = cooldown::Backoff {
-            base_secs: 30,
-            growth_factor: 2,
-            max_secs: 12 * 60 * 60,
-        };
+        let token_mngr = expired_token_mngr();
+        token_mngr.set_refresh_token(Box::new(|| Err(refresh_err(true))));
 
         // run the worker
-        let token_mngr_for_spawn = token_mngr.clone();
-        let sleep_ctrl_for_spawn = sleep_ctrl.clone();
-        let options = TokenRefreshWorkerOptions {
-            refresh_advance_secs,
-            backoff: cooldown,
-        };
-        let token_refresh_handle = tokio::spawn(async move {
-            run_token_refresh_worker(
-                &options,
-                token_mngr_for_spawn.as_ref(),
-                sleep_ctrl_for_spawn.sleep_fn(),
-                Box::pin(shutdown_signal),
-            )
-            .await;
-        });
+        let worker = Worker::spawn(token_mngr);
 
         // all sleeps should wait the base number of seconds
-        let mut expected_gets = 0;
-        let mut expected_refreshes = 0;
+        let mut expected_calls = 0;
         for _ in 0..10 {
-            sleep_ctrl.release().await;
-            sleep_ctrl.await_sleep().await;
-            let last_sleep = sleep_ctrl.get_last_attempted_sleep().unwrap();
-            let expected_sleep_secs = cooldown.base_secs;
+            worker.sleep_ctrl.release().await;
+            worker.sleep_ctrl.await_sleep().await;
+            let last_sleep = worker.sleep_ctrl.get_last_attempted_sleep().unwrap();
+            let expected_sleep_secs = BACKOFF.base_secs;
             assert_eq!(last_sleep.as_secs(), expected_sleep_secs as u64);
-            expected_gets += 1;
-            expected_refreshes += 1;
-            assert_eq!(token_mngr.num_get_token_calls(), expected_gets);
-            assert_eq!(token_mngr.num_refresh_token_calls(), expected_refreshes);
+            expected_calls += 1;
+            worker.assert_num_calls(expected_calls);
         }
 
         // shutdown the token manager and refresh loop
-        shutdown_tx.send(()).unwrap();
-        token_refresh_handle.await.unwrap();
+        worker.shutdown().await;
     }
 
     #[tokio::test]
     async fn non_network_error() {
         // create the token manager
-        let token = Token {
-            token: "token".to_string(),
-            expires_at: Utc::now(),
-        };
-        let token_mngr = MockTokenManager::new(token);
-        token_mngr.set_refresh_token(Box::new(|| {
-            Err(AuthnErr::MockError(MockError {
-                is_network_conn_err: false,
-                trace: trace!(),
-            }))
-        }));
-        let token_mngr = Arc::new(token_mngr);
-
-        // create a controllable sleep function
-        let sleep_ctrl = Arc::new(SleepController::new());
-
-        // create the shutdown signal
-        let (shutdown_tx, _shutdown_rx): (tokio::sync::broadcast::Sender<()>, _) =
-            tokio::sync::broadcast::channel(1);
-        let mut shutdown_rx = shutdown_tx.subscribe();
-        let shutdown_signal = async move {
-            let _ = shutdown_rx.recv().await;
-        };
-
-        // set the cooldown options
-        let refresh_advance_secs = 10 * 60; // 10 minutes
-        let cooldown = cooldown::Backoff {
-            base_secs: 30,
-            growth_factor: 2,
-            max_secs: 12 * 60 * 60,
-        };
+        let token_mngr = expired_token_mngr();
+        token_mngr.set_refresh_token(Box::new(|| Err(refresh_err(false))));
 
         // run the worker
-        let token_mngr_for_spawn = token_mngr.clone();
-        let sleep_ctrl_for_spawn = sleep_ctrl.clone();
-        let options = TokenRefreshWorkerOptions {
-            refresh_advance_secs,
-            backoff: cooldown,
-        };
-        let token_refresh_handle = tokio::spawn(async move {
-            run_token_refresh_worker(
-                &options,
-                token_mngr_for_spawn.as_ref(),
-                sleep_ctrl_for_spawn.sleep_fn(),
-                Box::pin(shutdown_signal),
-            )
-            .await;
-        });
+        let worker = Worker::spawn(token_mngr);
 
         // sleeps should wait according to the exp backoff
-        let mut expected_gets = 0;
-        let mut expected_refreshes = 0;
+        let mut expected_calls = 0;
         for i in 0..10 {
-            sleep_ctrl.release().await;
-            sleep_ctrl.await_sleep().await;
-            let last_sleep = sleep_ctrl.get_last_attempted_sleep().unwrap();
-            let expected_sleep_secs = cooldown::calc(&cooldown, i + 1);
+            worker.sleep_ctrl.release().await;
+            worker.sleep_ctrl.await_sleep().await;
+            let last_sleep = worker.sleep_ctrl.get_last_attempted_sleep().unwrap();
+            let expected_sleep_secs = cooldown::calc(&BACKOFF, i + 1);
             assert_eq!(last_sleep.as_secs(), expected_sleep_secs as u64);
-            expected_gets += 1;
-            expected_refreshes += 1;
-            assert_eq!(token_mngr.num_get_token_calls(), expected_gets);
-            assert_eq!(token_mngr.num_refresh_token_calls(), expected_refreshes);
+            expected_calls += 1;
+            worker.assert_num_calls(expected_calls);
         }
 
         // shutdown the token manager and refresh loop
-        shutdown_tx.send(()).unwrap();
-        token_refresh_handle.await.unwrap();
+        worker.shutdown().await;
     }
 
     #[tokio::test]
     async fn error_recovery() {
         // create the token manager
-        let token = Token {
-            token: "token".to_string(),
-            expires_at: Utc::now(),
-        };
-        let token_mngr = Arc::new(MockTokenManager::new(token));
-        token_mngr.set_refresh_token(Box::new(|| {
-            Err(AuthnErr::MockError(MockError {
-                is_network_conn_err: false,
-                trace: trace!(),
-            }))
-        }));
-
-        // create a controllable sleep function
-        let sleep_ctrl = Arc::new(SleepController::new());
-
-        // create the shutdown signal
-        let (shutdown_tx, _shutdown_rx): (tokio::sync::broadcast::Sender<()>, _) =
-            tokio::sync::broadcast::channel(1);
-        let mut shutdown_rx = shutdown_tx.subscribe();
-        let shutdown_signal = async move {
-            let _ = shutdown_rx.recv().await;
-        };
-
-        // set the cooldown options
-        let refresh_advance_secs = 10 * 60; // 10 minutes
-        let cooldown = cooldown::Backoff {
-            base_secs: 30,
-            growth_factor: 2,
-            max_secs: 12 * 60 * 60,
-        };
+        let token_mngr = expired_token_mngr();
+        token_mngr.set_refresh_token(Box::new(|| Err(refresh_err(false))));
 
         // run the worker
-        let token_mngr_for_spawn = token_mngr.clone();
-        let sleep_ctrl_for_spawn = sleep_ctrl.clone();
-        let options = TokenRefreshWorkerOptions {
-            refresh_advance_secs,
-            backoff: cooldown,
-        };
-        let token_refresh_handle = tokio::spawn(async move {
-            run_token_refresh_worker(
-                &options,
-                token_mngr_for_spawn.as_ref(),
-                sleep_ctrl_for_spawn.sleep_fn(),
-                Box::pin(shutdown_signal),
-            )
-            .await;
-        });
+        let worker = Worker::spawn(token_mngr);
 
         // sleeps should wait according to the exp backoff
-        let mut expected_gets = 0;
-        let mut expected_refreshes = 0;
+        let mut expected_calls = 0;
         for i in 0..10 {
-            sleep_ctrl.release().await;
-            sleep_ctrl.await_sleep().await;
-            let last_sleep = sleep_ctrl.get_last_attempted_sleep().unwrap();
-            let expected_sleep_secs = cooldown::calc(&cooldown, i + 1);
+            worker.sleep_ctrl.release().await;
+            worker.sleep_ctrl.await_sleep().await;
+            let last_sleep = worker.sleep_ctrl.get_last_attempted_sleep().unwrap();
+            let expected_sleep_secs = cooldown::calc(&BACKOFF, i + 1);
             assert_eq!(last_sleep.as_secs(), expected_sleep_secs as u64);
-            expected_gets += 1;
-            expected_refreshes += 1;
-            assert_eq!(token_mngr.num_get_token_calls(), expected_gets);
-            assert_eq!(token_mngr.num_refresh_token_calls(), expected_refreshes);
+            expected_calls += 1;
+            worker.assert_num_calls(expected_calls);
         }
 
-        token_mngr.set_refresh_token(Box::new(|| Ok(())));
+        worker.token_mngr.set_refresh_token(Box::new(|| Ok(())));
 
         // all sleeps should wait the base number of seconds after recovery
-        sleep_ctrl.release().await;
+        worker.sleep_ctrl.release().await;
         for _ in 0..10 {
-            sleep_ctrl.release().await;
-            sleep_ctrl.await_sleep().await;
-            let last_sleep = sleep_ctrl.get_last_attempted_sleep().unwrap();
-            let expected_sleep_secs = cooldown.base_secs;
+            worker.sleep_ctrl.release().await;
+            worker.sleep_ctrl.await_sleep().await;
+            let last_sleep = worker.sleep_ctrl.get_last_attempted_sleep().unwrap();
+            let expected_sleep_secs = BACKOFF.base_secs;
             assert_eq!(last_sleep.as_secs(), expected_sleep_secs as u64);
-            expected_gets += 1;
-            expected_refreshes += 1;
-            assert_eq!(token_mngr.num_get_token_calls(), expected_gets);
-            assert_eq!(token_mngr.num_refresh_token_calls(), expected_refreshes);
+            expected_calls += 1;
+            worker.assert_num_calls(expected_calls);
         }
 
         // shutdown the token manager and refresh loop
-        shutdown_tx.send(()).unwrap();
-        token_refresh_handle.await.unwrap();
+        worker.shutdown().await;
     }
 }
 
