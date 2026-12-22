@@ -968,8 +968,7 @@ mod push_success {
         fixture
             .http_client
             .set_update_deployment(|| Ok(BackendDeployment::default()));
-        let result2 = fixture.sync().await;
-        assert!(result2.is_ok(), "second sync should succeed");
+        fixture.sync().await.expect("second sync should succeed");
         assert_eq!(
             fixture.http_client.call_count(Call::UpdateDeployment),
             first_sync_calls + 1,
@@ -1138,18 +1137,14 @@ mod push_failure {
             "exactly one deployment should remain dirty after partial push failure"
         );
 
-        let result2 = fixture.sync().await;
-        assert!(result2.is_ok(), "second sync should succeed");
+        fixture.sync().await.expect("second sync should succeed");
         assert_eq!(
             fixture.http_client.call_count(Call::UpdateDeployment),
             3,
             "second sync should push only the previously-failed deployment (2 + 1 = 3 total)"
         );
 
-        assert!(
-            fixture.dirty_ids().await.is_empty(),
-            "all deployments should be clean after successful retry"
-        );
+        assert!(fixture.dirty_ids().await.is_empty(), "all should be clean");
     }
 
     fn fail_first_push(http_client: &MockClient) {
