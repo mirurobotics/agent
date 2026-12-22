@@ -101,19 +101,19 @@ pub async fn pull_latest_until_success<HTTPClientT, TokenManagerT>(
     loop {
         let result = match token_mngr.get_token().await {
             Ok(token) => pull_latest(store, http_client, &token.token).await,
-            Err(e) => Err(e.into()),
+            Err(err) => Err(err.into()),
         };
-        let e = match result {
+        let err = match result {
             Ok(()) => return,
-            Err(e) => e,
+            Err(err) => err,
         };
-        let wait = if e.is_network_conn_err() {
-            debug!("calibrations: unable to reach the control plane to pull, retrying: {e}");
+        let wait = if err.is_network_conn_err() {
+            debug!("calibrations: unable to reach the control plane to pull, retrying: {err}");
             backoff.base_secs
         } else {
             failures = failures.saturating_add(1);
             let wait = cooldown::calc(&backoff, failures - 1);
-            warn!("calibrations: unable to pull the latest calibrations, retrying in {wait}s: {e}");
+            warn!("calibrations: unable to pull the latest calibrations, retrying in {wait}s: {err}");
             wait
         };
         tokio::time::sleep(Duration::from_secs(wait as u64)).await;

@@ -105,9 +105,9 @@ impl Worker {
     }
 }
 
-fn respond<T>(respond_to: oneshot::Sender<T>, value: T, op: &str) {
+fn respond<T>(respond_to: oneshot::Sender<T>, value: T, operation: &str) {
     if respond_to.send(value).is_err() {
-        error!("calibrations: failed to send the latest store's {op} response");
+        error!("calibrations: failed to send the latest store's {operation} response");
     }
 }
 
@@ -206,21 +206,21 @@ impl LatestStore {
 
     async fn send_command<R>(
         &self,
-        op: &str,
+        operation: &str,
         make_cmd: impl FnOnce(oneshot::Sender<R>) -> Command,
     ) -> Result<R, CalibrationsErr> {
         let (send, recv) = oneshot::channel();
-        self.sender.send(make_cmd(send)).await.map_err(|e| {
-            error!("calibrations: failed to send the {op} command to the latest store: {e}");
+        self.sender.send(make_cmd(send)).await.map_err(|err| {
+            error!("calibrations: failed to send the {operation} command to the latest store: {err}");
             CalibrationsErr::SendActorMessageErr(SendActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })?;
-        recv.await.map_err(|e| {
-            error!("calibrations: failed to receive the {op} response from the latest store: {e}");
+        recv.await.map_err(|err| {
+            error!("calibrations: failed to receive the {operation} response from the latest store: {err}");
             CalibrationsErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })

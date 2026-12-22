@@ -97,7 +97,7 @@ impl LatestStoreImpl {
         index.push(metadata);
         self.write_index(index).await?;
         // the same report put again shares its content file, so keep it
-        if let Some(replaced) = replaced.filter(|r| r.report_id != report_id) {
+        if let Some(replaced) = replaced.filter(|metadata| metadata.report_id != report_id) {
             self.delete_content(replaced.report_id).await;
         }
         Ok(())
@@ -115,7 +115,7 @@ impl LatestStoreImpl {
 
     pub(crate) async fn get(&self, report_id: Uuid) -> Result<Report, CalibrationsErr> {
         let index = self.read_index().await?;
-        let Some(entry) = index.into_iter().find(|m| m.report_id == report_id) else {
+        let Some(entry) = index.into_iter().find(|entry| entry.report_id == report_id) else {
             return Err(not_found(report_id));
         };
         match files::read_string(&self.content_file(report_id)).await {
@@ -133,7 +133,7 @@ impl LatestStoreImpl {
         invalidated_at: DateTime<Utc>,
     ) -> Result<ReportMetadata, CalibrationsErr> {
         let mut index = self.read_index().await?;
-        let Some(entry) = index.iter_mut().find(|m| m.report_id == report_id) else {
+        let Some(entry) = index.iter_mut().find(|entry| entry.report_id == report_id) else {
             return Err(not_found(report_id));
         };
         if entry.invalidated_at.is_some() {
@@ -178,8 +178,8 @@ impl LatestStoreImpl {
     pub(crate) async fn prune_orphaned_contents(&self) {
         let index = match self.read_index_file().await {
             Ok(index) => index,
-            Err(e) => {
-                error!("calibrations: not pruning latest contents, index unreadable: {e}");
+            Err(err) => {
+                error!("calibrations: not pruning latest contents, index unreadable: {err}");
                 return;
             }
         };
@@ -193,7 +193,7 @@ impl LatestStoreImpl {
 
 fn take_entry(index: &mut Index, metadata: &ReportMetadata) -> Option<ReportMetadata> {
     let key = metadata.key();
-    let slot = index.iter().position(|m| m.key() == key)?;
+    let slot = index.iter().position(|entry| entry.key() == key)?;
     Some(index.swap_remove(slot))
 }
 

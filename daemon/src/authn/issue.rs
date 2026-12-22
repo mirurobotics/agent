@@ -40,11 +40,11 @@ pub async fn issue_token(
     let resp = devices::issue_token(http_client, params).await?;
 
     // format the response
-    let expires_at = resp.expires_at.parse::<DateTime<Utc>>().map_err(|e| {
+    let expires_at = resp.expires_at.parse::<DateTime<Utc>>().map_err(|err| {
         AuthnErr::TimestampConversionErr(TimestampConversionErr {
             msg: format!(
                 "failed to parse date time '{}' from string: {}",
-                resp.expires_at, e
+                resp.expires_at, err
             ),
             trace: trace!(),
         })
@@ -89,9 +89,9 @@ pub async fn mint_jwt(private_key_file: &File, public_key_file: &File) -> Result
 }
 
 pub fn encode_part<T: Serialize>(value: &T) -> Result<String, AuthnErr> {
-    let bytes = serde_json::to_vec(value).map_err(|e| {
+    let bytes = serde_json::to_vec(value).map_err(|err| {
         AuthnErr::SerdeErr(SerdeErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })?;

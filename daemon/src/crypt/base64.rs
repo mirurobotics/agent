@@ -46,9 +46,9 @@ fn decode_bytes(
     token: &str,
     method: base64::engine::general_purpose::GeneralPurpose,
 ) -> Result<Vec<u8>, CryptErr> {
-    method.decode(token.as_bytes()).map_err(|e| {
+    method.decode(token.as_bytes()).map_err(|err| {
         CryptErr::Base64DecodeErr(Base64DecodeErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })
@@ -71,9 +71,9 @@ fn decode_string(
     method: base64::engine::general_purpose::GeneralPurpose,
 ) -> Result<String, CryptErr> {
     let bytes = decode_bytes(token, method)?;
-    let string = String::from_utf8(bytes).map_err(|e| {
+    let string = String::from_utf8(bytes).map_err(|err| {
         CryptErr::ConvertBytesToStringErr(ConvertBytesToStringErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })?;

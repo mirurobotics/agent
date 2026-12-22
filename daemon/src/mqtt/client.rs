@@ -90,9 +90,9 @@ impl ClientI for Client {
             self.client
                 .publish(msg.topic, msg.qos, msg.retained, msg.payload),
             "Publish timeout",
-            |e| {
+            |err| {
                 MQTTError::PublishErr(PublishErr {
-                    source: e,
+                    source: err,
                     trace: trace!(),
                 })
             },
@@ -105,9 +105,9 @@ impl ClientI for Client {
             self.timeouts.subscribe,
             self.client.subscribe(topic, qos),
             "Subscribe timeout",
-            |e| {
+            |err| {
                 MQTTError::SubscribeErr(SubscribeErr {
-                    source: e,
+                    source: err,
                     trace: trace!(),
                 })
             },
@@ -120,9 +120,9 @@ impl ClientI for Client {
             self.timeouts.unsubscribe,
             self.client.unsubscribe(topic),
             "Unsubscribe timeout",
-            |e| {
+            |err| {
                 MQTTError::UnsubscribeErr(UnsubscribeErr {
-                    source: e,
+                    source: err,
                     trace: trace!(),
                 })
             },
@@ -135,9 +135,9 @@ impl ClientI for Client {
             self.timeouts.disconnect,
             self.client.disconnect(),
             "Disconnect timeout",
-            |e| {
+            |err| {
                 MQTTError::DisconnectErr(DisconnectErr {
-                    source: e,
+                    source: err,
                     trace: trace!(),
                 })
             },
@@ -147,8 +147,8 @@ impl ClientI for Client {
 }
 
 pub async fn poll(eventloop: &mut EventLoop) -> Result<Event, MQTTError> {
-    eventloop.poll().await.map_err(|e| {
-        match e {
+    eventloop.poll().await.map_err(|err| {
+        match err {
             // poor network connection errors
             rumqttc::ConnectionError::NetworkTimeout
             | rumqttc::ConnectionError::Io(_)
@@ -156,7 +156,7 @@ pub async fn poll(eventloop: &mut EventLoop) -> Result<Event, MQTTError> {
             | rumqttc::ConnectionError::FlushTimeout
             | rumqttc::ConnectionError::NotConnAck(_) => {
                 MQTTError::NetworkConnectionErr(NetworkConnectionErr {
-                    source: e,
+                    source: err,
                     trace: trace!(),
                 })
             }
@@ -164,14 +164,14 @@ pub async fn poll(eventloop: &mut EventLoop) -> Result<Event, MQTTError> {
             // mqtt broker rejected the authentication
             rumqttc::ConnectionError::ConnectionRefused(_) => {
                 MQTTError::AuthenticationErr(AuthenticationErr {
-                    source: e,
+                    source: err,
                     trace: trace!(),
                 })
             }
 
             // all other errors
             _ => MQTTError::PollErr(PollErr {
-                source: e,
+                source: err,
                 trace: trace!(),
             }),
         }

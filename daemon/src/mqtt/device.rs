@@ -28,9 +28,9 @@ pub async fn subscribe_sync(client: &impl ClientI, device_id: &str) -> Result<()
 pub async fn publish_sync(client: &impl ClientI, device_id: &str) -> Result<(), MQTTError> {
     let topic = device_sync(device_id);
     let payload = SyncDevice { is_synced: true };
-    let payload_bytes = serde_json::to_vec(&payload).map_err(|e| {
+    let payload_bytes = serde_json::to_vec(&payload).map_err(|err| {
         MQTTError::SerdeErr(SerdeErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })?;
@@ -59,9 +59,9 @@ pub async fn publish_pong(
         message_id: ping_message_id,
         timestamp: Utc::now().to_rfc3339(),
     };
-    let payload_bytes = serde_json::to_vec(&payload).map_err(|e| {
+    let payload_bytes = serde_json::to_vec(&payload).map_err(|err| {
         MQTTError::SerdeErr(SerdeErr {
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })?;

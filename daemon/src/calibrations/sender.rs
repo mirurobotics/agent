@@ -64,11 +64,11 @@ impl<C: ClientI, T: TokenManagerExt> Sender for HttpSender<C, T> {
             Ok(_) => Ok(()),
             // only a 2xx response body is parsed, so Miru has stored the
             // report and there is nothing to retry
-            Err(HTTPErr::UnmarshalJSONErr(e)) => {
-                warn!("calibrations: Miru accepted a report but its response could not be parsed: {e}");
+            Err(HTTPErr::UnmarshalJSONErr(err)) => {
+                warn!("calibrations: Miru accepted a report but its response could not be parsed: {err}");
                 Ok(())
             }
-            Err(e) => Err(e.into()),
+            Err(err) => Err(err.into()),
         }
     }
 
@@ -88,14 +88,14 @@ impl<C: ClientI, T: TokenManagerExt> Sender for HttpSender<C, T> {
             Ok(_) => Ok(()),
             // the control plane hasn't recorded the report yet, so this is
             // retried rather than dropped like other client errors
-            Err(HTTPErr::RequestFailed(e)) if e.status == StatusCode::NOT_FOUND => {
+            Err(HTTPErr::RequestFailed(err)) if err.status == StatusCode::NOT_FOUND => {
                 Err(ReportNotRecordedErr {
                     report_id,
-                    source: e,
+                    source: err,
                 }
                 .into())
             }
-            Err(e) => Err(e.into()),
+            Err(err) => Err(err.into()),
         }
     }
 }

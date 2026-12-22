@@ -100,9 +100,9 @@ where
 
     async fn enqueue_report(&mut self, report: Report) -> Result<(), CalibrationsErr> {
         let id = self.uploader.enqueue_report(&report).await?;
-        if let Err(e) = self.latest.put(report.metadata, &report.data).await {
+        if let Err(err) = self.latest.put(report.metadata, &report.data).await {
             self.uploader.remove(id).await;
-            return Err(e);
+            return Err(err);
         }
         Ok(())
     }
@@ -175,9 +175,9 @@ where
     }
 }
 
-fn respond<T>(respond_to: oneshot::Sender<T>, value: T, op: &str) {
+fn respond<T>(respond_to: oneshot::Sender<T>, value: T, operation: &str) {
     if respond_to.send(value).is_err() {
-        error!("calibrations: failed to send the {op} response");
+        error!("calibrations: failed to send the {operation} response");
     }
 }
 
@@ -258,21 +258,21 @@ impl Uploader {
 
     async fn send_command<R>(
         &self,
-        op: &str,
+        operation: &str,
         make_cmd: impl FnOnce(oneshot::Sender<R>) -> Command,
     ) -> Result<R, CalibrationsErr> {
         let (send, recv) = oneshot::channel();
-        self.sender.send(make_cmd(send)).await.map_err(|e| {
-            error!("calibrations: failed to send the {op} command to the uploader: {e}");
+        self.sender.send(make_cmd(send)).await.map_err(|err| {
+            error!("calibrations: failed to send the {operation} command to the uploader: {err}");
             CalibrationsErr::SendActorMessageErr(SendActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })?;
-        recv.await.map_err(|e| {
-            error!("calibrations: failed to receive the {op} response from the uploader: {e}");
+        recv.await.map_err(|err| {
+            error!("calibrations: failed to receive the {operation} response from the uploader: {err}");
             CalibrationsErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })

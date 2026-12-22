@@ -80,16 +80,16 @@ impl EventStore {
                 }));
             }
         }
-        let start = self.events.partition_point(|e| e.id <= cursor);
+        let start = self.events.partition_point(|event| event.id <= cursor);
         Ok(self.events[start..].to_vec())
     }
 
     pub fn earliest_id(&self) -> Option<i64> {
-        self.events.first().map(|e| e.id)
+        self.events.first().map(|event| event.id)
     }
 
     pub fn latest_id(&self) -> Option<i64> {
-        self.events.last().map(|e| e.id)
+        self.events.last().map(|event| event.id)
     }
 
     /// Check whether the store has exceeded max_retained.
@@ -136,8 +136,8 @@ impl EventStore {
     }
 
     async fn try_compact(&mut self) {
-        if let Err(e) = self.compact().await {
-            error!("event store compaction failed: {e}");
+        if let Err(err) = self.compact().await {
+            error!("event store compaction failed: {err}");
         }
     }
 
@@ -153,8 +153,8 @@ impl EventStore {
             }
             let event = match serde_json::from_str::<Event>(line) {
                 Ok(event) => event,
-                Err(e) => {
-                    warn!("skipping malformed event at line {}: {e}", line_num + 1);
+                Err(err) => {
+                    warn!("skipping malformed event at line {}: {err}", line_num + 1);
                     continue;
                 }
             };

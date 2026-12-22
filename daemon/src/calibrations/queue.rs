@@ -17,8 +17,8 @@ impl queue::QueueJob for Job {
             Job::Report(report) => report_name(report),
             Job::Invalidation(invalidation) => {
                 let report_id = invalidation.report_id;
-                let at = invalidation.invalidated_at.to_rfc3339();
-                format!("invalidation of calibration {report_id}, made at {at}")
+                let invalidated_at = invalidation.invalidated_at.to_rfc3339();
+                format!("invalidation of calibration {report_id}, made at {invalidated_at}")
             }
         }
     }

@@ -169,7 +169,7 @@ impl MQTTError {
     pub fn is_authentication_error(&self) -> bool {
         match self {
             MQTTError::AuthenticationErr(_) => true,
-            MQTTError::MockErr(e) => e.is_authentication_error,
+            MQTTError::MockErr(err) => err.is_authentication_error,
             _ => false,
         }
     }

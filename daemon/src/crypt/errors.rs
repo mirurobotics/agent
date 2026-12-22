@@ -163,8 +163,8 @@ pub enum CryptErr {
 }
 
 impl From<filesys::FileSysErr> for CryptErr {
-    fn from(e: filesys::FileSysErr) -> Self {
-        Self::FileSysErr(e)
+    fn from(err: filesys::FileSysErr) -> Self {
+        Self::FileSysErr(err)
     }
 }
 
