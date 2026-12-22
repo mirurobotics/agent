@@ -9,6 +9,7 @@ on:
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
       - '.cargo/config.toml'
+      - 'scripts/covgate.sh'
       - '.github/workflows/ci.yml'
 
 permissions:
