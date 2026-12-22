@@ -19,11 +19,7 @@ pub struct EventStore {
 }
 
 impl EventStore {
-    /// Load an event store from a JSONL log file.
-    ///
-    /// `next_event_id` is recovered from the highest ID found in the log.
-    /// Malformed or empty lines are skipped so the store always comes up,
-    /// even after a partial write or crash.
+    /// Skips malformed lines, so the store comes up even after a partial write or crash.
     pub async fn init(log_file: filesys::File, max_retained: usize) -> Result<Self, EventsErr> {
         let (events, next_event_id) = if log_file.exists() {
             Self::load_log(&log_file).await?
@@ -63,13 +59,7 @@ impl EventStore {
         Ok(event)
     }
 
-    /// Return all events with id > cursor, validating that the cursor has not
-    /// expired (i.e. been compacted away).
-    ///
-    /// IDs are monotonically increasing and sorted, so we binary-search for the
-    /// partition point rather than scanning linearly. We cannot index directly
-    /// from the cursor because `load_log()` tolerates malformed/partial lines,
-    /// which means persisted event IDs may be sparse after reload.
+    /// Errors if the cursor was compacted away; ids may be sparse, so it can't index by cursor.
     pub fn replay_after(&self, cursor: i64) -> Result<Vec<Event>, EventsErr> {
         if cursor != 0 {
             if let Some(earliest) = self.earliest_id().filter(|&earliest| cursor < earliest) {
@@ -92,11 +82,7 @@ impl EventStore {
         self.events.last().map(|e| e.id)
     }
 
-    /// Check whether the store has exceeded max_retained.
-    ///
-    /// Uses `>` (not `>=`) intentionally: the store briefly holds
-    /// `max_retained + 1` events (after the triggering append) before
-    /// compacting down to 80% of `max_retained`.
+    /// Uses `>` so the store briefly holds `max_retained + 1` events before compacting to 80%.
     pub fn needs_compaction(&self) -> bool {
         self.events.len() > self.max_retained
     }

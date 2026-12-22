@@ -5,10 +5,7 @@ use crate::trace;
 // external crates
 use reqwest::Url;
 
-/// Builds `base` followed by `segments`, percent-encoding each segment so it
-/// cannot change which backend path the request goes to. Empty, `.` and `..`
-/// segments are rejected because URL paths treat them as directory moves, which
-/// `Url` silently drops.
+/// Percent-encodes each segment, and rejects empty, `.` and `..`, so none can change the path.
 pub fn url(base: &str, segments: &[&str]) -> Result<String, HTTPErr> {
     let invalid = |msg: String| {
         HTTPErr::InvalidURLErr(InvalidURLErr {

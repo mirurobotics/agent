@@ -20,20 +20,11 @@ pub struct SyncArgs<'a, HTTPClientT> {
 pub enum Synced {
     /// Live metadata matched the cache; no network call was performed.
     Unchanged,
-    /// Live metadata differed from the cache (or the cache was absent); the
-    /// backend device was updated and the cache refreshed.
+    /// The metadata differed from the cache, or the cache was absent.
     Updated,
 }
 
-/// Compare the running host's system metadata against the on-disk cache of what
-/// was last reported and, only when they differ (or the cache is absent or
-/// unreadable), update the backend device with the metadata fields and refresh
-/// the cache.
-///
-/// The cache is written **only after** a confirmed successful update, so a
-/// failed update returns `Err` before the cache is touched and is retried on
-/// the next sync. A missing or unreadable cache is treated as "no cache" (the
-/// read error is logged, never propagated).
+/// Writes the cache only after a confirmed update, so the next sync retries a failed one.
 pub async fn sync<HTTPClientT: http::ClientI>(
     args: &SyncArgs<'_, HTTPClientT>,
 ) -> Result<Synced, SyncErr> {

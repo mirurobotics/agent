@@ -76,8 +76,7 @@ impl Client {
         Self::with_clock(base_url, Clock::new())
     }
 
-    /// A client that records the backend's time into `clock` from every
-    /// response that comes from `base_url`'s origin.
+    /// Records the server's time into `clock` from every response from `base_url`'s origin.
     pub fn with_clock(base_url: &str, clock: Clock) -> Result<Self, HTTPErr> {
         let client = reqwest::Client::builder().build().map_err(|err| {
             HTTPErr::BuildReqwestErr(BuildReqwestErr {

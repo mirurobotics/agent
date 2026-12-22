@@ -163,6 +163,13 @@ mod tests {
     const HASH_AAAA: &str =
         "sha256:61be55a8e2f6b4e172338bddf184d6dbee29c98853e0a0485ecee7f27b9af0b4";
 
+    fn config(dpl_id: &str, rule_id: &str, glob: &str, window: i64) -> Config {
+        Config {
+            deployment: deployment(dpl_id),
+            rule: rule(rule_id, glob, window),
+        }
+    }
+
     fn deployment(id: &str) -> Deployment {
         Deployment {
             id: id.to_string(),
@@ -183,17 +190,6 @@ mod tests {
             },
             ..Default::default()
         }
-    }
-
-    fn config(dpl_id: &str, rule_id: &str, glob: &str, window: i64) -> Config {
-        Config {
-            deployment: deployment(dpl_id),
-            rule: rule(rule_id, glob, window),
-        }
-    }
-
-    fn ts(secs: i64) -> DateTime<Utc> {
-        DateTime::from_timestamp(secs, 0).unwrap()
     }
 
     fn stable_file(file: File, first_observed_at: DateTime<Utc>) -> StableFile {
@@ -219,6 +215,10 @@ mod tests {
             deployment_id: "d".to_string(),
             file_rule_id: "r1".to_string(),
         }
+    }
+
+    fn ts(secs: i64) -> DateTime<Utc> {
+        DateTime::from_timestamp(secs, 0).unwrap()
     }
 
     mod accessors {
@@ -298,17 +298,6 @@ mod tests {
         // external crates
         use std::time::Duration;
 
-        fn observation(file: File) -> Observation {
-            Observation {
-                file,
-                timestamp: ts(1000),
-                size: 4,
-                mtime: SystemTime::UNIX_EPOCH,
-                deployment_id: "d".to_string(),
-                file_rule_id: "r1".to_string(),
-            }
-        }
-
         #[test]
         fn does_not_exist() {
             let state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
@@ -341,22 +330,21 @@ mod tests {
             state.preexisting.insert(file, obs.clone());
             assert!(state.is_preexisting(&obs));
         }
+
+        fn observation(file: File) -> Observation {
+            Observation {
+                file,
+                timestamp: ts(1000),
+                size: 4,
+                mtime: SystemTime::UNIX_EPOCH,
+                deployment_id: "d".to_string(),
+                file_rule_id: "r1".to_string(),
+            }
+        }
     }
 
     mod prune_ledger {
         use super::*;
-
-        fn seed_n(state: &mut RuleState, n: usize) -> Vec<File> {
-            let mut files = Vec::with_capacity(n);
-            for i in 0..n {
-                let file = File::new(format!("/none/{i}.mcap"));
-                state
-                    .ledger
-                    .insert(file.clone(), vec![stable_file(file.clone(), ts(1000))]);
-                files.push(file);
-            }
-            files
-        }
 
         // Below the threshold nothing is pruned, even against an empty glob
         // set (the maximally aggressive input): the audit-history guarantee.
@@ -400,6 +388,18 @@ mod tests {
             state.prune_ledger(&[], 1);
             assert_eq!(state.ledger_count(), 0);
         }
+
+        fn seed_n(state: &mut RuleState, n: usize) -> Vec<File> {
+            let mut files = Vec::with_capacity(n);
+            for i in 0..n {
+                let file = File::new(format!("/none/{i}.mcap"));
+                state
+                    .ledger
+                    .insert(file.clone(), vec![stable_file(file.clone(), ts(1000))]);
+                files.push(file);
+            }
+            files
+        }
     }
 
     mod observation {
@@ -407,17 +407,6 @@ mod tests {
 
         // external crates
         use std::time::Duration;
-
-        fn obs(file: File) -> Observation {
-            Observation {
-                file,
-                timestamp: ts(1000),
-                size: 4,
-                mtime: SystemTime::UNIX_EPOCH,
-                deployment_id: "d".to_string(),
-                file_rule_id: "r1".to_string(),
-            }
-        }
 
         #[test]
         fn equal_metadata_equal() {
@@ -444,6 +433,17 @@ mod tests {
             b.mtime = SystemTime::UNIX_EPOCH + Duration::from_secs(1);
             assert!(!a.equal_metadata(&b));
         }
+
+        fn obs(file: File) -> Observation {
+            Observation {
+                file,
+                timestamp: ts(1000),
+                size: 4,
+                mtime: SystemTime::UNIX_EPOCH,
+                deployment_id: "d".to_string(),
+                file_rule_id: "r1".to_string(),
+            }
+        }
     }
 
     mod candidate {
@@ -468,17 +468,6 @@ mod tests {
 
         // external crates
         use std::time::Duration;
-
-        fn obs(file: File) -> Observation {
-            Observation {
-                file,
-                timestamp: ts(1000),
-                size: 4,
-                mtime: SystemTime::UNIX_EPOCH,
-                deployment_id: "d".to_string(),
-                file_rule_id: "r1".to_string(),
-            }
-        }
 
         #[test]
         fn matches() {
@@ -512,6 +501,17 @@ mod tests {
             let file = File::new("/none/l.mcap");
             let state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
             assert!(!state.is_latest_ledger_entry(&obs(file)));
+        }
+
+        fn obs(file: File) -> Observation {
+            Observation {
+                file,
+                timestamp: ts(1000),
+                size: 4,
+                mtime: SystemTime::UNIX_EPOCH,
+                deployment_id: "d".to_string(),
+                file_rule_id: "r1".to_string(),
+            }
         }
     }
 
@@ -569,25 +569,6 @@ mod tests {
     mod persistence {
         use super::*;
 
-        fn populated_state() -> RuleState {
-            let file = File::new("/none/p.mcap");
-            let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 10));
-            state
-                .preexisting
-                .insert(file.clone(), observation(file.clone()));
-            state.candidates.insert(
-                file.clone(),
-                Candidate {
-                    file: file.clone(),
-                    first_obs: observation(file.clone()),
-                },
-            );
-            state
-                .ledger
-                .insert(file.clone(), vec![stable_file(file, ts(1000))]);
-            state
-        }
-
         #[test]
         fn snapshot_round_trips_serde_json() {
             let original = ScannerSnapshot {
@@ -618,23 +599,31 @@ mod tests {
             old.patch(ScannerSnapshot::default());
             assert_eq!(old, ScannerSnapshot::default());
         }
+
+        fn populated_state() -> RuleState {
+            let file = File::new("/none/p.mcap");
+            let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 10));
+            state
+                .preexisting
+                .insert(file.clone(), observation(file.clone()));
+            state.candidates.insert(
+                file.clone(),
+                Candidate {
+                    file: file.clone(),
+                    first_obs: observation(file.clone()),
+                },
+            );
+            state
+                .ledger
+                .insert(file.clone(), vec![stable_file(file, ts(1000))]);
+            state
+        }
     }
 
     mod stable_file {
         use super::*;
 
         use std::time::Duration;
-
-        fn obs(file: File) -> Observation {
-            Observation {
-                file,
-                timestamp: ts(1000),
-                size: 4,
-                mtime: SystemTime::UNIX_EPOCH,
-                deployment_id: "d".to_string(),
-                file_rule_id: "r1".to_string(),
-            }
-        }
 
         #[test]
         fn matches_primary_mtime() {
@@ -678,6 +667,17 @@ mod tests {
             observation.mtime = SystemTime::UNIX_EPOCH + Duration::from_secs(1);
             assert!(!entry.has_mtime(&observation));
             assert!(!entry.equal_metadata(&observation));
+        }
+
+        fn obs(file: File) -> Observation {
+            Observation {
+                file,
+                timestamp: ts(1000),
+                size: 4,
+                mtime: SystemTime::UNIX_EPOCH,
+                deployment_id: "d".to_string(),
+                file_rule_id: "r1".to_string(),
+            }
         }
     }
 }

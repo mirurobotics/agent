@@ -6,13 +6,7 @@ use std::time::Duration;
 // external crates
 use tracing::debug;
 
-/// Runs `op`, and while it fails with an error `should_retry` accepts, asks
-/// `delay` how long to wait before the next try, waits with `sleep`, and runs
-/// it again. `delay` gets the retry number (0 for the first retry) and returns
-/// `None` to stop. Returns the first success, the first error `should_retry`
-/// rejects, or the last error once `delay` returns `None`.
-///
-/// For a fixed list of waits, pass `|n| DELAYS.get(n as usize).copied()`.
+/// `delay` gets the retry number, 0 for the first retry, and returns `None` to stop.
 pub async fn retry<T, E, F, Fut, S, SFut>(
     delay: impl Fn(u32) -> Option<Duration>,
     should_retry: impl Fn(&E) -> bool,

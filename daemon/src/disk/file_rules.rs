@@ -5,8 +5,6 @@ use crate::models;
 
 pub type FileRules = cache::FileCache<models::FileRuleID, models::FileRule>;
 
-/// Resolve the file rules referenced by a deployment's release: read the
-/// release, then read each rule body it references.
 pub async fn file_rules_for_deployment(
     releases: &super::Releases,
     file_rules: &FileRules,
@@ -20,9 +18,6 @@ pub async fn file_rules_for_deployment(
     Ok(rules)
 }
 
-/// Resolve the currently Deployed deployment (if any) and its active file
-/// rules from the disk stores. Composes `deployments::find_deployed` with
-/// `file_rules_for_deployment` so callers touch a single curated disk API.
 pub async fn file_rules_for_deployed(
     deployments: &Deployments,
     releases: &Releases,

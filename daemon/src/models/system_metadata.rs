@@ -5,11 +5,7 @@ use backend_api::models as backend_client;
 // external crates
 use serde::{Deserialize, Serialize};
 
-/// Optional device system metadata: the OS family and CPU architecture from the
-/// build-time target vocabulary, plus the host's hostname and OS/kernel version
-/// strings. Any field that cannot be determined on the running host is `None`, so
-/// it is omitted from the serialized request body rather than sent as an empty
-/// string.
+/// A field that can't be determined is `None`, so it is omitted from the request body.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SystemMetadata {
     pub os: Option<backend_client::Os>,
@@ -20,9 +16,7 @@ pub struct SystemMetadata {
 }
 
 impl SystemMetadata {
-    /// Build a device-update request carrying only these system-metadata fields.
-    /// `agent_version` is left `None` (this request never sets the running
-    /// version), and every `None` field is omitted from the serialized body.
+    /// Leaves `agent_version` as `None`: this request never sets the running version.
     pub fn to_update_request(&self) -> backend_client::UpdateDeviceFromAgentRequest {
         backend_client::UpdateDeviceFromAgentRequest {
             agent_version: None,
@@ -76,9 +70,6 @@ fn build_system_metadata(
     }
 }
 
-/// Gather the running host's system metadata. `os`/`arch` come from the
-/// compile-time [`std::env::consts::OS`] / [`std::env::consts::ARCH`]
-/// vocabulary; the human-readable strings come from telemetry.
 pub fn system_metadata() -> SystemMetadata {
     build_system_metadata(
         std::env::consts::OS,

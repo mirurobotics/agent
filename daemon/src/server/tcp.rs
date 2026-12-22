@@ -23,11 +23,7 @@ use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use tracing::{info, warn};
 
-/// Bind a listener on the IPv4 loopback interface only, so the local device
-/// API is never reachable from the network. Port `0` lets the OS pick a free
-/// port; the returned port is the one actually bound. On Windows the socket
-/// sets no reuse options, so Windows refuses a second bind to the same
-/// address, even one that sets `SO_REUSEADDR`.
+/// Binds IPv4 loopback only, so the device API is never reachable from the network.
 pub async fn bind(port: u16) -> Result<(TcpListener, u16), ServerErr> {
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let listener = TcpListener::bind(addr).await.map_err(|e| {
@@ -48,9 +44,7 @@ pub async fn bind(port: u16) -> Result<(TcpListener, u16), ServerErr> {
     Ok((listener, bound.port()))
 }
 
-/// Serve the local device API on `listener`. `port` is the port [`bind`]
-/// returned for that listener. Every request must pass the loopback check
-/// (403) and then carry `token` as a bearer token (401).
+/// Every request must pass the loopback check (403), then carry `token` (401).
 pub fn serve(
     listener: TcpListener,
     port: u16,

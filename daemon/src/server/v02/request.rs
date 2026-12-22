@@ -12,8 +12,7 @@ use serde::Deserialize;
 // The slug filters use this to match a missing role or aspect, so a report can't use it.
 const NULL_SLUG: &str = "null";
 
-/// Checks the request's shape and the reserved [`NULL_SLUG`]; Miru judges
-/// the rest.
+/// Checks the request's shape and the reserved [`NULL_SLUG`]; the control plane judges the rest.
 impl TryFrom<device_server::CreateCalibrationRequest> for calibration::CreateParams {
     type Error = InvalidRequestErr;
 
@@ -57,8 +56,7 @@ fn to_instance_format(format: device_server::InstanceFormat) -> Option<InstanceF
     }
 }
 
-/// The `GET /calibrations/latest` query. Each filter is a comma-separated
-/// list, as the spec's `explode: false` sends it.
+/// Each filter is a comma-separated list, as the spec's `explode: false` sends it.
 #[derive(Debug, Default, Deserialize)]
 pub struct LatestCalibrationsQuery {
     pub component: Option<String>,

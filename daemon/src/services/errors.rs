@@ -19,8 +19,7 @@ pub struct FileRulesNotExpandedErr {
 
 impl crate::errors::Error for FileRulesNotExpandedErr {}
 
-/// An invalidation's reason is blank or longer than the control plane
-/// accepts: 422 `invalid_request`.
+/// An invalidation's reason is blank or longer than the control plane accepts.
 #[derive(Debug, thiserror::Error)]
 #[error("an invalidation reason must not be blank or over {max_chars} characters")]
 pub struct InvalidReasonErr {
@@ -38,8 +37,7 @@ impl crate::errors::Error for InvalidReasonErr {
     }
 }
 
-/// The component has no latest calibration, or `report_id` is not its latest:
-/// 404 `resource_not_found`.
+/// The component has no latest calibration, or `report_id` is not its latest.
 #[derive(Debug, thiserror::Error)]
 #[error("no latest calibration of {component} matches")]
 pub struct LatestCalibrationNotFoundErr {

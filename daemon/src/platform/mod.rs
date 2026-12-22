@@ -8,9 +8,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-/// Base directory the agent's data [`Layout`](crate::disk::Layout) roots
-/// under: `/` on Unix (the layout appends `var/lib/miru`), `%ProgramData%`
-/// on Windows (the layout appends `Miru\Agent`).
+/// Base directory the agent's data [`Layout`](crate::disk::Layout) roots under.
 pub fn data_root_base() -> PathBuf {
     #[cfg(unix)]
     {
@@ -26,8 +24,7 @@ pub fn unix_data_root_base() -> PathBuf {
     PathBuf::from("/")
 }
 
-/// Path segments appended to [`data_root_base`] to form the agent's data root:
-/// `var/lib/miru` on Unix, `Miru\Agent` on Windows (under `%ProgramData%`).
+/// Path segments appended to [`data_root_base`] to form the agent's data root.
 pub fn data_root_suffix() -> PathBuf {
     #[cfg(unix)]
     {
@@ -39,8 +36,7 @@ pub fn data_root_suffix() -> PathBuf {
     }
 }
 
-/// `program_data` is the value of the `ProgramData` environment variable;
-/// `C:\ProgramData` when unset.
+/// `program_data` is the `ProgramData` environment variable's value.
 pub fn windows_data_root_base(program_data: Option<OsString>) -> PathBuf {
     PathBuf::from(program_data.unwrap_or_else(|| OsString::from(r"C:\ProgramData")))
 }

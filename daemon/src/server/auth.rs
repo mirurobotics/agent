@@ -19,8 +19,7 @@ use tracing::warn;
 
 const TOKEN_BYTES: usize = 32;
 
-/// Bearer token that TCP clients of the local device API must present. Debug
-/// output redacts the secret.
+/// Bearer token that TCP clients of the local device API must present.
 #[derive(Debug)]
 pub struct BearerToken(SecretString);
 
@@ -45,8 +44,7 @@ impl BearerToken {
     }
 }
 
-/// Reject requests without `Authorization: Bearer <token>` with 401 and
-/// `WWW-Authenticate: Bearer`. Logs never include the presented credential.
+/// Rejects requests without the bearer token; logs never include the presented credential.
 pub async fn check_bearer(token: Arc<BearerToken>, req: Request, next: Next) -> Response {
     if !authorized(&req, &token) {
         warn!("Rejected local device API request without a valid bearer token");
