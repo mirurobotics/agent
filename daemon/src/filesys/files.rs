@@ -262,8 +262,8 @@ fn write_bytes_atomic(file: &File, buf: &[u8], opts: WriteOptions) -> Result<(),
 
 // File mode bits are a Unix concept: on Windows they carry no meaning and
 // permissions are governed by NTFS ACLs inherited from the parent directory
-// (set up by the installer). These two helpers localize that platform
-// difference so the write paths stay platform-agnostic.
+// (set up by the installer). `mode_open_options` and `apply_mode` localize that
+// platform difference so the write paths stay platform-agnostic.
 #[cfg(unix)]
 fn mode_open_options(mode: Option<u32>) -> Option<std::fs::OpenOptions> {
     use std::os::unix::fs::OpenOptionsExt;
