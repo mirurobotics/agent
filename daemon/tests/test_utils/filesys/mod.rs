@@ -8,7 +8,7 @@ use std::path::PathBuf;
 // internal crates
 use miru_daemon::filesys::File;
 
-/// Uses the host separator; needed only for a raw `PathBuf` that is compared or displayed.
+/// Not `is_absolute()` on Windows; only for a raw `PathBuf` that is compared or displayed.
 pub fn abs_path(path: &str) -> PathBuf {
     let mut out = PathBuf::from(std::path::MAIN_SEPARATOR_STR);
     for part in path.split('/').filter(|p| !p.is_empty()) {

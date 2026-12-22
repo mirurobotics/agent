@@ -33,7 +33,7 @@ pub struct MockUploadExecutor {
 }
 
 impl MockUploadExecutor {
-    /// The receiver is notified after each call is recorded, before its result is produced.
+    /// The receiver is notified once per `prepare` and per `upload`, before its result.
     pub fn new() -> (Arc<Self>, mpsc::UnboundedReceiver<()>) {
         let (started_tx, started_rx) = mpsc::unbounded_channel();
         (

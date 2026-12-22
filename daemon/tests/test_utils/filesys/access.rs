@@ -2,7 +2,7 @@
 pub use self::os::Denied;
 use miru_daemon::filesys::{Dir, File, PathExt};
 
-/// Denies only reads, until the guard drops; bind it to a named variable, not `let _ =`.
+/// Only reads are sure to fail, until the guard drops; bind it to a named variable, not `_`.
 pub fn make_unreadable(file: &File) -> Denied {
     Denied::new(file.path(), Access::Read)
 }
