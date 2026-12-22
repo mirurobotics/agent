@@ -221,12 +221,6 @@ pub mod clock {
     // external crates
     use chrono::{TimeZone, Utc};
 
-    async fn get(client: &http::Client, base_url: &str, path: &str) {
-        let url = format!("{base_url}{path}");
-        let req = client.build_request(Params::get(&url)).unwrap();
-        let _ = client.send(req).await.unwrap();
-    }
-
     #[tokio::test]
     async fn server_time_is_unknown_before_any_response() {
         let client = http::Client::new("http://127.0.0.1:1").unwrap();
@@ -293,5 +287,11 @@ pub mod clock {
         let client = http::Client::with_clock(&server.base_url, shared.clone()).unwrap();
         get(&client, &server.base_url, "/fixed-date").await;
         assert!(shared.server_now().is_some());
+    }
+
+    async fn get(client: &http::Client, base_url: &str, path: &str) {
+        let url = format!("{base_url}{path}");
+        let req = client.build_request(Params::get(&url)).unwrap();
+        let _ = client.send(req).await.unwrap();
     }
 }

@@ -43,26 +43,6 @@ pub trait ModelFixture: Serialize + DeserializeOwned + PartialEq + Debug {
     }
 }
 
-// ─── helpers ─────────────────────────────────────────────────────────────────
-fn build_full_json<T: ModelFixture>() -> serde_json::Value {
-    let mut map = serde_json::Map::new();
-    for field in T::required_fields() {
-        map.insert(field.key.to_string(), field.value);
-    }
-    for field in T::optional_fields() {
-        map.insert(field.key.to_string(), field.value);
-    }
-    serde_json::Value::Object(map)
-}
-
-fn build_required_json<T: ModelFixture>() -> serde_json::Value {
-    let mut map = serde_json::Map::new();
-    for field in T::required_fields() {
-        map.insert(field.key.to_string(), field.value);
-    }
-    serde_json::Value::Object(map)
-}
-
 // ─── generic assertion helpers ───────────────────────────────────────────────
 /// Deserialize all-fields JSON to `a`, serialize `a`, deserialize to `b`,
 /// assert `a == b`.
@@ -72,6 +52,17 @@ pub fn assert_roundtrip<T: ModelFixture>() {
     let serialized = serde_json::to_string(&a).expect("serialize failed");
     let b: T = serde_json::from_str(&serialized).expect("roundtrip deserialize failed");
     assert_eq!(a, b, "roundtrip mismatch");
+}
+
+fn build_full_json<T: ModelFixture>() -> serde_json::Value {
+    let mut map = serde_json::Map::new();
+    for field in T::required_fields() {
+        map.insert(field.key.to_string(), field.value);
+    }
+    for field in T::optional_fields() {
+        map.insert(field.key.to_string(), field.value);
+    }
+    serde_json::Value::Object(map)
 }
 
 /// Non-object inputs must be rejected.
@@ -147,6 +138,14 @@ pub fn assert_minimal_json_defaults<T: ModelFixture>() {
             opt.key
         );
     }
+}
+
+fn build_required_json<T: ModelFixture>() -> serde_json::Value {
+    let mut map = serde_json::Map::new();
+    for field in T::required_fields() {
+        map.insert(field.key.to_string(), field.value);
+    }
+    serde_json::Value::Object(map)
 }
 
 fn expect_field<'a>(

@@ -10,14 +10,6 @@ use axum::http::StatusCode;
 mod cursor_expired {
     use super::*;
 
-    fn cursor_expired_err() -> CursorExpiredErr {
-        CursorExpiredErr {
-            earliest_available: 50,
-            requested: 10,
-            trace: miru_daemon::trace!(),
-        }
-    }
-
     #[test]
     fn cursor_expired_error_trait_surface() {
         let err = cursor_expired_err();
@@ -34,17 +26,19 @@ mod cursor_expired {
             "should contain earliest available: {msg}"
         );
     }
+
+    fn cursor_expired_err() -> CursorExpiredErr {
+        CursorExpiredErr {
+            earliest_available: 50,
+            requested: 10,
+            trace: miru_daemon::trace!(),
+        }
+    }
 }
 
 // ========================= MALFORMED CURSOR ========================= //
 mod malformed_cursor {
     use super::*;
-
-    fn malformed_cursor_err() -> MalformedCursorErr {
-        MalformedCursorErr {
-            trace: miru_daemon::trace!(),
-        }
-    }
 
     #[test]
     fn malformed_cursor_error_trait_surface() {
@@ -53,6 +47,12 @@ mod malformed_cursor {
             &err,
             Expected::new(Code::MalformedCursor, StatusCode::BAD_REQUEST),
         );
+    }
+
+    fn malformed_cursor_err() -> MalformedCursorErr {
+        MalformedCursorErr {
+            trace: miru_daemon::trace!(),
+        }
     }
 }
 

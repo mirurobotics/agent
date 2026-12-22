@@ -158,16 +158,6 @@ pub mod validate_claims {
         }
     }
 
-    fn valid_claims(now: i64) -> Claims {
-        Claims {
-            iss: "miru".to_string(),
-            aud: "device".to_string(),
-            iat: now,
-            exp: now + 1000,
-            sub: "75899aa4-b08a-4047-8526-880b1b832973".to_string(),
-        }
-    }
-
     #[test]
     fn device_claims_valid() {
         let now = Utc::now().timestamp();
@@ -183,6 +173,16 @@ pub mod validate_claims {
             ..valid_claims(now)
         };
         assert!(jwt::validate_claims(claim).is_ok());
+    }
+
+    fn valid_claims(now: i64) -> Claims {
+        Claims {
+            iss: "miru".to_string(),
+            aud: "device".to_string(),
+            iat: now,
+            exp: now + 1000,
+            sub: "75899aa4-b08a-4047-8526-880b1b832973".to_string(),
+        }
     }
 }
 

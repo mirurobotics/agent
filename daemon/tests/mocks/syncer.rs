@@ -102,15 +102,6 @@ impl SyncerExt for MockSyncer {
         Ok(())
     }
 
-    async fn get_sync_state(&self) -> Result<State, SyncErr> {
-        if self.fail_get_sync_state.load(Ordering::Relaxed) {
-            return Err(SyncErr::MockErr(MockErr {
-                is_network_conn_err: false,
-            }));
-        }
-        Ok((*self.get_sync_state_fn.lock().unwrap())())
-    }
-
     async fn is_in_cooldown(&self) -> Result<bool, SyncErr> {
         let state = self.get_sync_state().await.unwrap();
         Ok(state.is_in_cooldown())
@@ -126,18 +117,27 @@ impl SyncerExt for MockSyncer {
         Ok(state.last_attempted_sync_at)
     }
 
-    async fn sync(&self) -> Result<(), SyncErr> {
-        *self.last_attempted_sync_at.lock().unwrap() = Utc::now();
-        self.num_sync_calls.fetch_add(1, Ordering::Relaxed);
-        (*self.sync_fn.lock().unwrap())()
-    }
-
     async fn sync_if_not_in_cooldown(&self) -> Result<(), SyncErr> {
         let state = self.get_sync_state().await.unwrap();
         if !state.is_in_cooldown() {
             self.sync().await?;
         }
         Ok(())
+    }
+
+    async fn get_sync_state(&self) -> Result<State, SyncErr> {
+        if self.fail_get_sync_state.load(Ordering::Relaxed) {
+            return Err(SyncErr::MockErr(MockErr {
+                is_network_conn_err: false,
+            }));
+        }
+        Ok((*self.get_sync_state_fn.lock().unwrap())())
+    }
+
+    async fn sync(&self) -> Result<(), SyncErr> {
+        *self.last_attempted_sync_at.lock().unwrap() = Utc::now();
+        self.num_sync_calls.fetch_add(1, Ordering::Relaxed);
+        (*self.sync_fn.lock().unwrap())()
     }
 
     async fn subscribe(&self) -> Result<watch::Receiver<SyncEvent>, SyncErr> {

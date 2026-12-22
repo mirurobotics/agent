@@ -18,13 +18,6 @@ use miru_daemon::services::ServiceErr;
 use miru_daemon::sync::errors::MockErr as SyncMockErr;
 use miru_daemon::sync::SyncErr;
 
-fn cache_err() -> CacheErr {
-    CacheErr::CacheElementNotFound(CacheElementNotFound {
-        msg: "cache miss".to_string(),
-        trace: miru_daemon::trace!(),
-    })
-}
-
 fn filesys_err() -> FileSysErr {
     FileSysErr::InvalidDirNameErr(InvalidDirNameErr {
         name: "bad/dir".to_string(),
@@ -70,20 +63,6 @@ fn file_rules_not_expanded_err() -> FileRulesNotExpandedErr {
     }
 }
 
-fn invalid_reason_err() -> InvalidReasonErr {
-    InvalidReasonErr {
-        max_chars: 512,
-        trace: miru_daemon::trace!(),
-    }
-}
-
-fn latest_not_found_err() -> LatestCalibrationNotFoundErr {
-    LatestCalibrationNotFoundErr {
-        component: "arm".to_string(),
-        trace: miru_daemon::trace!(),
-    }
-}
-
 #[test]
 fn an_invalid_reason_is_422() {
     let err = ServiceErr::from(invalid_reason_err());
@@ -105,6 +84,27 @@ fn a_component_without_a_latest_calibration_is_404() {
         Expected::new(Code::ResourceNotFound, HTTPCode::NOT_FOUND),
     );
     assert_eq!(err.to_string(), "no latest calibration of arm matches");
+}
+
+fn invalid_reason_err() -> InvalidReasonErr {
+    InvalidReasonErr {
+        max_chars: 512,
+        trace: miru_daemon::trace!(),
+    }
+}
+
+fn latest_not_found_err() -> LatestCalibrationNotFoundErr {
+    LatestCalibrationNotFoundErr {
+        component: "arm".to_string(),
+        trace: miru_daemon::trace!(),
+    }
+}
+
+fn cache_err() -> CacheErr {
+    CacheErr::CacheElementNotFound(CacheElementNotFound {
+        msg: "cache miss".to_string(),
+        trace: miru_daemon::trace!(),
+    })
 }
 
 mod from_conversions {
