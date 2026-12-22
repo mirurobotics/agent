@@ -131,6 +131,14 @@ fn events_request(uri: &str) -> Request<Body> {
         .unwrap()
 }
 
+fn deployed() -> EventArgs {
+    EventArgs::deployed(&deployment()).unwrap()
+}
+
+fn removed() -> EventArgs {
+    EventArgs::removed(&deployment()).unwrap()
+}
+
 fn deployment() -> Deployment {
     Deployment {
         id: "dpl-1".into(),
@@ -139,14 +147,6 @@ fn deployment() -> Deployment {
         target_status: DplTarget::Deployed,
         ..Default::default()
     }
-}
-
-fn deployed() -> EventArgs {
-    EventArgs::deployed(&deployment()).unwrap()
-}
-
-fn removed() -> EventArgs {
-    EventArgs::removed(&deployment()).unwrap()
 }
 
 // ========================= CURSOR HANDLING ========================= //

@@ -583,38 +583,6 @@ pub mod routes {
     mod file_rules {
         use super::*;
 
-        fn upload_rule(id: &str) -> FileRule {
-            FileRule {
-                id: id.into(),
-                name: "logs".into(),
-                upload: Some(FileRuleUpload {
-                    upload_collection_id: "uc-1".into(),
-                    upload_collection_name: "logs".into(),
-                    bucket_id: "bkt-1".into(),
-                    bucket_name: "fleet-logs".into(),
-                    path: "robots/".into(),
-                    timezone: UploadTimezone::Device,
-                    bundle: None,
-                }),
-                retention: Some(FileRuleRetention {
-                    require_upload: Some(true),
-                    ttl_secs: 3600,
-                }),
-                created_at: fixed_time(),
-                updated_at: fixed_time(),
-                ..Default::default()
-            }
-        }
-
-        async fn store_rule(f: &Fixture, rule: FileRule) {
-            f.state
-                .storage
-                .file_rules
-                .write_if_absent(rule.id.clone(), rule, |_, _| false)
-                .await
-                .unwrap();
-        }
-
         #[tokio::test]
         async fn get_file_rule_returns_200() {
             let f = Fixture::new("handler_get_fr").await;
@@ -638,6 +606,38 @@ pub mod routes {
             let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
             assert_eq!(actual.error.code, "internal_server_error");
         }
+
+        async fn store_rule(f: &Fixture, rule: FileRule) {
+            f.state
+                .storage
+                .file_rules
+                .write_if_absent(rule.id.clone(), rule, |_, _| false)
+                .await
+                .unwrap();
+        }
+
+        fn upload_rule(id: &str) -> FileRule {
+            FileRule {
+                id: id.into(),
+                name: "logs".into(),
+                upload: Some(FileRuleUpload {
+                    upload_collection_id: "uc-1".into(),
+                    upload_collection_name: "logs".into(),
+                    bucket_id: "bkt-1".into(),
+                    bucket_name: "fleet-logs".into(),
+                    path: "robots/".into(),
+                    timezone: UploadTimezone::Device,
+                    bundle: None,
+                }),
+                retention: Some(FileRuleRetention {
+                    require_upload: Some(true),
+                    ttl_secs: 3600,
+                }),
+                created_at: fixed_time(),
+                updated_at: fixed_time(),
+                ..Default::default()
+            }
+        }
     }
 
     mod calibrations {
@@ -645,27 +645,6 @@ pub mod routes {
 
         const URI: &str = "/v0.3/calibrations";
         const INVALIDATE_URI: &str = "/v0.3/calibrations/latest/invalidate";
-
-        fn request(format: &str, data: &str) -> String {
-            json!({
-                "component": "arm-left",
-                "serial_number": "SN-1",
-                "reported_by": "Ada Lovelace",
-                "content": { "format": format, "data": data },
-            })
-            .to_string()
-        }
-
-        fn error_code(bytes: &[u8]) -> String {
-            let actual: openapi::ErrorResponse = serde_json::from_slice(bytes).unwrap();
-            actual.error.code
-        }
-
-        async fn report(f: &Fixture) -> openapi::CreateCalibrationResponse {
-            let (status, bytes) = f.post_json(URI, request("yaml", "offset: 1\n")).await;
-            assert_eq!(status, StatusCode::OK);
-            serde_json::from_slice(&bytes).unwrap()
-        }
 
         #[tokio::test]
         async fn create_returns_200_with_report_id_and_reported_at() {
@@ -924,6 +903,27 @@ pub mod routes {
             let (status, bytes) = f.get(uri).await;
             assert_eq!(status, StatusCode::NOT_FOUND);
             assert_eq!(error_code(&bytes), "resource_not_found");
+        }
+
+        async fn report(f: &Fixture) -> openapi::CreateCalibrationResponse {
+            let (status, bytes) = f.post_json(URI, request("yaml", "offset: 1\n")).await;
+            assert_eq!(status, StatusCode::OK);
+            serde_json::from_slice(&bytes).unwrap()
+        }
+
+        fn error_code(bytes: &[u8]) -> String {
+            let actual: openapi::ErrorResponse = serde_json::from_slice(bytes).unwrap();
+            actual.error.code
+        }
+
+        fn request(format: &str, data: &str) -> String {
+            json!({
+                "component": "arm-left",
+                "serial_number": "SN-1",
+                "reported_by": "Ada Lovelace",
+                "content": { "format": format, "data": data },
+            })
+            .to_string()
         }
     }
 }
