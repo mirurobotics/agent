@@ -688,7 +688,7 @@ pub mod read_optional {
 
         let after_read = Utc::now();
         let entries = cache.entries().await.unwrap();
-        let entry = entries.iter().find(|entry| entry.key == key).unwrap();
+        let entry = entries.iter().find(|item| item.key == key).unwrap();
         assert!(entry.last_accessed > before_read);
         assert!(entry.last_accessed < after_read);
     }
@@ -742,7 +742,7 @@ pub mod read {
 
         let after_read = Utc::now();
         let entries = cache.entries().await.unwrap();
-        let entry = entries.iter().find(|entry| entry.key == key).unwrap();
+        let entry = entries.iter().find(|item| item.key == key).unwrap();
         assert!(entry.last_accessed > before_read);
         assert!(entry.last_accessed < after_read);
     }
@@ -1198,10 +1198,7 @@ pub mod find_where {
         assert_eq!(found[0], "value5");
 
         let entries = cache.entries().await.unwrap();
-        let entry = entries
-            .iter()
-            .find(|entry| entry.value == "value5")
-            .unwrap();
+        let entry = entries.iter().find(|item| item.value == "value5").unwrap();
         assert!(entry.last_accessed > after_write);
 
         let found = cache.find_where(|value| value != "value5").await.unwrap();
@@ -1302,10 +1299,7 @@ pub mod find_one_optional {
         assert_eq!(found.unwrap(), "value5");
 
         let entries = cache.entries().await.unwrap();
-        let entry = entries
-            .iter()
-            .find(|entry| entry.value == "value5")
-            .unwrap();
+        let entry = entries.iter().find(|item| item.value == "value5").unwrap();
         assert!(entry.last_accessed > after_write);
 
         let err = cache
@@ -1407,10 +1401,7 @@ pub mod find_one {
         assert_eq!(found, "value5");
 
         let entries = cache.entries().await.unwrap();
-        let entry = entries
-            .iter()
-            .find(|entry| entry.value == "value5")
-            .unwrap();
+        let entry = entries.iter().find(|item| item.value == "value5").unwrap();
         assert!(entry.last_accessed > after_write);
 
         let err = cache
