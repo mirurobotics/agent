@@ -123,7 +123,6 @@ pub async fn delete_if_empty_recursive(dir: &Dir) -> Result<(), FileSysErr> {
             continue;
         }
 
-        // lint:allow(funccomment) — the parent goes first, so it's retried after its children
         queue.push(Item {
             dir: item.dir.clone(),
             seen_before: true,
@@ -233,7 +232,6 @@ pub async fn create_if_absent(dir: &Dir) -> Result<(), FileSysErr> {
 }
 
 async fn move_to_no_overwrite(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysErr> {
-    // lint:allow(funccomment) — rename has no O_EXCL equivalent, so this check can race
     dest_dir.assert_doesnt_exist()?;
     rename_to(dir, dest_dir).await
 }
@@ -254,7 +252,6 @@ async fn rename_to(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysErr> {
 }
 
 async fn move_to_with_overwrite(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysErr> {
-    // lint:allow(funccomment) — a sibling of `dir`, so its path stays valid after `dir` moves
     let trash_name = format!(".rename_trash_{}", uuid::Uuid::new_v4());
     let trash_dir = dir.parent()?.subdir(trash_name);
     delete(&trash_dir).await?;
@@ -283,7 +280,6 @@ async fn rollback_move(
 ) -> FileSysErr {
     match tokio::fs::rename(trash_dir.path(), dest_dir.path()).await {
         Ok(()) => move_dir_err(src_dir.clone(), dest_dir.clone(), move_err),
-        // lint:allow(funccomment) — the trash still holds the original destination
         Err(rollback_err) => {
             let cleanup_source = match delete(&trash_dir).await {
                 Err(FileSysErr::DeleteDirErr(err)) => Some(err.source),

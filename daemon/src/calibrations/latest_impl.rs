@@ -95,7 +95,6 @@ impl LatestStoreImpl {
         self.write_content(report_id, data).await?;
         index.push(metadata);
         self.write_index(index).await?;
-        // lint:allow(funccomment) — the same report put again shares its content file, so keep it
         if let Some(replaced) = replaced.filter(|entry| entry.report_id != report_id) {
             self.delete_content(replaced.report_id).await;
         }
@@ -198,7 +197,6 @@ fn take_entry(index: &mut Index, metadata: &ReportMetadata) -> Option<ReportMeta
 
 // An agent that keyed the store by component, role and aspect can have left duplicates.
 fn removed_duplicates(mut index: Index) -> Index {
-    // lint:allow(funccomment) — the sort is stable, so on a tie the entry listed first stays
     index.sort_by_key(|entry| Reverse(entry.reported_at));
     let mut keys = HashSet::new();
     index.retain(|entry| keys.insert(entry.key()));
@@ -315,7 +313,6 @@ mod tests {
             (&[], Some("left"), true),
             (&[Some("left"), Some("right")], Some("left"), true),
             (&[Some("right")], Some("left"), false),
-            // lint:allow(funccomment) — `None` is a value too, matching only an entry without one
             (&[None], None, true),
             (&[None], Some("left"), false),
         ];
@@ -344,7 +341,6 @@ mod tests {
 
     #[test]
     fn check_capacity_names_the_capacity() {
-        // lint:allow(funccomment) — more keys than the cap, so naming the key count would fail
         let err = check_capacity(2, 1).unwrap_err();
 
         assert_eq!(

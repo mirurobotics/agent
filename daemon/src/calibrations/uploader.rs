@@ -103,7 +103,6 @@ where
         loop {
             tokio::select! {
                 result = &mut fut => return Some(result),
-                // lint:allow(funccomment) — recv is cancel-safe, so no command is dropped
                 cmd = self.receiver.recv() => {
                     if let Flow::Shutdown = self.handle(cmd).await {
                         return None;

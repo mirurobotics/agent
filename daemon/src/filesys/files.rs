@@ -41,7 +41,6 @@ pub async fn sha256_and_crc32c(file: &File) -> Result<(String, u32), FileSysErr>
         crc32c.update(chunk);
     })
     .await?;
-    // lint:allow(funccomment) — CRC-32 values fit in the low 32 bits of crc-fast's u64
     Ok((
         format_sha256(hasher.finish().as_ref()),
         crc32c.finalize() as u32,
@@ -84,7 +83,6 @@ pub async fn read_secret_bytes(file: &File) -> Result<SecretBox<Vec<u8>>, FileSy
         .await
         .map_err(|err| map_io_err_for_open(err, file))?;
 
-    // lint:allow(funccomment) — read straight into the `SecretBox`, not into a plain `Vec` first
     let size = size(file).await?;
     let mut secret = SecretBox::new(Box::new(Vec::with_capacity(size as usize)));
     tokio_file
@@ -333,7 +331,6 @@ pub async fn copy_to(file: &File, dst: &File, overwrite: Overwrite) -> Result<()
         return Ok(());
     }
 
-    // lint:allow(funccomment) — copy has no O_EXCL equivalent, so this check can race
     if overwrite == Overwrite::Deny && dst.exists() {
         return Err(FileSysErr::InvalidFileOverwriteErr(
             InvalidFileOverwriteErr {
@@ -373,7 +370,6 @@ pub async fn move_to(file: &File, new_file: &File, overwrite: Overwrite) -> Resu
         return Ok(());
     }
 
-    // lint:allow(funccomment) — rename has no O_EXCL equivalent, so this check can race
     if overwrite == Overwrite::Deny && new_file.exists() {
         return Err(FileSysErr::InvalidFileOverwriteErr(
             InvalidFileOverwriteErr {
@@ -386,7 +382,6 @@ pub async fn move_to(file: &File, new_file: &File, overwrite: Overwrite) -> Resu
 
     dirs::create_if_absent(&new_file.parent()?).await?;
 
-    // lint:allow(funccomment) — rename replaces a file at the destination, so no delete is needed
     tokio::fs::rename(file.path(), new_file.path())
         .await
         .map_err(|err| {

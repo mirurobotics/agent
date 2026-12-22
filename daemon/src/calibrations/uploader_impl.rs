@@ -508,7 +508,6 @@ mod tests {
     async fn a_queue_write_failure_queues_nothing() {
         let fixture = Fixture::new();
         let mut uploader = fixture.uploader().await;
-        // lint:allow(funccomment) — a non-empty directory can't be replaced by the queue file
         files::delete(&fixture.layout.queue()).await.unwrap();
         let blocker = fixture.layout.root.subdir("queue.json");
         files::write_string(&blocker.file("x"), "x", WriteOptions::OVERWRITE_ATOMIC)
@@ -542,7 +541,6 @@ mod tests {
     async fn a_deadline_past_the_longest_backoff_is_pulled_in() {
         let fixture = Fixture::new();
         let ids = preloaded(&fixture, &["a"]).await;
-        // lint:allow(funccomment) — a deadline a clock jump left far beyond the 1 h cap
         let mut queue =
             Queue::from_snapshot(1000, fixture.snapshot_file().await, Persistence::Durable);
         let far = received_at() + TimeDelta::days(30);
@@ -606,7 +604,6 @@ mod tests {
     async fn a_read_error_is_retried() {
         let fixture = Fixture::new();
         let ids = preloaded(&fixture, &["a"]).await;
-        // lint:allow(funccomment) — a directory where the report file should be can't be read
         files::delete(&fixture.report_file(ids[0])).await.unwrap();
         let dir = fixture.layout.reports().subdir(ids[0].to_string());
         dirs::create(&dir).await.unwrap();
@@ -637,7 +634,6 @@ mod tests {
 
     #[tokio::test]
     async fn an_invalidation_of_an_unrecorded_report_is_retried() {
-        // lint:allow(funccomment) — the second wait doubles, so the 404 counts as an attempt
         let fixture = Fixture::new();
         fixture.sender.push(Step::NotRecorded);
         fixture.sender.push(Step::NotRecorded);
@@ -678,7 +674,6 @@ mod tests {
             attempts: 0,
             next_attempt_at: None,
         };
-        // lint:allow(funccomment) — a directory in the report file's place can't be deleted as a file
         files::delete(&fixture.report_file(ids[0])).await.unwrap();
         dirs::create(&fixture.layout.reports().subdir(ids[0].to_string()))
             .await

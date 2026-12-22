@@ -98,7 +98,6 @@ async fn pull_one<HTTPClientT: http::ClientI>(
 ) -> Result<bool, CalibrationsErr> {
     let id = calibration.id.clone();
     let metadata = ReportMetadata::from(calibration);
-    // lint:allow(funccomment) — only skips downloads: put_if_newer checks again as it writes
     if stored.iter().any(|entry| entry.is_as_new_as(&metadata)) {
         return Ok(false);
     }
