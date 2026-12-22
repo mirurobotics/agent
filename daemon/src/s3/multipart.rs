@@ -874,7 +874,7 @@ mod tests {
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(
                     list_parts_req(),
-                    list_parts_resp(&[(1, "\"landed-1\"", 8 * 1024 * 1024)], None),
+                    list_parts_resp(&[(1, "\"landed-1\"", PART_SIZE)], None),
                 ),
                 ReplayEvent::new(upload_part_req(2), upload_part_resp("\"fresh-2\"")),
                 ReplayEvent::new(complete_req(), complete_resp()),
@@ -957,7 +957,7 @@ mod tests {
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(
                     list_parts_req(),
-                    list_parts_resp(&[(1, "\"landed-1\"", 8 * 1024 * 1024)], Some(1)),
+                    list_parts_resp(&[(1, "\"landed-1\"", PART_SIZE)], Some(1)),
                 ),
                 ReplayEvent::new(
                     page2_req,
@@ -995,7 +995,7 @@ mod tests {
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(
                     list_parts_req(),
-                    list_parts_resp(&[(1, "\"landed-1\"", 8 * 1024 * 1024)], None),
+                    list_parts_resp(&[(1, "\"landed-1\"", PART_SIZE)], None),
                 ),
                 ReplayEvent::new(upload_part_req(2), access_denied_resp()),
             ]);
@@ -1049,10 +1049,7 @@ mod tests {
                 ReplayEvent::new(
                     list_parts_req(),
                     list_parts_resp(
-                        &[
-                            (1, "\"landed-1\"", 8 * 1024 * 1024),
-                            (2, "\"landed-2\"", 1024),
-                        ],
+                        &[(1, "\"landed-1\"", PART_SIZE), (2, "\"landed-2\"", 1024)],
                         None,
                     ),
                 ),
@@ -1081,10 +1078,7 @@ mod tests {
                 ReplayEvent::new(
                     list_parts_req(),
                     list_parts_resp(
-                        &[
-                            (1, "\"landed-1\"", 8 * 1024 * 1024),
-                            (2, "\"landed-2\"", 1024),
-                        ],
+                        &[(1, "\"landed-1\"", PART_SIZE), (2, "\"landed-2\"", 1024)],
                         None,
                     ),
                 ),
