@@ -7,8 +7,8 @@ pub mod query_params {
 
     #[test]
     fn empty() {
-        let qp = QueryParams::new();
-        assert_eq!(qp.into_pairs(), vec![]);
+        let query = QueryParams::new();
+        assert_eq!(query.into_pairs(), vec![]);
     }
 
     #[test]
@@ -17,9 +17,9 @@ pub mod query_params {
             limit: 10,
             offset: 0,
         };
-        let qp = QueryParams::new().paginate(&pagination);
+        let query = QueryParams::new().paginate(&pagination);
         assert_eq!(
-            qp.into_pairs(),
+            query.into_pairs(),
             vec![
                 ("limit".to_string(), "10".to_string()),
                 ("offset".to_string(), "0".to_string()),
@@ -33,11 +33,11 @@ pub mod query_params {
             limit: 10,
             offset: 0,
         };
-        let qp = QueryParams::new()
+        let query = QueryParams::new()
             .paginate(&pagination)
             .expand(["test", "test2"]);
         assert_eq!(
-            qp.into_pairs(),
+            query.into_pairs(),
             vec![
                 ("limit".to_string(), "10".to_string()),
                 ("offset".to_string(), "0".to_string()),
@@ -53,11 +53,11 @@ pub mod query_params {
             limit: 10,
             offset: 0,
         };
-        let qp = QueryParams::new()
+        let query = QueryParams::new()
             .paginate(&pagination)
             .add("activity_status", "active,inactive");
         assert_eq!(
-            qp.into_pairs(),
+            query.into_pairs(),
             vec![
                 ("limit".to_string(), "10".to_string()),
                 ("offset".to_string(), "0".to_string()),
@@ -72,12 +72,12 @@ pub mod query_params {
             limit: 100,
             offset: 0,
         };
-        let qp = QueryParams::new()
+        let query = QueryParams::new()
             .paginate(&pagination)
             .add("activity_status", "active")
             .expand(["current_release", "device"]);
         assert_eq!(
-            qp.into_pairs(),
+            query.into_pairs(),
             vec![
                 ("limit".to_string(), "100".to_string()),
                 ("offset".to_string(), "0".to_string()),
@@ -90,24 +90,24 @@ pub mod query_params {
 
     #[test]
     fn expand_only() {
-        let qp = QueryParams::new().expand(["test"]);
+        let query = QueryParams::new().expand(["test"]);
         assert_eq!(
-            qp.into_pairs(),
+            query.into_pairs(),
             vec![("expand".to_string(), "test".to_string())]
         );
     }
 
     #[test]
     fn expand_empty_slice() {
-        let qp = QueryParams::new().expand(Vec::<&str>::new());
-        assert_eq!(qp.into_pairs(), vec![]);
+        let query = QueryParams::new().expand(Vec::<&str>::new());
+        assert_eq!(query.into_pairs(), vec![]);
     }
 
     #[test]
     fn pagination_default() {
-        let qp = QueryParams::new().paginate(&Page::default());
+        let query = QueryParams::new().paginate(&Page::default());
         assert_eq!(
-            qp.into_pairs(),
+            query.into_pairs(),
             vec![
                 ("limit".to_string(), "10".to_string()),
                 ("offset".to_string(), "0".to_string()),

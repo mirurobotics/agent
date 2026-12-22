@@ -346,12 +346,12 @@ pub mod build {
         let headers = Headers::default();
         let params = Params::get("https://example.com/test");
         let req = request::build(&client, &headers, params).unwrap();
-        let h = req.reqwest.headers();
-        assert!(h.contains_key("Miru-Version"));
+        let headers = req.reqwest.headers();
+        assert!(headers.contains_key("Miru-Version"));
         for prefix in ["Miru-Daemon", "Miru-Agent"] {
             for suffix in ["Version", "Host-Name", "Arch", "Language", "OS"] {
                 let key = format!("{prefix}-{suffix}");
-                assert!(h.contains_key(key.as_str()), "missing {key}");
+                assert!(headers.contains_key(key.as_str()), "missing {key}");
             }
         }
     }

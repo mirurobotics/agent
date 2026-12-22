@@ -48,9 +48,9 @@ fn privilege_err_display_messages_are_human_readable() {
         name: "miru".to_string(),
         trace: dummy_trace(),
     };
-    let s = format!("{user_not_found}");
-    assert!(s.contains("miru"));
-    assert!(s.contains("not found"));
+    let message = format!("{user_not_found}");
+    assert!(message.contains("miru"));
+    assert!(message.contains("not found"));
 
     let wrong_user = PrivilegeErr::WrongUser {
         expected: "miru".to_string(),
@@ -61,23 +61,23 @@ fn privilege_err_display_messages_are_human_readable() {
         argv0: "/usr/sbin/miru-agent".to_string(),
         trace: dummy_trace(),
     };
-    let s = format!("{wrong_user}");
-    assert!(s.contains("miru"));
-    assert!(s.contains("uid 1000"));
-    assert!(s.contains("gid 1001"));
-    assert!(s.contains("expected uid 999"));
-    assert!(s.contains("gid 998"));
-    assert!(s.contains("/usr/sbin/miru-agent"));
-    assert!(s.contains("sudo -u miru /usr/sbin/miru-agent"));
+    let message = format!("{wrong_user}");
+    assert!(message.contains("miru"));
+    assert!(message.contains("uid 1000"));
+    assert!(message.contains("gid 1001"));
+    assert!(message.contains("expected uid 999"));
+    assert!(message.contains("gid 998"));
+    assert!(message.contains("/usr/sbin/miru-agent"));
+    assert!(message.contains("sudo -u miru /usr/sbin/miru-agent"));
 
     let syscall = PrivilegeErr::Syscall {
         call: "setuid",
         errno: nix::errno::Errno::EPERM,
         trace: dummy_trace(),
     };
-    let s = format!("{syscall}");
-    assert!(s.contains("setuid"));
-    assert!(s.contains("EPERM"));
+    let message = format!("{syscall}");
+    assert!(message.contains("setuid"));
+    assert!(message.contains("EPERM"));
 }
 
 fn dummy_trace() -> Box<Trace> {

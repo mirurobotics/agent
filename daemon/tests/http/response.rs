@@ -56,9 +56,9 @@ pub mod handle {
         let resp = client.send(req).await.unwrap();
         let err = response::handle(resp).await.unwrap_err();
         match &err {
-            HTTPErr::RequestFailed(rf) => {
-                assert_eq!(rf.status, StatusCode::NOT_FOUND);
-                assert!(rf.error.is_none());
+            HTTPErr::RequestFailed(failure) => {
+                assert_eq!(failure.status, StatusCode::NOT_FOUND);
+                assert!(failure.error.is_none());
             }
             other => panic!("expected RequestFailed, got: {other:?}"),
         }
@@ -74,10 +74,13 @@ pub mod handle {
         let resp = client.send(req).await.unwrap();
         let err = response::handle(resp).await.unwrap_err();
         match &err {
-            HTTPErr::RequestFailed(rf) => {
-                assert_eq!(rf.status, StatusCode::UNAUTHORIZED);
-                assert!(rf.error.is_some());
-                assert_eq!(rf.error.as_ref().unwrap().error.code, "invalid_jwt_auth");
+            HTTPErr::RequestFailed(failure) => {
+                assert_eq!(failure.status, StatusCode::UNAUTHORIZED);
+                assert!(failure.error.is_some());
+                assert_eq!(
+                    failure.error.as_ref().unwrap().error.code,
+                    "invalid_jwt_auth"
+                );
             }
             other => panic!("expected RequestFailed, got: {other:?}"),
         }

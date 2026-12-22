@@ -13,10 +13,10 @@ use uuid::Uuid;
 
 #[tokio::test]
 async fn list_latest_includes_a_created_report() {
-    let f = Fixture::new().await;
-    let created = f.create(params()).await.unwrap();
+    let fixture = Fixture::new().await;
+    let created = fixture.create(params()).await.unwrap();
 
-    let latest = calibration::list_latest(&f.latest, &Filter::default()).await;
+    let latest = calibration::list_latest(&fixture.latest, &Filter::default()).await;
 
     let metadata = ReportMetadata {
         report_id: created.report_id,
@@ -35,19 +35,19 @@ async fn list_latest_includes_a_created_report() {
 
 #[tokio::test]
 async fn list_latest_applies_the_filter() {
-    let f = Fixture::new().await;
-    f.create(params()).await.unwrap();
+    let fixture = Fixture::new().await;
+    fixture.create(params()).await.unwrap();
     let leg = CreateParams {
         component: "leg".to_string(),
         ..params()
     };
-    let created = f.create(leg).await.unwrap();
+    let created = fixture.create(leg).await.unwrap();
     let filter = Filter {
         legacy_component: vec!["leg".to_string()],
         ..Filter::default()
     };
 
-    let latest = calibration::list_latest(&f.latest, &filter).await;
+    let latest = calibration::list_latest(&fixture.latest, &filter).await;
 
     let listed = latest.unwrap().into_iter();
     let ids: Vec<Uuid> = listed.map(|metadata| metadata.report_id).collect();
@@ -56,10 +56,10 @@ async fn list_latest_applies_the_filter() {
 
 #[tokio::test]
 async fn list_latest_fails_when_the_store_cannot_be_read() {
-    let f = Fixture::new().await;
-    f.corrupt_latest_index().await;
+    let fixture = Fixture::new().await;
+    fixture.corrupt_latest_index().await;
 
-    let result = calibration::list_latest(&f.latest, &Filter::default()).await;
+    let result = calibration::list_latest(&fixture.latest, &Filter::default()).await;
 
     let err = result.unwrap_err();
     assert!(matches!(err, ServiceErr::CalibrationsErr(_)), "{err:?}");
