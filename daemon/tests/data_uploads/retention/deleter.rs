@@ -12,33 +12,6 @@ use miru_daemon::filesys::{files, File, PathExt, WriteOptions};
 use chrono::{DateTime, Utc};
 use tokio::task::JoinHandle;
 
-async fn temp_file(contents: &[u8]) -> test_files::TempFile {
-    let tmp = test_files::temp("delete-actor-test").unwrap();
-    files::write_bytes(tmp.file(), contents, WriteOptions::OVERWRITE_NONATOMIC)
-        .await
-        .unwrap();
-    tmp
-}
-
-async fn make_job(file: &File) -> Job {
-    let now = Utc::now();
-    Job {
-        file: file.clone(),
-        size: files::size(file).await.unwrap(),
-        digest: files::sha256(file).await.unwrap(),
-        mtime: DateTime::<Utc>::from(files::last_modified(file).await.unwrap()),
-        first_observed_at: now,
-        last_observed_at: now,
-        ttl_secs: 0,
-        file_rule_id: "rule_1".to_string(),
-        deployment_id: "dpl_1".to_string(),
-    }
-}
-
-fn spawn_deleter() -> (Deleter, JoinHandle<()>) {
-    Deleter::spawn(16, DeleterArgs::default()).unwrap()
-}
-
 #[tokio::test]
 async fn actor_round_trip() {
     let src = temp_file(b"hello world").await;
@@ -138,4 +111,31 @@ async fn wedged_job_is_given_up_on_through_the_actor() {
 
     deleter.shutdown().await.unwrap();
     handle.await.unwrap();
+}
+
+fn spawn_deleter() -> (Deleter, JoinHandle<()>) {
+    Deleter::spawn(16, DeleterArgs::default()).unwrap()
+}
+
+async fn make_job(file: &File) -> Job {
+    let now = Utc::now();
+    Job {
+        file: file.clone(),
+        size: files::size(file).await.unwrap(),
+        digest: files::sha256(file).await.unwrap(),
+        mtime: DateTime::<Utc>::from(files::last_modified(file).await.unwrap()),
+        first_observed_at: now,
+        last_observed_at: now,
+        ttl_secs: 0,
+        file_rule_id: "rule_1".to_string(),
+        deployment_id: "dpl_1".to_string(),
+    }
+}
+
+async fn temp_file(contents: &[u8]) -> test_files::TempFile {
+    let tmp = test_files::temp("delete-actor-test").unwrap();
+    files::write_bytes(tmp.file(), contents, WriteOptions::OVERWRITE_NONATOMIC)
+        .await
+        .unwrap();
+    tmp
 }

@@ -16,30 +16,6 @@ pub(super) const DEVICE_ID: &str = "75899aa4-b08a-4047-8526-880b1b832973";
 // Stands in for the Windows installer's sentinel folder in tmp\.
 pub(super) const TEMP_SENTINEL: &str = "installer-sentinel";
 
-pub(super) fn new_jwt(device_id: &str) -> String {
-    let payload = json!({
-        "iss": "miru",
-        "aud": "device",
-        "exp": 9999999999_i64,
-        "iat": 1700000000_i64,
-        "sub": device_id
-    })
-    .to_string();
-    format!(
-        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.{}.fakesig",
-        base64::encode_string_url_safe_no_pad(&payload)
-    )
-}
-
-pub(super) fn new_device(id: &str, name: &str) -> Device {
-    Device {
-        id: id.to_string(),
-        name: name.to_string(),
-        session_id: "session-abc".to_string(),
-        ..Device::default()
-    }
-}
-
 pub(super) struct Env {
     _root: test_dirs::TempDir,
     pub layout: Layout,
@@ -81,6 +57,21 @@ impl Env {
     }
 }
 
+pub(super) fn new_jwt(device_id: &str) -> String {
+    let payload = json!({
+        "iss": "miru",
+        "aud": "device",
+        "exp": 9999999999_i64,
+        "iat": 1700000000_i64,
+        "sub": device_id
+    })
+    .to_string();
+    format!(
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.{}.fakesig",
+        base64::encode_string_url_safe_no_pad(&payload)
+    )
+}
+
 pub(super) fn mock_ok_provision(name: impl Into<String>) -> MockClient {
     let name = name.into();
     MockClient {
@@ -111,6 +102,15 @@ pub(super) fn mock_ok_reprovision(name: impl Into<String>) -> MockClient {
             })
         }),
         ..MockClient::default()
+    }
+}
+
+pub(super) fn new_device(id: &str, name: &str) -> Device {
+    Device {
+        id: id.to_string(),
+        name: name.to_string(),
+        session_id: "session-abc".to_string(),
+        ..Device::default()
     }
 }
 
