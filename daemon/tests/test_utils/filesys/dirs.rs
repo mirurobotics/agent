@@ -18,7 +18,6 @@ impl TempDir {
         &self.dir
     }
 
-    /// Owned `Dir` to move into a longer-lived owner; valid only while `self` lives.
     pub(crate) fn to_dir(&self) -> Dir {
         self.dir.clone()
     }
@@ -31,9 +30,6 @@ impl std::ops::Deref for TempDir {
     }
 }
 
-/// Auto-cleaning temp dir. Sync; keeps `prefix` for parity with
-/// [`miru_daemon::filesys::dirs::create_temp`]. The returned [`TempDir`] deletes the
-/// directory on drop, so bind it to a named variable that lives as long as needed.
 pub(crate) fn temp(prefix: &str) -> Result<TempDir, FileSysErr> {
     let guard = tempfile::Builder::new()
         .prefix(prefix)

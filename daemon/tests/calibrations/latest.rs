@@ -18,7 +18,6 @@ use futures::FutureExt;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
-/// The content every fixture report is put with.
 const DATA: &str = "offset: 1\n";
 
 struct Fixture {
@@ -32,7 +31,6 @@ impl Fixture {
         Self::with_capacity(latest::DEFAULT_CAPACITY).await
     }
 
-    /// A fixture whose store holds at most `capacity` keys.
     async fn with_capacity(capacity: usize) -> Self {
         let dir = test_dirs::temp("latest_cals_test").unwrap();
         Self {
@@ -42,22 +40,18 @@ impl Fixture {
         }
     }
 
-    /// Spawn the store again over the same files.
     async fn reopen(&self) -> LatestStore {
         latest_store(&self.dir, latest::DEFAULT_CAPACITY).await
     }
 
-    /// Spawn the store again over the same files, keeping its worker's handle.
     fn spawn(&self) -> (LatestStore, JoinHandle<()>) {
         LatestStore::spawn(64, latest_cals_layout(&self.dir), latest::DEFAULT_CAPACITY)
     }
 
-    /// Every entry, in key order.
     async fn entries(&self) -> Vec<ReportMetadata> {
         self.store.list(&Filter::default()).await.unwrap()
     }
 
-    /// The `report_id` each content file is named by, sorted.
     async fn content_ids(&self) -> Vec<Uuid> {
         let contents = dirs::files(&self.layout.contents()).await.unwrap();
         let mut ids: Vec<Uuid> = contents
@@ -68,12 +62,10 @@ impl Fixture {
         ids
     }
 
-    /// The content file for `report_id`.
     fn content_file(&self, report_id: Uuid) -> File {
         self.layout.contents().file(&report_id.to_string())
     }
 
-    /// Write a content file for `report_id`, which no entry names.
     async fn write_orphan(&self, report_id: Uuid) {
         let file = self.content_file(report_id);
         files::write_string(&file, DATA, WriteOptions::OVERWRITE_ATOMIC)
@@ -81,8 +73,6 @@ impl Fixture {
             .unwrap();
     }
 
-    /// Put a directory where `report_id`'s content file goes, so it can be
-    /// neither read, written nor deleted.
     async fn block_content(&self, report_id: Uuid) {
         let file = self.content_file(report_id);
         files::delete(&file).await.unwrap();
@@ -90,16 +80,13 @@ impl Fixture {
         dirs::create(&blocker).await.unwrap();
     }
 
-    /// Overwrite the index with what isn't JSON.
     async fn corrupt_index(&self) {
         files::write_string(&self.layout.index(), "{", WriteOptions::OVERWRITE_ATOMIC)
             .await
             .unwrap();
     }
 
-    /// Write an index holding `arm` with role `left` and, a second later,
-    /// `arm-left`, with both contents, as an agent that keyed the store by
-    /// component, role and aspect could have left them. Returns the two.
+    // An agent that keyed the store by component, role and aspect could have left these.
     async fn write_duplicate_keys(&self) -> (ReportMetadata, ReportMetadata) {
         let split = reported("arm", Some("left"), None);
         let joined = ReportMetadata {
@@ -118,8 +105,6 @@ impl Fixture {
     }
 }
 
-/// A newer report for `metadata`'s key, with a fresh `report_id` as intake
-/// mints.
 fn newer(metadata: &ReportMetadata) -> ReportMetadata {
     ReportMetadata {
         report_id: Uuid::new_v4(),
@@ -127,7 +112,6 @@ fn newer(metadata: &ReportMetadata) -> ReportMetadata {
     }
 }
 
-/// Put each report with [`DATA`], in order.
 async fn put_all(store: &LatestStore, reports: &[&ReportMetadata]) {
     for &metadata in reports {
         store.put(metadata.clone(), DATA).await.unwrap();
@@ -340,7 +324,6 @@ async fn put_succeeds_if_replaced_content_is_undeletable() {
 }
 
 // ============================= PUT IF NEWER ============================= //
-/// A report for `metadata`'s key, reported `secs` after it.
 fn reported_after(metadata: &ReportMetadata, secs: i64) -> ReportMetadata {
     ReportMetadata {
         reported_at: metadata.reported_at + TimeDelta::seconds(secs),

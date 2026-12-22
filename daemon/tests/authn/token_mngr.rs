@@ -15,7 +15,6 @@ use miru_daemon::http::{self, HTTPErr};
 use chrono::{Duration, Utc};
 use tokio::task::JoinHandle;
 
-/// Setup a TokenManager with a dummy private key (for tests that don't reach RSA signing).
 async fn setup(mock_client: MockClient) -> (test_dirs::TempDir, TokenManager, JoinHandle<()>) {
     let dir = test_dirs::temp("testing").unwrap();
     let token_file = TokenFile::new_with_default(dir.file("token.json"), Token::default())
@@ -40,7 +39,6 @@ async fn setup(mock_client: MockClient) -> (test_dirs::TempDir, TokenManager, Jo
     (dir, token_mngr, worker_handle)
 }
 
-/// Setup a TokenManager with a real RSA key pair (for tests that exercise token refresh/signing).
 async fn setup_with_rsa(
     mock_client: MockClient,
 ) -> (test_dirs::TempDir, TokenManager, JoinHandle<()>) {

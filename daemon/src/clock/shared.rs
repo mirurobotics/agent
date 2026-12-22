@@ -10,9 +10,7 @@ use std::time::{Duration, Instant};
 use chrono::{DateTime, TimeDelta, Utc};
 use tracing::{debug, warn};
 
-/// How far the system clock may differ from the server's time and still count
-/// as synced. The `Date` header has one-second resolution and the response
-/// spends some time in flight, so an exact match is not expected.
+/// Allows for the `Date` header's one-second resolution and the response's time in flight.
 pub const SYNC_TOLERANCE: TimeDelta = TimeDelta::seconds(60);
 
 type DateTimeFn = Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>;
@@ -53,8 +51,7 @@ impl Clock {
         Self::from_sources(Arc::new(Utc::now), Arc::new(Instant::now))
     }
 
-    /// A clock with injected system and monotonic sources, so tests can
-    /// control both.
+    /// Takes injected system and monotonic sources, so tests can control both.
     pub fn from_sources(datetime_fn: DateTimeFn, instant_fn: InstantFn) -> Self {
         Self {
             datetime_fn,
@@ -78,8 +75,7 @@ impl Clock {
         self.monotonic_now().saturating_duration_since(earlier)
     }
 
-    /// Records a reading of the server's time taken now. Later readings
-    /// replace earlier ones.
+    /// Later readings replace earlier ones.
     pub fn observe_server_time(&self, server_time: DateTime<Utc>) {
         let anchor = Anchor {
             observed_at: self.monotonic_now(),
@@ -97,8 +93,7 @@ impl Clock {
         }
     }
 
-    /// The server's time now, or `None` if the agent has not heard from the
-    /// server in this process.
+    /// `None` if the agent has not heard from the server in this process.
     pub fn server_now(&self) -> Option<DateTime<Utc>> {
         let anchor = self.get_anchor()?;
         let elapsed = self
@@ -113,14 +108,12 @@ impl Clock {
         )
     }
 
-    /// How far ahead of the system clock the server was at the latest reading,
-    /// or `None` before the first reading.
+    /// How far ahead of the system clock the server was at the latest reading.
     pub fn offset(&self) -> Option<TimeDelta> {
         self.get_anchor().map(|a| a.server_time - a.system_time)
     }
 
-    /// Whether the system clock currently agrees with the server's time to
-    /// within [`SYNC_TOLERANCE`]. False before the first server reading.
+    /// False before the first server reading.
     pub fn is_system_clock_synced(&self) -> bool {
         match self.server_now() {
             Some(server_now) => (server_now - self.system_now()).abs() <= SYNC_TOLERANCE,

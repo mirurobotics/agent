@@ -234,12 +234,7 @@ pub mod get_deployment_fallback {
 pub mod dirty_flag_predicate {
     use super::*;
 
-    /// Tests the dirty-flag predicate used by `cache_deployment`:
-    ///   `|old, _| old.is_some_and(|e| e.is_dirty)`
-    ///
-    /// This predicate is only reachable via `get()` during a concurrent
-    /// write race (cache miss then another caller caches first), so we
-    /// validate the predicate logic directly through the storage layer.
+    // `get()` reaches this predicate only in a write race, so the test goes through storage.
     #[tokio::test]
     async fn cache_deployment_preserves_dirty_flag_on_overwrite() {
         let (_dir, dpl_stor) = setup("dirty_flag_predicate").await;

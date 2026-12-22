@@ -11,7 +11,6 @@ use chrono::{DateTime, Utc};
 mod from_backend {
     use super::*;
 
-    /// The control plane's calibration for `full_metadata("arm")`.
     fn calibration() -> backend_client::Calibration {
         backend_client::Calibration {
             id: "cal_1".to_string(),

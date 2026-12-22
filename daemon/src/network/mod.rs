@@ -16,11 +16,7 @@ fn is_allowed_host(host: &str) -> bool {
     host == ALLOWED_DOMAIN || host.ends_with(ALLOWED_DOMAIN_SUFFIX)
 }
 
-/// A bare backend hostname (optionally with a port) whose only constructor
-/// enforces the allowed-domain rule. Any in-memory `BackendHost` is a
-/// validated host plus optional port; the scheme and `/agent/v1` path are
-/// derived per call by [`BackendHost::as_url`] and are not part of the
-/// public surface.
+/// A validated loopback or allowed-domain host, with an optional port.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BackendHost {
     host: String,
@@ -29,16 +25,7 @@ pub struct BackendHost {
 }
 
 impl BackendHost {
-    /// Validates `raw` and constructs a `BackendHost`.
-    ///
-    /// Rules — `raw` is rejected if any of the following is true:
-    /// - empty input,
-    /// - contains `/` (a path is being passed, not a host),
-    /// - contains `@` (userinfo),
-    /// - contains `://` (a scheme; full URL was passed),
-    /// - the host is neither loopback (per [`is_loopback_host`]) nor an
-    ///   allowed mirurobotics domain (per `is_allowed_host`),
-    /// - the port is non-numeric or out of range.
+    /// Rejects anything but a bare host with an optional port: no path, userinfo or scheme.
     pub fn new(raw: &str) -> Result<Self, String> {
         Self::check_host_only(raw)?;
 
@@ -98,15 +85,11 @@ impl BackendHost {
         }
     }
 
-    /// Returns the host (or `host:port`) form — the same string `Display`
-    /// writes.
     pub fn as_str(&self) -> &str {
         self.formatted.as_str()
     }
 
-    /// Builds the fully-qualified backend URL. Scheme is `http` for
-    /// loopback hosts and `https` otherwise; the path is always
-    /// `/agent/v1` with no trailing slash.
+    /// Uses `http` for loopback hosts and `https` otherwise.
     pub fn as_url(&self) -> String {
         let scheme = if is_loopback_host(self.host.as_str()) {
             "http"
@@ -146,15 +129,11 @@ impl<'de> Deserialize<'de> for BackendHost {
     }
 }
 
-/// A bare MQTT broker hostname whose only constructor enforces the
-/// allowed-domain rule. Any in-memory `MqttHost` is necessarily a loopback
-/// literal or matches the allowed-domain suffix rule.
+/// A validated loopback or allowed-domain MQTT broker host.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MqttHost(String);
 
 impl MqttHost {
-    /// Validates `host` and constructs an `MqttHost`. A host is allowed iff
-    /// it is a loopback literal or matches the allowed-domain suffix rule.
     pub fn new(host: &str) -> Result<Self, String> {
         if is_loopback_host(host) || is_allowed_host(host) {
             Ok(Self(host.to_string()))

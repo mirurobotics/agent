@@ -35,9 +35,7 @@ struct Discovery<'a> {
     token: &'a str,
 }
 
-/// Atomically write the TCP port and bearer token for local device API
-/// clients. On Unix the file mode is 0640 (owner read-write, group read); on
-/// Windows the file inherits the `device-api` directory ACL.
+/// On Unix the file mode is 0640; on Windows the file inherits the `device-api` directory ACL.
 pub async fn write(file: &filesys::File, port: u16, token: &SecretString) -> Result<(), DiskErr> {
     let discovery = Discovery {
         port,

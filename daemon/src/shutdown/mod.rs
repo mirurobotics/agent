@@ -21,12 +21,7 @@ pub enum RunOutcome {
     Failed,
 }
 
-/// One-shot, multi-waiter latch.
-///
-/// [`trigger`](Self::trigger) may be called from any thread, with or without
-/// a tokio runtime, is idempotent, and wakes every [`wait`](Self::wait) future
-/// created before or after the call. A `wait()` future created after the
-/// latch has been triggered resolves immediately.
+/// One-shot, multi-waiter latch that any thread may trigger, with or without a tokio runtime.
 #[derive(Debug, Clone)]
 pub struct Latch {
     tx: watch::Sender<bool>,
@@ -45,8 +40,7 @@ impl Latch {
         Self { tx }
     }
 
-    /// Marks the latch as triggered and wakes every waiter. Safe to call
-    /// repeatedly and from a non-tokio thread.
+    /// Safe to call repeatedly and from a non-tokio thread.
     pub fn trigger(&self) {
         self.tx.send_replace(true);
     }
@@ -56,11 +50,7 @@ impl Latch {
         *self.tx.borrow()
     }
 
-    /// Returns a future that resolves once the signal is triggered, or once
-    /// every `Latch` handle has been dropped (a stop that can no longer
-    /// arrive). The future owns its receiver so it is `'static` and can be
-    /// handed to `app::run`; it checks the current value first, so it
-    /// resolves at once when the latch is already triggered.
+    /// Resolves once triggered, even before this call, or once every `Latch` handle is dropped.
     pub fn wait(&self) -> impl Future<Output = ()> + Send + 'static {
         let mut rx = self.tx.subscribe();
         async move {

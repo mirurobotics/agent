@@ -128,8 +128,6 @@ async fn assert_no_backup_files(dir: &filesys::Dir) {
     );
 }
 
-/// Returns the entries in `dir` whose filename starts with the literal
-/// `miru.backup.` prefix emitted by `backup_location`.
 async fn detect_backup_files(dir: &filesys::Dir) -> Vec<filesys::File> {
     dirs::files(dir)
         .await
@@ -587,10 +585,7 @@ pub mod deploy_func_backup_errs {
         (dir, path)
     }
 
-    /// Copying a directory as a file is `InvalidInput` on Unix, which the
-    /// deploy layer passes through as `FileSysErr`; Windows reports
-    /// `PermissionDenied` for the same open, which it classifies as
-    /// `BackupAccessDenied`.
+    // Windows reports `PermissionDenied` for this open, so the error differs by platform.
     #[cfg(unix)]
     fn is_backup_copy_failure(result: &Result<(), DeployErr>) -> bool {
         matches!(result, Err(DeployErr::FileSysErr(_)))
@@ -827,8 +822,6 @@ pub mod remove_func_success {
     use super::*;
     use miru_daemon::filesys::PathExt;
 
-    /// Helper: seed a cfg_inst, deploy it so the file exists on disk, then return
-    /// a removal deployment referencing the same cfg_inst.
     async fn seed_and_deploy(f: &Fixture, rel: &str, content: &str) -> ConfigInstance {
         let filepath = f.fixture_path(rel).await;
         let cfg_inst = ConfigInstance {

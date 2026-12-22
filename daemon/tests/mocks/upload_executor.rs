@@ -60,7 +60,6 @@ impl MockUploadExecutor {
         self.calls.lock().unwrap().clone()
     }
 
-    /// Pops the next step and notifies the started receiver.
     fn next_step(&self) -> Option<MockStep> {
         let step = self.script.lock().unwrap().pop_front();
         // the mutex guard above is already dropped: never hold a
@@ -71,8 +70,6 @@ impl MockUploadExecutor {
 }
 
 impl UploadExecutor for MockUploadExecutor {
-    /// Runs the attempt's step. Any step but [`MockStep::PrepareThen`] ends
-    /// the attempt here, as an already confirmed upload does.
     async fn prepare(&self, job: &Job) -> Result<PrepareOutcome, UploadErr> {
         self.calls.lock().unwrap().push(job.clone());
         match self.next_step() {

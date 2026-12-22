@@ -83,17 +83,14 @@ impl From<backend_client::FileRuleUpload> for FileRuleUpload {
 // ============================ FILE RULE RETENTION ================================ //
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileRuleRetention {
-    /// `None` when the backend omitted the field, which it does for a rule
-    /// with no upload block.
+    /// `None` when the control plane omitted the field, as it does for a rule with no upload block.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub require_upload: Option<bool>,
     pub ttl_secs: u64,
 }
 
 impl FileRuleRetention {
-    /// Whether a file must be uploaded before it may be deleted. Only an
-    /// explicit `require_upload: true` waits for the upload; an absent field
-    /// means the file is deletable once stable.
+    /// Only an explicit `true` waits for the upload; an absent field means deletable once stable.
     pub fn requires_upload(&self) -> bool {
         self.require_upload.unwrap_or(false)
     }

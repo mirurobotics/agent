@@ -30,8 +30,7 @@ pub struct Outcome {
     pub deployment: models::Deployment,
     pub wait: Option<chrono::TimeDelta>,
     pub error: Option<DeployErr>,
-    /// Whether the FSM actually transitioned the deployment state (deploy, remove,
-    /// archive). False for no-op and wait outcomes.
+    /// False for no-op and wait outcomes.
     pub transitioned: bool,
 }
 

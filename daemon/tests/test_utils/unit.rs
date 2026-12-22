@@ -20,8 +20,8 @@ pub mod http_client;
 pub mod retention;
 #[path = "sync.rs"]
 pub mod sync;
-#[path = "../sync/helpers.rs"]
-pub mod sync_helpers;
+#[path = "../sync/sync_fixtures.rs"]
+pub mod sync_fixtures;
 #[path = "../mocks/token_manager.rs"]
 pub mod token_manager;
 #[path = "upload.rs"]

@@ -3,8 +3,7 @@ pub struct Args {
     pub display_version: bool,
     pub provision_args: Option<ProvisionArgs>,
     pub reprovision_args: Option<ReprovisionArgs>,
-    /// Run the agent in the foreground with ctrl-c shutdown instead of as a Windows
-    /// service. Accepted and ignored on Unix, where the agent always runs in the foreground.
+    /// Run in the foreground with ctrl-c shutdown, not as a Windows service. Ignored on Unix.
     pub console: bool,
 }
 

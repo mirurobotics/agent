@@ -95,8 +95,7 @@ impl crate::errors::Error for InvalidRequestErr {
     }
 }
 
-/// A calibration request body over the server's body limit: 413
-/// `calibration_too_large`, the code an oversized report gets.
+/// A calibration request body over the server's body limit, coded like an oversized report.
 #[derive(Debug, thiserror::Error)]
 #[error("calibration request is over the {max_request_bytes}-byte cap")]
 pub struct CalibrationRequestTooLargeErr {

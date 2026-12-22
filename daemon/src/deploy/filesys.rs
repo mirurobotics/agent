@@ -14,8 +14,7 @@ use tracing::{error, info, warn};
 
 pub const BACKUP_FILE_PREFIX: &str = "miru.backup";
 
-/// Reads the deployment's config instances and writes them to their filesystem
-/// destinations using a snapshot+atomic-rename loop with rollback on partial failure.
+/// Writes the deployment's config instances to their destinations, rolling back on partial failure.
 pub async fn deploy(
     storage: &disk::CfgInstRef<'_>,
     deployment: &models::Deployment,

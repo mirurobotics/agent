@@ -83,10 +83,7 @@ pub struct LoggingGuard {
 }
 
 impl LoggingGuard {
-    /// Reload the active log-level filter.
-    ///
-    /// If `RUST_LOG` was set at process startup, this is a no-op; the env filter wins.
-    /// Adjusts filter/level only — does not change the log destination.
+    /// A no-op if `RUST_LOG` was set at process startup: the env filter wins.
     pub fn reload_level(&self, level: LogLevel) -> Result<(), LogsErr> {
         if self.env_filter_locked {
             return Ok(());

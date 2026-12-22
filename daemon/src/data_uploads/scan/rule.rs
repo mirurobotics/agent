@@ -142,28 +142,6 @@ impl RuleScanner {
     }
 }
 
-async fn observe_untracked(
-    state: &RuleState,
-    globbed: &[File],
-    now: DateTime<Utc>,
-) -> Vec<(File, Observation)> {
-    let mut observed = Vec::new();
-    for file in globbed {
-        if state.is_candidate(file) {
-            continue;
-        }
-        let observation = match observe_file(state, file.clone(), now).await {
-            Ok(observation) => observation,
-            Err(err) => {
-                warn!("skipping unreadable file {}: {err}", file.path().display());
-                continue;
-            }
-        };
-        observed.push((file.clone(), observation));
-    }
-    observed
-}
-
 async fn discover_preexisting(
     state: &RuleState,
     globbed: &[File],
@@ -188,27 +166,26 @@ async fn discover_candidates(
         .collect()
 }
 
-async fn observe_file(
+async fn observe_untracked(
     state: &RuleState,
-    file: File,
-    timestamp: DateTime<Utc>,
-) -> Result<Observation, ScanErr> {
-    let meta = files::metadata(&file).await?;
-    let mtime = meta.modified().map_err(|source| {
-        ScanErr::FileSysErr(FileSysErr::FileMetadataErr(FileMetadataErr {
-            file: file.clone(),
-            source: Box::new(source),
-            trace: trace!(),
-        }))
-    })?;
-    Ok(Observation {
-        file,
-        timestamp,
-        size: meta.len(),
-        mtime,
-        deployment_id: state.cfg.deployment.id.clone(),
-        file_rule_id: state.cfg.rule.id.clone(),
-    })
+    globbed: &[File],
+    now: DateTime<Utc>,
+) -> Vec<(File, Observation)> {
+    let mut observed = Vec::new();
+    for file in globbed {
+        if state.is_candidate(file) {
+            continue;
+        }
+        let observation = match observe_file(state, file.clone(), now).await {
+            Ok(observation) => observation,
+            Err(err) => {
+                warn!("skipping unreadable file {}: {err}", file.path().display());
+                continue;
+            }
+        };
+        observed.push((file.clone(), observation));
+    }
+    observed
 }
 
 enum Outcome {
@@ -234,6 +211,29 @@ async fn eval_candidate(
 
     let observation = observe_file(state, candidate.file.clone(), now).await?;
     determine_stability(state, candidate, &observation).await
+}
+
+async fn observe_file(
+    state: &RuleState,
+    file: File,
+    timestamp: DateTime<Utc>,
+) -> Result<Observation, ScanErr> {
+    let meta = files::metadata(&file).await?;
+    let mtime = meta.modified().map_err(|source| {
+        ScanErr::FileSysErr(FileSysErr::FileMetadataErr(FileMetadataErr {
+            file: file.clone(),
+            source: Box::new(source),
+            trace: trace!(),
+        }))
+    })?;
+    Ok(Observation {
+        file,
+        timestamp,
+        size: meta.len(),
+        mtime,
+        deployment_id: state.cfg.deployment.id.clone(),
+        file_rule_id: state.cfg.rule.id.clone(),
+    })
 }
 
 fn has_stability_window_elapsed(
@@ -338,86 +338,12 @@ mod tests {
     const HASH_BBBB: &str =
         "sha256:81cc5b17018674b401b42f35ba07bb79e211239c23bffe658da1577e3e646877";
 
-    fn deployment(id: &str) -> Deployment {
-        Deployment {
-            id: id.to_string(),
-            ..Default::default()
-        }
-    }
-
-    fn rule(rule_id: &str, glob: &str, window: i64) -> FileRule {
-        FileRule {
-            id: rule_id.to_string(),
-            upload: Some(FileRuleUpload {
-                upload_collection_id: format!("{rule_id}-coll"),
-                ..Default::default()
-            }),
-            source: FileRuleSource {
-                glob: glob.to_string(),
-                stability_window_secs: window,
-            },
-            ..Default::default()
-        }
-    }
-
-    fn config(dpl_id: &str, rule_id: &str, glob: &str, window: i64) -> Config {
-        Config {
-            deployment: deployment(dpl_id),
-            rule: rule(rule_id, glob, window),
-        }
-    }
-
-    fn ts(secs: i64) -> DateTime<Utc> {
-        DateTime::from_timestamp(secs, 0).unwrap()
-    }
-
-    async fn write_file(file: &File, bytes: &[u8]) {
-        files::write_bytes(file, bytes, WriteOptions::OVERWRITE_ATOMIC)
-            .await
-            .unwrap();
-    }
-
-    async fn write(dir: &Dir, name: &str, bytes: &[u8]) -> File {
-        let file = dir.file(name);
-        write_file(&file, bytes).await;
-        file
-    }
-
-    fn glob_for(dir: &Dir) -> String {
-        format!("{}/*.mcap", dir.path().display())
-    }
-
-    async fn observation(state: &RuleState, file: File, timestamp: DateTime<Utc>) -> Observation {
-        observe_file(state, file, timestamp).await.unwrap()
-    }
-
-    fn candidate(file: File, obs: Observation) -> Candidate {
-        Candidate {
-            file,
-            first_obs: obs,
-        }
-    }
-
     fn bare_observation(file: File) -> Observation {
         Observation {
             file,
             timestamp: ts(1000),
             size: 4,
             mtime: SystemTime::UNIX_EPOCH,
-            deployment_id: "d".to_string(),
-            file_rule_id: "r1".to_string(),
-        }
-    }
-
-    fn stable_file(file: File, first_observed_at: DateTime<Utc>) -> StableFile {
-        StableFile {
-            file,
-            size: 4,
-            digest: HASH_AAAA.to_string(),
-            mtime: ts(0),
-            mtime_aliases: vec![],
-            first_observed_at,
-            last_observed_at: first_observed_at,
             deployment_id: "d".to_string(),
             file_rule_id: "r1".to_string(),
         }
@@ -453,6 +379,20 @@ mod tests {
         let mut prev = stable_file(file, ts(900));
         prev.digest = digest.to_string();
         prev
+    }
+
+    fn stable_file(file: File, first_observed_at: DateTime<Utc>) -> StableFile {
+        StableFile {
+            file,
+            size: 4,
+            digest: HASH_AAAA.to_string(),
+            mtime: ts(0),
+            mtime_aliases: vec![],
+            first_observed_at,
+            last_observed_at: first_observed_at,
+            deployment_id: "d".to_string(),
+            file_rule_id: "r1".to_string(),
+        }
     }
 
     fn with_mtime_alias(mut entry: StableFile, mtime: SystemTime) -> StableFile {
@@ -510,11 +450,38 @@ mod tests {
         }
     }
 
+    fn ts(secs: i64) -> DateTime<Utc> {
+        DateTime::from_timestamp(secs, 0).unwrap()
+    }
+
+    async fn write(dir: &Dir, name: &str, bytes: &[u8]) -> File {
+        let file = dir.file(name);
+        write_file(&file, bytes).await;
+        file
+    }
+
+    async fn write_file(file: &File, bytes: &[u8]) {
+        files::write_bytes(file, bytes, WriteOptions::OVERWRITE_ATOMIC)
+            .await
+            .unwrap();
+    }
+
+    fn candidate(file: File, obs: Observation) -> Candidate {
+        Candidate {
+            file,
+            first_obs: obs,
+        }
+    }
+
     async fn state_with_preexisting(cfg: Config, file: File, at: DateTime<Utc>) -> RuleState {
         let mut state = RuleState::new(cfg);
         let obs = observation(&state, file.clone(), at).await;
         state.preexisting.insert(file, obs);
         state
+    }
+
+    async fn observation(state: &RuleState, file: File, timestamp: DateTime<Utc>) -> Observation {
+        observe_file(state, file, timestamp).await.unwrap()
     }
 
     async fn scanner_new(dir: &Dir, window: i64, at: DateTime<Utc>) -> RuleScanner {
@@ -525,6 +492,39 @@ mod tests {
         )
         .await
         .unwrap()
+    }
+
+    fn config(dpl_id: &str, rule_id: &str, glob: &str, window: i64) -> Config {
+        Config {
+            deployment: deployment(dpl_id),
+            rule: rule(rule_id, glob, window),
+        }
+    }
+
+    fn deployment(id: &str) -> Deployment {
+        Deployment {
+            id: id.to_string(),
+            ..Default::default()
+        }
+    }
+
+    fn rule(rule_id: &str, glob: &str, window: i64) -> FileRule {
+        FileRule {
+            id: rule_id.to_string(),
+            upload: Some(FileRuleUpload {
+                upload_collection_id: format!("{rule_id}-coll"),
+                ..Default::default()
+            }),
+            source: FileRuleSource {
+                glob: glob.to_string(),
+                stability_window_secs: window,
+            },
+            ..Default::default()
+        }
+    }
+
+    fn glob_for(dir: &Dir) -> String {
+        format!("{}/*.mcap", dir.path().display())
     }
 
     // ============================ M1: CONSTRUCTION ============================== //
@@ -1321,16 +1321,6 @@ mod tests {
 
         const LEDGER_PRUNE_THRESHOLD: usize = 4;
 
-        fn seed_stale(state: &mut RuleState, dir: &Dir, n: usize) -> Vec<File> {
-            let mut files = Vec::with_capacity(n);
-            for i in 0..n {
-                let file = dir.file(&format!("gone{i}.mcap"));
-                seed_ledger(state, &file, stable_file(file.clone(), ts(1000)));
-                files.push(file);
-            }
-            files
-        }
-
         // At/above the threshold, a discovery pass drops entries absent from
         // the glob set, keeps entries for still-globbed files, and does not
         // re-promote the (already reported, unchanged) live files.
@@ -1410,6 +1400,16 @@ mod tests {
             assert!(unmatched.exists());
             assert!(!scanner.state.ledger.contains_key(&unmatched));
             assert_eq!(scanner.ledger_count(), 0);
+        }
+
+        fn seed_stale(state: &mut RuleState, dir: &Dir, n: usize) -> Vec<File> {
+            let mut files = Vec::with_capacity(n);
+            for i in 0..n {
+                let file = dir.file(&format!("gone{i}.mcap"));
+                seed_ledger(state, &file, stable_file(file.clone(), ts(1000)));
+                files.push(file);
+            }
+            files
         }
     }
 }

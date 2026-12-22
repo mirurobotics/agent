@@ -15,8 +15,7 @@ pub enum Colors {
     White,
 }
 
-/// Maps each color to a full SGR parameter string. Green is Miru green
-/// (#059669) as bold truecolor for CLI parity; the others stay basic ANSI.
+/// Green is Miru green (#059669) as bold truecolor to match the CLI; the others are basic ANSI.
 pub fn color(text: &str, color: Colors) -> String {
     let params = match color {
         Colors::Red => "31",
@@ -34,9 +33,7 @@ pub fn format_info(text: &str) -> String {
     format!("{}{}", color("==> ", Colors::Green), text)
 }
 
-/// Enables ANSI virtual-terminal processing on the Windows console so the
-/// provisioning SGR sequences render as color. Best-effort: a no-op when no
-/// console is attached or the mode cannot be read/set. Never fails startup.
+/// Best effort: a no-op without a console, and never fails startup.
 #[cfg(windows)]
 pub fn enable_ansi() {
     // SAFETY: standard Win32 console FFI. An absent or invalid handle makes

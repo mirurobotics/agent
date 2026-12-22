@@ -96,13 +96,7 @@ impl Layout {
         self.events_dir().file("events.jsonl")
     }
 
-    /// Port and bearer token for TCP clients of the local device API.
-    ///
-    /// On Unix this is `/run/miru/device-api.json`, beside the socket, so
-    /// clients read it without a grant on the private data root. On Windows
-    /// it is `%ProgramData%\Miru\device-api\device-api.json`, a sibling of
-    /// the private `Miru\Agent` data root, in the directory the installer
-    /// opens to the `Miru Agent Users` group.
+    /// Sits outside the private data root, so clients can read it without a grant on that root.
     pub fn device_api(&self) -> filesys::File {
         #[cfg(unix)]
         {
@@ -149,9 +143,7 @@ impl AuthLayout {
     }
 }
 
-/// The calibration queue: a queue snapshot plus one report file per queued
-/// calibration, so a queue write never rewrites the (possibly large) content.
-/// The latest calibrations store sits beside it.
+/// One report file per queued calibration, so a queue write never rewrites the content.
 pub struct CalibrationsLayout {
     pub root: filesys::Dir,
 }
@@ -174,9 +166,7 @@ impl CalibrationsLayout {
     }
 }
 
-/// The latest calibrations store. It sits beside the calibration queue, which
-/// `reset` keeps, so it survives upgrades and its format must stay readable by
-/// newer agents.
+/// `reset` keeps this, so its format must stay readable by newer agents.
 pub struct LatestCalsLayout {
     pub root: filesys::Dir,
 }
