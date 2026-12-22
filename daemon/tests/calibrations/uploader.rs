@@ -165,13 +165,13 @@ impl Harness {
     }
 }
 
-async fn preloaded(h: &Harness, slugs: &[&str]) -> Vec<Uuid> {
-    let mut queue = Queue::from_snapshot(1000, h.snapshot_file().await, Persistence::Durable);
+async fn preloaded(harness: &Harness, slugs: &[&str]) -> Vec<Uuid> {
+    let mut queue = Queue::from_snapshot(1000, harness.snapshot_file().await, Persistence::Durable);
     let mut ids = Vec::with_capacity(slugs.len());
     for slug in slugs {
         let report = report(slug);
         let id = queue.enqueue(Job::Report(report.metadata)).await.unwrap();
-        let file = h.report_file(id);
+        let file = harness.report_file(id);
         files::write_string(&file, &report.data, WriteOptions::OVERWRITE_ATOMIC)
             .await
             .unwrap();
@@ -215,225 +215,225 @@ fn invalidation(report_id: Uuid) -> Invalidation {
     }
 }
 
-async fn invalidate(h: &Harness, report_id: Uuid) -> Result<(), CalibrationsErr> {
-    guard(h.uploader().invalidate(invalidation(report_id))).await
+async fn invalidate(harness: &Harness, report_id: Uuid) -> Result<(), CalibrationsErr> {
+    guard(harness.uploader().invalidate(invalidation(report_id))).await
 }
 
 #[tokio::test]
 async fn startup_prunes_orphaned_report_files() {
-    let mut h = Harness::new();
-    let ids = preloaded(&h, &["a"]).await;
-    let orphan = h.report_file(Uuid::new_v4());
+    let mut harness = Harness::new();
+    let ids = preloaded(&harness, &["a"]).await;
+    let orphan = harness.report_file(Uuid::new_v4());
     files::write_string(&orphan, "{}", WriteOptions::OVERWRITE_ATOMIC)
         .await
         .unwrap();
     let (_hold, hang) = oneshot::channel();
-    h.sender.push(Step::Hang(hang));
+    harness.sender.push(Step::Hang(hang));
 
-    h.spawn().await;
+    harness.spawn().await;
 
-    h.await_started().await;
+    harness.await_started().await;
     assert!(!orphan.exists());
-    assert!(h.report_file(ids[0]).exists());
+    assert!(harness.report_file(ids[0]).exists());
 }
 
 #[tokio::test]
 async fn drains_reports_buffered_before_start_in_order() {
-    let mut h = Harness::new();
-    preloaded(&h, &["a", "b", "c"]).await;
+    let mut harness = Harness::new();
+    preloaded(&harness, &["a", "b", "c"]).await;
 
-    h.spawn().await;
+    harness.spawn().await;
 
-    h.await_drained(&["a", "b", "c"]).await;
-    assert!(dirs::files(&h.layout.reports()).await.unwrap().is_empty());
-    assert!(h.sleeps_secs().is_empty());
+    harness.await_drained(&["a", "b", "c"]).await;
+    assert!(dirs::files(&harness.layout.reports()).await.unwrap().is_empty());
+    assert!(harness.sleeps_secs().is_empty());
 }
 
 #[tokio::test]
 async fn intake_wakes_an_idle_uploader() {
-    let mut h = Harness::new();
-    h.spawn().await;
-    assert_eq!(h.num_queued_uploads().await, 0);
+    let mut harness = Harness::new();
+    harness.spawn().await;
+    assert_eq!(harness.num_queued_uploads().await, 0);
 
-    h.report("a").await;
+    harness.report("a").await;
 
-    h.await_started().await;
-    h.await_drained(&["a"]).await;
+    harness.await_started().await;
+    harness.await_drained(&["a"]).await;
 }
 
 #[tokio::test]
 async fn intake_is_served_during_an_upload() {
-    let mut h = Harness::new();
+    let mut harness = Harness::new();
     let (release, hang) = oneshot::channel();
-    h.sender.push(Step::Hang(hang));
-    h.spawn().await;
-    h.report("a").await;
-    h.await_started().await;
+    harness.sender.push(Step::Hang(hang));
+    harness.spawn().await;
+    harness.report("a").await;
+    harness.await_started().await;
 
-    h.report("b").await;
-    assert_eq!(h.num_queued_uploads().await, 2);
+    harness.report("b").await;
+    assert_eq!(harness.num_queued_uploads().await, 2);
 
     release.send(()).unwrap();
-    h.await_drained(&["a", "b"]).await;
+    harness.await_drained(&["a", "b"]).await;
 }
 
 #[tokio::test]
 async fn a_failed_store_write_queues_nothing() {
-    let mut h = Harness::new();
+    let mut harness = Harness::new();
     // lint:allow(funccomment) — a report left queued would hang here
     let (_hold, hang) = oneshot::channel();
-    h.sender.push(Step::Hang(hang));
-    h.spawn().await;
-    test_dirs::block_with_file(&h.latest_layout.contents()).await;
+    harness.sender.push(Step::Hang(hang));
+    harness.spawn().await;
+    test_dirs::block_with_file(&harness.latest_layout.contents()).await;
 
-    let err = guard(h.uploader().report(report("a"))).await.unwrap_err();
+    let err = guard(harness.uploader().report(report("a"))).await.unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::FileSysErr(_)), "{err:?}");
-    assert_eq!(h.num_queued_uploads().await, 0);
-    assert_eq!(h.queued_on_disk().await, 0);
-    assert!(dirs::files(&h.layout.reports()).await.unwrap().is_empty());
-    assert!(h.sender.sent().is_empty());
+    assert_eq!(harness.num_queued_uploads().await, 0);
+    assert_eq!(harness.queued_on_disk().await, 0);
+    assert!(dirs::files(&harness.layout.reports()).await.unwrap().is_empty());
+    assert!(harness.sender.sent().is_empty());
 }
 
 #[tokio::test]
 async fn a_rejected_report_is_not_stored() {
-    let mut h = Harness::new();
+    let mut harness = Harness::new();
     let (_hold, hang) = oneshot::channel();
-    h.sender.push(Step::Hang(hang));
+    harness.sender.push(Step::Hang(hang));
     let options = UploaderOptions {
         capacity: 1,
         ..UploaderOptions::default()
     };
-    h.spawn_with(options).await;
-    h.report("a").await;
+    harness.spawn_with(options).await;
+    harness.report("a").await;
 
-    let err = guard(h.uploader().report(report("b"))).await.unwrap_err();
+    let err = guard(harness.uploader().report(report("b"))).await.unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::QueueFullErr(_)), "{err:?}");
-    assert_eq!(h.latest_entries().await, [report("a").metadata]);
+    assert_eq!(harness.latest_entries().await, [report("a").metadata]);
 }
 
 #[tokio::test]
 async fn an_oversized_report_is_not_stored() {
-    let mut h = Harness::new();
+    let mut harness = Harness::new();
     let options = UploaderOptions {
         max_report_bytes: 1,
         ..UploaderOptions::default()
     };
-    h.spawn_with(options).await;
+    harness.spawn_with(options).await;
 
-    let err = guard(h.uploader().report(report("a"))).await.unwrap_err();
+    let err = guard(harness.uploader().report(report("a"))).await.unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::TooLargeErr(_)), "{err:?}");
-    assert_eq!(h.num_queued_uploads().await, 0);
-    assert!(h.latest_entries().await.is_empty());
+    assert_eq!(harness.num_queued_uploads().await, 0);
+    assert!(harness.latest_entries().await.is_empty());
 }
 
 #[tokio::test]
 async fn an_invalidation_is_stored_and_uploaded() {
-    let mut h = Harness::new();
-    h.spawn().await;
-    h.report("a").await;
-    h.await_drained(&["a"]).await;
+    let mut harness = Harness::new();
+    harness.spawn().await;
+    harness.report("a").await;
+    harness.await_drained(&["a"]).await;
     let report_id = report("a").metadata.report_id;
 
-    invalidate(&h, report_id).await.unwrap();
+    invalidate(&harness, report_id).await.unwrap();
 
     let invalidated = ReportMetadata {
         invalidated_at: Some(invalidated_at()),
         ..report("a").metadata
     };
-    assert_eq!(h.latest_entries().await, [invalidated]);
+    assert_eq!(harness.latest_entries().await, [invalidated]);
     eventually(|| async {
-        h.sender.invalidations() == [invalidation(report_id)] && h.num_queued_uploads().await == 0
+        harness.sender.invalidations() == [invalidation(report_id)] && harness.num_queued_uploads().await == 0
     })
     .await;
 }
 
 #[tokio::test]
 async fn an_invalidation_of_a_non_entry_is_still_uploaded() {
-    let mut h = Harness::new();
-    h.spawn().await;
-    h.report("a").await;
-    h.await_drained(&["a"]).await;
+    let mut harness = Harness::new();
+    harness.spawn().await;
+    harness.report("a").await;
+    harness.await_drained(&["a"]).await;
     let report_id = Uuid::new_v4();
 
-    invalidate(&h, report_id).await.unwrap();
+    invalidate(&harness, report_id).await.unwrap();
 
-    assert_eq!(h.latest_entries().await, [report("a").metadata]);
-    eventually(|| async { h.sender.invalidations() == [invalidation(report_id)] }).await;
+    assert_eq!(harness.latest_entries().await, [report("a").metadata]);
+    eventually(|| async { harness.sender.invalidations() == [invalidation(report_id)] }).await;
 }
 
 #[tokio::test]
 async fn a_full_queue_leaves_the_entry_valid() {
-    let mut h = Harness::new();
+    let mut harness = Harness::new();
     let (_hold, hang) = oneshot::channel();
-    h.sender.push(Step::Hang(hang));
+    harness.sender.push(Step::Hang(hang));
     let options = UploaderOptions {
         capacity: 1,
         ..UploaderOptions::default()
     };
-    h.spawn_with(options).await;
-    h.report("a").await;
+    harness.spawn_with(options).await;
+    harness.report("a").await;
 
-    let err = invalidate(&h, report("a").metadata.report_id)
+    let err = invalidate(&harness, report("a").metadata.report_id)
         .await
         .unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::QueueFullErr(_)), "{err:?}");
-    assert_eq!(h.latest_entries().await, [report("a").metadata]);
+    assert_eq!(harness.latest_entries().await, [report("a").metadata]);
 }
 
 #[tokio::test]
 async fn a_failed_store_write_keeps_the_invalidation_queued() {
-    let mut h = Harness::new();
-    h.spawn().await;
-    h.report("a").await;
-    h.await_drained(&["a"]).await;
+    let mut harness = Harness::new();
+    harness.spawn().await;
+    harness.report("a").await;
+    harness.await_drained(&["a"]).await;
     let report_id = report("a").metadata.report_id;
-    let _read_only = make_read_only(&h.latest_layout.root);
+    let _read_only = make_read_only(&harness.latest_layout.root);
 
-    let err = invalidate(&h, report_id).await.unwrap_err();
+    let err = invalidate(&harness, report_id).await.unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::FileSysErr(_)), "{err:?}");
-    assert_eq!(h.latest_entries().await, [report("a").metadata]);
-    eventually(|| async { h.sender.invalidations() == [invalidation(report_id)] }).await;
+    assert_eq!(harness.latest_entries().await, [report("a").metadata]);
+    eventually(|| async { harness.sender.invalidations() == [invalidation(report_id)] }).await;
 }
 
 #[tokio::test]
 async fn a_new_report_is_sent_while_another_backs_off() {
-    let mut h = Harness::new();
-    h.sender.push(Step::Server);
-    h.spawn().await;
-    h.report("a").await;
-    h.await_sleep().await;
+    let mut harness = Harness::new();
+    harness.sender.push(Step::Server);
+    harness.spawn().await;
+    harness.report("a").await;
+    harness.await_sleep().await;
 
-    h.report("b").await;
+    harness.report("b").await;
 
-    eventually(|| async { h.sender.sent() == strings(&["a", "b"]) }).await;
-    h.await_sleep().await;
-    h.sleep.release().await;
-    h.await_drained(&["a", "b", "a"]).await;
-    assert_eq!(h.sleeps_secs(), [10, 10]);
+    eventually(|| async { harness.sender.sent() == strings(&["a", "b"]) }).await;
+    harness.await_sleep().await;
+    harness.sleep.release().await;
+    harness.await_drained(&["a", "b", "a"]).await;
+    assert_eq!(harness.sleeps_secs(), [10, 10]);
 }
 
 #[tokio::test]
 async fn shutdown_mid_upload_keeps_the_report_for_replay() {
-    let mut h = Harness::new();
+    let mut harness = Harness::new();
     let (_hold, hang) = oneshot::channel();
-    h.sender.push(Step::Hang(hang));
-    h.spawn().await;
-    h.report("a").await;
-    h.await_started().await;
+    harness.sender.push(Step::Hang(hang));
+    harness.spawn().await;
+    harness.report("a").await;
+    harness.await_started().await;
 
-    h.stop().await;
+    harness.stop().await;
 
-    assert_eq!(h.queued_on_disk().await, 1);
-    h.spawn().await;
-    h.await_drained(&["a", "a"]).await;
+    assert_eq!(harness.queued_on_disk().await, 1);
+    harness.spawn().await;
+    harness.await_drained(&["a", "a"]).await;
     let id = report("a").metadata.report_id;
     assert_eq!(
-        h.sender.report_ids(),
+        harness.sender.report_ids(),
         [id, id],
         "a resend should keep its report_id so the control plane records it once"
     );
@@ -441,34 +441,34 @@ async fn shutdown_mid_upload_keeps_the_report_for_replay() {
 
 #[tokio::test]
 async fn shutdown_during_a_backoff() {
-    let mut h = Harness::new();
-    h.sender.push(Step::Server);
-    h.spawn().await;
-    h.report("a").await;
-    h.await_sleep().await;
+    let mut harness = Harness::new();
+    harness.sender.push(Step::Server);
+    harness.spawn().await;
+    harness.report("a").await;
+    harness.await_sleep().await;
 
-    h.stop().await;
+    harness.stop().await;
 
-    assert_eq!(h.queued_on_disk().await, 1);
+    assert_eq!(harness.queued_on_disk().await, 1);
 }
 
 #[tokio::test]
 async fn dropping_every_handle_stops_the_uploader() {
-    let mut h = Harness::new();
-    h.spawn().await;
+    let mut harness = Harness::new();
+    harness.spawn().await;
 
-    h.uploader = None;
+    harness.uploader = None;
 
-    guard(h.handle.take().unwrap()).await.unwrap();
+    guard(harness.handle.take().unwrap()).await.unwrap();
 }
 
 #[tokio::test]
 async fn commands_after_shutdown_fail() {
-    let mut h = Harness::new();
-    h.spawn().await;
-    h.stop().await;
+    let mut harness = Harness::new();
+    harness.spawn().await;
+    harness.stop().await;
 
-    let err = h.uploader().report(report("a")).await.unwrap_err();
+    let err = harness.uploader().report(report("a")).await.unwrap_err();
 
     assert!(
         matches!(err, CalibrationsErr::SendActorMessageErr(_)),
@@ -478,24 +478,24 @@ async fn commands_after_shutdown_fail() {
 
 #[tokio::test]
 async fn a_caller_giving_up_does_not_stop_the_uploader() {
-    let mut h = Harness::new();
-    h.spawn().await;
+    let mut harness = Harness::new();
+    harness.spawn().await;
 
     assert!(
-        h.uploader().num_queued_uploads().now_or_never().is_none(),
+        harness.uploader().num_queued_uploads().now_or_never().is_none(),
         "one poll should send the command without waiting for its reply"
     );
 
-    h.report("a").await;
-    h.await_drained(&["a"]).await;
+    harness.report("a").await;
+    harness.await_drained(&["a"]).await;
 }
 
 #[tokio::test]
 async fn a_command_queued_behind_shutdown_fails() {
-    let mut h = Harness::new();
-    h.spawn().await;
+    let mut harness = Harness::new();
+    harness.spawn().await;
 
-    let uploader = h.uploader();
+    let uploader = harness.uploader();
     let (stopped, enqueued) = tokio::join!(uploader.shutdown(), uploader.report(report("a")));
 
     stopped.unwrap();
@@ -504,6 +504,6 @@ async fn a_command_queued_behind_shutdown_fails() {
         matches!(err, CalibrationsErr::ReceiveActorMessageErr(_)),
         "{err:?}"
     );
-    guard(h.handle.take().unwrap()).await.unwrap();
-    assert_eq!(h.queued_on_disk().await, 0);
+    guard(harness.handle.take().unwrap()).await.unwrap();
+    assert_eq!(harness.queued_on_disk().await, 0);
 }
