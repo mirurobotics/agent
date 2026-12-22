@@ -343,12 +343,6 @@ mod find_target_deployed {
             .seed_cfg_inst(&cfg_inst, "healthy-content".into())
             .await;
 
-        let healthy = make_deployment(
-            "dpl-healthy",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![cfg_inst.id.clone()],
-        );
         let mut failed = make_deployment(
             "dpl-failed",
             DplTarget::Deployed,
@@ -357,7 +351,7 @@ mod find_target_deployed {
         );
         failed.error_status = DplErrStatus::Failed;
 
-        fixture.seed_deployment(&healthy).await;
+        fixture.seed_for_deploy("dpl-healthy", &[&cfg_inst]).await;
         fixture.seed_deployment(&failed).await;
 
         let outcomes = fixture.apply().await.unwrap();
@@ -514,20 +508,14 @@ mod deploy_success {
         let ci_old_only = make_cfg_inst(fixture.fixture_path("old-only.json"));
         let ci_shared = make_cfg_inst(fixture.fixture_path("shared.json"));
         let ci_new_only = make_cfg_inst(fixture.fixture_path("new-only.json"));
-        fixture
-            .seed_cfg_inst(&ci_old_only, r#"{"file": "x"}"#.into())
-            .await;
-        fixture
-            .seed_cfg_inst(&ci_shared, r#"{"file": "y-old"}"#.into())
-            .await;
-        fixture
-            .seed_cfg_inst(&ci_new_only, r#"{"file": "z"}"#.into())
-            .await;
+        fixture.seed_cfg_inst(&ci_old_only, "x".into()).await;
+        fixture.seed_cfg_inst(&ci_shared, "y-old".into()).await;
+        fixture.seed_cfg_inst(&ci_new_only, "z".into()).await;
 
         fixture.deploy("dpl-a", &[&ci_old_only, &ci_shared]).await;
 
         fixture
-            .seed_cfg_inst_content(&ci_shared, r#"{"file": "y-new"}"#.into())
+            .seed_cfg_inst_content(&ci_shared, "y-new".into())
             .await;
 
         fixture
@@ -550,10 +538,10 @@ mod deploy_success {
         );
 
         assert!(shared.path().exists(), "shared file should survive");
-        assert_file_content(&ci_shared.filepath, r#"{"file": "y-new"}"#).await;
+        assert_file_content(&ci_shared.filepath, "y-new").await;
 
         assert!(new_only.path().exists(), "new-only file should be created");
-        assert_file_content(&ci_new_only.filepath, r#"{"file": "z"}"#).await;
+        assert_file_content(&ci_new_only.filepath, "z").await;
     }
 }
 
@@ -737,13 +725,9 @@ mod deploy_errors {
             .seed_cfg_inst(&cfg_inst, r#"{"locked": true}"#.into())
             .await;
 
-        let dpl = make_deployment(
-            "dpl-inaccessible-dest",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![cfg_inst.id.clone()],
-        );
-        fixture.seed_deployment(&dpl).await;
+        fixture
+            .seed_for_deploy("dpl-inaccessible-dest", &[&cfg_inst])
+            .await;
 
         fixture
             .seed_deployment(&make_deployment(
@@ -1176,9 +1160,7 @@ mod remove_action {
             .seed_cfg_inst(&ci_shared, r#"{"shared": true}"#.into())
             .await;
         let ci_old = make_cfg_inst(fixture.fixture_path("old-only.json"));
-        fixture
-            .seed_cfg_inst(&ci_old, r#"{"old": true}"#.into())
-            .await;
+        fixture.seed_cfg_inst(&ci_old, "{}".into()).await;
 
         fixture.deploy("dpl-old", &[&ci_shared, &ci_old]).await;
 
