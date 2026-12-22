@@ -201,9 +201,9 @@ mod reconcile {
         let counter_clone = call_counter.clone();
         let device_clone = device.clone();
         mock.set_get_device(move || {
-            let mut n = counter_clone.lock().unwrap();
-            *n += 1;
-            if *n < 3 {
+            let mut call_count = counter_clone.lock().unwrap();
+            *call_count += 1;
+            if *call_count < 3 {
                 Err(HTTPErr::MockErr(HTTPMockErr {
                     is_network_conn_err: true,
                 }))
@@ -237,9 +237,9 @@ mod reconcile {
         let counter_clone = call_counter.clone();
         let device_clone = device.clone();
         mock.set_get_device(move || {
-            let mut n = counter_clone.lock().unwrap();
-            *n += 1;
-            if *n <= 4 {
+            let mut call_count = counter_clone.lock().unwrap();
+            *call_count += 1;
+            if *call_count <= 4 {
                 Err(HTTPErr::MockErr(HTTPMockErr {
                     is_network_conn_err: true,
                 }))

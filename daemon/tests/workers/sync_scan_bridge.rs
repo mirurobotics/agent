@@ -65,7 +65,7 @@ impl Stores {
                 release_id.to_string(),
                 Release {
                     id: release_id.to_string(),
-                    file_rule_ids: rules.iter().map(|r| r.id.clone()).collect(),
+                    file_rule_ids: rules.iter().map(|rule| rule.id.clone()).collect(),
                     ..Default::default()
                 },
                 |_, _| false,
@@ -132,7 +132,7 @@ fn rule_with(id: &str, glob: &str, window_secs: i64) -> FileRule {
 }
 
 fn rule_ids(rules: &[FileRule]) -> BTreeSet<String> {
-    rules.iter().map(|r| r.id.clone()).collect()
+    rules.iter().map(|rule| rule.id.clone()).collect()
 }
 
 fn rule_id_set<const N: usize>(ids: [&str; N]) -> BTreeSet<String> {
@@ -153,9 +153,9 @@ where
         .expect("condition not met within timeout");
 }
 
-async fn await_nth_update_rules(scanner: &MockScanner, n: usize) -> Vec<FileRule> {
-    wait_until(|| scanner.update_rules_calls().len() == n).await;
-    scanner.update_rules_calls()[n - 1].1.clone()
+async fn await_nth_update_rules(scanner: &MockScanner, count: usize) -> Vec<FileRule> {
+    wait_until(|| scanner.update_rules_calls().len() == count).await;
+    scanner.update_rules_calls()[count - 1].1.clone()
 }
 
 fn fire_sync_success(syncer: &MockSyncer) {
@@ -226,9 +226,9 @@ pub mod run {
     #[tokio::test]
     async fn shutdown_future_completes_run() {
         let stores = Arc::new(Stores::new().await);
-        let r1 = rule_with("r1", "/none/*.mcap", 0);
+        let rule1 = rule_with("r1", "/none/*.mcap", 0);
         stores
-            .seed_deployed("dpl", "rel", std::slice::from_ref(&r1))
+            .seed_deployed("dpl", "rel", std::slice::from_ref(&rule1))
             .await;
 
         let scanner = Arc::new(MockScanner::default());
@@ -309,9 +309,9 @@ pub mod run_impl {
     #[tokio::test]
     async fn startup_seeds_scanner_with_deployed_rules() {
         let stores = Arc::new(Stores::new().await);
-        let r1 = rule_with("r1", "/none/*.mcap", 0);
-        let r2 = rule_with("r2", "/none/*.mcap", 0);
-        stores.seed_deployed("dpl", "rel", &[r1, r2]).await;
+        let rule1 = rule_with("r1", "/none/*.mcap", 0);
+        let rule2 = rule_with("r2", "/none/*.mcap", 0);
+        stores.seed_deployed("dpl", "rel", &[rule1, rule2]).await;
 
         let b = Bridge::start(
             stores,
@@ -331,9 +331,9 @@ pub mod run_impl {
     #[tokio::test]
     async fn sync_success_reresolves_changed_disk() {
         let stores = Arc::new(Stores::new().await);
-        let r1 = rule_with("r1", "/none/*.mcap", 0);
+        let rule1 = rule_with("r1", "/none/*.mcap", 0);
         stores
-            .seed_deployed("dpl", "rel", std::slice::from_ref(&r1))
+            .seed_deployed("dpl", "rel", std::slice::from_ref(&rule1))
             .await;
 
         let b = Bridge::start(
@@ -425,9 +425,9 @@ pub mod resolve_and_push {
     #[tokio::test]
     async fn update_rules_error_worker_survives() {
         let stores = Arc::new(Stores::new().await);
-        let r1 = rule_with("r1", "/none/*.mcap", 0);
+        let rule1 = rule_with("r1", "/none/*.mcap", 0);
         stores
-            .seed_deployed("dpl", "rel", std::slice::from_ref(&r1))
+            .seed_deployed("dpl", "rel", std::slice::from_ref(&rule1))
             .await;
 
         let scanner = Arc::new(MockScanner::default());

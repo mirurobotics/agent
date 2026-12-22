@@ -320,9 +320,9 @@ pub mod refresh_token {
         let call_count_clone = call_count.clone();
         let mock_client = MockClient {
             issue_device_token_fn: Box::new(move || {
-                let n = call_count_clone.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let call_index = call_count_clone.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 Ok(TokenResponse {
-                    token: format!("token-{n}"),
+                    token: format!("token-{call_index}"),
                     expires_at: (Utc::now() + Duration::days(1)).to_rfc3339(),
                 })
             }),
