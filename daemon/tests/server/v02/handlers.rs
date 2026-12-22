@@ -518,7 +518,12 @@ pub mod routes {
                 .state
                 .storage
                 .git_commits
-                .write("gc-1".to_string(), git_commit, |_, _| false, Overwrite::Allow)
+                .write(
+                    "gc-1".to_string(),
+                    git_commit,
+                    |_, _| false,
+                    Overwrite::Allow,
+                )
                 .await
                 .unwrap();
 
