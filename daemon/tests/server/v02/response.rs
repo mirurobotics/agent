@@ -700,7 +700,10 @@ pub mod latest_calibrations_response {
         let response = latest_calibrations(&[metadata(first), metadata(second)]);
 
         let calibrations = response.calibrations;
-        let ids: Vec<Uuid> = calibrations.iter().map(|calibration| calibration.report_id).collect();
+        let ids: Vec<Uuid> = calibrations
+            .iter()
+            .map(|calibration| calibration.report_id)
+            .collect();
         assert_eq!(ids, [first, second]);
     }
 

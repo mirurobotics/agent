@@ -77,7 +77,10 @@ pub mod handle {
             HTTPErr::RequestFailed(failure) => {
                 assert_eq!(failure.status, StatusCode::UNAUTHORIZED);
                 assert!(failure.error.is_some());
-                assert_eq!(failure.error.as_ref().unwrap().error.code, "invalid_jwt_auth");
+                assert_eq!(
+                    failure.error.as_ref().unwrap().error.code,
+                    "invalid_jwt_auth"
+                );
             }
             other => panic!("expected RequestFailed, got: {other:?}"),
         }
