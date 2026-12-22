@@ -1212,28 +1212,26 @@ mod remove_action {
 
     #[tokio::test]
     async fn already_removing_transitions_to_archived() {
-        let fixture = Fixture::new().await;
+        let f = Fixture::new().await;
 
-        let cfg_inst = make_cfg_inst(fixture.fixture_path("removing.json"));
-        fixture
-            .seed_cfg_inst(&cfg_inst, r#"{"removing": true}"#.into())
-            .await;
+        let ci = make_cfg_inst(f.fixture_path("removing.json"));
+        f.seed_cfg_inst(&ci, r#"{"removing": true}"#.into()).await;
 
-        fixture.deploy("dpl-removing", &[&cfg_inst]).await;
+        f.deploy("dpl-removing", &[&ci]).await;
 
         let dpl = Deployment {
             id: "dpl-removing".to_string(),
             target_status: DplTarget::Archived,
             activity_status: DplActivity::Removing,
-            config_instance_ids: vec![cfg_inst.id.clone()],
+            config_instance_ids: vec![ci.id.clone()],
             ..Default::default()
         };
-        fixture.seed_deployment(&dpl).await;
+        f.seed_deployment(&dpl).await;
 
-        let dest = File::new(&cfg_inst.filepath);
+        let dest = File::new(&ci.filepath);
         assert!(dest.path().exists(), "file should exist before removal");
 
-        let outcomes = fixture.apply().await.unwrap();
+        let outcomes = f.apply().await.unwrap();
         assert_eq!(outcomes.len(), 1);
         assert_eq!(
             ComparableOutcome::from(&outcomes[0]),
@@ -1256,16 +1254,14 @@ mod remove_action {
 
     #[tokio::test]
     async fn remove_io_error_permission_denied() {
-        let fixture = Fixture::new().await;
+        let f = Fixture::new().await;
 
-        let cfg_inst = make_cfg_inst(fixture.fixture_path("remove-locked/config.json"));
-        fixture
-            .seed_cfg_inst(&cfg_inst, r#"{"locked": true}"#.into())
-            .await;
+        let ci = make_cfg_inst(f.fixture_path("remove-locked/config.json"));
+        f.seed_cfg_inst(&ci, r#"{"locked": true}"#.into()).await;
 
-        fixture.deploy("dpl-remove-locked", &[&cfg_inst]).await;
+        f.deploy("dpl-remove-locked", &[&ci]).await;
 
-        let dest = File::new(&cfg_inst.filepath);
+        let dest = File::new(&ci.filepath);
         assert!(
             dest.path().exists(),
             "file should exist after initial deploy"
@@ -1274,11 +1270,9 @@ mod remove_action {
         let parent_dir = dest.parent().unwrap();
         let _read_only = make_read_only(&parent_dir);
 
-        fixture
-            .seed_for_removal("dpl-remove-locked", &[&cfg_inst])
-            .await;
+        f.seed_for_removal("dpl-remove-locked", &[&ci]).await;
 
-        let outcomes = fixture.apply().await.unwrap();
+        let outcomes = f.apply().await.unwrap();
 
         assert_eq!(outcomes.len(), 1);
         assert_eq!(
