@@ -389,9 +389,9 @@ mod tests {
             assert_eq!(state.ledger_count(), 0);
         }
 
-        fn seed_n(state: &mut RuleState, n: usize) -> Vec<File> {
-            let mut files = Vec::with_capacity(n);
-            for i in 0..n {
+        fn seed_n(state: &mut RuleState, count: usize) -> Vec<File> {
+            let mut files = Vec::with_capacity(count);
+            for i in 0..count {
                 let file = File::new(format!("/none/{i}.mcap"));
                 state
                     .ledger

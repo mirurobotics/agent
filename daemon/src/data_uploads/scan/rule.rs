@@ -81,7 +81,7 @@ impl RuleScanner {
         }
         self.state
             .candidates
-            .extend(candidates.into_iter().map(|c| (c.file.clone(), c)));
+            .extend(candidates.into_iter().map(|candidate| (candidate.file.clone(), candidate)));
         self.state.prune_ledger(&globbed, self.prune_threshold);
         Ok(())
     }
@@ -473,9 +473,9 @@ mod tests {
         }
     }
 
-    async fn state_with_preexisting(cfg: Config, file: File, at: DateTime<Utc>) -> RuleState {
+    async fn state_with_preexisting(cfg: Config, file: File, now: DateTime<Utc>) -> RuleState {
         let mut state = RuleState::new(cfg);
-        let obs = observation(&state, file.clone(), at).await;
+        let obs = observation(&state, file.clone(), now).await;
         state.preexisting.insert(file, obs);
         state
     }
@@ -484,10 +484,10 @@ mod tests {
         observe_file(state, file, timestamp).await.unwrap()
     }
 
-    async fn scanner_new(dir: &Dir, window: i64, at: DateTime<Utc>) -> RuleScanner {
+    async fn scanner_new(dir: &Dir, window: i64, now: DateTime<Utc>) -> RuleScanner {
         RuleScanner::new(
             config("d", "r1", &glob_for(dir), window),
-            at,
+            now,
             Options::default(),
         )
         .await
@@ -688,20 +688,20 @@ mod tests {
 
         #[tokio::test]
         async fn elapsed_at_boundary() {
-            let c = case("w.mcap", 10).await;
-            assert!(has_stability_window_elapsed(&c.state, &c.cand, ts(1010)));
+            let case = case("w.mcap", 10).await;
+            assert!(has_stability_window_elapsed(&case.state, &case.cand, ts(1010)));
         }
 
         #[tokio::test]
         async fn not_elapsed_one_second_short() {
-            let c = case("w.mcap", 10).await;
-            assert!(!has_stability_window_elapsed(&c.state, &c.cand, ts(1009)));
+            let case = case("w.mcap", 10).await;
+            assert!(!has_stability_window_elapsed(&case.state, &case.cand, ts(1009)));
         }
 
         #[tokio::test]
         async fn window_zero_at_first_timestamp() {
-            let c = case("w.mcap", 0).await;
-            assert!(has_stability_window_elapsed(&c.state, &c.cand, ts(1000)));
+            let case = case("w.mcap", 0).await;
+            assert!(has_stability_window_elapsed(&case.state, &case.cand, ts(1000)));
         }
     }
 
@@ -770,9 +770,9 @@ mod tests {
 
         #[tokio::test]
         async fn no_previous() {
-            let c = case("s.mcap", 0).await;
+            let case = case("s.mcap", 0).await;
             assert_stable(
-                super::differs_from_previous(&c.state, &c.cand, &c.obs)
+                super::differs_from_previous(&case.state, &case.cand, &case.obs)
                     .await
                     .unwrap(),
             );
@@ -780,14 +780,14 @@ mod tests {
 
         #[tokio::test]
         async fn previous_same_digest_dedup() {
-            let mut c = case("s.mcap", 0).await;
+            let mut case = case("s.mcap", 0).await;
             seed_ledger(
-                &mut c.state,
-                &c.file,
-                prior_with_digest(c.file.clone(), HASH_AAAA),
+                &mut case.state,
+                &case.file,
+                prior_with_digest(case.file.clone(), HASH_AAAA),
             );
             assert_already_in_ledger(
-                super::differs_from_previous(&c.state, &c.cand, &c.obs)
+                super::differs_from_previous(&case.state, &case.cand, &case.obs)
                     .await
                     .unwrap(),
             );
@@ -795,17 +795,17 @@ mod tests {
 
         #[tokio::test]
         async fn previous_different_digest_reports_new_version() {
-            let mut c = case("s.mcap", 0).await;
+            let mut case = case("s.mcap", 0).await;
             seed_ledger(
-                &mut c.state,
-                &c.file,
+                &mut case.state,
+                &case.file,
                 prior_with_digest(
-                    c.file.clone(),
+                    case.file.clone(),
                     "sha256:0000000000000000000000000000000000000000000000000000000000000000",
                 ),
             );
             assert_stable(
-                super::differs_from_previous(&c.state, &c.cand, &c.obs)
+                super::differs_from_previous(&case.state, &case.cand, &case.obs)
                     .await
                     .unwrap(),
             );
@@ -814,10 +814,10 @@ mod tests {
         // Same size + same digest as the latest ledger entry => already reported.
         #[tokio::test]
         async fn previous_same_size_dedup() {
-            let mut c = case("s.mcap", 0).await;
-            seed_ledger(&mut c.state, &c.file, stable_file(c.file.clone(), ts(900)));
+            let mut case = case("s.mcap", 0).await;
+            seed_ledger(&mut case.state, &case.file, stable_file(case.file.clone(), ts(900)));
             assert_already_in_ledger(
-                super::differs_from_previous(&c.state, &c.cand, &c.obs)
+                super::differs_from_previous(&case.state, &case.cand, &case.obs)
                     .await
                     .unwrap(),
             );
@@ -827,15 +827,15 @@ mod tests {
         // reports a new version (digest change decides).
         #[tokio::test]
         async fn previous_size_changed_reports_new_version() {
-            let mut c = case("s.mcap", 0).await;
+            let mut case = case("s.mcap", 0).await;
             let mut prev = prior_with_digest(
-                c.file.clone(),
+                case.file.clone(),
                 "sha256:0000000000000000000000000000000000000000000000000000000000000000",
             );
             prev.size = 99;
-            seed_ledger(&mut c.state, &c.file, prev);
+            seed_ledger(&mut case.state, &case.file, prev);
             assert_stable(
-                super::differs_from_previous(&c.state, &c.cand, &c.obs)
+                super::differs_from_previous(&case.state, &case.cand, &case.obs)
                     .await
                     .unwrap(),
             );
@@ -853,11 +853,11 @@ mod tests {
         // by differs_from_previous. Keep one happy-path wiring check.
         #[tokio::test]
         async fn short_circuits_on_size_change() {
-            let c = case("s.mcap", 0).await;
-            let mut changed = c.obs.clone();
+            let case = case("s.mcap", 0).await;
+            let mut changed = case.obs.clone();
             changed.size += 1;
             assert_unstable(
-                super::determine_stability(&c.state, &c.cand, &changed)
+                super::determine_stability(&case.state, &case.cand, &changed)
                     .await
                     .unwrap(),
             );
@@ -865,11 +865,11 @@ mod tests {
 
         #[tokio::test]
         async fn short_circuits_on_mtime_change() {
-            let c = case("s.mcap", 0).await;
-            let mut changed = c.obs.clone();
+            let case = case("s.mcap", 0).await;
+            let mut changed = case.obs.clone();
             changed.mtime += Duration::from_secs(1);
             assert_unstable(
-                super::determine_stability(&c.state, &c.cand, &changed)
+                super::determine_stability(&case.state, &case.cand, &changed)
                     .await
                     .unwrap(),
             );
@@ -877,9 +877,9 @@ mod tests {
 
         #[tokio::test]
         async fn no_previous_stable() {
-            let c = case("s.mcap", 0).await;
+            let case = case("s.mcap", 0).await;
             assert_stable(
-                super::determine_stability(&c.state, &c.cand, &c.obs)
+                super::determine_stability(&case.state, &case.cand, &case.obs)
                     .await
                     .unwrap(),
             );
@@ -887,10 +887,10 @@ mod tests {
 
         #[tokio::test]
         async fn previous_matching_digest_is_already_in_ledger() {
-            let mut c = case("s.mcap", 0).await;
-            seed_ledger(&mut c.state, &c.file, stable_file(c.file.clone(), ts(900)));
+            let mut case = case("s.mcap", 0).await;
+            seed_ledger(&mut case.state, &case.file, stable_file(case.file.clone(), ts(900)));
             assert_already_in_ledger(
-                super::determine_stability(&c.state, &c.cand, &c.obs)
+                super::determine_stability(&case.state, &case.cand, &case.obs)
                     .await
                     .unwrap(),
             );
@@ -898,17 +898,17 @@ mod tests {
 
         #[tokio::test]
         async fn previous_different_digest_reports_new_version() {
-            let mut c = case("s.mcap", 0).await;
+            let mut case = case("s.mcap", 0).await;
             seed_ledger(
-                &mut c.state,
-                &c.file,
+                &mut case.state,
+                &case.file,
                 prior_with_digest(
-                    c.file.clone(),
+                    case.file.clone(),
                     "sha256:0000000000000000000000000000000000000000000000000000000000000000",
                 ),
             );
             assert_stable(
-                super::determine_stability(&c.state, &c.cand, &c.obs)
+                super::determine_stability(&case.state, &case.cand, &case.obs)
                     .await
                     .unwrap(),
             );
@@ -922,8 +922,8 @@ mod tests {
         // Before the window elapses, evaluation waits.
         #[tokio::test]
         async fn not_yet_elapsed_waits() {
-            let c = case("wait.mcap", 10).await;
-            let action = eval_candidate(&c.state, &c.cand, ts(1009)).await.unwrap();
+            let case = case("wait.mcap", 10).await;
+            let action = eval_candidate(&case.state, &case.cand, ts(1009)).await.unwrap();
             assert!(matches!(action, Outcome::WaitForStabilityWindow));
         }
 
@@ -931,9 +931,9 @@ mod tests {
         // reachable directly but awkward through the actor.
         #[tokio::test]
         async fn deleted_file_is_unstable() {
-            let c = case("gone.mcap", 10).await;
-            files::delete(&c.file).await.unwrap();
-            let action = eval_candidate(&c.state, &c.cand, ts(1010)).await.unwrap();
+            let case = case("gone.mcap", 10).await;
+            files::delete(&case.file).await.unwrap();
+            let action = eval_candidate(&case.state, &case.cand, ts(1010)).await.unwrap();
             assert!(matches!(action, Outcome::Unstable));
         }
 
@@ -948,10 +948,10 @@ mod tests {
             let cand = candidate(file, obs);
 
             let action = eval_candidate(&state, &cand, ts(1010)).await.unwrap();
-            let Outcome::Stable(sf) = action else {
+            let Outcome::Stable(stable_file) = action else {
                 panic!("expected Stable");
             };
-            assert_eq!(sf, expected);
+            assert_eq!(stable_file, expected);
         }
     }
 
@@ -963,13 +963,13 @@ mod tests {
         // records the fresh mtime as an alias on the latest ledger entry.
         #[tokio::test]
         async fn evaluate_dedups_unchanged_ledgered_file() {
-            let mut c = case("ins.mcap", 10).await;
-            let prior = stable_file(c.file.clone(), ts(900));
-            let expected = with_mtime_alias(prior.clone(), c.obs.mtime);
-            seed_ledger(&mut c.state, &c.file, prior);
-            track(&mut c.state, &c.file, c.obs.clone());
-            let file = c.file.clone();
-            let mut scanner = RuleScanner::from_state(c.state, Options::default());
+            let mut case = case("ins.mcap", 10).await;
+            let prior = stable_file(case.file.clone(), ts(900));
+            let expected = with_mtime_alias(prior.clone(), case.obs.mtime);
+            seed_ledger(&mut case.state, &case.file, prior);
+            track(&mut case.state, &case.file, case.obs.clone());
+            let file = case.file.clone();
+            let mut scanner = RuleScanner::from_state(case.state, Options::default());
 
             assert!(scanner
                 .evaluate_candidates(ts(1010))
@@ -983,16 +983,16 @@ mod tests {
         // entry is preserved, the candidate is retired, and history is [prior, new].
         #[tokio::test]
         async fn evaluate_appends_new_version_preserving_prior() {
-            let mut c = case("ver.mcap", 10).await;
-            let prior = stable_file(c.file.clone(), ts(900));
-            seed_ledger(&mut c.state, &c.file, prior.clone());
+            let mut case = case("ver.mcap", 10).await;
+            let prior = stable_file(case.file.clone(), ts(900));
+            seed_ledger(&mut case.state, &case.file, prior.clone());
 
-            write_file(&c.file, b"bbbb").await;
-            let changed = observation(&c.state, c.file.clone(), ts(1000)).await;
+            write_file(&case.file, b"bbbb").await;
+            let changed = observation(&case.state, case.file.clone(), ts(1000)).await;
             let expected = stable_from_obs(&changed, HASH_BBBB, ts(1000), ts(1010));
-            track(&mut c.state, &c.file, changed);
-            let file = c.file.clone();
-            let mut scanner = RuleScanner::from_state(c.state, Options::default());
+            track(&mut case.state, &case.file, changed);
+            let file = case.file.clone();
+            let mut scanner = RuleScanner::from_state(case.state, Options::default());
 
             assert_eq!(
                 scanner.evaluate_candidates(ts(1010)).await.unwrap(),
@@ -1005,11 +1005,11 @@ mod tests {
         // reported, the candidate removed, the ledger untouched.
         #[tokio::test]
         async fn evaluate_drops_unstable() {
-            let mut c = case("drop.mcap", 10).await;
-            track(&mut c.state, &c.file, c.obs.clone());
-            files::delete(&c.file).await.unwrap();
-            let file = c.file.clone();
-            let mut scanner = RuleScanner::from_state(c.state, Options::default());
+            let mut case = case("drop.mcap", 10).await;
+            track(&mut case.state, &case.file, case.obs.clone());
+            files::delete(&case.file).await.unwrap();
+            let file = case.file.clone();
+            let mut scanner = RuleScanner::from_state(case.state, Options::default());
 
             assert!(scanner
                 .evaluate_candidates(ts(1010))
@@ -1025,11 +1025,11 @@ mod tests {
         // and does not grow the ledger history.
         #[tokio::test]
         async fn reevaluate_dedups_unchanged_file() {
-            let mut c = case("dedup.mcap", 10).await;
-            let expected = stable_from_obs(&c.obs, HASH_AAAA, ts(1000), ts(1010));
-            track(&mut c.state, &c.file, c.obs.clone());
-            let file = c.file.clone();
-            let mut scanner = RuleScanner::from_state(c.state, Options::default());
+            let mut case = case("dedup.mcap", 10).await;
+            let expected = stable_from_obs(&case.obs, HASH_AAAA, ts(1000), ts(1010));
+            track(&mut case.state, &case.file, case.obs.clone());
+            let file = case.file.clone();
+            let mut scanner = RuleScanner::from_state(case.state, Options::default());
 
             assert_eq!(
                 scanner.evaluate_candidates(ts(1010)).await.unwrap(),
@@ -1040,7 +1040,7 @@ mod tests {
             // re-promote the same (unchanged) content and tick again. The
             // observed mtime equals the ledger entry's primary mtime, so the
             // AlreadyInLedger alias is deduped away — history is unchanged.
-            track(&mut scanner.state, &file, c.obs.clone());
+            track(&mut scanner.state, &file, case.obs.clone());
             assert!(scanner
                 .evaluate_candidates(ts(1020))
                 .await
@@ -1081,19 +1081,19 @@ mod tests {
         // latest ledger entry; a later discovery with that aliased mtime is skipped.
         #[tokio::test]
         async fn touched_file_records_mtime_alias_then_quiet() {
-            let mut c = case("touch.mcap", 0).await;
+            let mut case = case("touch.mcap", 0).await;
             // The candidate is observed from disk (real, non-deterministic mtime);
             // the ledger entry deliberately carries an OLD mtime so the file's real
             // mtime differs from it. Content (size + digest) is identical, so the
             // outcome is AlreadyInLedger and the real mtime is recorded as an alias.
-            let mut entry = ledger_entry_matching(&c.obs, ts(900));
+            let mut entry = ledger_entry_matching(&case.obs, ts(900));
             entry.mtime = ts(500);
-            let expected = with_mtime_alias(entry.clone(), c.obs.mtime);
-            seed_ledger(&mut c.state, &c.file, entry);
-            track(&mut c.state, &c.file, c.obs.clone());
-            let file = c.file.clone();
-            let base = c.obs.clone();
-            let mut scanner = RuleScanner::from_state(c.state, Options::default());
+            let expected = with_mtime_alias(entry.clone(), case.obs.mtime);
+            seed_ledger(&mut case.state, &case.file, entry);
+            track(&mut case.state, &case.file, case.obs.clone());
+            let file = case.file.clone();
+            let base = case.obs.clone();
+            let mut scanner = RuleScanner::from_state(case.state, Options::default());
 
             assert!(scanner
                 .evaluate_candidates(ts(1010))
@@ -1107,21 +1107,21 @@ mod tests {
         // Changed content at a DIFFERENT size is reported as a new version.
         #[tokio::test]
         async fn changed_content_different_size_reports_new_version() {
-            let mut c = case("grow.mcap", 0).await;
-            let prior = ledger_entry_matching(&c.obs, ts(900));
-            seed_ledger(&mut c.state, &c.file, prior.clone());
+            let mut case = case("grow.mcap", 0).await;
+            let prior = ledger_entry_matching(&case.obs, ts(900));
+            seed_ledger(&mut case.state, &case.file, prior.clone());
 
-            write_file(&c.file, b"bbbbbbbb").await;
-            let changed = observation(&c.state, c.file.clone(), ts(1001)).await;
+            write_file(&case.file, b"bbbbbbbb").await;
+            let changed = observation(&case.state, case.file.clone(), ts(1001)).await;
             let expected = stable_from_obs(
                 &changed,
-                &files::sha256(&c.file).await.unwrap(),
+                &files::sha256(&case.file).await.unwrap(),
                 ts(1001),
                 ts(1011),
             );
-            track(&mut c.state, &c.file, changed);
-            let file = c.file.clone();
-            let mut scanner = RuleScanner::from_state(c.state, Options::default());
+            track(&mut case.state, &case.file, changed);
+            let file = case.file.clone();
+            let mut scanner = RuleScanner::from_state(case.state, Options::default());
 
             assert_eq!(
                 scanner.evaluate_candidates(ts(1011)).await.unwrap(),
@@ -1134,17 +1134,17 @@ mod tests {
         // version.
         #[tokio::test]
         async fn changed_content_same_size_reports_new_version() {
-            let mut c = case("same.mcap", 0).await;
-            let prior = ledger_entry_matching(&c.obs, ts(900));
-            seed_ledger(&mut c.state, &c.file, prior.clone());
+            let mut case = case("same.mcap", 0).await;
+            let prior = ledger_entry_matching(&case.obs, ts(900));
+            seed_ledger(&mut case.state, &case.file, prior.clone());
 
-            write_file(&c.file, b"bbbb").await;
-            let changed = observation(&c.state, c.file.clone(), ts(1001)).await;
-            assert_eq!(changed.size, c.obs.size);
+            write_file(&case.file, b"bbbb").await;
+            let changed = observation(&case.state, case.file.clone(), ts(1001)).await;
+            assert_eq!(changed.size, case.obs.size);
             let expected = stable_from_obs(&changed, HASH_BBBB, ts(1001), ts(1011));
-            track(&mut c.state, &c.file, changed);
-            let file = c.file.clone();
-            let mut scanner = RuleScanner::from_state(c.state, Options::default());
+            track(&mut case.state, &case.file, changed);
+            let file = case.file.clone();
+            let mut scanner = RuleScanner::from_state(case.state, Options::default());
 
             assert_eq!(
                 scanner.evaluate_candidates(ts(1011)).await.unwrap(),
@@ -1244,14 +1244,14 @@ mod tests {
             let file = write(&dir, "id.mcap", b"aaaa").await;
 
             // first observation
-            let s1 = RuleState::new(config("d1", "rule1", &glob_for(&dir), 0));
-            let first_obs = observation(&s1, file.clone(), ts(1000)).await;
+            let state1 = RuleState::new(config("d1", "rule1", &glob_for(&dir), 0));
+            let first_obs = observation(&state1, file.clone(), ts(1000)).await;
 
             // swap config to deployment d2, rule rule2.
-            let mut s2 = RuleState::new(config("d2", "rule2", &glob_for(&dir), 0));
+            let mut state2 = RuleState::new(config("d2", "rule2", &glob_for(&dir), 0));
             let expected = stable_from_obs(&first_obs, HASH_AAAA, ts(1000), ts(1010));
-            track(&mut s2, &file, first_obs);
-            let mut scanner = RuleScanner::from_state(s2, Options::default());
+            track(&mut state2, &file, first_obs);
+            let mut scanner = RuleScanner::from_state(state2, Options::default());
 
             let emitted = scanner.evaluate_candidates(ts(1010)).await.unwrap();
 
@@ -1300,13 +1300,13 @@ mod tests {
         #[tokio::test]
         async fn ledger_count_two_distinct() {
             let dir = test_dirs::temp("testing").unwrap();
-            let f1 = write(&dir, "one.mcap", b"aaaa").await;
-            let f2 = write(&dir, "two.mcap", b"aaaa").await;
+            let file1 = write(&dir, "one.mcap", b"aaaa").await;
+            let file2 = write(&dir, "two.mcap", b"aaaa").await;
             let mut state = RuleState::new(config("d", "r1", &glob_for(&dir), 10));
-            let o1 = observation(&state, f1.clone(), ts(1000)).await;
-            let o2 = observation(&state, f2.clone(), ts(1000)).await;
-            track(&mut state, &f1, o1);
-            track(&mut state, &f2, o2);
+            let observation1 = observation(&state, file1.clone(), ts(1000)).await;
+            let observation2 = observation(&state, file2.clone(), ts(1000)).await;
+            track(&mut state, &file1, observation1);
+            track(&mut state, &file2, observation2);
             let mut scanner = RuleScanner::from_state(state, Options::default());
 
             scanner.evaluate_candidates(ts(1010)).await.unwrap();
@@ -1402,9 +1402,9 @@ mod tests {
             assert_eq!(scanner.ledger_count(), 0);
         }
 
-        fn seed_stale(state: &mut RuleState, dir: &Dir, n: usize) -> Vec<File> {
-            let mut files = Vec::with_capacity(n);
-            for i in 0..n {
+        fn seed_stale(state: &mut RuleState, dir: &Dir, count: usize) -> Vec<File> {
+            let mut files = Vec::with_capacity(count);
+            for i in 0..count {
                 let file = dir.file(&format!("gone{i}.mcap"));
                 seed_ledger(state, &file, stable_file(file.clone(), ts(1000)));
                 files.push(file);
