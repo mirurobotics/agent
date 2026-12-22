@@ -135,11 +135,11 @@ impl Store {
     {
         match result {
             Ok(()) => Ok(WriteOutcome::Created),
-            Err(e) if errors::status(&e) == Some(HTTPCode::PRECONDITION_FAILED) => {
+            Err(err) if errors::status(&err) == Some(HTTPCode::PRECONDITION_FAILED) => {
                 tracing::info!("upload: {dst} already exists, so an earlier {operation} landed");
                 Ok(WriteOutcome::AlreadyExists)
             }
-            Err(e) => Err(errors::map_sdk_err(operation, dst, e)),
+            Err(err) => Err(errors::map_sdk_err(operation, dst, err)),
         }
     }
 
@@ -178,25 +178,25 @@ impl Store {
         // caller's responsibility.
         let file = tokio::fs::File::create(dest.path())
             .await
-            .map_err(|e| errors::map_body_io_err("get_object", src, dest, e))?;
+            .map_err(|err| errors::map_body_io_err("get_object", src, dest, err))?;
         // Every write on an unbuffered tokio File dispatches a blocking task —
         // buffer so large downloads don't pay one dispatch per body chunk.
         let mut writer = tokio::io::BufWriter::with_capacity(512 * 1024, file);
         while let Some(chunk) = body.next().await {
-            let chunk = chunk.map_err(|e| errors::map_body_read_err("get_object", src, &e))?;
+            let chunk = chunk.map_err(|err| errors::map_body_read_err("get_object", src, &err))?;
             writer
                 .write_all(&chunk)
                 .await
-                .map_err(|e| errors::map_body_io_err("get_object", src, dest, e))?;
+                .map_err(|err| errors::map_body_io_err("get_object", src, dest, err))?;
         }
         writer
             .flush()
             .await
-            .map_err(|e| errors::map_body_io_err("get_object", src, dest, e))?;
+            .map_err(|err| errors::map_body_io_err("get_object", src, dest, err))?;
         let file = writer.into_inner();
         file.sync_data()
             .await
-            .map_err(|e| errors::map_body_io_err("get_object", src, dest, e))?;
+            .map_err(|err| errors::map_body_io_err("get_object", src, dest, err))?;
         Ok(())
     }
 
@@ -209,7 +209,7 @@ impl Store {
             .key(&obj.key)
             .send()
             .await
-            .map_err(|e| errors::map_sdk_err("delete_object", obj, e))?;
+            .map_err(|err| errors::map_sdk_err("delete_object", obj, err))?;
         Ok(())
     }
 
@@ -323,11 +323,11 @@ pub(super) mod tests {
     }
 
     pub(crate) async fn temp_file_with(bytes: &[u8]) -> test_files::TempFile {
-        let tf = test_files::temp("s3-test").unwrap();
-        files::write_bytes(tf.file(), bytes, WriteOptions::OVERWRITE_NONATOMIC)
+        let temp_file = test_files::temp("s3-test").unwrap();
+        files::write_bytes(temp_file.file(), bytes, WriteOptions::OVERWRITE_NONATOMIC)
             .await
             .unwrap();
-        tf
+        temp_file
     }
 
     pub(crate) fn req(method: &str, path_and_query: &str) -> http::Request<SdkBody> {
@@ -382,7 +382,7 @@ pub(super) mod tests {
     pub(crate) fn actual_shapes(replay: &StaticReplayClient) -> Vec<(String, String)> {
         replay
             .actual_requests()
-            .map(|r| (r.method().to_string(), r.uri().to_string()))
+            .map(|request| (request.method().to_string(), request.uri().to_string()))
             .collect()
     }
 
@@ -398,7 +398,7 @@ pub(super) mod tests {
         let aws_chunked = request
             .headers()
             .get("content-encoding")
-            .is_some_and(|v| v.contains("aws-chunked"));
+            .is_some_and(|encoding| encoding.contains("aws-chunked"));
         if !aws_chunked {
             return wire.to_vec();
         }
@@ -411,7 +411,7 @@ pub(super) mod tests {
         loop {
             let header_end = rest
                 .windows(2)
-                .position(|w| w == b"\r\n")
+                .position(|window| window == b"\r\n")
                 .expect("chunk header");
             let header = std::str::from_utf8(&rest[..header_end]).unwrap();
             let size_hex = header.split(';').next().unwrap_or_default();
@@ -473,8 +473,8 @@ pub(super) mod tests {
         #[tokio::test(start_paused = true)]
         async fn stalled_put_maps_to_connection_err() {
             let len = 1024 * 1024;
-            let tf = temp_file_with(&vec![0u8; len]).await;
-            let src = Source::open(tf.to_file(), &obj("k")).await.unwrap();
+            let temp_file = temp_file_with(&vec![0u8; len]).await;
+            let src = Source::open(temp_file.to_file(), &obj("k")).await.unwrap();
             let store = store_on(NeverClient::new());
             let start = Instant::now();
 
@@ -492,8 +492,8 @@ pub(super) mod tests {
         #[tokio::test]
         async fn put_that_stops_sending_trips_stall_protection() {
             let dst = obj("k");
-            let tf = temp_file_with(&vec![0u8; 256 * 1024]).await;
-            let src = Source::open(tf.to_file(), &dst).await.unwrap();
+            let temp_file = temp_file_with(&vec![0u8; 256 * 1024]).await;
+            let src = Source::open(temp_file.to_file(), &dst).await.unwrap();
             // A 1 s grace and no SDK retries keep the test short.
             let fast_stall = StalledStreamProtectionConfig::enabled()
                 .grace_period(Duration::from_secs(1))
@@ -527,8 +527,8 @@ pub(super) mod tests {
         pub mod single {
             use super::*;
 
-            async fn source_of(tf: &test_files::TempFile, key: &str) -> Source {
-                Source::open(tf.to_file(), &obj(key)).await.unwrap()
+            async fn source_of(temp_file: &test_files::TempFile, key: &str) -> Source {
+                Source::open(temp_file.to_file(), &obj(key)).await.unwrap()
             }
 
             #[tokio::test]

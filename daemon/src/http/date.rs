@@ -21,7 +21,7 @@ pub fn server_time(date: &str, age: Option<&str>) -> Option<DateTime<Utc>> {
 pub fn parse_http_date(value: &str) -> Option<DateTime<Utc>> {
     DateTime::parse_from_rfc2822(value.trim())
         .ok()
-        .map(|dt| dt.with_timezone(&Utc))
+        .map(|timestamp| timestamp.with_timezone(&Utc))
 }
 
 /// Parses an HTTP `Age` header: how many seconds a cache held the response

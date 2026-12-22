@@ -307,14 +307,14 @@ mod tests {
     }
 
     fn wedged_job(file: File) -> Job {
-        let at = DateTime::from_timestamp(1000, 0).unwrap();
+        let deleted_at = DateTime::from_timestamp(1000, 0).unwrap();
         Job {
             file,
             size: 0,
             digest: "sha256:unused".to_string(),
             mtime: DateTime::from_timestamp(1000, 0).unwrap(),
-            first_observed_at: at,
-            last_observed_at: at,
+            first_observed_at: deleted_at,
+            last_observed_at: deleted_at,
             ttl_secs: 0,
             file_rule_id: "rule_1".to_string(),
             deployment_id: "dpl_1".to_string(),
@@ -885,13 +885,13 @@ mod tests {
                 .unwrap();
 
             // 10, 20, 40, then pinned at the 40s cap.
-            let mut at = 1000;
+            let mut seconds = 1000;
             for wait in [10, 20, 40, 40, 40] {
                 deleter.sweep().await.unwrap();
-                at += wait;
+                seconds += wait;
                 assert_eq!(
                     deleter.queue.queue_entries()[0].next_attempt_at,
-                    Some(DateTime::from_timestamp(at, 0).unwrap()),
+                    Some(DateTime::from_timestamp(seconds, 0).unwrap()),
                     "after a {wait}s wait"
                 );
                 clock.advance(wait);

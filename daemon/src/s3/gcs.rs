@@ -322,7 +322,7 @@ mod tests {
             assert_eq!(headers.get("x-amz-date"), None);
             assert_eq!(headers.get("content-encoding"), None);
             assert!(
-                !headers.iter().any(|(k, _)| k.starts_with("x-amz-checksum")),
+                !headers.iter().any(|(name, _)| name.starts_with("x-amz-checksum")),
                 "SDK checksum header sent to GCS"
             );
             // Streamed in frames, but with a length: GCS gets no chunked encoding.
@@ -400,8 +400,8 @@ mod tests {
             // the parts don't.
             let precondition = replay
                 .actual_requests()
-                .map(|r| {
-                    r.headers()
+                .map(|request| {
+                    request.headers()
                         .get("x-goog-if-generation-match")
                         .map(str::to_string)
                 })
@@ -411,7 +411,7 @@ mod tests {
             // GCS gets its own precondition instead of the store's.
             assert!(replay
                 .actual_requests()
-                .all(|r| r.headers().get("if-none-match").is_none()));
+                .all(|request| request.headers().get("if-none-match").is_none()));
         }
 
         #[tokio::test]
@@ -420,9 +420,9 @@ mod tests {
 
             // The PutObject and the multipart create carry the metadata.
             let requests = replay.actual_requests().collect::<Vec<_>>();
-            for r in [requests[0], requests[1]] {
-                assert_eq!(r.headers().get("x-goog-meta-device_id"), Some("dvc_1"));
-                assert_eq!(r.headers().get("x-amz-meta-device_id"), None);
+            for request in [requests[0], requests[1]] {
+                assert_eq!(request.headers().get("x-goog-meta-device_id"), Some("dvc_1"));
+                assert_eq!(request.headers().get("x-amz-meta-device_id"), None);
             }
         }
 
@@ -432,8 +432,8 @@ mod tests {
 
             let requests = replay.actual_requests().collect::<Vec<_>>();
             assert_eq!(requests.len(), 5);
-            for r in &requests {
-                assert_eq!(r.headers().get("authorization"), Some("Bearer gcs-token"));
+            for request in &requests {
+                assert_eq!(request.headers().get("authorization"), Some("Bearer gcs-token"));
             }
         }
 
@@ -525,7 +525,7 @@ mod tests {
             // aborted rather than left behind.
             let methods: Vec<_> = replay
                 .actual_requests()
-                .map(|r| r.method().to_string())
+                .map(|request| request.method().to_string())
                 .collect();
             assert_eq!(methods, ["PUT", "POST", "PUT", "PUT", "POST", "DELETE"]);
         }
@@ -555,7 +555,7 @@ mod tests {
 
             let methods: Vec<_> = replay
                 .actual_requests()
-                .map(|r| r.method().to_string())
+                .map(|request| request.method().to_string())
                 .collect();
             assert_eq!(methods, ["GET", "POST", "DELETE"]);
         }
@@ -581,11 +581,11 @@ mod tests {
                 .await
                 .unwrap_err();
 
-            let S3Err::RequestFailedErr(e) = &err else {
+            let S3Err::RequestFailedErr(err) = &err else {
                 panic!("expected RequestFailedErr, got: {err:?}");
             };
-            assert_eq!(e.status, Some(403));
-            assert!(e.msg.contains(details), "{}", e.msg);
+            assert_eq!(err.status, Some(403));
+            assert!(err.msg.contains(details), "{}", err.msg);
         }
 
         #[tokio::test]
@@ -608,11 +608,11 @@ mod tests {
                 .await
                 .unwrap_err();
 
-            let S3Err::RequestFailedErr(e) = &err else {
+            let S3Err::RequestFailedErr(err) = &err else {
                 panic!("expected RequestFailedErr, got: {err:?}");
             };
-            assert_eq!(e.status, Some(404));
-            assert_eq!(e.operation, "complete_multipart_upload");
+            assert_eq!(err.status, Some(404));
+            assert_eq!(err.operation, "complete_multipart_upload");
             // The failed upload is aborted.
             let last = replay
                 .actual_requests()

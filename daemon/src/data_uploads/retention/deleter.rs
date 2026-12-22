@@ -127,15 +127,15 @@ impl Deleter {
         cmd: impl FnOnce(oneshot::Sender<R>) -> Command,
     ) -> Result<R, DeleteErr> {
         let (send, recv) = oneshot::channel();
-        self.sender.send(cmd(send)).await.map_err(|e| {
+        self.sender.send(cmd(send)).await.map_err(|err| {
             DeleteErr::SendActorMessageErr(SendActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })?;
-        recv.await.map_err(|e| {
+        recv.await.map_err(|err| {
             DeleteErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })

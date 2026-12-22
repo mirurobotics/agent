@@ -200,7 +200,7 @@ impl Store {
             .set_metadata((!metadata.is_empty()).then(|| metadata.clone()))
             .send()
             .await
-            .map_err(|e| errors::map_sdk_err("create_multipart_upload", dst, e))?;
+            .map_err(|err| errors::map_sdk_err("create_multipart_upload", dst, err))?;
         let upload_id = created
             .upload_id()
             .ok_or_else(|| {
@@ -246,7 +246,7 @@ impl Store {
             .config_override(sdk::timeout(sdk::upload_timeout(len)))
             .send()
             .await
-            .map_err(|e| errors::map_sdk_err("upload_part", dst, e))?;
+            .map_err(|err| errors::map_sdk_err("upload_part", dst, err))?;
 
         let etag = output
             .e_tag()
@@ -292,7 +292,7 @@ impl Store {
             .config_override(sdk::timeout(sdk::ABORT_TIMEOUT))
             .send()
             .await
-            .map_err(|e| errors::map_sdk_err("abort_multipart_upload", obj, e))?;
+            .map_err(|err| errors::map_sdk_err("abort_multipart_upload", obj, err))?;
         Ok(())
     }
 }
@@ -397,8 +397,8 @@ mod tests {
 
     const UPLOAD_ID: &str = "test-upload-id";
 
-    async fn source_of(tf: &test_files::TempFile) -> Source {
-        Source::open(tf.to_file(), &obj("big.bin")).await.unwrap()
+    async fn source_of(temp_file: &test_files::TempFile) -> Source {
+        Source::open(temp_file.to_file(), &obj("big.bin")).await.unwrap()
     }
 
     fn create_resp() -> http::Response<SdkBody> {
@@ -497,11 +497,11 @@ mod tests {
         let manifest = std::str::from_utf8(body).unwrap();
         let mut prev = 0;
         for (number, etag) in parts {
-            let at = manifest
+            let offset = manifest
                 .find(&format!("<PartNumber>{number}</PartNumber>"))
                 .unwrap_or_else(|| panic!("part {number} not listed"));
-            assert!(at >= prev, "part {number} out of order");
-            prev = at;
+            assert!(offset >= prev, "part {number} out of order");
+            prev = offset;
             assert!(manifest.contains(etag), "part {number} missing etag {etag}");
         }
     }
@@ -555,7 +555,7 @@ mod tests {
             // Only the complete writes the object; create and the parts don't.
             let precondition = replay
                 .actual_requests()
-                .map(|r| r.headers().get("if-none-match").map(str::to_string))
+                .map(|request| request.headers().get("if-none-match").map(str::to_string))
                 .collect::<Vec<_>>();
             assert_eq!(precondition, vec![None, None, Some("*".to_string())]);
         }
@@ -810,8 +810,8 @@ mod tests {
         #[tokio::test(start_paused = true)]
         async fn stalled_upload_part_maps_to_connection_err() {
             let len: u64 = 64 * 1024;
-            let tf = temp_file_with(&vec![0u8; len as usize]).await;
-            let src = Source::open(tf.to_file(), &obj("big.bin")).await.unwrap();
+            let temp_file = temp_file_with(&vec![0u8; len as usize]).await;
+            let src = Source::open(temp_file.to_file(), &obj("big.bin")).await.unwrap();
             let store = store_on(NeverClient::new());
             let start = Instant::now();
 
@@ -871,8 +871,8 @@ mod tests {
 <ListPartsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Bucket>test-bucket</Bucket><Key>big.bin</Key><UploadId>test-upload-id</UploadId>"#,
             );
             match next_marker {
-                Some(m) => body.push_str(&format!(
-                "<IsTruncated>true</IsTruncated><NextPartNumberMarker>{m}</NextPartNumberMarker>"
+                Some(marker) => body.push_str(&format!(
+                "<IsTruncated>true</IsTruncated><NextPartNumberMarker>{marker}</NextPartNumberMarker>"
             )),
                 None => body.push_str("<IsTruncated>false</IsTruncated>"),
             }
@@ -922,8 +922,8 @@ mod tests {
 
         #[tokio::test]
         async fn resume_skips_landed_parts() {
-            let tf = two_part_file().await;
-            let src = source_of(&tf).await;
+            let temp_file = two_part_file().await;
+            let src = source_of(&temp_file).await;
 
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(
@@ -951,8 +951,8 @@ mod tests {
 
         #[tokio::test]
         async fn resume_expired_upload_maps_to_no_such_upload() {
-            let tf = two_part_file().await;
-            let src = source_of(&tf).await;
+            let temp_file = two_part_file().await;
+            let src = source_of(&temp_file).await;
 
             let (store, replay) = store_with(vec![ReplayEvent::new(
                 list_parts_req(),
@@ -1006,8 +1006,8 @@ mod tests {
 
         #[tokio::test]
         async fn resume_merges_paginated_list_parts() {
-            let tf = two_part_file().await;
-            let src = source_of(&tf).await;
+            let temp_file = two_part_file().await;
+            let src = source_of(&temp_file).await;
 
             let page2_req = req("GET", &list_parts_page2_query());
 
@@ -1051,8 +1051,8 @@ mod tests {
             // Part 1 landed; uploading part 2 fails (403). A resume must NOT abort —
             // no abort (or complete) event is queued, so an abort would panic the
             // replay client on an unexpected request.
-            let tf = two_part_file().await;
-            let src = source_of(&tf).await;
+            let temp_file = two_part_file().await;
+            let src = source_of(&temp_file).await;
 
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(
@@ -1079,8 +1079,8 @@ mod tests {
         async fn resume_zero_landed_uploads_all() {
             // A valid upload with zero landed parts (empty listing) is NOT a missing
             // upload: every part is uploaded, then complete.
-            let tf = two_part_file().await;
-            let src = source_of(&tf).await;
+            let temp_file = two_part_file().await;
+            let src = source_of(&temp_file).await;
 
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(list_parts_req(), list_parts_resp(&[], None)),
@@ -1109,8 +1109,8 @@ mod tests {
         async fn resume_all_landed_uploads_nothing() {
             // Both parts already landed (single page): nothing is re-uploaded, and
             // the complete manifest carries both landed etags in ascending order.
-            let tf = two_part_file().await;
-            let src = source_of(&tf).await;
+            let temp_file = two_part_file().await;
+            let src = source_of(&temp_file).await;
 
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(
@@ -1145,8 +1145,8 @@ mod tests {
         async fn resume_of_an_existing_object_is_aborted() {
             // An earlier attempt stored the object, so completing gets 412 and
             // this upload is aborted.
-            let tf = two_part_file().await;
-            let src = source_of(&tf).await;
+            let temp_file = two_part_file().await;
+            let src = source_of(&temp_file).await;
 
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(

@@ -61,8 +61,8 @@ impl<D: DeleterExt> StableFileSink for RetentionStableFileSink<D> {
                 deployment_id: file.deployment_id,
             };
 
-            if let Err(e) = self.deleter.enqueue(job).await {
-                warn!("retention sink: failed to enqueue delete job: {e:?}");
+            if let Err(err) = self.deleter.enqueue(job).await {
+                warn!("retention sink: failed to enqueue delete job: {err:?}");
             }
         })
     }

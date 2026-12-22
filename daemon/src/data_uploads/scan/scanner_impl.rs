@@ -130,7 +130,7 @@ impl ScannerImpl {
         let rules = self
             .scanners
             .values()
-            .map(|c| c.rule().clone())
+            .map(|scanner| scanner.rule().clone())
             .collect::<Vec<_>>();
         Ok(rules)
     }
@@ -382,7 +382,7 @@ mod tests {
         }
 
         fn names(&self) -> Vec<String> {
-            self.events().iter().map(|(f, _)| stable_name(f)).collect()
+            self.events().iter().map(|(stable_file, _)| stable_name(stable_file)).collect()
         }
 
         fn count(&self) -> usize {
@@ -460,14 +460,14 @@ mod tests {
     }
 
     fn rule_ids(rules: &[FileRule]) -> BTreeSet<String> {
-        rules.iter().map(|r| r.id.clone()).collect()
+        rules.iter().map(|rule| rule.id.clone()).collect()
     }
 
     fn collection_ids(rules: &[FileRule]) -> BTreeSet<String> {
         rules
             .iter()
-            .filter_map(|r| r.upload.as_ref())
-            .map(|u| u.upload_collection_id.clone())
+            .filter_map(|rule| rule.upload.as_ref())
+            .map(|upload| upload.upload_collection_id.clone())
             .collect()
     }
 
@@ -479,8 +479,8 @@ mod tests {
         file
     }
 
-    fn stable_name(sf: &StableFile) -> String {
-        sf.file
+    fn stable_name(stable_file: &StableFile) -> String {
+        stable_file.file
             .path()
             .file_name()
             .unwrap()
@@ -801,7 +801,7 @@ mod tests {
             ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
                 Box::pin(async move {
                     let snapshot = read_snapshot(&self.state_path).await;
-                    let ledgered = snapshot.rules.values().map(|r| r.ledger_count()).sum();
+                    let ledgered = snapshot.rules.values().map(|rule| rule.ledger_count()).sum();
                     self.seen.lock().unwrap().push(ledgered);
                 })
             }
@@ -841,7 +841,7 @@ mod tests {
             assert_eq!(*seen.lock().unwrap(), vec![0]);
             // ...and once the tick finished, it did.
             let snapshot = read_snapshot(&state_path).await;
-            let ledgered: usize = snapshot.rules.values().map(|r| r.ledger_count()).sum();
+            let ledgered: usize = snapshot.rules.values().map(|rule| rule.ledger_count()).sum();
             assert_eq!(ledgered, 1);
         }
 
@@ -882,7 +882,7 @@ mod tests {
             assert_eq!(events.len(), 1);
             let rule = events[0].1.clone();
             assert_eq!(
-                rule.upload.map(|u| u.upload_collection_id),
+                rule.upload.map(|upload| upload.upload_collection_id),
                 Some(format!("{DEFAULT_RULE_ID}-coll"))
             );
         }
@@ -1430,7 +1430,7 @@ mod tests {
             assert_eq!(delivered.len(), 2, "expected exactly two StableFiles");
             let rule_ids: BTreeSet<String> = delivered
                 .iter()
-                .map(|(sf, _)| sf.file_rule_id.clone())
+                .map(|(stable_file, _)| stable_file.file_rule_id.clone())
                 .collect();
             assert_eq!(
                 rule_ids,
@@ -1488,9 +1488,9 @@ mod tests {
             // delivers").
             let delivered = sink.events();
             assert_eq!(delivered.len(), 1, "only the good collection delivers");
-            let sf = &delivered[0].0;
-            assert_eq!(stable_name(sf), "good.mcap".to_string());
-            assert_eq!(sf.file_rule_id, "r-good".to_string());
+            let stable_file = &delivered[0].0;
+            assert_eq!(stable_name(stable_file), "good.mcap".to_string());
+            assert_eq!(stable_file.file_rule_id, "r-good".to_string());
         }
     }
 
@@ -1521,9 +1521,9 @@ mod tests {
             }]
         }
 
-        fn seed_stale(state: &mut RuleState, dir: &Dir, n: usize) -> Vec<File> {
-            let mut files = Vec::with_capacity(n);
-            for i in 0..n {
+        fn seed_stale(state: &mut RuleState, dir: &Dir, count: usize) -> Vec<File> {
+            let mut files = Vec::with_capacity(count);
+            for i in 0..count {
                 let file = dir.file(&format!("gone{i}.mcap"));
                 state.ledger.insert(file.clone(), ledger_entry(&file));
                 files.push(file);

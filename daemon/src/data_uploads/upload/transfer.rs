@@ -226,12 +226,12 @@ mod tests {
     use serde_json::{json, Value};
 
     fn transfer_err(err: &UploadErr) -> &TransferErr {
-        let UploadErr::ExecutorErr(e) = err else {
+        let UploadErr::ExecutorErr(err) = err else {
             panic!("expected ExecutorErr, got: {err:?}");
         };
-        e.source
+        err.source
             .downcast_ref::<TransferErr>()
-            .unwrap_or_else(|| panic!("expected TransferErr source, got: {:?}", e.source))
+            .unwrap_or_else(|| panic!("expected TransferErr source, got: {:?}", err.source))
     }
 
     fn gcs_credentials_json(access_token: &str) -> Value {
@@ -242,10 +242,10 @@ mod tests {
         })
     }
 
-    fn credentials(scheme: &str, s3: Value, gcs: Value) -> UploadCredentials {
+    fn credentials(scheme: &str, s3_creds: Value, gcs: Value) -> UploadCredentials {
         serde_json::from_value(json!({
             "scheme": scheme,
-            "s3_credentials": s3,
+            "s3_credentials": s3_creds,
             "gcs_credentials": gcs,
             "expires_at": "2021-01-01T01:00:00Z"
         }))
@@ -253,11 +253,11 @@ mod tests {
     }
 
     async fn temp_file_with(bytes: &[u8]) -> test_files::TempFile {
-        let tf = test_files::temp("upload-transfer-test").unwrap();
-        files::write_bytes(tf.file(), bytes, WriteOptions::OVERWRITE_NONATOMIC)
+        let temp_file = test_files::temp("upload-transfer-test").unwrap();
+        files::write_bytes(temp_file.file(), bytes, WriteOptions::OVERWRITE_NONATOMIC)
             .await
             .unwrap();
-        tf
+        temp_file
     }
 
     const S3_PUT_URI: &str =
@@ -611,8 +611,8 @@ mod tests {
         fn list_resp(landed: &[(i32, &str)]) -> http::Response<SdkBody> {
             let parts: String = landed
                 .iter()
-                .map(|(n, etag)| {
-                    format!("<Part><PartNumber>{n}</PartNumber><ETag>{etag}</ETag><Size>1</Size></Part>")
+                .map(|(number, etag)| {
+                    format!("<Part><PartNumber>{number}</PartNumber><ETag>{etag}</ETag><Size>1</Size></Part>")
                 })
                 .collect();
             xml(
@@ -646,14 +646,14 @@ mod tests {
         fn sent(replay: &StaticReplayClient) -> Vec<String> {
             replay
                 .actual_requests()
-                .map(|r| {
-                    let uri = r.uri().to_string();
+                .map(|request| {
+                    let uri = request.uri().to_string();
                     let rest = uri
                         .strip_prefix(S3_BASE)
                         .or_else(|| uri.strip_prefix(GCS_BASE))
                         .unwrap_or(&uri)
                         .to_string();
-                    format!("{} {rest}", r.method())
+                    format!("{} {rest}", request.method())
                 })
                 .collect()
         }
@@ -677,10 +677,10 @@ mod tests {
 
         #[tokio::test]
         async fn new_upload_is_prepared_then_uploaded() {
-            let tf = two_part_file().await;
+            let temp_file = two_part_file().await;
             let replay = replay(new_upload_resps("mpu_new"));
 
-            let (result, prepared) = run(&s3(), &replay, tf.file(), upload_checkpoint()).await;
+            let (result, prepared) = run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
 
             result.unwrap();
             assert_eq!(prepared, saved("mpu_new", SIZE));
@@ -699,7 +699,7 @@ mod tests {
         // S3 and GCS share the multipart path, so both upload only missing parts.
         #[tokio::test]
         async fn saved_upload_resumes_and_skips_landed_parts() {
-            let tf = two_part_file().await;
+            let temp_file = two_part_file().await;
             for creds in [s3(), gcs()] {
                 let replay = replay(vec![
                     list_resp(&[(1, "\"e1\"")]),
@@ -709,7 +709,7 @@ mod tests {
                 ]);
 
                 let checkpoint = saved("mpu_old", SIZE);
-                let (result, prepared) = run(&creds, &replay, tf.file(), checkpoint.clone()).await;
+                let (result, prepared) = run(&creds, &replay, temp_file.file(), checkpoint.clone()).await;
 
                 result.unwrap();
                 assert_eq!(prepared, checkpoint);
@@ -727,7 +727,7 @@ mod tests {
 
         #[tokio::test]
         async fn gone_upload_starts_a_new_one_on_the_same_key() {
-            let tf = two_part_file().await;
+            let temp_file = two_part_file().await;
             let mut resps = vec![xml(
                 404,
                 "<Error><Code>NoSuchUpload</Code><Message>gone</Message></Error>",
@@ -736,7 +736,7 @@ mod tests {
             let replay = replay(resps);
 
             let checkpoint = saved("mpu_old", SIZE);
-            let (result, prepared) = run(&s3(), &replay, tf.file(), checkpoint).await;
+            let (result, prepared) = run(&s3(), &replay, temp_file.file(), checkpoint).await;
 
             result.unwrap();
             assert_eq!(prepared, saved("mpu_new", SIZE));
@@ -747,13 +747,13 @@ mod tests {
         // part size, starts a new one without listing its parts.
         #[tokio::test]
         async fn changed_size_or_part_size_starts_a_new_upload() {
-            let tf = two_part_file().await;
+            let temp_file = two_part_file().await;
             let mut other_part_size = saved("mpu_old", SIZE);
             other_part_size.multipart.as_mut().unwrap().part_size = 2 * PART_SIZE;
             for checkpoint in [saved("mpu_old", SIZE + 1), other_part_size] {
                 let replay = replay(new_upload_resps("mpu_new"));
 
-                let (result, prepared) = run(&s3(), &replay, tf.file(), checkpoint).await;
+                let (result, prepared) = run(&s3(), &replay, temp_file.file(), checkpoint).await;
 
                 result.unwrap();
                 assert_eq!(prepared, saved("mpu_new", SIZE));
@@ -765,14 +765,14 @@ mod tests {
         // abort is sent.
         #[tokio::test]
         async fn failed_part_does_not_abort() {
-            let tf = two_part_file().await;
+            let temp_file = two_part_file().await;
             let replay = replay(vec![
                 create_resp("mpu_new"),
                 list_resp(&[]),
                 s3_access_denied_resp(),
             ]);
 
-            let (result, prepared) = run(&s3(), &replay, tf.file(), upload_checkpoint()).await;
+            let (result, prepared) = run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
 
             result.unwrap_err();
             assert_eq!(prepared, saved("mpu_new", SIZE));
@@ -790,11 +790,11 @@ mod tests {
         // the transfer's own part listing fails the attempt.
         #[tokio::test]
         async fn failed_check_keeps_the_saved_upload() {
-            let tf = two_part_file().await;
+            let temp_file = two_part_file().await;
             let replay = replay(vec![s3_access_denied_resp(), s3_access_denied_resp()]);
 
             let checkpoint = saved("mpu_old", SIZE);
-            let (result, prepared) = run(&s3(), &replay, tf.file(), checkpoint.clone()).await;
+            let (result, prepared) = run(&s3(), &replay, temp_file.file(), checkpoint.clone()).await;
 
             result.unwrap_err();
             assert_eq!(prepared, checkpoint);
@@ -811,7 +811,7 @@ mod tests {
         // and runs it start to finish, without saving it.
         #[tokio::test]
         async fn failed_start_uploads_in_one_run() {
-            let tf = two_part_file().await;
+            let temp_file = two_part_file().await;
             let replay = replay(vec![
                 s3_access_denied_resp(),
                 create_resp("mpu_2"),
@@ -820,7 +820,7 @@ mod tests {
                 complete_resp(),
             ]);
 
-            let (result, prepared) = run(&s3(), &replay, tf.file(), upload_checkpoint()).await;
+            let (result, prepared) = run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
 
             result.unwrap();
             assert_eq!(prepared, upload_checkpoint());

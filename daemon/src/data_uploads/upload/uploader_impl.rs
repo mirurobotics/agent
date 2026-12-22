@@ -180,9 +180,9 @@ where
             file_rule_id: job.file_rule_id.clone(),
             deployment_id: job.deployment_id.clone(),
         };
-        if let Err(e) = self.deleter.enqueue(delete_job).await {
+        if let Err(err) = self.deleter.enqueue(delete_job).await {
             warn!(
-                "upload: confirmed {} but failed to enqueue its delete job: {e:?}",
+                "upload: confirmed {} but failed to enqueue its delete job: {err:?}",
                 job.file
             );
         }
