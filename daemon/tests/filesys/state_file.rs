@@ -39,12 +39,10 @@ pub mod new {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // create the file
         files::write_string(&file, "invalid-data", WriteOptions::default())
             .await
             .unwrap();
 
-        // ensure the contents is correct
         let result = TokenFile::new(file).await;
         assert!(matches!(result, Err(FileSysErr::ParseJSONErr(_))));
     }
@@ -54,7 +52,6 @@ pub mod new {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // create the file
         let token = Token {
             token: "test-token".to_string(),
             expires_at: Utc::now() + Duration::days(1),
@@ -63,7 +60,6 @@ pub mod new {
             .await
             .unwrap();
 
-        // ensure the contents is correct
         let state_file = TokenFile::new(file).await.unwrap();
         assert_eq!(state_file.read().as_ref(), &token);
     }
@@ -88,7 +84,6 @@ pub mod new_with_default {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // create the file
         files::write_string(&file, "invalid-data", WriteOptions::default())
             .await
             .unwrap();
@@ -98,7 +93,6 @@ pub mod new_with_default {
             .unwrap();
         assert_eq!(state_file.read().as_ref(), &Token::default());
 
-        // the unparseable contents were copied aside, not destroyed
         let aside = corrupt_siblings(&dir).await;
         assert_eq!(aside.len(), 1, "{aside:?}");
         assert_eq!(files::read_string(&aside[0]).await.unwrap(), "invalid-data");
@@ -159,7 +153,6 @@ pub mod new_with_default {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // create the file
         let token = Token {
             token: "test-token".to_string(),
             expires_at: Utc::now() + Duration::days(1),
@@ -168,7 +161,6 @@ pub mod new_with_default {
             .await
             .unwrap();
 
-        // ensure the contents is correct
         let state_file = TokenFile::new_with_default(file, Token::default())
             .await
             .unwrap();
@@ -230,12 +222,10 @@ pub mod create {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // create the file
         files::write_string(&file, "invalid-data", WriteOptions::default())
             .await
             .unwrap();
 
-        // should throw an error since already exists
         let result = TokenFile::create(file, &Token::default(), Overwrite::Deny).await;
         assert!(matches!(
             result,
@@ -248,12 +238,10 @@ pub mod create {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // create the file
         files::write_string(&file, "invalid-data", WriteOptions::default())
             .await
             .unwrap();
 
-        // should throw an error since already exists
         let state_file = TokenFile::create(file, &Token::default(), Overwrite::Allow)
             .await
             .unwrap();
@@ -280,16 +268,14 @@ pub mod read {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // create the file
         let state_file = TokenFile::create(file.clone(), &Token::default(), Overwrite::Allow)
             .await
             .unwrap();
 
-        // delete the file
         files::delete(&file).await.unwrap();
         assert!(!file.exists());
 
-        // should still be able to read the file since it's cached in memory
+        // lint:allow(funccomment) — the file's contents are cached in memory
         assert_eq!(state_file.read().as_ref(), &Token::default());
     }
 }
@@ -302,13 +288,11 @@ pub mod write {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // create the file
         let mut state_file = TokenFile::create(file, &Token::default(), Overwrite::Deny)
             .await
             .unwrap();
         assert_eq!(state_file.read().as_ref(), &Token::default());
 
-        // write to the file
         let token = Token {
             token: "test-token".to_string(),
             expires_at: Utc::now() + Duration::days(1),
@@ -322,17 +306,14 @@ pub mod write {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        // create the file
         let mut state_file = TokenFile::create(file.clone(), &Token::default(), Overwrite::Deny)
             .await
             .unwrap();
         assert_eq!(state_file.read().as_ref(), &Token::default());
 
-        // delete the file
         files::delete(&file).await.unwrap();
         assert!(!file.exists());
 
-        // write to the file
         let token = Token {
             token: "test-token".to_string(),
             expires_at: Utc::now() + Duration::days(1),
@@ -355,7 +336,6 @@ pub mod patch {
             .unwrap();
         assert_eq!(state_file.read().as_ref(), &Token::default());
 
-        // patch the file
         let updates = Updates {
             token: Some("test-token".to_string()),
             expires_at: Some(Utc::now() + Duration::days(1)),
@@ -381,15 +361,13 @@ pub mod patch {
             .await
             .unwrap();
 
-        // delete the backing file so any real write would fail
+        // lint:allow(funccomment) — with no file, a real write would fail
         files::delete(&file).await.unwrap();
         assert!(!file.exists());
 
-        // patch with empty updates — merge produces no change, so write is skipped
         state_file.patch(Updates::empty()).await.unwrap();
         assert_eq!(state_file.read().as_ref(), &token);
 
-        // backing file should still not exist (no write occurred)
         assert!(!file.exists());
     }
 
@@ -403,11 +381,9 @@ pub mod patch {
             .unwrap();
         assert_eq!(state_file.read().as_ref(), &Token::default());
 
-        // delete the file
         files::delete(&file).await.unwrap();
         assert!(!file.exists());
 
-        // patch the file
         let updates = Updates {
             token: Some("test-token".to_string()),
             expires_at: Some(Utc::now() + Duration::days(1)),

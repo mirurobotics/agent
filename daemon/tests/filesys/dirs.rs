@@ -186,13 +186,11 @@ mod create_if_absent {
     async fn exists() {
         let dir = test_dirs::temp("testing").unwrap();
 
-        // create some files in the directory to check if they exist afterward
         let file = dir.file("test-file");
         files::write_string(&file, "arglebargle", WriteOptions::default())
             .await
             .unwrap();
 
-        // create the directory
         dirs::create_if_absent(&dir).await.unwrap();
         assert!(dir.exists());
         assert!(file.exists());
@@ -212,7 +210,6 @@ mod subdirs {
     async fn success() {
         let dir = test_dirs::temp("testing").unwrap();
 
-        // create some subdirs
         let subdir1 = dir.subdir(PathBuf::from("subdir1"));
         dirs::create(&subdir1).await.unwrap();
         let subdir2 = dir.subdir(PathBuf::from("subdir2"));
@@ -220,7 +217,6 @@ mod subdirs {
         assert!(subdir1.exists());
         assert!(subdir2.exists());
 
-        // get the subdirs
         let subdirs = dirs::subdirs(&dir).await.unwrap();
         assert_eq!(subdirs.len(), 2);
         assert!(subdirs.iter().any(|d| d.path() == subdir1.path()));
@@ -241,7 +237,6 @@ mod list_files {
     async fn success() {
         let dir = test_dirs::temp("testing").unwrap();
 
-        // create some files
         let file1 = dir.file("file1.txt");
         files::write_string(&file1, "arglebargle", WriteOptions::default())
             .await
@@ -251,7 +246,6 @@ mod list_files {
             .await
             .unwrap();
 
-        // get the files
         let files = dirs::files(&dir).await.unwrap();
         assert_eq!(files.len(), 2);
         assert!(files.iter().any(|f| f.path() == file1.path()));
@@ -334,7 +328,6 @@ mod delete_if_empty_recursive {
     async fn complex_nested_structure_all_empty() {
         let dir = test_dirs::temp("testing").unwrap();
 
-        // Create nested structure: dir/subdir1/subdir2/subdir3
         let subdir1 = dir.subdir(PathBuf::from("subdir1"));
         dirs::create(&subdir1).await.unwrap();
 
@@ -352,14 +345,12 @@ mod delete_if_empty_recursive {
     async fn complex_nested_structure_mixed_content() {
         let dir = test_dirs::temp("testing").unwrap();
 
-        // Create nested structure with some files
         let subdir1 = dir.subdir(PathBuf::from("subdir1"));
         dirs::create(&subdir1).await.unwrap();
 
         let subdir2 = subdir1.subdir(PathBuf::from("subdir2"));
         dirs::create(&subdir2).await.unwrap();
 
-        // Add a file to subdir2 (making it non-empty)
         let file = subdir2.file("keep.txt");
         files::write_string(&file, "don't delete me", WriteOptions::default())
             .await
@@ -369,17 +360,16 @@ mod delete_if_empty_recursive {
         dirs::create(&subdir3).await.unwrap();
 
         assert!(dirs::delete_if_empty_recursive(&dir).await.is_ok());
-        assert!(dir.exists()); // Main dir should still exist
-        assert!(subdir1.exists()); // subdir1 should still exist
-        assert!(subdir2.exists()); // subdir2 should still exist (has file)
-        assert!(!subdir3.exists()); // subdir3 should be deleted (empty)
+        assert!(dir.exists());
+        assert!(subdir1.exists());
+        assert!(subdir2.exists());
+        assert!(!subdir3.exists());
     }
 
     #[tokio::test]
     async fn multiple_empty_subdirs_at_same_level() {
         let dir = test_dirs::temp("testing").unwrap();
 
-        // Create multiple empty subdirs at the same level
         let subdir1 = dir.subdir(PathBuf::from("empty1"));
         dirs::create(&subdir1).await.unwrap();
 
@@ -390,18 +380,16 @@ mod delete_if_empty_recursive {
         dirs::create(&subdir3).await.unwrap();
 
         assert!(dirs::delete_if_empty_recursive(&dir).await.is_ok());
-        assert!(!dir.exists()); // All should be deleted
+        assert!(!dir.exists());
     }
 
     #[tokio::test]
     async fn mixed_empty_and_non_empty_subdirs() {
         let dir = test_dirs::temp("testing").unwrap();
 
-        // Create empty subdir
         let empty_subdir = dir.subdir(PathBuf::from("empty"));
         dirs::create(&empty_subdir).await.unwrap();
 
-        // Create non-empty subdir
         let non_empty_subdir = dir.subdir(PathBuf::from("non_empty"));
         dirs::create(&non_empty_subdir).await.unwrap();
         let file = non_empty_subdir.file("test.txt");
@@ -410,16 +398,15 @@ mod delete_if_empty_recursive {
             .unwrap();
 
         assert!(dirs::delete_if_empty_recursive(&dir).await.is_ok());
-        assert!(dir.exists()); // Main dir should still exist
-        assert!(!empty_subdir.exists()); // Empty subdir should be deleted
-        assert!(non_empty_subdir.exists()); // Non-empty subdir should remain
+        assert!(dir.exists());
+        assert!(!empty_subdir.exists());
+        assert!(non_empty_subdir.exists());
     }
 
     #[tokio::test]
     async fn deeply_nested_with_files_at_different_levels() {
         let dir = test_dirs::temp("testing").unwrap();
 
-        // Create structure: dir/level1/level2/level3/level4
         let level1 = dir.subdir(PathBuf::from("level1"));
         dirs::create(&level1).await.unwrap();
 
@@ -432,24 +419,22 @@ mod delete_if_empty_recursive {
         let level4 = level3.subdir(PathBuf::from("level4"));
         dirs::create(&level4).await.unwrap();
 
-        // Add file at level2
         let file2 = level2.file("level2_file.txt");
         files::write_string(&file2, "level2 content", WriteOptions::default())
             .await
             .unwrap();
 
-        // Add file at level4
         let file4 = level4.file("level4_file.txt");
         files::write_string(&file4, "level4 content", WriteOptions::default())
             .await
             .unwrap();
 
         assert!(dirs::delete_if_empty_recursive(&dir).await.is_ok());
-        assert!(dir.exists()); // Main dir should exist
-        assert!(level1.exists()); // level1 should exist
-        assert!(level2.exists()); // level2 should exist (has file)
-        assert!(level3.exists()); // level3 should exist (has non-empty child)
-        assert!(level4.exists()); // level4 should exist (has file)
+        assert!(dir.exists());
+        assert!(level1.exists());
+        assert!(level2.exists());
+        assert!(level3.exists());
+        assert!(level4.exists());
     }
 
     #[tokio::test]
@@ -459,22 +444,20 @@ mod delete_if_empty_recursive {
         let subdir = dir.subdir(PathBuf::from("subdir"));
         dirs::create(&subdir).await.unwrap();
 
-        // Add hidden file
         let hidden_file = subdir.file(".hidden");
         files::write_string(&hidden_file, "hidden content", WriteOptions::default())
             .await
             .unwrap();
 
         assert!(dirs::delete_if_empty_recursive(&dir).await.is_ok());
-        assert!(dir.exists()); // Main dir should exist
-        assert!(subdir.exists()); // Subdir should exist (has hidden file)
+        assert!(dir.exists());
+        assert!(subdir.exists());
     }
 
     #[tokio::test]
     async fn stress_test_many_nested_directories() {
         let dir = test_dirs::temp("testing").unwrap();
 
-        // Create many nested directories
         let mut current_dir = dir.clone();
         for i in 0..10 {
             let subdir = current_dir.subdir(format!("level{i}"));
@@ -483,14 +466,13 @@ mod delete_if_empty_recursive {
         }
 
         assert!(dirs::delete_if_empty_recursive(&dir).await.is_ok());
-        assert!(!dir.exists()); // All should be deleted
+        assert!(!dir.exists());
     }
 
     #[tokio::test]
     async fn partial_cleanup_with_remaining_structure() {
         let dir = test_dirs::temp("testing").unwrap();
 
-        // Create structure: dir/branch1/empty1, dir/branch1/empty2, dir/branch2/file
         let branch1 = dir.subdir(PathBuf::from("branch1"));
         dirs::create(&branch1).await.unwrap();
 
@@ -509,9 +491,9 @@ mod delete_if_empty_recursive {
             .unwrap();
 
         assert!(dirs::delete_if_empty_recursive(&dir).await.is_ok());
-        assert!(dir.exists()); // Main dir should exist
-        assert!(!branch1.exists()); // branch1 should be deleted (all children empty)
-        assert!(branch2.exists()); // branch2 should exist (has file)
+        assert!(dir.exists());
+        assert!(!branch1.exists());
+        assert!(branch2.exists());
     }
 }
 
@@ -535,7 +517,6 @@ mod move_to {
         let src = base_dir.subdir("src-dir");
         let dest = base_dir.subdir("dest-dir");
 
-        // overwrite false
         assert!(matches!(
             dirs::move_to(&src, &dest, Overwrite::Deny)
                 .await
@@ -543,7 +524,6 @@ mod move_to {
             FileSysErr::PathDoesNotExistErr { .. }
         ));
 
-        // overwrite true
         assert!(matches!(
             dirs::move_to(&src, &dest, Overwrite::Allow)
                 .await
@@ -558,7 +538,6 @@ mod move_to {
     async fn dest_doesnt_exist() {
         let base_dir = test_dirs::temp("testing").unwrap();
 
-        // source directory
         let src = base_dir.subdir("src-dir");
         dirs::create(&src).await.unwrap();
         files::write_string(
@@ -569,15 +548,12 @@ mod move_to {
         .await
         .unwrap();
 
-        // destination directory
         let dest = base_dir.subdir("dest-dir");
 
-        // move source directory to destination directory
         dirs::move_to(&src, &dest, Overwrite::Deny).await.unwrap();
         assert!(dest.exists());
         assert!(!src.exists());
 
-        // check the file was moved
         assert!(dest.file("test.txt").exists());
         assert_eq!(
             files::read_string(&dest.file("test.txt")).await.unwrap(),
@@ -590,15 +566,12 @@ mod move_to {
     async fn dest_exists_deny_overwrite() {
         let base_dir = test_dirs::temp("testing").unwrap();
 
-        // source directory
         let src = base_dir.subdir("src-dir");
         dirs::create(&src).await.unwrap();
 
-        // destination directory
         let dest = base_dir.subdir("dest-dir");
         dirs::create(&dest).await.unwrap();
 
-        // move should fail
         assert!(matches!(
             dirs::move_to(&src, &dest, Overwrite::Deny)
                 .await
@@ -613,23 +586,19 @@ mod move_to {
     async fn dest_exists_allow_overwrite() {
         let base_dir = test_dirs::temp("testing").unwrap();
 
-        // source directory
         let src = base_dir.subdir("src-dir");
         dirs::create(&src).await.unwrap();
         test_files::seed(&src.file("src-file.txt"), "src content").await;
 
-        // destination directory
         let dest = base_dir.subdir("dest-dir");
         dirs::create(&dest).await.unwrap();
         assert!(dest.exists());
         test_files::seed(&dest.file("dest-file.txt"), "dest content").await;
 
-        // overwrite true should succeed
         dirs::move_to(&src, &dest, Overwrite::Allow).await.unwrap();
         assert!(dest.exists());
         assert!(!src.exists());
 
-        // verify src file moved, dest file replaced
         assert!(dest.file("src-file.txt").exists());
         assert_eq!(
             files::read_string(&dest.file("src-file.txt"))
@@ -645,14 +614,12 @@ mod move_to {
     async fn src_and_dest_are_same_dir() {
         let base_dir = test_dirs::temp("testing").unwrap();
 
-        // source directory
         let src_dir = base_dir.subdir("test-dir");
         dirs::create(&src_dir).await.unwrap();
         files::write_string(&src_dir.file("test.txt"), "test", WriteOptions::default())
             .await
             .unwrap();
 
-        // moving to itself should be a no-op
         dirs::move_to(&src_dir, &src_dir, Overwrite::Deny)
             .await
             .unwrap();
@@ -679,41 +646,33 @@ mod move_to {
     async fn moves_nested_structure() {
         let base_dir = test_dirs::temp("testing").unwrap();
 
-        // source directory
         let src = base_dir.subdir("src-dir");
         dirs::create(&src).await.unwrap();
         let file1 = src.file("file1.txt");
         test_files::seed(&file1, "file1").await;
-        // subdirectory 1
         let subdir1 = src.subdir("subdir1");
         dirs::create(&subdir1).await.unwrap();
         let file2 = subdir1.file("file2.txt");
         test_files::seed(&file2, "file2").await;
-        // subdirectory 2
         let subdir2 = subdir1.subdir("subdir2");
         dirs::create(&subdir2).await.unwrap();
         let file3 = subdir2.file("file3.txt");
         test_files::seed(&file3, "file3").await;
 
-        // destination directory
         let dest = base_dir.subdir("dest-dir");
 
-        // move source directory to destination directory
         dirs::move_to(&src, &dest, Overwrite::Deny).await.unwrap();
         assert!(!src.exists());
         assert!(dest.exists());
 
-        // verify root directory
         assert_holds_one_file(&dest, "file1.txt", "file1").await;
         assert_eq!(dirs::subdirs(&dest).await.unwrap().len(), 1);
 
-        // verify subdirectory 1
         let dest_subdir1 = dest.subdir("subdir1");
         assert!(dest_subdir1.exists());
         assert_holds_one_file(&dest_subdir1, "file2.txt", "file2").await;
         assert_eq!(dirs::subdirs(&dest_subdir1).await.unwrap().len(), 1);
 
-        // verify subdirectory 2
         let dest_subdir2 = dest_subdir1.subdir("subdir2");
         assert!(dest_subdir2.exists());
         assert_holds_one_file(&dest_subdir2, "file3.txt", "file3").await;
@@ -732,17 +691,14 @@ mod move_to {
     async fn creates_missing_parent_directory() {
         let base_dir = test_dirs::temp("testing").unwrap();
 
-        // source directory
         let src = base_dir.subdir("src-dir");
         dirs::create(&src).await.unwrap();
         files::write_string(&src.file("test.txt"), "test", WriteOptions::default())
             .await
             .unwrap();
 
-        // destination directory
         let dest = base_dir.subdir("parent").subdir("dest-dir");
 
-        // move source directory to destination directory
         dirs::move_to(&src, &dest, Overwrite::Deny).await.unwrap();
         assert!(!src.exists());
         assert!(dest.parent().unwrap().exists());
@@ -753,16 +709,11 @@ mod move_to {
 
     #[tokio::test]
     async fn overwrite_rollback_on_missing_src() {
-        // When src doesn't exist but dest does, move_to_with_overwrite will:
-        //   step 1: rename dest -> trash  (succeeds)
-        //   step 2: rename src  -> dest   (fails — src missing)
-        //   rollback: rename trash -> dest (restores original dest)
+        // lint:allow(funccomment) — the failed second rename rolls back the first
         let base_dir = test_dirs::temp("testing").unwrap();
 
-        // source directory
         let src = base_dir.subdir("src-dir");
 
-        // destination directory
         let dest = base_dir.subdir("dest-dir");
         dirs::create(&dest).await.unwrap();
         files::write_string(
@@ -773,11 +724,9 @@ mod move_to {
         .await
         .unwrap();
 
-        // move shoud fail
         let result = dirs::move_to(&src, &dest, Overwrite::Allow).await;
         assert!(result.is_err(), "expected error for missing src");
 
-        // dest must be restored with its original content
         assert!(dest.exists());
         assert_eq!(
             files::read_string(&dest.file("keep-me.txt")).await.unwrap(),
@@ -816,17 +765,14 @@ pub mod set_permissions {
         let readwrite = std::fs::Permissions::from_mode(0o755);
         let restricted = std::fs::Permissions::from_mode(0o700);
 
-        // Test read-execute only (555 in octal)
         dirs::set_permissions(&target, readonly).await.unwrap();
         let perms = dirs::permissions(&target).await.unwrap();
         assert_eq!(perms.mode() & 0o777, 0o555);
 
-        // Test read-write-execute (755 in octal)
         dirs::set_permissions(&target, readwrite).await.unwrap();
         let perms = dirs::permissions(&target).await.unwrap();
         assert_eq!(perms.mode() & 0o777, 0o755);
 
-        // Test owner-only (700 in octal)
         dirs::set_permissions(&target, restricted).await.unwrap();
         let perms = dirs::permissions(&target).await.unwrap();
         assert_eq!(perms.mode() & 0o777, 0o700);
@@ -839,14 +785,7 @@ pub mod set_permissions {
         let target = dir.subdir("test-dir");
         dirs::create(&target).await.unwrap();
 
-        let permissions = [
-            0o500, // read-execute for owner
-            0o700, // read-write-execute for owner
-            0o550, // read-execute for owner and group
-            0o555, // read-execute for all
-            0o755, // read-write-execute owner, read-execute others
-            0o777, // full permissions for all
-        ];
+        let permissions = [0o500, 0o700, 0o550, 0o555, 0o755, 0o777];
 
         for mode in permissions {
             let expected = std::fs::Permissions::from_mode(mode);
@@ -880,7 +819,6 @@ pub mod permissions {
         let target = dir.subdir("test-dir");
         dirs::create(&target).await.unwrap();
 
-        // set known permissions and verify read-back
         dirs::set_permissions(&target, std::fs::Permissions::from_mode(0o750))
             .await
             .unwrap();

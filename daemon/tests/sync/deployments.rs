@@ -187,11 +187,9 @@ mod pull_success {
             .set_list_all_deployments(move || Ok(vec![dpl_1.clone(), dpl_2.clone()]));
         f.sync().await.unwrap();
 
-        // deployments stored
         assert_deployment_stored(&f.deployment_stor, "dpl_1").await;
         assert_deployment_stored(&f.deployment_stor, "dpl_2").await;
 
-        // config instances stored
         assert_cfg_inst_stored(&f.cfg_inst_stor, "cfg_inst_a").await;
         assert_cfg_inst_stored(&f.cfg_inst_stor, "cfg_inst_b").await;
         assert_cfg_inst_stored(&f.cfg_inst_stor, "cfg_inst_c").await;
@@ -258,7 +256,6 @@ mod pull_success {
         assert_deployment_stored(&f.deployment_stor, "dpl_1").await;
         assert_release_stored(&f.release_stor, "rel_2").await;
 
-        // git commit should not be stored when release has no git_commit
         let gc = f.git_commit_stor.values().await.unwrap();
         assert!(gc.is_empty(), "no git commit should be stored");
     }
@@ -306,14 +303,12 @@ mod pull_success {
             .unwrap();
         f.sync().await.unwrap();
 
-        // content fetch should not have been called
         assert_eq!(
             f.http_client.call_count(Call::GetConfigInstanceContent),
             0,
             "should skip HTTP fetch when content is already cached"
         );
 
-        // cached content unchanged
         let content = read_content(&f.cfg_inst_content_stor, "cfg_inst_1").await;
         assert_eq!(content, "old content");
     }
@@ -322,7 +317,6 @@ mod pull_success {
     async fn merge_preserves_agent_fields() {
         let f = Fixture::new("sync_merge").await;
 
-        // seed a deployment with agent-side fields set
         let future_cooldown = Utc::now() + chrono::TimeDelta::seconds(3600);
         let seeded = models::Deployment {
             id: "dpl_1".to_string(),
@@ -352,8 +346,7 @@ mod pull_success {
     async fn pull_preserves_existing_dirty_flag_for_push() {
         let f = Fixture::new("pull_preserves_dirty_flag").await;
 
-        // seed a non-actionable deployment and explicitly mark it dirty. This ensures
-        // any update push is due to dirty-flag preservation across pull, not apply().
+        // lint:allow(funccomment) — a dirty flag kept across the pull is the only cause to push
         let seeded = models::Deployment {
             id: "dpl_1".to_string(),
             activity_status: DplActivity::Staged,
@@ -363,12 +356,7 @@ mod pull_success {
             ..Default::default()
         };
         f.deployment_stor
-            .write(
-                "dpl_1".to_string(),
-                seeded,
-                |_, _| true, // force dirty for this test
-                Overwrite::Allow,
-            )
+            .write("dpl_1".to_string(), seeded, |_, _| true, Overwrite::Allow)
             .await
             .unwrap();
 
@@ -393,7 +381,6 @@ mod pull_success {
     async fn shared_config_instance_across_deployments() {
         let f = Fixture::new("sync_shared_cfg_inst").await;
 
-        // both deployments reference the same config instance
         let cfg_inst_args = cfg_inst_args(&f, &["shared_cfg_inst"]);
         let dpl_1 = make_deployment("dpl_1", cfg_inst_args.clone());
         let dpl_2 = make_archived_dpl("dpl_2", cfg_inst_args);
@@ -403,7 +390,6 @@ mod pull_success {
             .set_get_cfg_inst_content(|_id| Ok("shared content".to_string()));
         f.sync().await.unwrap();
 
-        // content fetched only once — second fetch skipped by cache
         assert_eq!(
             f.http_client.call_count(Call::GetConfigInstanceContent),
             1,
@@ -431,10 +417,8 @@ mod pull_success {
 
         f.sync().await.unwrap();
 
-        // 3 total list deployments calls (2 failures + 1 success)
         assert_eq!(f.http_client.call_count(Call::ListDeployments), 3);
 
-        // deployment was stored
         assert_deployment_stored(&f.deployment_stor, "dpl_1").await;
     }
 
@@ -446,7 +430,6 @@ mod pull_success {
         f.sync().await.unwrap_err();
         assert_eq!(f.http_client.call_count(Call::ListDeployments), 1);
 
-        // deployment was not stored
         assert_deployment_not_stored(&f.deployment_stor, "dpl_1").await;
     }
 
@@ -459,7 +442,6 @@ mod pull_success {
         let result = f.sync().await;
         assert!(result.is_err());
 
-        // 3 total attempts (1 initial + 2 retries)
         assert_eq!(
             f.http_client.call_count(Call::ListDeployments),
             3,
@@ -530,19 +512,16 @@ mod pull_failure {
 
         let err = f.sync().await.unwrap_err();
 
-        // content not stored for failed fetch
         assert_content_not_stored(&f.cfg_inst_content_stor, "cfg_inst_1").await;
         let content_2 = read_content(&f.cfg_inst_content_stor, "cfg_inst_2").await;
         assert_eq!(content_2, "success content");
 
-        // both content fetches were attempted
         assert_eq!(
             f.http_client.call_count(Call::GetConfigInstanceContent),
             2,
             "both content fetches should be attempted"
         );
 
-        // sync returns error with exactly 1 inner error
         assert_num_content_errs(err, 1);
     }
 
@@ -557,18 +536,15 @@ mod pull_failure {
 
         let err = f.sync().await.unwrap_err();
 
-        // content not stored for failed fetches
         assert_content_not_stored(&f.cfg_inst_content_stor, "cfg_inst_1").await;
         assert_content_not_stored(&f.cfg_inst_content_stor, "cfg_inst_2").await;
 
-        // both content fetches were attempted
         assert_eq!(
             f.http_client.call_count(Call::GetConfigInstanceContent),
             2,
             "both content fetches should be attempted"
         );
 
-        // error contains both failures
         assert_num_content_errs(err, 2);
     }
 
@@ -601,7 +577,7 @@ mod pull_failure {
         let start = tokio::time::Instant::now();
         f.sync().await.unwrap_err();
 
-        // one after another, the four fetches' retry backoffs would take at least 4s
+        // lint:allow(funccomment) — one at a time, the four fetches' backoffs take at least 4s
         let elapsed = start.elapsed();
         assert!(
             elapsed < Duration::from_secs(3),
@@ -651,11 +627,9 @@ mod pull_failure {
 
         f.sync().await.unwrap_err();
 
-        // cfg_inst_b stored despite cfg_inst_a failure
         let content_b = read_content(&f.cfg_inst_content_stor, "cfg_inst_b").await;
         assert_eq!(content_b, "b content");
 
-        // content not stored for failed fetch
         assert_content_not_stored(&f.cfg_inst_content_stor, "cfg_inst_a").await;
     }
 
@@ -671,18 +645,15 @@ mod pull_failure {
         f.http_client.set_get_cfg_inst_content(move |_id| {
             let n = call_count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             if n == 0 {
-                // won't be retried since non-network error
                 Err(app_err())
             } else {
                 Ok("recovered content".to_string())
             }
         });
 
-        // sync 1: content fetch fails
         f.sync().await.unwrap_err();
         assert_content_not_stored(&f.cfg_inst_content_stor, "cfg_inst_1").await;
 
-        // sync 2: content fetch succeeds
         f.sync().await.unwrap();
         let content = read_content(&f.cfg_inst_content_stor, "cfg_inst_1").await;
         assert_eq!(content, "recovered content");
@@ -692,7 +663,6 @@ mod pull_failure {
     async fn list_failure_still_pulls_cached_deployment_content() {
         let f = Fixture::new("sync_list_fail_cached").await;
 
-        // pre-seed a deployment in storage
         let seeded = models::Deployment {
             id: "dpl_1".to_string(),
             activity_status: DplActivity::Queued,
@@ -703,7 +673,6 @@ mod pull_failure {
         };
         f.seed_deployment(seeded).await;
 
-        // pre-seed config instance index entry
         let cfg_inst_index_entry = models::ConfigInstance {
             id: "cfg_inst_1".to_string(),
             ..Default::default()
@@ -718,14 +687,12 @@ mod pull_failure {
             .await
             .unwrap();
 
-        // list deployments fails (non-network, so no retry)
         f.http_client.set_list_all_deployments(|| Err(app_err()));
         f.http_client
             .set_get_cfg_inst_content(|_id| Ok("fetched content".to_string()));
 
         f.sync().await.unwrap_err();
 
-        // content was fetched for the cached deployment's config instance
         let content = read_content(&f.cfg_inst_content_stor, "cfg_inst_1").await;
         assert_eq!(content, "fetched content");
         assert_eq!(f.http_client.call_count(Call::GetConfigInstanceContent), 1);
@@ -779,10 +746,8 @@ pub mod apply_success {
         };
         f.seed_deployment(seeded).await;
 
-        // pre-cache content so content pull doesn't fail
         f.seed_cfg_inst_content("cfg_inst_1").await;
 
-        // backend returns same deployment (resolve_dpl preserves cooldown)
         let backend_dep =
             make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1", "cfg_inst_2"]));
         f.http_client
@@ -801,7 +766,6 @@ pub mod apply_success {
     async fn multiple_deployments_min_wait_returned() {
         let f = Fixture::new("sync_min_wait").await;
 
-        // Deployment A: target=Deployed, error=Retrying, cooldown=30s
         let cooldown_a = Utc::now() + TimeDelta::seconds(30);
         let seeded_a = models::Deployment {
             id: "dpl_a".to_string(),
@@ -814,7 +778,6 @@ pub mod apply_success {
         };
         f.seed_deployment(seeded_a).await;
 
-        // Deployment B: target=Archived, error=Retrying, cooldown=120s
         let cooldown_b = Utc::now() + TimeDelta::seconds(120);
         let seeded_b = models::Deployment {
             id: "dpl_b".to_string(),
@@ -827,11 +790,10 @@ pub mod apply_success {
         };
         f.seed_deployment(seeded_b).await;
 
-        // pre-cache content so content pull doesn't fail
         f.seed_cfg_inst_content("cfg_inst_a").await;
         f.seed_cfg_inst_content("cfg_inst_b").await;
 
-        // backend returns both deployments (different targets to avoid ConflictingDeployments)
+        // lint:allow(funccomment) — different targets avoid ConflictingDeployments
         let backend_a = make_deployment("dpl_a", cfg_inst_args(&f, &["cfg_inst_a"]));
         let backend_b = make_archived_dpl("dpl_b", cfg_inst_args(&f, &["cfg_inst_b"]));
         f.http_client
@@ -844,7 +806,6 @@ pub mod apply_success {
             "should return Some(wait) when deployments are in cooldown"
         );
         let wait = wait.unwrap();
-        // The smaller cooldown (~30s) should be returned, not the larger (~120s)
         assert!(
             wait <= TimeDelta::seconds(31),
             "wait should be ~30s (the minimum), got: {wait}"
@@ -909,7 +870,6 @@ mod apply_error_isolation {
     async fn apply_error_does_not_fail_sync() {
         let f = Fixture::new("apply_err_no_sync_err").await;
 
-        // one deployment writes to an unreachable path
         let bad_cfg = vec![CfgInstArgs {
             id: "cfg_inst_bad".to_string(),
             filepath: "/nonexistent/dir/file.json".to_string(),
@@ -920,11 +880,9 @@ mod apply_error_isolation {
         f.http_client
             .set_get_cfg_inst_content(|_id| Ok(r#"{"key":"val"}"#.to_string()));
 
-        // sync returns Ok even though the deployment apply failed
         let result = f.sync().await;
         assert!(result.is_ok(), "sync should succeed despite apply error");
 
-        // deployment should be in Retrying state with bumped attempts
         let cached = read_deployment(&f.deployment_stor, "dpl_bad").await;
         assert_eq!(cached.error_status, DplErrStatus::Retrying);
         assert!(cached.attempts > 0, "attempts should be bumped");
@@ -946,7 +904,6 @@ mod apply_error_isolation {
 
         f.sync().await.unwrap();
 
-        // push should have sent the retrying status to the backend
         let bodies = push_bodies(&f.http_client.requests());
         assert_eq!(bodies.len(), 1);
         assert_eq!(
@@ -972,7 +929,6 @@ mod push_success {
             "push should send UpdateDeployment for dirty deployments"
         );
 
-        // sending a clean deployment should not send an UpdateDeployment
         f.sync().await.unwrap();
         assert!(
             f.http_client.call_count(Call::UpdateDeployment) == 1,
@@ -988,7 +944,6 @@ mod push_success {
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
         f.http_client.set_update_deployment(|| Err(app_err()));
 
-        // first sync: push fails, dirty flag should remain
         f.sync().await.unwrap_err();
         let first_sync_calls = f.http_client.call_count(Call::UpdateDeployment);
         assert_eq!(
@@ -1002,7 +957,6 @@ mod push_success {
             "deployment should still be dirty after push failure"
         );
 
-        // second sync with fixed push: should push again
         f.http_client
             .set_update_deployment(|| Ok(BackendDeployment::default()));
         let result2 = f.sync().await;
@@ -1013,7 +967,6 @@ mod push_success {
             "second sync should retry deployment push exactly once"
         );
 
-        // now no longer dirty
         assert!(
             f.dirty_ids().await.is_empty(),
             "deployment should be clean after successful push"
@@ -1073,7 +1026,6 @@ mod push_failure {
 
         f.sync().await.unwrap();
 
-        // 3 total update deployment calls (2 failures + 1 success)
         assert_eq!(f.http_client.call_count(Call::UpdateDeployment), 3);
     }
 
@@ -1087,7 +1039,6 @@ mod push_failure {
 
         f.sync().await.unwrap_err();
 
-        // only 1 update deployment call — app errors are not retried
         assert_eq!(
             f.http_client.call_count(Call::UpdateDeployment),
             1,
@@ -1105,7 +1056,6 @@ mod push_failure {
 
         f.sync().await.unwrap_err();
 
-        // 3 total update deployment calls (1 initial + 2 retries)
         assert_eq!(
             f.http_client.call_count(Call::UpdateDeployment),
             3,
@@ -1129,7 +1079,7 @@ mod push_failure {
         let start = tokio::time::Instant::now();
         f.sync().await.unwrap_err();
 
-        // one after another, the four pushes' retry backoffs would take at least 4s
+        // lint:allow(funccomment) — one at a time, the four pushes' backoffs take at least 4s
         let elapsed = start.elapsed();
         assert!(
             elapsed < Duration::from_secs(3),
@@ -1146,7 +1096,6 @@ mod push_failure {
     async fn multiple_deployments_push_partial_failure() {
         let f = Fixture::new("push_partial_multi").await;
 
-        // backend returns 2 deployments: one to deploy, one to archive
         let dpl_deploy = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         let dpl_archive = make_archived_dpl("dpl_2", cfg_inst_args(&f, &["cfg_inst_2"]));
         f.http_client
@@ -1154,10 +1103,8 @@ mod push_failure {
         f.http_client
             .set_get_cfg_inst_content(|_id| Ok("{}".to_string()));
 
-        // push: fail first call, succeed second (non-network so no retry)
         fail_first_push(&f.http_client);
 
-        // first sync: one push fails, one succeeds
         f.sync().await.unwrap_err();
         assert_eq!(
             f.http_client.call_count(Call::UpdateDeployment),
@@ -1165,14 +1112,12 @@ mod push_failure {
             "both deployments should attempt push"
         );
 
-        // one deployment should still be dirty (the one whose push failed)
         assert_eq!(
             f.dirty_ids().await.len(),
             1,
             "exactly one deployment should remain dirty after partial push failure"
         );
 
-        // second sync: only the previously-failed dirty entry re-pushed
         let result2 = f.sync().await;
         assert!(result2.is_ok(), "second sync should succeed");
         assert_eq!(
@@ -1207,7 +1152,6 @@ mod cross_phase {
     async fn target_status_change_triggers_archive() {
         let f = Fixture::new("cross_target_archive").await;
 
-        // seed a deployed deployment (activity=Deployed, target=Deployed)
         let seeded = models::Deployment {
             id: "dpl_1".to_string(),
             activity_status: DplActivity::Deployed,
@@ -1218,26 +1162,21 @@ mod cross_phase {
         };
         f.seed_deployment(seeded).await;
 
-        // seed config instance content so content pull doesn't fail
         f.seed_cfg_inst_content("cfg_inst_1").await;
 
-        // backend returns the same deployment but with target=Archived
         let backend_dep = make_archived_dpl("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
         f.sync().await.unwrap();
 
-        // storage: deployment should be archived with no error
         let cached = read_deployment(&f.deployment_stor, "dpl_1").await;
         assert_eq!(cached.activity_status, DplActivity::Archived);
         assert_eq!(cached.target_status, DplTarget::Archived);
         assert_eq!(cached.error_status, DplErrStatus::None);
 
-        // push: exactly one UpdateDeployment call
         assert_eq!(f.http_client.call_count(Call::UpdateDeployment), 1);
 
-        // push body: activity=ARCHIVED, error=NONE
         let bodies = push_bodies(&f.http_client.requests());
         assert_eq!(bodies.len(), 1);
         assert_eq!(
@@ -1254,7 +1193,6 @@ mod cross_phase {
     async fn recovery_clears_error_status_and_pushes() {
         let f = Fixture::new("cross_recovery_push").await;
 
-        // seed a retrying deployment (will recover on next deploy)
         let seeded = models::Deployment {
             id: "dpl_1".to_string(),
             activity_status: DplActivity::Queued,
@@ -1263,31 +1201,25 @@ mod cross_phase {
             config_instance_ids: vec!["cfg_inst_1".to_string()],
             release_id: "dpl_1_rel".to_string(),
             attempts: 3,
-            // no cooldown (UNIX_EPOCH is in the past)
             ..Default::default()
         };
         f.seed_deployment(seeded).await;
 
-        // seed config instance content so deploy succeeds
         f.seed_cfg_inst_content("cfg_inst_1").await;
 
-        // backend returns same deployment
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
         f.sync().await.unwrap();
 
-        // storage: recovered — activity=Deployed, error=None, attempts=0
         let cached = read_deployment(&f.deployment_stor, "dpl_1").await;
         assert_eq!(cached.activity_status, DplActivity::Deployed);
         assert_eq!(cached.error_status, DplErrStatus::None);
         assert_eq!(cached.attempts, 0);
 
-        // push: exactly one UpdateDeployment call
         assert_eq!(f.http_client.call_count(Call::UpdateDeployment), 1);
 
-        // push body: activity=DEPLOYED, error=NONE
         let bodies = push_bodies(&f.http_client.requests());
         assert_eq!(bodies.len(), 1);
         assert_eq!(
@@ -1304,25 +1236,20 @@ mod cross_phase {
     async fn apply_error_pushes_retrying_status() {
         let f = Fixture::new("cross_error_retrying_push").await;
 
-        // backend returns a deployment with 1 config instance
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
-        // content fetch fails (non-network error, so no retry)
         f.http_client.set_get_cfg_inst_content(|_id| Err(app_err()));
 
         f.sync().await.unwrap_err();
 
-        // storage: error=Retrying, attempts > 0
         let cached = read_deployment(&f.deployment_stor, "dpl_1").await;
         assert_eq!(cached.error_status, DplErrStatus::Retrying);
         assert!(cached.attempts > 0, "attempts should be bumped");
 
-        // push: exactly one UpdateDeployment call
         assert_eq!(f.http_client.call_count(Call::UpdateDeployment), 1);
 
-        // push body: activity=QUEUED (unchanged), error=RETRYING
         let bodies = push_bodies(&f.http_client.requests());
         assert_eq!(bodies.len(), 1);
         assert_eq!(
@@ -1353,17 +1280,14 @@ mod idempotency {
         f.http_client
             .set_get_cfg_inst_content(|_id| Ok("content".to_string()));
 
-        // first sync
         f.sync().await.unwrap();
         assert_deployment_stored(&f.deployment_stor, "dpl_1").await;
         assert_cfg_inst_stored(&f.cfg_inst_stor, "cfg_inst_1").await;
         assert_release_stored(&f.release_stor, "rel_1").await;
         assert_git_commit_stored(&f.git_commit_stor, "gc_1").await;
 
-        // second sync — same data
         f.sync().await.unwrap();
 
-        // exactly one entry per store (no duplicates)
         let dpls = f.deployment_stor.values().await.unwrap();
         assert_eq!(dpls.len(), 1, "deployments should not duplicate");
 
@@ -1384,7 +1308,6 @@ mod idempotency {
         f.http_client
             .set_list_all_deployments(move || Ok(vec![dpl.clone()]));
 
-        // first sync — deploys and should emit exactly 1 event
         f.sync().await.unwrap();
         let events_after_first = f.event_hub.replay_after(0).await.unwrap();
         assert_eq!(
@@ -1393,7 +1316,6 @@ mod idempotency {
             "first sync should emit exactly 1 event"
         );
 
-        // second sync — deployment is already deployed, no state change
         f.sync().await.unwrap();
         let events_after_second = f.event_hub.replay_after(0).await.unwrap();
         assert_eq!(
@@ -1429,7 +1351,6 @@ mod event_emission {
     async fn archived_deployment_emits_removed_event() {
         let f = Fixture::new("evt_archived").await;
 
-        // seed a deployed deployment so archiving is actionable
         let seeded = models::Deployment {
             id: "dpl_1".to_string(),
             activity_status: DplActivity::Deployed,
@@ -1458,7 +1379,6 @@ mod event_emission {
     async fn non_actionable_deployment_emits_no_events() {
         let f = Fixture::new("evt_non_actionable").await;
 
-        // seed a deployment in cooldown (not actionable)
         let future_cooldown = Utc::now() + chrono::TimeDelta::seconds(3600);
         let seeded = models::Deployment {
             id: "dpl_1".to_string(),
@@ -1476,7 +1396,6 @@ mod event_emission {
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
-        // sync succeeds but deployment is skipped (in cooldown)
         f.sync().await.unwrap();
 
         let events = f.event_hub.replay_after(0).await.unwrap();
@@ -1490,7 +1409,6 @@ mod event_emission {
     async fn failed_apply_emits_no_events() {
         let f = Fixture::new("evt_failed_apply").await;
 
-        // two deployments both targeting deployed — will conflict
         let dpl_1 = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         let dpl_2 = make_deployment("dpl_2", cfg_inst_args(&f, &["cfg_inst_2"]));
         f.http_client
@@ -1518,7 +1436,6 @@ mod event_emission {
         let events = f.event_hub.replay_after(0).await.unwrap();
         assert_eq!(events.len(), 1);
 
-        // deployed_at should be set by the FSM as a non-null string
         assert!(
             events[0].data["deployed_at"].is_string(),
             "deployed_at should be a string timestamp, got: {}",
@@ -1531,7 +1448,6 @@ mod event_emission {
     async fn multiple_deployments_emit_multiple_events() {
         let f = Fixture::new("evt_multi").await;
 
-        // seed a deployed deployment for archiving
         let seeded = models::Deployment {
             id: "dpl_2".to_string(),
             activity_status: DplActivity::Deployed,
@@ -1543,7 +1459,6 @@ mod event_emission {
         f.seed_deployment(seeded).await;
         f.seed_cfg_inst_content("cfg_inst_2").await;
 
-        // dpl_1: queued -> deployed, dpl_2: deployed -> archived
         let dpl_deploy = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         let dpl_archive = make_archived_dpl("dpl_2", cfg_inst_args(&f, &["cfg_inst_2"]));
         f.http_client
@@ -1569,7 +1484,6 @@ mod event_emission {
     async fn steady_state_deployment_emits_no_events() {
         let f = Fixture::new("evt_steady_state").await;
 
-        // seed a deployment that is already fully deployed (steady state)
         let seeded = models::Deployment {
             id: "dpl_1".to_string(),
             activity_status: DplActivity::Deployed,
@@ -1581,7 +1495,6 @@ mod event_emission {
         f.seed_deployment(seeded).await;
         f.seed_cfg_inst_content("cfg_inst_1").await;
 
-        // backend returns the same deployment (no state change)
         let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
         f.http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
