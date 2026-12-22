@@ -335,15 +335,7 @@ mod pull_success {
             cooldown_ends_at: future_cooldown,
             ..Default::default()
         };
-        f.deployment_stor
-            .write(
-                "dpl_1".to_string(),
-                seeded.clone(),
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
+        f.seed_deployment(seeded.clone()).await;
 
         let cfg_inst_args = cfg_inst_args(&f, &["cfg_inst_1", "cfg_inst_2"]);
         let backend_dep = make_deployment("dpl_1", cfg_inst_args);
@@ -1042,9 +1034,8 @@ mod push_success {
 
         f.sync().await.unwrap();
 
-        let dirty = f.deployment_stor.get_dirty_entries().await.unwrap();
         assert!(
-            dirty.is_empty(),
+            f.dirty_ids().await.is_empty(),
             "deployment should be clean after successful push"
         );
     }
