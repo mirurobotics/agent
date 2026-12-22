@@ -19,17 +19,17 @@ pub async fn subscribe(
     let broadcast_rx = event_hub.subscribe();
 
     let replays = match cursor {
-        Some(c) => event_hub.replay_after(c).await?,
+        Some(cursor) => event_hub.replay_after(cursor).await?,
         None => Vec::new(),
     };
 
-    let last_replayed_id = replays.last().map(|e| e.id).unwrap_or(0);
+    let last_replayed_id = replays.last().map(|event| event.id).unwrap_or(0);
 
     let replay_stream = tokio_stream::iter(replays);
     let live_stream = BroadcastStream::new(broadcast_rx)
         .map(|result| {
-            result.map_err(|e| {
-                warn!("SSE client fell behind the event broadcast buffer, closing connection so it can reconnect and replay missed events: {e}");
+            result.map_err(|err| {
+                warn!("SSE client fell behind the event broadcast buffer, closing connection so it can reconnect and replay missed events: {err}");
             })
         })
         // cut the stream off if the result is not vali
@@ -40,7 +40,7 @@ pub async fn subscribe(
     let stream = replay_stream
         .chain(live_stream)
         .filter(move |event| match &filter {
-            Some(f) => f.contains(&event.event_type),
+            Some(filter) => filter.contains(&event.event_type),
             None => true,
         });
 

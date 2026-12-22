@@ -107,8 +107,8 @@ impl From<&models::FileRule> for device_server::BaseFileRule {
             digest: rule.digest.clone(),
             os: (&rule.os).into(),
             source: Box::new((&rule.source).into()),
-            upload: rule.upload.as_ref().map(|u| Box::new(u.into())),
-            retention: rule.retention.as_ref().map(|r| Box::new(to_retention(r))),
+            upload: rule.upload.as_ref().map(|upload| Box::new(upload.into())),
+            retention: rule.retention.as_ref().map(|retention| Box::new(to_retention(retention))),
             created_at: rule.created_at.to_rfc3339(),
             updated_at: rule.updated_at.to_rfc3339(),
         }
@@ -116,14 +116,14 @@ impl From<&models::FileRule> for device_server::BaseFileRule {
 }
 
 impl From<&models::GitCommit> for device_server::GitCommit {
-    fn from(gc: &models::GitCommit) -> Self {
+    fn from(git_commit: &models::GitCommit) -> Self {
         device_server::GitCommit {
             object: device_server::git_commit::Object::GitCommit,
-            id: gc.id.clone(),
-            sha: gc.sha.clone(),
-            message: gc.message.clone(),
-            commit_url: gc.commit_url.clone(),
-            created_at: gc.created_at.to_rfc3339(),
+            id: git_commit.id.clone(),
+            sha: git_commit.sha.clone(),
+            message: git_commit.message.clone(),
+            commit_url: git_commit.commit_url.clone(),
+            created_at: git_commit.created_at.to_rfc3339(),
         }
     }
 }
@@ -201,7 +201,7 @@ impl From<&ReportMetadata> for device_server::Calibration {
             serial_number: metadata.serial_number.clone(),
             reported_by: metadata.reported_by.clone(),
             reported_at: metadata.reported_at.to_rfc3339(),
-            invalidated_at: metadata.invalidated_at.map(|at| at.to_rfc3339()),
+            invalidated_at: metadata.invalidated_at.map(|timestamp| timestamp.to_rfc3339()),
         }
     }
 }

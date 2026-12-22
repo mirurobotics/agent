@@ -38,7 +38,7 @@ impl<'a, C: ClientI, T: TokenManagerExt> HttpBackend<'a, C, T> {
         self.token_mngr
             .get_token()
             .await
-            .map_err(|e| ServiceErr::SyncErr(sync::SyncErr::from(e)))
+            .map_err(|err| ServiceErr::SyncErr(sync::SyncErr::from(err)))
     }
 }
 

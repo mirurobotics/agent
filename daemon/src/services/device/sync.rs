@@ -42,18 +42,18 @@ pub async fn sync<SyncerT: SyncerExt>(syncer: &SyncerT) -> Result<SyncOutcome, S
             message: "successfully synced".to_string(),
             state: syncer.get_sync_state().await?,
         }),
-        Err(e) => {
-            let code = if matches!(e, SyncErr::InCooldownErr(_)) {
+        Err(err) => {
+            let code = if matches!(err, SyncErr::InCooldownErr(_)) {
                 SyncCode::InCooldown
-            } else if e.is_network_conn_err() {
+            } else if err.is_network_conn_err() {
                 SyncCode::NetworkConnectionError
             } else {
-                return Err(ServiceErr::from(e));
+                return Err(ServiceErr::from(err));
             };
 
             Ok(SyncOutcome {
                 code,
-                message: e.to_string(),
+                message: err.to_string(),
                 state: syncer.get_sync_state().await?,
             })
         }

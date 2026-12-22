@@ -172,9 +172,9 @@ impl AppState {
         .await
         {
             Ok(file) => Some(file),
-            Err(e) => {
+            Err(err) => {
                 tracing::error!(
-                        "failed to initialize scanner snapshot file; scanning will run without persistence: {e}"
+                        "failed to initialize scanner snapshot file; scanning will run without persistence: {err}"
                     );
                 None
             }
@@ -199,9 +199,9 @@ impl AppState {
         .await
         {
             Ok(file) => Some(file),
-            Err(e) => {
+            Err(err) => {
                 tracing::error!(
-                    "failed to initialize delete queue snapshot file; deletions will run without persistence: {e}"
+                    "failed to initialize delete queue snapshot file; deletions will run without persistence: {err}"
                 );
                 None
             }
@@ -228,9 +228,9 @@ impl AppState {
         .await
         {
             Ok(file) => Some(file),
-            Err(e) => {
+            Err(err) => {
                 tracing::error!(
-                    "failed to initialize upload queue snapshot file; uploads will run without persistence: {e}"
+                    "failed to initialize upload queue snapshot file; uploads will run without persistence: {err}"
                 );
                 None
             }
@@ -293,9 +293,9 @@ impl AppState {
         .await
         {
             Ok(file) => Some(file),
-            Err(e) => {
+            Err(err) => {
                 tracing::error!(
-                    "failed to initialize calibration queue snapshot file; calibrations will run without persistence: {e}"
+                    "failed to initialize calibration queue snapshot file; calibrations will run without persistence: {err}"
                 );
                 None
             }
@@ -362,7 +362,7 @@ impl AppState {
         );
 
         match first_err {
-            Some(e) => Err(e),
+            Some(err) => Err(err),
             None => Ok(()),
         }
     }

@@ -84,68 +84,68 @@ pub enum ServiceErr {
 }
 
 impl From<cache::CacheErr> for ServiceErr {
-    fn from(e: cache::CacheErr) -> Self {
-        Self::CacheErr(e)
+    fn from(err: cache::CacheErr) -> Self {
+        Self::CacheErr(err)
     }
 }
 
 impl From<filesys::FileSysErr> for ServiceErr {
-    fn from(e: filesys::FileSysErr) -> Self {
-        Self::FileSysErr(e)
+    fn from(err: filesys::FileSysErr) -> Self {
+        Self::FileSysErr(err)
     }
 }
 
 impl From<models::ModelsErr> for ServiceErr {
-    fn from(e: models::ModelsErr) -> Self {
-        Self::ModelsErr(e)
+    fn from(err: models::ModelsErr) -> Self {
+        Self::ModelsErr(err)
     }
 }
 
 impl From<DiskErr> for ServiceErr {
-    fn from(e: DiskErr) -> Self {
-        Self::DiskErr(e)
+    fn from(err: DiskErr) -> Self {
+        Self::DiskErr(err)
     }
 }
 
 impl From<http::HTTPErr> for ServiceErr {
-    fn from(e: http::HTTPErr) -> Self {
-        Self::HTTPErr(e)
+    fn from(err: http::HTTPErr) -> Self {
+        Self::HTTPErr(err)
     }
 }
 
 impl From<events::errors::EventsErr> for ServiceErr {
-    fn from(e: events::errors::EventsErr) -> Self {
-        Self::EventsErr(e)
+    fn from(err: events::errors::EventsErr) -> Self {
+        Self::EventsErr(err)
     }
 }
 
 impl From<sync::SyncErr> for ServiceErr {
-    fn from(e: sync::SyncErr) -> Self {
-        Self::SyncErr(e)
+    fn from(err: sync::SyncErr) -> Self {
+        Self::SyncErr(err)
     }
 }
 
 impl From<FileRulesNotExpandedErr> for ServiceErr {
-    fn from(e: FileRulesNotExpandedErr) -> Self {
-        Self::FileRulesNotExpanded(e)
+    fn from(err: FileRulesNotExpandedErr) -> Self {
+        Self::FileRulesNotExpanded(err)
     }
 }
 
 impl From<CalibrationsErr> for ServiceErr {
-    fn from(e: CalibrationsErr) -> Self {
-        Self::CalibrationsErr(e)
+    fn from(err: CalibrationsErr) -> Self {
+        Self::CalibrationsErr(err)
     }
 }
 
 impl From<InvalidReasonErr> for ServiceErr {
-    fn from(e: InvalidReasonErr) -> Self {
-        Self::InvalidReasonErr(e)
+    fn from(err: InvalidReasonErr) -> Self {
+        Self::InvalidReasonErr(err)
     }
 }
 
 impl From<LatestCalibrationNotFoundErr> for ServiceErr {
-    fn from(e: LatestCalibrationNotFoundErr) -> Self {
-        Self::LatestCalibrationNotFoundErr(e)
+    fn from(err: LatestCalibrationNotFoundErr) -> Self {
+        Self::LatestCalibrationNotFoundErr(err)
     }
 }
 

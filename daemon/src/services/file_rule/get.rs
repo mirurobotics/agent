@@ -15,11 +15,11 @@ pub async fn get<B: BackendFetcher>(
         return Ok(rule);
     }
     let rule = models::FileRule::from(backend.fetch_file_rule(&id).await?);
-    if let Err(e) = file_rules
+    if let Err(err) = file_rules
         .write_if_absent(rule.id.clone(), rule.clone(), |_, _| false)
         .await
     {
-        error!("failed to cache file rule {}: {e}", rule.id);
+        error!("failed to cache file rule {}: {err}", rule.id);
     }
     Ok(rule)
 }
