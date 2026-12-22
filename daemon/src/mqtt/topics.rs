@@ -1,9 +1,5 @@
 const VERSION: &str = "v1";
 
-pub fn device_pong(device_id: &str) -> String {
-    format!("{VERSION}/resp/devices/{device_id}/pong")
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SubscriptionTopics {
     Sync,
@@ -29,4 +25,8 @@ pub fn device_sync(device_id: &str) -> String {
 
 pub fn device_ping(device_id: &str) -> String {
     format!("{VERSION}/cmd/devices/{device_id}/ping")
+}
+
+pub fn device_pong(device_id: &str) -> String {
+    format!("{VERSION}/resp/devices/{device_id}/pong")
 }
