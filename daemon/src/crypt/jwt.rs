@@ -68,9 +68,8 @@ pub fn validate_claims(claim: Claims) -> Result<DeviceID, CryptErr> {
         }));
     }
 
-    // grant a 15 second tolerance for the issued at time (iat) field
-    let iat_tol = 15;
-    if claim.iat > Utc::now().timestamp() + iat_tol {
+    let iat_tolerance_secs = 15;
+    if claim.iat > Utc::now().timestamp() + iat_tolerance_secs {
         return Err(CryptErr::InvalidJWTErr(InvalidJWTErr {
             msg: "Issued at time is in the future".to_string(),
             trace: trace!(),

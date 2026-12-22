@@ -184,7 +184,6 @@ mod tests {
         async fn stale_rule_not_acted_on() {
             let stores = Stores::new().await;
             let rule1 = rule_with("r1", "/none/*.mcap", 0);
-            // release references only r1, but r2's body also lives in the store.
             stores
                 .seed_deployed("dpl", "rel", std::slice::from_ref(&rule1))
                 .await;
@@ -222,7 +221,6 @@ mod tests {
                 .file_rules_for_deployment(&deployed)
                 .await
                 .unwrap_err();
-            // a missing body reads as CacheElementNotFound, wrapped as DiskErr::CacheErr.
             assert!(matches!(err, crate::disk::DiskErr::CacheErr(_)));
         }
 

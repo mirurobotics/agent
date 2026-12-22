@@ -41,13 +41,11 @@ pub fn activation_state(layout: &Layout) -> Result<Activation, DiskErr> {
 
 /// Resolve the device id from the on-disk state.
 pub async fn resolve_device_id(layout: &Layout) -> Result<String, DiskErr> {
-    // attempt to get the device id from the device file
     let device_file_err = match files::read_json::<models::Device>(&layout.device()).await {
         Ok(device) => return Ok(device.id),
         Err(err) => err,
     };
 
-    // attempt to get the device id from the existing token on file
     let token_file =
         TokenFile::new_with_default(layout.auth().token(), crate::authn::Token::default()).await?;
     let token = token_file.read();

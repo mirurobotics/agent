@@ -105,7 +105,6 @@ impl Fixture {
         let mut body = response.into_body();
         let mut collected = Vec::new();
 
-        // Read frames with a timeout — SSE streams never close on their own
         let _ = tokio::time::timeout(timeout, async {
             while let Some(Ok(frame)) = body.frame().await {
                 if let Some(data) = frame.data_ref() {
@@ -190,12 +189,10 @@ mod cursor {
         };
         let fixture = Fixture::with_hub_opts("sse_expired_cursor", opts).await;
 
-        // Publish enough events to trigger compaction
         for _ in 0..6 {
             fixture.event_hub().publish(deployed()).await.unwrap();
         }
 
-        // Cursor 1 should now be expired
         let req = events_request("/v0.3/events?after=1");
 
         let (status, bytes) = fixture.request(req).await;
@@ -208,12 +205,10 @@ mod cursor {
     async fn after_param_takes_precedence_over_last_event_id() {
         let fixture = Fixture::new("sse_after_precedence").await;
 
-        // Publish 3 events
         fixture.event_hub().publish(deployed()).await.unwrap();
         fixture.event_hub().publish(deployed()).await.unwrap();
         fixture.event_hub().publish(deployed()).await.unwrap();
 
-        // after=2 should return event 3, ignoring Last-Event-ID: 0
         let req = Request::builder()
             .uri("/v0.3/events?after=2")
             .header("Last-Event-ID", "0")
@@ -224,7 +219,6 @@ mod cursor {
         let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
-        // should contain event id 3 but not 1 or 2
         assert!(
             body.contains("id: 3"),
             "expected event 3 in response, body: {body}"
@@ -275,7 +269,6 @@ mod stream {
             "expected event type in SSE output, body: {body}"
         );
 
-        // deserialize the data payload into the openapi struct to verify contract conformance
         let data_json = body
             .lines()
             .find(|line| line.starts_with("data: "))
@@ -358,11 +351,9 @@ mod stream {
     async fn no_cursor_skips_replay() {
         let fixture = Fixture::new("sse_no_cursor_no_replay").await;
 
-        // publish events before connecting
         fixture.event_hub().publish(deployed()).await.unwrap();
         fixture.event_hub().publish(deployed()).await.unwrap();
 
-        // connect without cursor — should NOT replay historical events
         let req = events_request("/v0.3/events");
 
         let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
@@ -387,9 +378,6 @@ mod stream {
     async fn sends_immediate_heartbeat_when_no_event_ready() {
         let fixture = Fixture::new("sse_immediate_heartbeat").await;
 
-        // Connect with no events available — the client should still receive a
-        // heartbeat comment immediately rather than silence until the keep-alive
-        // interval elapses.
         let req = events_request("/v0.3/events");
 
         let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
@@ -422,14 +410,11 @@ mod stream {
     async fn live_events_appear_after_replay() {
         let fixture = Fixture::new("sse_replay_then_live").await;
 
-        // Publish 2 events before connecting
         fixture.event_hub().publish(deployed()).await.unwrap();
         fixture.event_hub().publish(deployed()).await.unwrap();
 
-        // Clone the hub for the spawned task
         let hub = fixture.event_hub().clone();
 
-        // Spawn a task that publishes a live event after a short delay
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_millis(50)).await;
             hub.publish(removed()).await.unwrap();
@@ -440,7 +425,6 @@ mod stream {
         let (status, body) = fixture.request_sse(req, Duration::from_millis(300)).await;
         assert_eq!(status, StatusCode::OK);
 
-        // Should contain both replayed events and the live event
         assert!(
             body.contains("id: 1"),
             "expected replayed event 1, body: {body}"
@@ -469,17 +453,13 @@ mod stream {
 
         let req = events_request("/v0.3/events");
 
-        // Get the response (creates the subscriber) but don't read the body yet
         let response = fixture.app.clone().oneshot(req).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
 
-        // Flood the broadcast channel while nothing is consuming frames.
-        // With broadcast_capacity=2, publishing 10 events guarantees lag.
         for _ in 0..10 {
             fixture.event_hub().publish(deployed()).await.unwrap();
         }
 
-        // Now read the body — the stream should close without delivering all events
         let mut body_stream = response.into_body();
         let mut collected = Vec::new();
         let result = tokio::time::timeout(Duration::from_millis(500), async {
@@ -504,15 +484,12 @@ mod stream {
     async fn stream_closes_on_shutdown() {
         let fixture = Fixture::new("sse_stream_closes_on_shutdown").await;
 
-        // Open an SSE connection but do not read the body yet
         let req = events_request("/v0.3/events");
         let response = fixture.app.clone().oneshot(req).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
 
-        // Signal shutdown
         fixture.shutdown_tx.send(()).unwrap();
 
-        // The body stream should end on its own promptly — not hang until timeout
         let mut body = response.into_body();
         let result = tokio::time::timeout(Duration::from_millis(500), async {
             while let Some(Ok(_frame)) = body.frame().await {}
@@ -590,7 +567,6 @@ mod filter {
         let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
-        // empty types= is treated as no filter (returns all events)
         assert!(
             body.contains("event: deployment.deployed"),
             "empty types param should return all events, body: {body}"
