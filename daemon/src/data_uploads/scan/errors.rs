@@ -103,10 +103,6 @@ mod tests {
         ));
     }
 
-    fn boxed_source() -> Box<dyn std::error::Error + Send + Sync> {
-        Box::new(std::io::Error::other("boom"))
-    }
-
     #[test]
     fn from_filesys_err() {
         let err = crate::filesys::FileSysErr::PathDoesNotExistErr(
@@ -127,5 +123,9 @@ mod tests {
             },
         );
         assert!(matches!(ScanErr::from(err), ScanErr::CacheErr(_)));
+    }
+
+    fn boxed_source() -> Box<dyn std::error::Error + Send + Sync> {
+        Box::new(std::io::Error::other("boom"))
     }
 }

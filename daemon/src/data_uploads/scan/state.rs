@@ -381,6 +381,14 @@ mod tests {
             assert!(!state.ledger.contains_key(&seeded[3]));
         }
 
+        // Pruning an empty ledger is a no-op (the gate returns early).
+        #[test]
+        fn empty_ledger_noop() {
+            let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
+            state.prune_ledger(&[], 1);
+            assert_eq!(state.ledger_count(), 0);
+        }
+
         fn seed_n(state: &mut RuleState, n: usize) -> Vec<File> {
             let mut files = Vec::with_capacity(n);
             for i in 0..n {
@@ -391,14 +399,6 @@ mod tests {
                 files.push(file);
             }
             files
-        }
-
-        // Pruning an empty ledger is a no-op (the gate returns early).
-        #[test]
-        fn empty_ledger_noop() {
-            let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
-            state.prune_ledger(&[], 1);
-            assert_eq!(state.ledger_count(), 0);
         }
     }
 
