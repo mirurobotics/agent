@@ -77,7 +77,10 @@ impl Fixture {
         Deployment {
             target_status: DplTarget::Deployed,
             activity_status: DplActivity::Queued,
-            config_instance_ids: cfg_insts.iter().map(|cfg_inst| cfg_inst.id.clone()).collect(),
+            config_instance_ids: cfg_insts
+                .iter()
+                .map(|cfg_inst| cfg_inst.id.clone())
+                .collect(),
             ..Default::default()
         }
     }
@@ -86,7 +89,10 @@ impl Fixture {
         Deployment {
             target_status: DplTarget::Staged,
             activity_status: DplActivity::Staged,
-            config_instance_ids: cfg_insts.iter().map(|cfg_inst| cfg_inst.id.clone()).collect(),
+            config_instance_ids: cfg_insts
+                .iter()
+                .map(|cfg_inst| cfg_inst.id.clone())
+                .collect(),
             ..Default::default()
         }
     }
@@ -95,7 +101,10 @@ impl Fixture {
         Deployment {
             target_status: DplTarget::Archived,
             activity_status: DplActivity::Removing,
-            config_instance_ids: cfg_insts.iter().map(|cfg_inst| cfg_inst.id.clone()).collect(),
+            config_instance_ids: cfg_insts
+                .iter()
+                .map(|cfg_inst| cfg_inst.id.clone())
+                .collect(),
             ..Default::default()
         }
     }
@@ -357,7 +366,8 @@ pub mod deploy_func_validation_errs {
             filepath: fixture.fixture_path("test/filepath").await,
             ..Default::default()
         };
-        fixture.seed_cfg_inst(&cfg_inst, "{\"ok\": true}".to_string())
+        fixture
+            .seed_cfg_inst(&cfg_inst, "{\"ok\": true}".to_string())
             .await;
 
         let deployment = fixture.new_staged(std::slice::from_ref(&cfg_inst));
@@ -403,7 +413,8 @@ pub mod deploy_func_validation_errs {
             filepath: fixture.fixture_path("test/filepath").await,
             ..Default::default()
         };
-        fixture.cfg_inst_index
+        fixture
+            .cfg_inst_index
             .write(
                 cfg_inst.id.clone(),
                 cfg_inst.clone(),
@@ -425,7 +436,12 @@ pub mod deploy_func_validation_errs {
     async fn duplicate_cfg_inst_filepaths() {
         let fixture = Fixture::new().await;
 
-        let filepath = fixture.temp_dir.path().join("config.json").display().to_string();
+        let filepath = fixture
+            .temp_dir
+            .path()
+            .join("config.json")
+            .display()
+            .to_string();
 
         let cfg_inst_1 = ConfigInstance {
             filepath: filepath.clone(),
@@ -435,8 +451,12 @@ pub mod deploy_func_validation_errs {
             filepath: filepath.clone(),
             ..Default::default()
         };
-        fixture.seed_cfg_inst(&cfg_inst_1, "content_1".to_string()).await;
-        fixture.seed_cfg_inst(&cfg_inst_2, "content_2".to_string()).await;
+        fixture
+            .seed_cfg_inst(&cfg_inst_1, "content_1".to_string())
+            .await;
+        fixture
+            .seed_cfg_inst(&cfg_inst_2, "content_2".to_string())
+            .await;
 
         let deployment = fixture.new_queued(&[cfg_inst_1, cfg_inst_2]);
         let result = fixture.deploy(&deployment).await;
@@ -464,8 +484,12 @@ pub mod deploy_func_validation_errs {
             filepath: raw_b,
             ..Default::default()
         };
-        fixture.seed_cfg_inst(&cfg_inst_1, "content_1".to_string()).await;
-        fixture.seed_cfg_inst(&cfg_inst_2, "content_2".to_string()).await;
+        fixture
+            .seed_cfg_inst(&cfg_inst_1, "content_1".to_string())
+            .await;
+        fixture
+            .seed_cfg_inst(&cfg_inst_2, "content_2".to_string())
+            .await;
 
         let deployment = fixture.new_queued(&[cfg_inst_1, cfg_inst_2]);
         let result = fixture.deploy(&deployment).await;
@@ -510,7 +534,8 @@ pub mod deploy_func_validation_errs {
             filepath: traversal_path.clone(),
             ..Default::default()
         };
-        fixture.seed_cfg_inst(&cfg_inst, "{\"traversal\": true}".to_string())
+        fixture
+            .seed_cfg_inst(&cfg_inst, "{\"traversal\": true}".to_string())
             .await;
 
         let deployment = fixture.new_queued(std::slice::from_ref(&cfg_inst));
@@ -540,8 +565,12 @@ pub mod deploy_func_validation_errs {
             filepath: "relative/config.json".to_string(),
             ..Default::default()
         };
-        fixture.seed_cfg_inst(&good_cfg, "good content".to_string()).await;
-        fixture.seed_cfg_inst(&bad_cfg, "bad content".to_string()).await;
+        fixture
+            .seed_cfg_inst(&good_cfg, "good content".to_string())
+            .await;
+        fixture
+            .seed_cfg_inst(&bad_cfg, "bad content".to_string())
+            .await;
 
         let deployment = fixture.new_queued(&[good_cfg.clone(), bad_cfg.clone()]);
         let result = fixture.deploy(&deployment).await;
@@ -664,7 +693,8 @@ pub mod deploy_func_write_errs {
             filepath: filepath.clone(),
             ..Default::default()
         };
-        fixture.seed_cfg_inst(&cfg_inst, "{\"locked\": true}".to_string())
+        fixture
+            .seed_cfg_inst(&cfg_inst, "{\"locked\": true}".to_string())
             .await;
 
         let deployment = fixture.new_queued(std::slice::from_ref(&cfg_inst));
@@ -850,7 +880,8 @@ pub mod remove_func_success {
         let remove_file = filesys::File::new(&ci_remove.filepath);
 
         let dpl = fixture.new_removing(&[ci_keep, ci_remove]);
-        fixture.remove(&dpl, std::slice::from_ref(&keep_file))
+        fixture
+            .remove(&dpl, std::slice::from_ref(&keep_file))
             .await
             .unwrap();
 
@@ -899,7 +930,9 @@ pub mod remove_func_success {
             filepath: dest.path().display().to_string(),
             ..Default::default()
         };
-        fixture.seed_cfg_inst(&cfg_inst, r#"{"v": 1}"#.to_string()).await;
+        fixture
+            .seed_cfg_inst(&cfg_inst, r#"{"v": 1}"#.to_string())
+            .await;
 
         let dpl = fixture.new_removing(std::slice::from_ref(&cfg_inst));
         let result = fixture.remove(&dpl, &[]).await;
@@ -923,7 +956,12 @@ pub mod remove_func_errs {
         let fixture = Fixture::new().await;
         let cfg_inst = ConfigInstance {
             id: "nonexistent-ci".to_string(),
-            filepath: fixture.temp_dir.path().join("missing.json").display().to_string(),
+            filepath: fixture
+                .temp_dir
+                .path()
+                .join("missing.json")
+                .display()
+                .to_string(),
             ..Default::default()
         };
         let dpl = fixture.new_removing(std::slice::from_ref(&cfg_inst));
@@ -988,8 +1026,12 @@ pub mod remove_func_errs {
             filepath: "relative/config.json".to_string(),
             ..Default::default()
         };
-        fixture.seed_cfg_inst(&good_cfg, "good content".to_string()).await;
-        fixture.seed_cfg_inst(&bad_cfg, "bad content".to_string()).await;
+        fixture
+            .seed_cfg_inst(&good_cfg, "good content".to_string())
+            .await;
+        fixture
+            .seed_cfg_inst(&bad_cfg, "bad content".to_string())
+            .await;
 
         test_files::seed(&filesys::File::new(&good_path), "on_disk_before_remove").await;
 
