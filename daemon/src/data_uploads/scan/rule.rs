@@ -93,16 +93,12 @@ impl RuleScanner {
         now: DateTime<Utc>,
     ) -> Result<Vec<StableFile>, ScanErr> {
         let mut stable_files = Vec::new();
-        // Iterate a clone so we can mutate `self.state` (candidate set + ledger)
-        // inside the loop without a borrow conflict. The candidate set holds only
-        // in-flight files, and each iteration hashes file contents anyway, so the
-        // clone is negligible.
+        // lint:allow(funccomment) — a clone, since the loop changes `self.state`
         let candidates = self.state.candidates.clone();
         for candidate in candidates.values() {
             let outcome = match eval_candidate(&self.state, candidate, now).await {
                 Ok(outcome) => outcome,
                 Err(err) => {
-                    // leave the candidate tracked so a later tick can retry
                     warn!("skipping candidate {} this tick: {err}", candidate.file);
                     continue;
                 }
@@ -114,7 +110,6 @@ impl RuleScanner {
 
     fn settle_candidate(&mut self, file: &File, outcome: Outcome) -> Option<StableFile> {
         match outcome {
-            // the window has not elapsed; keep the candidate for a later tick
             Outcome::WaitForStabilityWindow => None,
             Outcome::Unstable => {
                 self.state.candidates.remove(file);
@@ -207,7 +202,6 @@ async fn eval_candidate(
     }
 
     if !candidate.file.exists() {
-        // file was deleted
         return Ok(Outcome::Unstable);
     }
 
@@ -244,7 +238,6 @@ fn has_stability_window_elapsed(
     now: DateTime<Utc>,
 ) -> bool {
     let window = state.cfg.rule.source.stability_window_secs;
-    // The candidate's stored observation is the "observation at discovery".
     let stable_since = candidate.first_obs.timestamp;
     now.signed_duration_since(stable_since).num_seconds() >= window
 }
@@ -254,11 +247,10 @@ async fn determine_stability(
     candidate: &Candidate,
     observation: &Observation,
 ) -> Result<Outcome, ScanErr> {
-    // Compare the observation taken at discovery against the one taken now.
     if !is_metadata_stable(candidate, observation) {
         return Ok(Outcome::Unstable);
     }
-    // TODO(https://linear.app/mirurobotics/issue/ENG-1272): add file footer verification for various file types
+    // lint:allow(funccomment) — TODO(https://linear.app/mirurobotics/issue/ENG-1272): verify file footers
     differs_from_previous(state, candidate, observation).await
 }
 
@@ -271,11 +263,9 @@ async fn differs_from_previous(
     candidate: &Candidate,
     observation: &Observation,
 ) -> Result<Outcome, ScanErr> {
-    // A new digest (or no prior ledger entry at all) is a new stable version.
     let digest = files::sha256(&candidate.file).await?;
     if let Some(previous) = find_previous_stable_file(state, candidate) {
         if digest == previous.digest {
-            // Content unchanged since the latest ledger entry.
             return Ok(Outcome::AlreadyInLedger {
                 mtime: observation.mtime,
             });
@@ -1063,9 +1053,6 @@ mod tests {
             );
             assert_retired_with_ledger(&scanner, &file, vec![expected.clone()]);
 
-            // re-promote the same (unchanged) content and tick again. The
-            // observed mtime equals the ledger entry's primary mtime, so the
-            // AlreadyInLedger alias is deduped away — history is unchanged.
             track(&mut scanner.state, &file, case.obs.clone());
             assert!(scanner
                 .evaluate_candidates(ts(1020))
@@ -1081,8 +1068,6 @@ mod tests {
         async fn static_reported_file_goes_quiet_across_ticks() {
             let dir = test_dirs::temp("testing").unwrap();
             write(&dir, "static.mcap", b"aaaa").await;
-            // window 0 so the appearing file is immediately stable, but note it is
-            // preexisting at creation — create the scanner first, then the file.
             let mut scanner = scanner_new(&dir, 0, ts(1000)).await;
 
             let file = write(&dir, "new.mcap", b"aaaa").await;
@@ -1091,7 +1076,6 @@ mod tests {
             assert_eq!(first.len(), 1);
             assert_retired_with_ledger(&scanner, &file, first.clone());
 
-            // later tick: the untouched file is skipped at discovery, emits nothing.
             scanner.discover_candidates(ts(1002)).await.unwrap();
             assert!(scanner.state.candidates.is_empty());
             assert!(scanner
@@ -1108,10 +1092,6 @@ mod tests {
         #[tokio::test]
         async fn touched_file_records_mtime_alias_then_quiet() {
             let mut case = case("touch.mcap", 0).await;
-            // The candidate is observed from disk (real, non-deterministic mtime);
-            // the ledger entry deliberately carries an OLD mtime so the file's real
-            // mtime differs from it. Content (size + digest) is identical, so the
-            // outcome is AlreadyInLedger and the real mtime is recorded as an alias.
             let mut entry = ledger_entry_matching(&case.obs, ts(900));
             entry.mtime = ts(500);
             let expected = with_mtime_alias(entry.clone(), case.obs.mtime);
@@ -1196,15 +1176,11 @@ mod tests {
             track(&mut state, &live, live_obs);
             let mut scanner = RuleScanner::from_state(state, Options::default());
 
-            // delete one candidate's file before the tick
             files::delete(&gone).await.unwrap();
 
             let emitted = scanner.evaluate_candidates(ts(1010)).await.unwrap();
             assert_eq!(emitted, vec![expected.clone()]);
-            // the live file is retired + ledgered; the ledger and returned Vec
-            // agree (exactly the emitted set is recorded).
             assert_retired_with_ledger(&scanner, &live, vec![expected]);
-            // the vanished file is dropped and never ledgered.
             assert!(!scanner.state.candidates.contains_key(&gone));
             assert!(!scanner.state.ledger.contains_key(&gone));
         }
@@ -1234,7 +1210,6 @@ mod tests {
             let good_obs = observation(&state, good.clone(), ts(1000)).await;
             let expected = stable_from_obs(&good_obs, HASH_AAAA, ts(1000), ts(1010));
 
-            // the poisoned candidate is a directory living at a *.mcap path.
             let poison = dir.file("poison.mcap");
             dirs::create(&Dir::new(poison.path().clone()))
                 .await
@@ -1247,15 +1222,13 @@ mod tests {
 
             let emitted = scanner.evaluate_candidates(ts(1010)).await.unwrap();
 
-            // (a) + (b): the loop did NOT abort — the good file is emitted and
-            // ledgered exactly once.
             assert_eq!(emitted, vec![expected.clone()]);
             assert_retired_with_ledger(&scanner, &good, vec![expected]);
 
-            // (c): the poisoned candidate REMAINS tracked (the Err arm continues
-            // without removing it), never emitted and never ledgered. This is
-            // what distinguishes an Err-skip from an Unstable-drop.
-            assert!(scanner.state.candidates.contains_key(&poison));
+            assert!(
+                scanner.state.candidates.contains_key(&poison),
+                "a candidate whose evaluation fails should stay tracked"
+            );
             assert!(!scanner.state.ledger.contains_key(&poison));
         }
 
@@ -1269,11 +1242,9 @@ mod tests {
             let dir = test_dirs::temp("testing").unwrap();
             let file = write(&dir, "id.mcap", b"aaaa").await;
 
-            // first observation
             let state1 = RuleState::new(config("d1", "rule1", &glob_for(&dir), 0));
             let first_obs = observation(&state1, file.clone(), ts(1000)).await;
 
-            // swap config to deployment d2, rule rule2.
             let mut state2 = RuleState::new(config("d2", "rule2", &glob_for(&dir), 0));
             let expected = stable_from_obs(&first_obs, HASH_AAAA, ts(1000), ts(1010));
             track(&mut state2, &file, first_obs);
@@ -1281,9 +1252,6 @@ mod tests {
 
             let emitted = scanner.evaluate_candidates(ts(1010)).await.unwrap();
 
-            // identity (deployment_id, file_rule_id, first_observed_at) comes
-            // from the FIRST observation, not d2 / rule2; last_observed_at is
-            // the eval ts. size / mtime / digest follow first_obs.
             assert_eq!(emitted, vec![expected]);
         }
     }

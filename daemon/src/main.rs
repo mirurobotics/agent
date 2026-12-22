@@ -39,7 +39,6 @@ fn main() {
         return;
     }
 
-    // enable ANSI color on the Windows console before any provisioning output
     display::enable_ansi();
 
     if let Err(err) = privilege::verify_effective_user("miru") {
@@ -83,10 +82,9 @@ fn runtime() -> tokio::runtime::Runtime {
 }
 
 async fn run_provision(args: cli::ProvisionArgs) -> Result<backend_client::Device, ProvisionErr> {
-    // initialize logging
     let tmp_dir = dirs::create_temp("miru-agent-provision-logs").await?;
     let options = logs::Options {
-        // sending logs to stdout will interfere with the provision outputs
+        // lint:allow(funccomment) — stdout carries the provision output
         stdout: false,
         log_dir: tmp_dir.path().to_path_buf(),
         ..Default::default()
@@ -129,10 +127,9 @@ fn handle_provision_result(result: Result<backend_client::Device, ProvisionErr>)
 async fn run_reprovision(
     args: cli::ReprovisionArgs,
 ) -> Result<backend_client::Device, ProvisionErr> {
-    // initialize logging
     let tmp_dir = dirs::create_temp("miru-agent-reprovision-logs").await?;
     let options = logs::Options {
-        // sending logs to stdout will interfere with the reprovision outputs
+        // lint:allow(funccomment) — stdout carries the reprovision output
         stdout: false,
         log_dir: tmp_dir.path().to_path_buf(),
         ..Default::default()
@@ -177,7 +174,7 @@ fn launch_agent(console: bool) {
         run_agent_as_windows_service();
         return;
     }
-    let _ = console; // unix: the flag is a no-op (keeps clippy -D warnings quiet)
+    let _ = console;
     if runtime().block_on(run_agent_in_foreground()) == RunOutcome::Failed {
         std::process::exit(1);
     }
@@ -227,18 +224,15 @@ fn windows_service_body(latch: Latch) -> RunOutcome {
 async fn run_agent(log_options: logs::Options, latch: Latch) -> RunOutcome {
     let layout = disk::Layout::default();
 
-    // initialize logging early so reconciliation and pre-settings activity are
-    // observable. The level is reloaded once settings are read below.
     let log_guard = match logs::init(log_options) {
         Ok(guard) => guard,
         Err(err) => {
-            // tracing is not yet installed if init failed, so use eprintln!
+            // lint:allow(funccomment) — tracing isn't installed if init failed
             eprintln!("Failed to initialize logging: {err}");
             return RunOutcome::Failed;
         }
     };
 
-    // wait for the device to be activated (or a shutdown signal)
     match await_activation(&layout, tokio::time::sleep, latch.wait()).await {
         Outcome::Activated => {}
         Outcome::ShutdownRequested => return RunOutcome::Completed,
@@ -248,17 +242,14 @@ async fn run_agent(log_options: logs::Options, latch: Latch) -> RunOutcome {
         return outcome;
     }
 
-    // retrieve the settings files
     let Some(settings) = read_settings(&layout).await else {
         return RunOutcome::Failed;
     };
 
-    // apply the configured log level to the running subscriber
     if let Err(err) = log_guard.reload_level(settings.log_level.clone()) {
         tracing::warn!("Failed to apply settings.log_level to running logger: {err}");
     }
 
-    // run the server
     let options = build_app_options(settings);
     info!("Running the server with options: {:?}", options);
     match run(options, latch.wait()).await {
@@ -341,7 +332,7 @@ async fn get_bootstrap_backend_host() -> BackendHost {
 
 #[cfg(windows)]
 async fn await_shutdown_signal() {
-    // Foreground only; service mode trips `Latch` from the SCM handler.
+    // lint:allow(funccomment) — a Windows service stops through the SCM handler instead
     let _ = tokio::signal::ctrl_c().await;
     info!("received ctrl-c, shutting down...");
 }
