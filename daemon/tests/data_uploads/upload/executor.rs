@@ -28,33 +28,6 @@ use miru_daemon::http::request::Params;
 // external crates
 use chrono::{FixedOffset, Local, TimeZone, Utc};
 
-// ================================ HELPERS ======================================== //
-fn uploaded_response() -> UploadWithCredentials {
-    response_with_status(UploadStatus::UPLOAD_STATUS_UPLOADED)
-}
-
-fn non_network_http_err() -> HTTPErr {
-    HTTPErr::MockErr(HttpMockErr {
-        is_network_conn_err: false,
-    })
-}
-
-fn request_failed_err(status: u16) -> HTTPErr {
-    HTTPErr::RequestFailed(RequestFailed {
-        request: Params::get("http://test/uploads").meta().unwrap(),
-        status: reqwest::StatusCode::from_u16(status).unwrap(),
-        error: None,
-        trace: miru_daemon::trace!(),
-    })
-}
-
-async fn attempt<E: UploadExecutor>(executor: &E, job: &Job) -> Result<(), UploadErr> {
-    match executor.prepare(job).await? {
-        PrepareOutcome::Ready(prepared) => executor.upload(job, &prepared).await,
-        PrepareOutcome::AlreadyUploaded => Ok(()),
-    }
-}
-
 // ============================ MockUploadExecutor ================================= //
 #[tokio::test]
 async fn mock_follows_script() {
@@ -214,6 +187,12 @@ async fn confirm_failure_maps_to_executor_err() {
     assert_eq!(transfer.recorded_calls().len(), 1);
 }
 
+fn non_network_http_err() -> HTTPErr {
+    HTTPErr::MockErr(HttpMockErr {
+        is_network_conn_err: false,
+    })
+}
+
 // ===== terminal classification =====
 #[tokio::test]
 async fn create_4xx_failure_is_terminal() {
@@ -311,38 +290,6 @@ fn new_upl_request_sends_mtime_with_device_offset() {
 }
 
 // =========================== Reusing the upload ================================= //
-fn job_with(checkpoint: UploadCheckpoint) -> Job {
-    let mut job = make_job("a.log");
-    job.checkpoint = Some(checkpoint);
-    job
-}
-
-fn upload_mid_transfer() -> UploadCheckpoint {
-    UploadCheckpoint {
-        multipart: Some(MultipartCheckpoint {
-            multipart_upload_id: "mpu_1".to_string(),
-            size: 42,
-            part_size: 32,
-        }),
-        ..upload_checkpoint()
-    }
-}
-
-fn ready(checkpoint: UploadCheckpoint) -> PrepareOutcome {
-    PrepareOutcome::Ready(PreparedUpload {
-        checkpoint,
-        credentials: s3_credentials(),
-    })
-}
-
-fn calls(client: &MockClient) -> Vec<Call> {
-    client
-        .requests()
-        .iter()
-        .map(|request| request.call.clone())
-        .collect()
-}
-
 // A new upload is prepared without transferring anything, so the actor can
 // save it before the transfer starts.
 #[tokio::test]
@@ -508,4 +455,57 @@ async fn credentials_failure_keeps_the_upload() {
     assert!(!err.is_terminal());
     assert_eq!(calls(&client), vec![Call::VendUploadCredentials]);
     assert!(transfer.recorded_calls().is_empty());
+}
+
+// ================================ HELPERS ======================================== //
+async fn attempt<E: UploadExecutor>(executor: &E, job: &Job) -> Result<(), UploadErr> {
+    match executor.prepare(job).await? {
+        PrepareOutcome::Ready(prepared) => executor.upload(job, &prepared).await,
+        PrepareOutcome::AlreadyUploaded => Ok(()),
+    }
+}
+
+fn ready(checkpoint: UploadCheckpoint) -> PrepareOutcome {
+    PrepareOutcome::Ready(PreparedUpload {
+        checkpoint,
+        credentials: s3_credentials(),
+    })
+}
+
+fn calls(client: &MockClient) -> Vec<Call> {
+    client
+        .requests()
+        .iter()
+        .map(|request| request.call.clone())
+        .collect()
+}
+
+fn upload_mid_transfer() -> UploadCheckpoint {
+    UploadCheckpoint {
+        multipart: Some(MultipartCheckpoint {
+            multipart_upload_id: "mpu_1".to_string(),
+            size: 42,
+            part_size: 32,
+        }),
+        ..upload_checkpoint()
+    }
+}
+
+fn job_with(checkpoint: UploadCheckpoint) -> Job {
+    let mut job = make_job("a.log");
+    job.checkpoint = Some(checkpoint);
+    job
+}
+
+fn request_failed_err(status: u16) -> HTTPErr {
+    HTTPErr::RequestFailed(RequestFailed {
+        request: Params::get("http://test/uploads").meta().unwrap(),
+        status: reqwest::StatusCode::from_u16(status).unwrap(),
+        error: None,
+        trace: miru_daemon::trace!(),
+    })
+}
+
+fn uploaded_response() -> UploadWithCredentials {
+    response_with_status(UploadStatus::UPLOAD_STATUS_UPLOADED)
 }

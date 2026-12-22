@@ -139,6 +139,11 @@ fn rule_id_set<const N: usize>(ids: [&str; N]) -> BTreeSet<String> {
     ids.iter().map(|id| id.to_string()).collect()
 }
 
+async fn await_nth_update_rules(scanner: &MockScanner, count: usize) -> Vec<FileRule> {
+    wait_until(|| scanner.update_rules_calls().len() == count).await;
+    scanner.update_rules_calls()[count - 1].1.clone()
+}
+
 async fn wait_until<F>(cond: F)
 where
     F: Fn() -> bool,
@@ -153,36 +158,11 @@ where
         .expect("condition not met within timeout");
 }
 
-async fn await_nth_update_rules(scanner: &MockScanner, count: usize) -> Vec<FileRule> {
-    wait_until(|| scanner.update_rules_calls().len() == count).await;
-    scanner.update_rules_calls()[count - 1].1.clone()
-}
-
 fn fire_sync_success(syncer: &MockSyncer) {
     syncer
         .get_transmitter()
         .send(SyncEvent::SyncSuccess)
         .unwrap();
-}
-
-fn spawn_bridge(
-    scanner: Arc<MockScanner>,
-    syncer: Arc<MockSyncer>,
-    stores: Arc<Stores>,
-) -> (JoinHandle<()>, oneshot::Sender<()>) {
-    let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
-    let shutdown_signal = Box::pin(async move {
-        let _ = shutdown_rx.await;
-    });
-    let storage = sync_scan_bridge::Storage {
-        deployments: stores.deployments.clone(),
-        releases: stores.releases.clone(),
-        file_rules: stores.file_rules.clone(),
-    };
-    let handle = tokio::spawn(async move {
-        sync_scan_bridge::run(scanner.as_ref(), syncer.as_ref(), &storage, shutdown_signal).await;
-    });
-    (handle, shutdown_tx)
 }
 
 struct Bridge {
@@ -215,6 +195,26 @@ impl Drop for Bridge {
     fn drop(&mut self) {
         self.handle.abort();
     }
+}
+
+fn spawn_bridge(
+    scanner: Arc<MockScanner>,
+    syncer: Arc<MockSyncer>,
+    stores: Arc<Stores>,
+) -> (JoinHandle<()>, oneshot::Sender<()>) {
+    let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
+    let shutdown_signal = Box::pin(async move {
+        let _ = shutdown_rx.await;
+    });
+    let storage = sync_scan_bridge::Storage {
+        deployments: stores.deployments.clone(),
+        releases: stores.releases.clone(),
+        file_rules: stores.file_rules.clone(),
+    };
+    let handle = tokio::spawn(async move {
+        sync_scan_bridge::run(scanner.as_ref(), syncer.as_ref(), &storage, shutdown_signal).await;
+    });
+    (handle, shutdown_tx)
 }
 
 // =============================== TESTS ======================================= //

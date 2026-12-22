@@ -31,14 +31,6 @@ pub fn make_job(name: &str) -> Job {
     }
 }
 
-pub fn destination() -> UploadDestination {
-    UploadDestination {
-        bucket_id: "bkt_1".to_string(),
-        bucket_name: "my-bucket".to_string(),
-        object_key: "logs/a.log".to_string(),
-    }
-}
-
 /// The inner `s3_credentials` arm of [`s3_credentials`], as vended JSON.
 pub fn s3_credentials_json() -> Value {
     json!({
@@ -51,18 +43,8 @@ pub fn s3_credentials_json() -> Value {
     })
 }
 
-pub fn s3_credentials() -> UploadCredentials {
-    serde_json::from_value(json!({
-        "scheme": "s3",
-        "s3_credentials": s3_credentials_json(),
-        "gcs_credentials": null,
-        "expires_at": "2021-01-01T01:00:00Z"
-    }))
-    .unwrap()
-}
-
-pub fn response_metadata() -> HashMap<String, String> {
-    HashMap::from([("device_id".to_string(), "dvc_1".to_string())])
+pub fn pending_response() -> UploadWithCredentials {
+    response_with_status(UploadStatus::UPLOAD_STATUS_PENDING)
 }
 
 pub fn response_with_status(status: UploadStatus) -> UploadWithCredentials {
@@ -78,8 +60,22 @@ pub fn response_with_status(status: UploadStatus) -> UploadWithCredentials {
     }
 }
 
-pub fn pending_response() -> UploadWithCredentials {
-    response_with_status(UploadStatus::UPLOAD_STATUS_PENDING)
+pub fn destination() -> UploadDestination {
+    UploadDestination {
+        bucket_id: "bkt_1".to_string(),
+        bucket_name: "my-bucket".to_string(),
+        object_key: "logs/a.log".to_string(),
+    }
+}
+
+pub fn s3_credentials() -> UploadCredentials {
+    serde_json::from_value(json!({
+        "scheme": "s3",
+        "s3_credentials": s3_credentials_json(),
+        "gcs_credentials": null,
+        "expires_at": "2021-01-01T01:00:00Z"
+    }))
+    .unwrap()
 }
 
 /// The upload a job saves from [`pending_response`].
@@ -91,6 +87,10 @@ pub fn upload_checkpoint() -> UploadCheckpoint {
         metadata: response_metadata(),
         multipart: None,
     }
+}
+
+pub fn response_metadata() -> HashMap<String, String> {
+    HashMap::from([("device_id".to_string(), "dvc_1".to_string())])
 }
 
 pub fn token_manager() -> Arc<MockTokenManager> {
