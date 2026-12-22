@@ -58,27 +58,6 @@ impl Store {
         Ok(page.is_some())
     }
 
-    async fn upload_parts(
-        &self,
-        src: &Source,
-        dst: &Object,
-        upload_id: &str,
-        landed: &std::collections::HashMap<i32, CompletedPart>,
-    ) -> Result<Vec<CompletedPart>, S3Err> {
-        let mut parts: Vec<CompletedPart> = Vec::new();
-        for (part_number, offset, len) in Self::part_plan(src.size) {
-            let part = match landed.get(&part_number) {
-                Some(existing) => existing.clone(),
-                None => {
-                    self.upload_part(src, dst, upload_id, part_number, offset, len)
-                        .await?
-                }
-            };
-            parts.push(part);
-        }
-        Ok(parts)
-    }
-
     async fn list_parts(
         &self,
         obj: &Object,
@@ -143,30 +122,6 @@ impl Store {
         }
     }
 
-    pub(crate) fn part_size_for(size: u64) -> u64 {
-        if size.div_ceil(PART_SIZE) <= MAX_PARTS {
-            PART_SIZE
-        } else {
-            size.div_ceil(MAX_PARTS).max(MIN_PART_SIZE)
-        }
-    }
-
-    fn part_plan(size: u64) -> Vec<(i32, u64, u64)> {
-        let part_size = Self::part_size_for(size);
-        let mut plan = Vec::new();
-        let mut offset: u64 = 0;
-        let mut part_number: i32 = 1;
-
-        while offset < size {
-            let len = part_size.min(size - offset);
-            plan.push((part_number, offset, len));
-            offset += len;
-            part_number += 1;
-        }
-
-        plan
-    }
-
     /// Starts a multipart upload and returns its `upload_id`.
     pub async fn create_multipart_upload(
         &self,
@@ -201,6 +156,51 @@ impl Store {
             .upload_parts(src, dst, upload_id, &std::collections::HashMap::new())
             .await?;
         self.complete_multipart_upload(dst, upload_id, &parts).await
+    }
+
+    async fn upload_parts(
+        &self,
+        src: &Source,
+        dst: &Object,
+        upload_id: &str,
+        landed: &std::collections::HashMap<i32, CompletedPart>,
+    ) -> Result<Vec<CompletedPart>, S3Err> {
+        let mut parts: Vec<CompletedPart> = Vec::new();
+        for (part_number, offset, len) in Self::part_plan(src.size) {
+            let part = match landed.get(&part_number) {
+                Some(existing) => existing.clone(),
+                None => {
+                    self.upload_part(src, dst, upload_id, part_number, offset, len)
+                        .await?
+                }
+            };
+            parts.push(part);
+        }
+        Ok(parts)
+    }
+
+    fn part_plan(size: u64) -> Vec<(i32, u64, u64)> {
+        let part_size = Self::part_size_for(size);
+        let mut plan = Vec::new();
+        let mut offset: u64 = 0;
+        let mut part_number: i32 = 1;
+
+        while offset < size {
+            let len = part_size.min(size - offset);
+            plan.push((part_number, offset, len));
+            offset += len;
+            part_number += 1;
+        }
+
+        plan
+    }
+
+    pub(crate) fn part_size_for(size: u64) -> u64 {
+        if size.div_ceil(PART_SIZE) <= MAX_PARTS {
+            PART_SIZE
+        } else {
+            size.div_ceil(MAX_PARTS).max(MIN_PART_SIZE)
+        }
     }
 
     async fn upload_part(
@@ -809,60 +809,6 @@ mod tests {
         const NO_SUCH_UPLOAD_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Error><Code>NoSuchUpload</Code><Message>The specified upload does not exist.</Message></Error>"#;
 
-        fn list_parts_xml(parts: &[(i32, &str, u64)], next_marker: Option<i32>) -> String {
-            let mut body = String::from(
-                r#"<?xml version="1.0" encoding="UTF-8"?>
-<ListPartsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Bucket>test-bucket</Bucket><Key>big.bin</Key><UploadId>test-upload-id</UploadId>"#,
-            );
-            match next_marker {
-                Some(marker) => body.push_str(&format!(
-                "<IsTruncated>true</IsTruncated><NextPartNumberMarker>{marker}</NextPartNumberMarker>"
-            )),
-                None => body.push_str("<IsTruncated>false</IsTruncated>"),
-            }
-            for (number, etag, size) in parts {
-                body.push_str(&format!(
-                "<Part><PartNumber>{number}</PartNumber><ETag>{etag}</ETag><Size>{size}</Size></Part>"
-            ));
-            }
-            body.push_str("</ListPartsResult>");
-            body
-        }
-
-        fn list_parts_resp(
-            parts: &[(i32, &str, u64)],
-            next_marker: Option<i32>,
-        ) -> http::Response<SdkBody> {
-            resp_xml(200, &list_parts_xml(parts, next_marker))
-        }
-
-        fn list_parts_req() -> http::Request<SdkBody> {
-            req(
-                "GET",
-                &format!("big.bin?x-id=ListParts&uploadId={UPLOAD_ID}"),
-            )
-        }
-
-        fn list_parts_shape() -> (String, String) {
-            shape(
-                "GET",
-                &format!("big.bin?x-id=ListParts&uploadId={UPLOAD_ID}"),
-            )
-        }
-
-        fn list_parts_page2_query() -> String {
-            format!("big.bin?x-id=ListParts&part-number-marker=1&uploadId={UPLOAD_ID}")
-        }
-
-        fn list_parts_page2_shape() -> (String, String) {
-            shape("GET", &list_parts_page2_query())
-        }
-
-        async fn two_part_file() -> test_files::TempFile {
-            let bytes = vec![7u8; (PART_SIZE + 1024) as usize];
-            temp_file_with(&bytes).await
-        }
-
         #[tokio::test]
         async fn resume_skips_landed_parts() {
             let temp_file = two_part_file().await;
@@ -1092,6 +1038,60 @@ mod tests {
                 actual_shapes(&replay),
                 vec![list_parts_shape(), complete_shape(), abort_shape()]
             );
+        }
+
+        async fn two_part_file() -> test_files::TempFile {
+            let bytes = vec![7u8; (PART_SIZE + 1024) as usize];
+            temp_file_with(&bytes).await
+        }
+
+        fn list_parts_req() -> http::Request<SdkBody> {
+            req(
+                "GET",
+                &format!("big.bin?x-id=ListParts&uploadId={UPLOAD_ID}"),
+            )
+        }
+
+        fn list_parts_shape() -> (String, String) {
+            shape(
+                "GET",
+                &format!("big.bin?x-id=ListParts&uploadId={UPLOAD_ID}"),
+            )
+        }
+
+        fn list_parts_page2_shape() -> (String, String) {
+            shape("GET", &list_parts_page2_query())
+        }
+
+        fn list_parts_page2_query() -> String {
+            format!("big.bin?x-id=ListParts&part-number-marker=1&uploadId={UPLOAD_ID}")
+        }
+
+        fn list_parts_resp(
+            parts: &[(i32, &str, u64)],
+            next_marker: Option<i32>,
+        ) -> http::Response<SdkBody> {
+            resp_xml(200, &list_parts_xml(parts, next_marker))
+        }
+
+        fn list_parts_xml(parts: &[(i32, &str, u64)], next_marker: Option<i32>) -> String {
+            let mut body = String::from(
+                r#"<?xml version="1.0" encoding="UTF-8"?>
+<ListPartsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Bucket>test-bucket</Bucket><Key>big.bin</Key><UploadId>test-upload-id</UploadId>"#,
+            );
+            match next_marker {
+                Some(marker) => body.push_str(&format!(
+                "<IsTruncated>true</IsTruncated><NextPartNumberMarker>{marker}</NextPartNumberMarker>"
+            )),
+                None => body.push_str("<IsTruncated>false</IsTruncated>"),
+            }
+            for (number, etag, size) in parts {
+                body.push_str(&format!(
+                "<Part><PartNumber>{number}</PartNumber><ETag>{etag}</ETag><Size>{size}</Size></Part>"
+            ));
+            }
+            body.push_str("</ListPartsResult>");
+            body
         }
     }
 

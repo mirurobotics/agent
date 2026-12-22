@@ -248,14 +248,6 @@ pub(super) mod tests {
     const REGION: &str = "us-east-1";
     const BUCKET: &str = "test-bucket";
 
-    fn test_credentials() -> Credentials {
-        Credentials {
-            access_key_id: "access-key".to_string(),
-            secret_access_key: "secret-key".to_string(),
-            session_token: "session-token".to_string(),
-        }
-    }
-
     // Headers that vary per request (signing, timestamps, user agent) and must be
     // excluded from request matching.
     const IGNORED_HEADERS: &[&str] = &[
@@ -271,32 +263,11 @@ pub(super) mod tests {
         "content-length",
     ];
 
-    pub(crate) fn uri(path_and_query: &str) -> String {
-        format!("https://s3.{REGION}.amazonaws.com/{BUCKET}/{path_and_query}")
-    }
-
     pub(crate) fn obj(key: &str) -> Object {
         Object {
             bucket: BUCKET.to_string(),
             key: key.to_string(),
         }
-    }
-
-    fn test_config() -> Config {
-        Config {
-            region: REGION.to_string(),
-            creds: test_credentials(),
-        }
-    }
-
-    pub(crate) fn store_on(client: impl HttpClient + 'static) -> Store {
-        let config = aws::config(test_config(), SharedHttpClient::new(client), true);
-        Store::new(Options { config, gcs: false })
-    }
-
-    pub(crate) fn store_with(events: Vec<ReplayEvent>) -> (Store, StaticReplayClient) {
-        let replay = StaticReplayClient::new(events);
-        (store_on(replay.clone()), replay)
     }
 
     pub(crate) async fn temp_file_with(bytes: &[u8]) -> test_files::TempFile {
@@ -323,14 +294,6 @@ pub(super) mod tests {
             .unwrap()
     }
 
-    pub(crate) fn resp_xml(status: u16, xml: &str) -> http::Response<SdkBody> {
-        http::Response::builder()
-            .status(status)
-            .header("content-type", "application/xml")
-            .body(SdkBody::from(xml.to_string()))
-            .unwrap()
-    }
-
     const ACCESS_DENIED_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>REQ403</RequestId></Error>"#;
 
@@ -345,6 +308,14 @@ pub(super) mod tests {
         resp_xml(412, PRECONDITION_FAILED_XML)
     }
 
+    pub(crate) fn resp_xml(status: u16, xml: &str) -> http::Response<SdkBody> {
+        http::Response::builder()
+            .status(status)
+            .header("content-type", "application/xml")
+            .body(SdkBody::from(xml.to_string()))
+            .unwrap()
+    }
+
     pub(crate) fn store_expecting(
         request: http::Request<SdkBody>,
         response: http::Response<SdkBody>,
@@ -352,8 +323,37 @@ pub(super) mod tests {
         store_with(vec![ReplayEvent::new(request, response)])
     }
 
+    pub(crate) fn store_with(events: Vec<ReplayEvent>) -> (Store, StaticReplayClient) {
+        let replay = StaticReplayClient::new(events);
+        (store_on(replay.clone()), replay)
+    }
+
+    pub(crate) fn store_on(client: impl HttpClient + 'static) -> Store {
+        let config = aws::config(test_config(), SharedHttpClient::new(client), true);
+        Store::new(Options { config, gcs: false })
+    }
+
+    fn test_config() -> Config {
+        Config {
+            region: REGION.to_string(),
+            creds: test_credentials(),
+        }
+    }
+
+    fn test_credentials() -> Credentials {
+        Credentials {
+            access_key_id: "access-key".to_string(),
+            secret_access_key: "secret-key".to_string(),
+            session_token: "session-token".to_string(),
+        }
+    }
+
     pub(crate) fn shape(method: &str, path_and_query: &str) -> (String, String) {
         (method.to_string(), uri(path_and_query))
+    }
+
+    pub(crate) fn uri(path_and_query: &str) -> String {
+        format!("https://s3.{REGION}.amazonaws.com/{BUCKET}/{path_and_query}")
     }
 
     pub(crate) fn actual_shapes(replay: &StaticReplayClient) -> Vec<(String, String)> {
@@ -498,10 +498,6 @@ pub(super) mod tests {
         pub mod single {
             use super::*;
 
-            async fn source_of(temp_file: &test_files::TempFile, key: &str) -> Source {
-                Source::open(temp_file.to_file(), &obj(key)).await.unwrap()
-            }
-
             #[tokio::test]
             async fn put_sends_file_body_bytes() {
                 let key = "artifacts/hello.txt";
@@ -616,6 +612,10 @@ pub(super) mod tests {
                     .unwrap();
 
                 assert_eq!(replay.actual_requests().count(), 1);
+            }
+
+            async fn source_of(temp_file: &test_files::TempFile, key: &str) -> Source {
+                Source::open(temp_file.to_file(), &obj(key)).await.unwrap()
             }
         }
 
@@ -772,14 +772,6 @@ pub(super) mod tests {
         pub mod truncated_body {
             use super::*;
 
-            fn truncated_resp() -> http::Response<SdkBody> {
-                http::Response::builder()
-                    .status(200)
-                    .header("content-length", "100")
-                    .body(SdkBody::from(&b"short-body-1234"[..]))
-                    .unwrap()
-            }
-
             #[tokio::test]
             async fn get_truncated_body_maps_to_connection_err() {
                 let key = "blobs/truncated.bin";
@@ -793,6 +785,14 @@ pub(super) mod tests {
 
                 assert!(matches!(err, S3Err::ConnectionErr(_)));
                 assert!(err.is_network_conn_err());
+            }
+
+            fn truncated_resp() -> http::Response<SdkBody> {
+                http::Response::builder()
+                    .status(200)
+                    .header("content-length", "100")
+                    .body(SdkBody::from(&b"short-body-1234"[..]))
+                    .unwrap()
             }
         }
 

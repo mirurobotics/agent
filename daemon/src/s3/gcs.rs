@@ -176,23 +176,41 @@ mod tests {
     const BUCKET: &str = "gcs-bucket";
     const UPLOAD_ID: &str = "gcs-upload-1";
 
+    fn metadata() -> HashMap<String, String> {
+        HashMap::from([("device_id".to_string(), "dvc_1".to_string())])
+    }
+
+    fn error_xml(status: u16, code: &str) -> http::Response<SdkBody> {
+        let xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>{code}</Code><Message>{code}</Message></Error>"#
+        );
+        resp_xml(status, &xml)
+    }
+
+    async fn put_small_and_big(metadata: &HashMap<String, String>) -> StaticReplayClient {
+        let mut events = put_ok();
+        events.extend(multipart_ok());
+        let replay = StaticReplayClient::new(events);
+        let store = gcs_store(&replay);
+        let small = temp_file_with(b"hello world").await;
+        let big = temp_file_with(&vec![3u8; PART_SIZE as usize + 1]).await;
+        store
+            .put(small.file().clone(), &obj("small.bin"), metadata)
+            .await
+            .unwrap();
+        store
+            .put(big.file().clone(), &obj("big.bin"), metadata)
+            .await
+            .unwrap();
+        replay
+    }
+
     fn obj(key: &str) -> Object {
         Object {
             bucket: BUCKET.to_string(),
             key: key.to_string(),
         }
-    }
-
-    fn uri(path_and_query: &str) -> String {
-        format!("{ENDPOINT}/{BUCKET}/{path_and_query}")
-    }
-
-    fn req(method: &str, path_and_query: &str) -> http::Request<SdkBody> {
-        http::Request::builder()
-            .method(method)
-            .uri(uri(path_and_query))
-            .body(SdkBody::empty())
-            .unwrap()
     }
 
     fn gcs_store(replay: &StaticReplayClient) -> Store {
@@ -204,16 +222,30 @@ mod tests {
         })
     }
 
-    fn metadata() -> HashMap<String, String> {
-        HashMap::from([("device_id".to_string(), "dvc_1".to_string())])
+    fn put_ok() -> Vec<ReplayEvent> {
+        let put = req("PUT", "small.bin?x-id=PutObject");
+        vec![ReplayEvent::new(put, resp(200, &[]))]
     }
 
-    fn error_xml(status: u16, code: &str) -> http::Response<SdkBody> {
-        let xml = format!(
-            r#"<?xml version="1.0" encoding="UTF-8"?>
-<Error><Code>{code}</Code><Message>{code}</Message></Error>"#
-        );
-        resp_xml(status, &xml)
+    fn multipart_ok() -> Vec<ReplayEvent> {
+        vec![
+            ReplayEvent::new(req("POST", "big.bin?uploads"), create_resp()),
+            ReplayEvent::new(req("PUT", "big.bin"), part_resp("\"e1\"")),
+            ReplayEvent::new(req("PUT", "big.bin"), part_resp("\"e2\"")),
+            ReplayEvent::new(req("POST", "big.bin"), complete_resp()),
+        ]
+    }
+
+    fn req(method: &str, path_and_query: &str) -> http::Request<SdkBody> {
+        http::Request::builder()
+            .method(method)
+            .uri(uri(path_and_query))
+            .body(SdkBody::empty())
+            .unwrap()
+    }
+
+    fn uri(path_and_query: &str) -> String {
+        format!("{ENDPOINT}/{BUCKET}/{path_and_query}")
     }
 
     fn create_resp() -> http::Response<SdkBody> {
@@ -239,38 +271,6 @@ mod tests {
 <CompleteMultipartUploadResult><Bucket>{BUCKET}</Bucket><Key>big.bin</Key><ETag>"final"</ETag></CompleteMultipartUploadResult>"#
         );
         resp_xml(200, &xml)
-    }
-
-    fn put_ok() -> Vec<ReplayEvent> {
-        let put = req("PUT", "small.bin?x-id=PutObject");
-        vec![ReplayEvent::new(put, resp(200, &[]))]
-    }
-
-    fn multipart_ok() -> Vec<ReplayEvent> {
-        vec![
-            ReplayEvent::new(req("POST", "big.bin?uploads"), create_resp()),
-            ReplayEvent::new(req("PUT", "big.bin"), part_resp("\"e1\"")),
-            ReplayEvent::new(req("PUT", "big.bin"), part_resp("\"e2\"")),
-            ReplayEvent::new(req("POST", "big.bin"), complete_resp()),
-        ]
-    }
-
-    async fn put_small_and_big(metadata: &HashMap<String, String>) -> StaticReplayClient {
-        let mut events = put_ok();
-        events.extend(multipart_ok());
-        let replay = StaticReplayClient::new(events);
-        let store = gcs_store(&replay);
-        let small = temp_file_with(b"hello world").await;
-        let big = temp_file_with(&vec![3u8; PART_SIZE as usize + 1]).await;
-        store
-            .put(small.file().clone(), &obj("small.bin"), metadata)
-            .await
-            .unwrap();
-        store
-            .put(big.file().clone(), &obj("big.bin"), metadata)
-            .await
-            .unwrap();
-        replay
     }
 
     mod token {
