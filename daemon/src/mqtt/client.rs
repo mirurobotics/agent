@@ -60,7 +60,7 @@ impl Client {
                 mqtt_options.set_transport(Transport::Tcp);
             }
             Protocol::SSL => {
-                // lint:allow(funccomment) — rustls pulls in RUSTSEC-2026-0098 and RUSTSEC-2026-0099
+                // lint:allow(funccomment) — rumqttc's rustls pulls in RUSTSEC-2026-0098 and RUSTSEC-2026-0099
                 mqtt_options.set_transport(Transport::tls_with_config(TlsConfiguration::Native));
             }
         }

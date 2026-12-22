@@ -309,7 +309,7 @@ impl AppState {
     pub async fn shutdown(&self) -> Result<(), server::ServerErr> {
         let mut first_err: Option<server::ServerErr> = None;
 
-        // lint:allow(funccomment) — each actor stops before the ones it uses
+        // lint:allow(funccomment) — each actor but the scanner stops before the ones it uses
         record_shutdown(
             &mut first_err,
             "calibration uploader",
