@@ -272,6 +272,10 @@ mod tests {
             archived: NextAction,
         }
 
+        // From the FSM table:
+        //
+        //  target\activity | Drifted | Staged | Queued  | Deployed | Removing | Archived
+        //  ----------------+---------+--------+---------+----------+----------+---------
         #[test]
         fn drifted_activity() {
             validate_for_activity(
@@ -344,10 +348,6 @@ mod tests {
             );
         }
 
-        // From the FSM table:
-        //
-        //  target\activity | Drifted | Staged | Queued  | Deployed | Removing | Archived
-        //  ----------------+---------+--------+---------+----------+----------+---------
         //  Staged          | None    | None   | Archive | Remove   | Remove | None
         //  Deployed        | None    | None   | Deploy  | None     | Deploy | Deploy
         //  Archived        | Archive | Archive| Archive | Remove   | Remove | None
@@ -693,20 +693,6 @@ mod tests {
             );
         }
 
-        fn assert_success_cooldown(actual: &Deployment, deployment: &Deployment, recovered: bool) {
-            if recovered {
-                assert!(
-                    !actual.is_in_cooldown(),
-                    "cooldown should be cleared on recovery"
-                );
-            } else {
-                assert_eq!(
-                    actual.cooldown_ends_at, deployment.cooldown_ends_at,
-                    "cooldown should be unchanged when not recovering"
-                );
-            }
-        }
-
         // --- removing transition (intermediate state) ---
         #[test]
         fn removing_error_status_none() {
@@ -750,27 +736,6 @@ mod tests {
             }
         }
 
-        // -- helpers
-        fn with_attempts(deployments: Vec<Deployment>, attempts: u32) -> Vec<Deployment> {
-            deployments
-                .into_iter()
-                .map(|mut d| {
-                    d.attempts = attempts;
-                    d
-                })
-                .collect()
-        }
-
-        fn with_cooldown(deployments: Vec<Deployment>, cooldown: TimeDelta) -> Vec<Deployment> {
-            deployments
-                .into_iter()
-                .map(|mut d| {
-                    d.set_cooldown(cooldown);
-                    d
-                })
-                .collect()
-        }
-
         #[test]
         fn removing_preserves_pre_existing_timestamps() {
             let past = Utc::now() - TimeDelta::hours(1);
@@ -808,6 +773,41 @@ mod tests {
                 expected == actual,
                 "expected:\n{expected:?}\n actual:\n{actual:?}\n",
             );
+        }
+
+        // -- helpers
+        fn assert_success_cooldown(actual: &Deployment, deployment: &Deployment, recovered: bool) {
+            if recovered {
+                assert!(
+                    !actual.is_in_cooldown(),
+                    "cooldown should be cleared on recovery"
+                );
+            } else {
+                assert_eq!(
+                    actual.cooldown_ends_at, deployment.cooldown_ends_at,
+                    "cooldown should be unchanged when not recovering"
+                );
+            }
+        }
+
+        fn with_cooldown(deployments: Vec<Deployment>, cooldown: TimeDelta) -> Vec<Deployment> {
+            deployments
+                .into_iter()
+                .map(|mut d| {
+                    d.set_cooldown(cooldown);
+                    d
+                })
+                .collect()
+        }
+
+        fn with_attempts(deployments: Vec<Deployment>, attempts: u32) -> Vec<Deployment> {
+            deployments
+                .into_iter()
+                .map(|mut d| {
+                    d.attempts = attempts;
+                    d
+                })
+                .collect()
         }
     }
 
