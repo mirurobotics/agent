@@ -71,7 +71,7 @@ pub fn make_backend_release(id: &str, gc_id: Option<&str>) -> BackendRelease {
         id: id.to_string(),
         version: format!("1.0.0-{id}"),
         description: None,
-        git_commit_id: gc_id.map(|id| id.to_string()),
+        git_commit_id: gc_id.map(str::to_string),
         os: backend_api::models::Os::OS_LINUX,
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
@@ -209,7 +209,7 @@ impl StateAssert {
         Self { before, after }
     }
 
-    /// Assert `ts` falls within `[before + offset, after + offset]`.
+    /// Assert `timestamp` falls within `[before + offset, after + offset]`.
     pub fn assert_between(&self, timestamp: DateTime<Utc>, offset: TimeDelta) {
         let earliest = self.before + offset;
         let latest = self.after + offset;
