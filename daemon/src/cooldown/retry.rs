@@ -46,28 +46,6 @@ mod tests {
 
     const DELAYS: [Duration; 2] = [Duration::from_millis(1), Duration::from_millis(2)];
 
-    async fn run(
-        delays: &[Duration],
-        failures: u32,
-        err: &'static str,
-    ) -> (Result<(), &'static str>, u32) {
-        let calls = AtomicU32::new(0);
-        let result = retry(
-            |retries| delays.get(retries as usize).copied(),
-            |err: &&str| *err != "fatal",
-            tokio::time::sleep,
-            || async {
-                if calls.fetch_add(1, Ordering::SeqCst) < failures {
-                    Err(err)
-                } else {
-                    Ok(())
-                }
-            },
-        )
-        .await;
-        (result, calls.load(Ordering::SeqCst))
-    }
-
     #[tokio::test]
     async fn succeeds_first_try_without_retrying() {
         let (result, calls) = run(&DELAYS, 0, "transient").await;
@@ -118,5 +96,27 @@ mod tests {
         let (result, calls) = run(&DELAYS, 1, "fatal").await;
         assert_eq!(result, Err("fatal"));
         assert_eq!(calls, 1);
+    }
+
+    async fn run(
+        delays: &[Duration],
+        failures: u32,
+        err: &'static str,
+    ) -> (Result<(), &'static str>, u32) {
+        let calls = AtomicU32::new(0);
+        let result = retry(
+            |retries| delays.get(retries as usize).copied(),
+            |err: &&str| *err != "fatal",
+            tokio::time::sleep,
+            || async {
+                if calls.fetch_add(1, Ordering::SeqCst) < failures {
+                    Err(err)
+                } else {
+                    Ok(())
+                }
+            },
+        )
+        .await;
+        (result, calls.load(Ordering::SeqCst))
     }
 }

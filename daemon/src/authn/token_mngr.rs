@@ -82,6 +82,28 @@ pub struct TokenManager {
     sender: Sender<Command>,
 }
 
+impl TokenManagerExt for TokenManager {
+    async fn shutdown(&self) -> Result<(), AuthnErr> {
+        info!("Shutting down token manager...");
+        self.send_command("shutdown", |tx| Command::Shutdown { respond_to: tx })
+            .await??;
+        info!("Token manager shutdown complete");
+        Ok(())
+    }
+
+    async fn get_token(&self) -> Result<Arc<Token>, AuthnErr> {
+        self.send_command("get_token", |tx| Command::GetToken { respond_to: tx })
+            .await?
+    }
+
+    async fn refresh_token(&self) -> Result<(), AuthnErr> {
+        self.send_command("refresh_token", |tx| Command::RefreshToken {
+            respond_to: tx,
+        })
+        .await?
+    }
+}
+
 impl TokenManager {
     pub fn spawn<HTTPClientT: http::ClientI + 'static>(
         buffer_size: usize,
@@ -124,28 +146,6 @@ impl TokenManager {
                 trace: trace!(),
             })
         })
-    }
-}
-
-impl TokenManagerExt for TokenManager {
-    async fn shutdown(&self) -> Result<(), AuthnErr> {
-        info!("Shutting down token manager...");
-        self.send_command("shutdown", |tx| Command::Shutdown { respond_to: tx })
-            .await??;
-        info!("Token manager shutdown complete");
-        Ok(())
-    }
-
-    async fn get_token(&self) -> Result<Arc<Token>, AuthnErr> {
-        self.send_command("get_token", |tx| Command::GetToken { respond_to: tx })
-            .await?
-    }
-
-    async fn refresh_token(&self) -> Result<(), AuthnErr> {
-        self.send_command("refresh_token", |tx| Command::RefreshToken {
-            respond_to: tx,
-        })
-        .await?
     }
 }
 

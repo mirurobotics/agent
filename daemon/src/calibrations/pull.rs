@@ -22,6 +22,41 @@ use crate::queue::RetryPolicy;
 use backend_api::models::Calibration;
 use tracing::{debug, info, warn};
 
+/// Waits between pulls as the uploaders' default `RetryPolicy` does.
+pub async fn pull_latest_until_success<HTTPClientT, TokenManagerT>(
+    store: &LatestStore,
+    http_client: &HTTPClientT,
+    token_mngr: &TokenManagerT,
+) where
+    HTTPClientT: http::ClientI,
+    TokenManagerT: TokenManagerExt,
+{
+    let backoff = RetryPolicy::default().backoff;
+    let mut failures: u32 = 0;
+    loop {
+        let result = match token_mngr.get_token().await {
+            Ok(token) => pull_latest(store, http_client, &token.token).await,
+            Err(err) => Err(err.into()),
+        };
+        let err = match result {
+            Ok(()) => return,
+            Err(err) => err,
+        };
+        let wait = if err.is_network_conn_err() {
+            debug!("calibrations: unable to reach the control plane to pull, retrying: {err}");
+            backoff.base_secs
+        } else {
+            failures = failures.saturating_add(1);
+            let wait = cooldown::calc(&backoff, failures - 1);
+            warn!(
+                "calibrations: unable to pull the latest calibrations, retrying in {wait}s: {err}"
+            );
+            wait
+        };
+        tokio::time::sleep(Duration::from_secs(wait as u64)).await;
+    }
+}
+
 /// Keeps a store entry that is as new or newer, without downloading its content.
 pub async fn pull_latest<HTTPClientT: http::ClientI>(
     store: &LatestStore,
@@ -82,39 +117,4 @@ async fn download<HTTPClientT: http::ClientI>(
         http::calibrations::get_content(http_client, GetContentParams { id, token })
     })
     .await
-}
-
-/// Waits between pulls as the uploaders' default `RetryPolicy` does.
-pub async fn pull_latest_until_success<HTTPClientT, TokenManagerT>(
-    store: &LatestStore,
-    http_client: &HTTPClientT,
-    token_mngr: &TokenManagerT,
-) where
-    HTTPClientT: http::ClientI,
-    TokenManagerT: TokenManagerExt,
-{
-    let backoff = RetryPolicy::default().backoff;
-    let mut failures: u32 = 0;
-    loop {
-        let result = match token_mngr.get_token().await {
-            Ok(token) => pull_latest(store, http_client, &token.token).await,
-            Err(err) => Err(err.into()),
-        };
-        let err = match result {
-            Ok(()) => return,
-            Err(err) => err,
-        };
-        let wait = if err.is_network_conn_err() {
-            debug!("calibrations: unable to reach the control plane to pull, retrying: {err}");
-            backoff.base_secs
-        } else {
-            failures = failures.saturating_add(1);
-            let wait = cooldown::calc(&backoff, failures - 1);
-            warn!(
-                "calibrations: unable to pull the latest calibrations, retrying in {wait}s: {err}"
-            );
-            wait
-        };
-        tokio::time::sleep(Duration::from_secs(wait as u64)).await;
-    }
 }

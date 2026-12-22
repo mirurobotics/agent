@@ -148,20 +148,9 @@ impl LatestStoreImpl {
         Ok(removed_duplicates(self.read_index_file().await?))
     }
 
-    async fn read_index_file(&self) -> Result<Index, CalibrationsErr> {
-        match files::read_json_with_retry::<IndexFile>(&self.index).await {
-            Err(FileSysErr::PathDoesNotExistErr(_)) => Ok(Index::new()),
-            result => Ok(result?.entries),
-        }
-    }
-
     async fn write_index(&self, index: Index) -> Result<(), FileSysErr> {
         let file = IndexFile { entries: index };
         files::write_json(&self.index, &file, WriteOptions::OVERWRITE_ATOMIC).await
-    }
-
-    fn content_file(&self, report_id: Uuid) -> File {
-        self.contents.file(&report_id.to_string())
     }
 
     async fn write_content(&self, report_id: Uuid, data: &str) -> Result<(), FileSysErr> {
@@ -171,6 +160,10 @@ impl LatestStoreImpl {
 
     async fn delete_content(&self, report_id: Uuid) {
         files::delete_or_warn(&self.content_file(report_id)).await;
+    }
+
+    fn content_file(&self, report_id: Uuid) -> File {
+        self.contents.file(&report_id.to_string())
     }
 
     // Reads the index as written, so content stays while any entry names it, even one a read drops.
@@ -187,6 +180,13 @@ impl LatestStoreImpl {
             .map(|metadata| metadata.report_id.to_string())
             .collect();
         dirs::delete_files_except(&self.contents, &named).await;
+    }
+
+    async fn read_index_file(&self) -> Result<Index, CalibrationsErr> {
+        match files::read_json_with_retry::<IndexFile>(&self.index).await {
+            Err(FileSysErr::PathDoesNotExistErr(_)) => Ok(Index::new()),
+            result => Ok(result?.entries),
+        }
     }
 }
 
@@ -239,28 +239,6 @@ mod tests {
     // external crates
     use chrono::TimeDelta;
     use uuid::Uuid;
-
-    fn same_key(metadata: &ReportMetadata) -> ReportMetadata {
-        ReportMetadata {
-            report_id: Uuid::new_v4(),
-            format: InstanceFormat::Yaml,
-            serial_number: Some("other".to_string()),
-            reported_by: Some("other".to_string()),
-            deployment_id: Some("other".to_string()),
-            reported_at: metadata.reported_at + TimeDelta::seconds(1),
-            ..metadata.clone()
-        }
-    }
-
-    fn duplicate_keys() -> (ReportMetadata, ReportMetadata) {
-        let split = reported("arm", Some("left"), None);
-        let joined = ReportMetadata {
-            component: "arm-left".to_string(),
-            role: None,
-            ..same_key(&split)
-        };
-        (split, joined)
-    }
 
     // ============================ TAKE ENTRY ============================ //
     #[test]
@@ -386,5 +364,27 @@ mod tests {
 
         let want = format!("no latest calibration has report id {report_id}");
         assert_eq!(err.to_string(), want);
+    }
+
+    fn duplicate_keys() -> (ReportMetadata, ReportMetadata) {
+        let split = reported("arm", Some("left"), None);
+        let joined = ReportMetadata {
+            component: "arm-left".to_string(),
+            role: None,
+            ..same_key(&split)
+        };
+        (split, joined)
+    }
+
+    fn same_key(metadata: &ReportMetadata) -> ReportMetadata {
+        ReportMetadata {
+            report_id: Uuid::new_v4(),
+            format: InstanceFormat::Yaml,
+            serial_number: Some("other".to_string()),
+            reported_by: Some("other".to_string()),
+            deployment_id: Some("other".to_string()),
+            reported_at: metadata.reported_at + TimeDelta::seconds(1),
+            ..metadata.clone()
+        }
     }
 }

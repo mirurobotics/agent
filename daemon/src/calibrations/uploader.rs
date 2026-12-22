@@ -98,28 +98,6 @@ where
         Flow::Continue
     }
 
-    async fn enqueue_report(&mut self, report: Report) -> Result<(), CalibrationsErr> {
-        let id = self.uploader.enqueue_report(&report).await?;
-        if let Err(err) = self.latest.put(report.metadata, &report.data).await {
-            self.uploader.remove(id).await;
-            return Err(err);
-        }
-        Ok(())
-    }
-
-    // The upload is what counts, so a failed store write keeps it queued.
-    async fn invalidate(&mut self, invalidation: Invalidation) -> Result<(), CalibrationsErr> {
-        let (report_id, invalidated_at) = (invalidation.report_id, invalidation.invalidated_at);
-        self.uploader.enqueue_invalidation(invalidation).await?;
-        match self.latest.invalidate(report_id, invalidated_at).await {
-            Err(CalibrationsErr::NotFoundErr(_)) => {
-                info!("calibrations: skipped marking replaced report {report_id} invalid");
-                Ok(())
-            }
-            result => result.map(|_| ()),
-        }
-    }
-
     async fn serve_until<T>(&mut self, fut: impl Future<Output = T>) -> Option<T> {
         tokio::pin!(fut);
         loop {
@@ -172,6 +150,28 @@ where
             }
         }
         Flow::Continue
+    }
+
+    async fn enqueue_report(&mut self, report: Report) -> Result<(), CalibrationsErr> {
+        let id = self.uploader.enqueue_report(&report).await?;
+        if let Err(err) = self.latest.put(report.metadata, &report.data).await {
+            self.uploader.remove(id).await;
+            return Err(err);
+        }
+        Ok(())
+    }
+
+    // The upload is what counts, so a failed store write keeps it queued.
+    async fn invalidate(&mut self, invalidation: Invalidation) -> Result<(), CalibrationsErr> {
+        let (report_id, invalidated_at) = (invalidation.report_id, invalidation.invalidated_at);
+        self.uploader.enqueue_invalidation(invalidation).await?;
+        match self.latest.invalidate(report_id, invalidated_at).await {
+            Err(CalibrationsErr::NotFoundErr(_)) => {
+                info!("calibrations: skipped marking replaced report {report_id} invalid");
+                Ok(())
+            }
+            result => result.map(|_| ()),
+        }
     }
 }
 

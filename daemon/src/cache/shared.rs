@@ -374,25 +374,6 @@ where
     K: CacheKey,
     V: CacheValue,
 {
-    async fn send_command<R>(
-        &self,
-        cmd: impl FnOnce(oneshot::Sender<R>) -> Command<K, V>,
-    ) -> Result<R, CacheErr> {
-        let (send, recv) = oneshot::channel();
-        self.sender.send(cmd(send)).await.map_err(|err| {
-            CacheErr::SendActorMessageErr(SendActorMessageErr {
-                source: Box::new(err),
-                trace: trace!(),
-            })
-        })?;
-        recv.await.map_err(|err| {
-            CacheErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
-                source: Box::new(err),
-                trace: trace!(),
-            })
-        })
-    }
-
     pub async fn shutdown(&self) -> Result<(), CacheErr> {
         info!("Shutting down {} cache...", std::any::type_name::<V>());
         self.send_command(|tx| Command::Shutdown { respond_to: tx })
@@ -589,5 +570,24 @@ where
             respond_to: tx,
         })
         .await?
+    }
+
+    async fn send_command<R>(
+        &self,
+        cmd: impl FnOnce(oneshot::Sender<R>) -> Command<K, V>,
+    ) -> Result<R, CacheErr> {
+        let (send, recv) = oneshot::channel();
+        self.sender.send(cmd(send)).await.map_err(|err| {
+            CacheErr::SendActorMessageErr(SendActorMessageErr {
+                source: Box::new(err),
+                trace: trace!(),
+            })
+        })?;
+        recv.await.map_err(|err| {
+            CacheErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
+                source: Box::new(err),
+                trace: trace!(),
+            })
+        })
     }
 }
