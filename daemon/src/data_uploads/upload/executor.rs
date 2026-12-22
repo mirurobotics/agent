@@ -153,10 +153,10 @@ impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> LiveExecutor<C, T, X> {
         .await;
         match result {
             Ok(credentials) => Ok(VendOutcome::Vended(credentials)),
-            Err(e) if matches!(e.http_status(), HTTPCode::NOT_FOUND | HTTPCode::CONFLICT) => {
+            Err(err) if matches!(err.http_status(), HTTPCode::NOT_FOUND | HTTPCode::CONFLICT) => {
                 Ok(VendOutcome::UploadGone)
             }
-            Err(e) => Err(classified_executor_err(e)),
+            Err(err) => Err(classified_executor_err(err)),
         }
     }
 
@@ -217,7 +217,7 @@ impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> UploadExecutor for LiveE
     }
 }
 
-pub fn new_upl_request<Tz>(job: &Job, tz: &Tz) -> CreateUploadRequest
+pub fn new_upl_request<Tz>(job: &Job, timezone: &Tz) -> CreateUploadRequest
 where
     Tz: TimeZone,
     Tz::Offset: Display,
@@ -226,7 +226,7 @@ where
         file_rule_id: job.file_rule_id.clone(),
         source: Box::new(UploadSource {
             file_path: job.file.to_string(),
-            mtime: job.mtime.with_timezone(tz).to_rfc3339(),
+            mtime: job.mtime.with_timezone(timezone).to_rfc3339(),
             first_observed_at: job.first_observed_at.to_rfc3339(),
             last_observed_at: job.last_observed_at.to_rfc3339(),
         }),

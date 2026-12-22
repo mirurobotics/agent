@@ -54,8 +54,8 @@ impl StableFileSink for UploadStableFileSink {
                 checkpoint: None,
             };
 
-            if let Err(e) = self.uploader.enqueue(job).await {
-                warn!("upload sink: failed to enqueue upload job: {e:?}");
+            if let Err(err) = self.uploader.enqueue(job).await {
+                warn!("upload sink: failed to enqueue upload job: {err:?}");
             }
         })
     }

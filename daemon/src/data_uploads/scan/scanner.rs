@@ -152,15 +152,15 @@ impl Scanner {
         cmd: impl FnOnce(oneshot::Sender<R>) -> Command,
     ) -> Result<R, ScanErr> {
         let (send, recv) = oneshot::channel();
-        self.sender.send(cmd(send)).await.map_err(|e| {
+        self.sender.send(cmd(send)).await.map_err(|err| {
             ScanErr::SendActorMessageErr(SendActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })?;
-        recv.await.map_err(|e| {
+        recv.await.map_err(|err| {
             ScanErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })
@@ -245,7 +245,7 @@ mod tests {
     }
 
     fn rule_ids(rules: &[FileRule]) -> Vec<String> {
-        let mut ids: Vec<String> = rules.iter().map(|r| r.id.clone()).collect();
+        let mut ids: Vec<String> = rules.iter().map(|rule| rule.id.clone()).collect();
         ids.sort();
         ids
     }

@@ -22,17 +22,17 @@ fn retry_delay_from_nanos(nanos: u64) -> u64 {
 }
 
 /// Tries up to 3 times on network connection errors; any other error fails immediately.
-pub async fn with_retry<F, Fut, T, E>(f: F) -> Result<T, E>
+pub async fn with_retry<F, Fut, T, E>(operation: F) -> Result<T, E>
 where
     F: Fn() -> Fut,
     Fut: std::future::Future<Output = Result<T, E>>,
     E: crate::errors::Error + std::fmt::Display,
 {
     cooldown::retry(
-        |n| (n < MAX_RETRIES).then(|| Duration::from_millis(retry_delay_ms())),
-        |e: &E| e.is_network_conn_err(),
+        |retries| (retries < MAX_RETRIES).then(|| Duration::from_millis(retry_delay_ms())),
+        |err: &E| err.is_network_conn_err(),
         tokio::time::sleep,
-        f,
+        operation,
     )
     .await
 }

@@ -211,20 +211,20 @@ crate::impl_error!(HTTPErr {
 });
 
 pub fn reqwest_err_to_http_client_err(
-    e: reqwest::Error,
+    err: reqwest::Error,
     meta: request::Meta,
     trace: Box<Trace>,
 ) -> HTTPErr {
-    if e.is_timeout() {
+    if err.is_timeout() {
         HTTPErr::TimeoutErr(TimeoutErr {
-            msg: e.to_string(),
+            msg: err.to_string(),
             request: meta,
             trace,
         })
     } else {
-        let kind = if e.is_connect() {
+        let kind = if err.is_connect() {
             ReqwestErrKind::Connection
-        } else if e.is_decode() {
+        } else if err.is_decode() {
             ReqwestErrKind::DecodeBody
         } else {
             ReqwestErrKind::Other
@@ -232,7 +232,7 @@ pub fn reqwest_err_to_http_client_err(
         HTTPErr::ReqwestErr(ReqwestErr {
             kind,
             request: meta,
-            source: e,
+            source: err,
             trace,
         })
     }

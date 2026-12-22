@@ -17,15 +17,15 @@ impl Source {
     /// Sizes `file` for upload. A missing file is [`S3Err::FileSysErr`]; any
     /// other metadata failure is [`S3Err::LocalIoErr`].
     pub async fn open(file: File, dst: &Object) -> Result<Self, S3Err> {
-        let metadata = tokio::fs::metadata(file.path()).await.map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
+        let metadata = tokio::fs::metadata(file.path()).await.map_err(|err| {
+            if err.kind() == std::io::ErrorKind::NotFound {
                 FileSysErr::PathDoesNotExistErr(PathDoesNotExistErr {
                     path: file.path().clone(),
                     trace: trace!(),
                 })
                 .into()
             } else {
-                errors::map_body_io_err("open_source", dst, &file, e)
+                errors::map_body_io_err("open_source", dst, &file, err)
             }
         })?;
         Ok(Self {
@@ -47,7 +47,7 @@ impl Source {
             .length(Length::Exact(len))
             .build()
             .await
-            .map_err(|e| errors::map_body_io_err(operation, dst, &self.file, e.into()))
+            .map_err(|err| errors::map_body_io_err(operation, dst, &self.file, err.into()))
     }
 
     pub(super) async fn content_md5(
@@ -60,6 +60,6 @@ impl Source {
         let range = self.read(operation, dst, offset, len).await?;
         gcs::content_md5(range)
             .await
-            .map_err(|e| errors::map_body_io_err(operation, dst, &self.file, e))
+            .map_err(|err| errors::map_body_io_err(operation, dst, &self.file, err))
     }
 }
