@@ -36,11 +36,6 @@ pub fn data_root_suffix() -> PathBuf {
     }
 }
 
-/// `program_data` is the `ProgramData` environment variable's value.
-pub fn windows_data_root_base(program_data: Option<OsString>) -> PathBuf {
-    PathBuf::from(program_data.unwrap_or_else(|| OsString::from(r"C:\ProgramData")))
-}
-
 /// Default directory for agent log files.
 pub fn log_dir() -> PathBuf {
     #[cfg(unix)]
@@ -63,4 +58,9 @@ pub fn windows_log_dir(program_data: Option<OsString>) -> PathBuf {
         .join("Miru")
         .join("Agent")
         .join("logs")
+}
+
+/// `program_data` is the `ProgramData` environment variable's value.
+pub fn windows_data_root_base(program_data: Option<OsString>) -> PathBuf {
+    PathBuf::from(program_data.unwrap_or_else(|| OsString::from(r"C:\ProgramData")))
 }

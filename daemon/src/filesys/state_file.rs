@@ -26,19 +26,6 @@ impl<ContentT, PatchT> StateFile<ContentT, PatchT>
 where
     ContentT: Clone + Serialize + DeserializeOwned + Patch<PatchT> + PartialEq,
 {
-    pub async fn new(file: File) -> Result<Self, FileSysErr> {
-        let state = files::read_json::<ContentT>(&file).await?;
-        Ok(Self::from_state(file, state))
-    }
-
-    fn from_state(file: File, state: ContentT) -> Self {
-        Self {
-            file,
-            state: Arc::new(state),
-            _phantom: std::marker::PhantomData,
-        }
-    }
-
     /// Opens `file`:
     ///
     /// - **Missing:** created with `default`.
@@ -108,14 +95,21 @@ where
         Self::new(file).await
     }
 
-    pub fn read(&self) -> Arc<ContentT> {
-        self.state.clone()
+    pub async fn new(file: File) -> Result<Self, FileSysErr> {
+        let state = files::read_json::<ContentT>(&file).await?;
+        Ok(Self::from_state(file, state))
     }
 
-    pub async fn write(&mut self, data: ContentT) -> Result<(), FileSysErr> {
-        files::write_json(&self.file, &data, WriteOptions::OVERWRITE_ATOMIC).await?;
-        self.state = Arc::new(data);
-        Ok(())
+    fn from_state(file: File, state: ContentT) -> Self {
+        Self {
+            file,
+            state: Arc::new(state),
+            _phantom: std::marker::PhantomData,
+        }
+    }
+
+    pub fn read(&self) -> Arc<ContentT> {
+        self.state.clone()
     }
 
     pub async fn patch(&mut self, patch: PatchT) -> Result<(), FileSysErr> {
@@ -127,5 +121,11 @@ where
             return Ok(());
         }
         self.write(content).await
+    }
+
+    pub async fn write(&mut self, data: ContentT) -> Result<(), FileSysErr> {
+        files::write_json(&self.file, &data, WriteOptions::OVERWRITE_ATOMIC).await?;
+        self.state = Arc::new(data);
+        Ok(())
     }
 }
