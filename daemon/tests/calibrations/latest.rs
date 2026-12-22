@@ -118,200 +118,200 @@ async fn put_all(store: &LatestStore, reports: &[&ReportMetadata]) {
 // ================================ SPAWN ================================= //
 #[tokio::test]
 async fn spawn_deletes_the_contents_no_entry_names() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
-    put_all(&f.store, &[&arm]).await;
-    f.write_orphan(Uuid::new_v4()).await;
+    put_all(&fixture.store, &[&arm]).await;
+    fixture.write_orphan(Uuid::new_v4()).await;
 
-    f.reopen().await;
+    fixture.reopen().await;
 
-    assert_eq!(f.content_ids().await, [arm.report_id]);
+    assert_eq!(fixture.content_ids().await, [arm.report_id]);
 }
 
 // paused, so the read's retries don't wait in real time
 #[tokio::test(start_paused = true)]
 async fn spawn_keeps_contents_when_the_index_is_unreadable() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let orphan = Uuid::new_v4();
-    f.write_orphan(orphan).await;
-    let index_dir = f.layout.root.subdir("index.json");
+    fixture.write_orphan(orphan).await;
+    let index_dir = fixture.layout.root.subdir("index.json");
     dirs::create(&index_dir).await.unwrap();
 
-    f.reopen().await;
+    fixture.reopen().await;
 
-    assert_eq!(f.content_ids().await, [orphan]);
+    assert_eq!(fixture.content_ids().await, [orphan]);
 }
 
 #[tokio::test]
 async fn spawn_keeps_the_contents_when_the_index_is_corrupt() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let orphan = Uuid::new_v4();
-    f.write_orphan(orphan).await;
-    f.corrupt_index().await;
+    fixture.write_orphan(orphan).await;
+    fixture.corrupt_index().await;
 
-    f.reopen().await;
+    fixture.reopen().await;
 
-    assert_eq!(f.content_ids().await, [orphan]);
+    assert_eq!(fixture.content_ids().await, [orphan]);
 }
 
 #[tokio::test]
 async fn spawn_keeps_older_split_content_until_put_drops_it() {
-    let f = Fixture::new().await;
-    let (split, joined) = f.write_duplicate_keys().await;
+    let fixture = Fixture::new().await;
+    let (split, joined) = fixture.write_duplicate_keys().await;
 
-    f.reopen().await;
+    fixture.reopen().await;
 
-    assert_eq!(f.entries().await, std::slice::from_ref(&joined));
+    assert_eq!(fixture.entries().await, std::slice::from_ref(&joined));
     let mut both = [split.report_id, joined.report_id];
     both.sort();
-    assert_eq!(f.content_ids().await, both);
+    assert_eq!(fixture.content_ids().await, both);
 
     let leg = reported("leg", None, None);
-    put_all(&f.store, &[&leg]).await;
-    f.reopen().await;
+    put_all(&fixture.store, &[&leg]).await;
+    fixture.reopen().await;
 
     let mut kept = [joined.report_id, leg.report_id];
     kept.sort();
-    assert_eq!(f.content_ids().await, kept);
+    assert_eq!(fixture.content_ids().await, kept);
 }
 
 // =============================== CAPACITY =============================== //
 #[tokio::test]
 async fn put_rejects_only_a_new_key_at_capacity() {
-    let f = Fixture::with_capacity(2).await;
+    let fixture = Fixture::with_capacity(2).await;
     let arm = reported("arm", None, None);
     let leg = reported("leg", None, None);
-    put_all(&f.store, &[&arm, &leg]).await;
+    put_all(&fixture.store, &[&arm, &leg]).await;
 
     let new_arm = newer(&arm);
-    let existing_key = f.store.put(new_arm.clone(), DATA).await;
-    let new_key = f.store.put(reported("hand", None, None), DATA).await;
+    let existing_key = fixture.store.put(new_arm.clone(), DATA).await;
+    let new_key = fixture.store.put(reported("hand", None, None), DATA).await;
 
     assert!(existing_key.is_ok(), "{existing_key:?}");
     let err = new_key.unwrap_err();
     assert!(matches!(err, CalibrationsErr::StoreFullErr(_)), "{err:?}");
     let mut content_ids = vec![new_arm.report_id, leg.report_id];
     content_ids.sort();
-    assert_eq!(f.content_ids().await, content_ids);
-    assert_eq!(f.entries().await, [new_arm, leg]);
+    assert_eq!(fixture.content_ids().await, content_ids);
+    assert_eq!(fixture.entries().await, [new_arm, leg]);
 }
 
 // ================================= PUT ================================== //
 #[tokio::test]
 async fn put_adds_an_entry_and_its_content() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
 
-    f.store.put(arm.clone(), DATA).await.unwrap();
+    fixture.store.put(arm.clone(), DATA).await.unwrap();
 
-    assert_eq!(f.entries().await, std::slice::from_ref(&arm));
-    assert_eq!(f.content_ids().await, [arm.report_id]);
+    assert_eq!(fixture.entries().await, std::slice::from_ref(&arm));
+    assert_eq!(fixture.content_ids().await, [arm.report_id]);
 }
 
 // newer agents must read this shape
 #[tokio::test]
 async fn put_writes_the_index_as_an_object_of_entries() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
 
-    f.store.put(arm.clone(), DATA).await.unwrap();
+    fixture.store.put(arm.clone(), DATA).await.unwrap();
 
-    let index: serde_json::Value = files::read_json(&f.layout.index()).await.unwrap();
+    let index: serde_json::Value = files::read_json(&fixture.layout.index()).await.unwrap();
     let expected = serde_json::json!({ "entries": [arm] });
     assert_eq!(index, expected);
 }
 
 #[tokio::test]
 async fn put_replaces_the_keys_entry_and_deletes_content() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let old = reported("arm", None, None);
     let new = newer(&old);
-    put_all(&f.store, &[&old]).await;
+    put_all(&fixture.store, &[&old]).await;
 
-    f.store.put(new.clone(), DATA).await.unwrap();
+    fixture.store.put(new.clone(), DATA).await.unwrap();
 
-    assert_eq!(f.entries().await, std::slice::from_ref(&new));
-    assert_eq!(f.content_ids().await, [new.report_id]);
+    assert_eq!(fixture.entries().await, std::slice::from_ref(&new));
+    assert_eq!(fixture.content_ids().await, [new.report_id]);
 }
 
 #[tokio::test]
 async fn put_replaces_the_entry_of_another_split_of_its_key() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let split = reported("arm", Some("left"), None);
     let joined = ReportMetadata {
         component: "arm-left".to_string(),
         role: None,
         ..newer(&split)
     };
-    put_all(&f.store, &[&split]).await;
+    put_all(&fixture.store, &[&split]).await;
 
-    f.store.put(joined.clone(), DATA).await.unwrap();
+    fixture.store.put(joined.clone(), DATA).await.unwrap();
 
-    assert_eq!(f.entries().await, std::slice::from_ref(&joined));
-    assert_eq!(f.content_ids().await, [joined.report_id]);
+    assert_eq!(fixture.entries().await, std::slice::from_ref(&joined));
+    assert_eq!(fixture.content_ids().await, [joined.report_id]);
 }
 
 #[tokio::test]
 async fn putting_the_same_report_again_keeps_its_content() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
 
-    put_all(&f.store, &[&arm, &arm]).await;
+    put_all(&fixture.store, &[&arm, &arm]).await;
 
-    assert_eq!(f.entries().await, std::slice::from_ref(&arm));
-    assert_eq!(f.store.get(arm.report_id).await.unwrap().data, DATA);
+    assert_eq!(fixture.entries().await, std::slice::from_ref(&arm));
+    assert_eq!(fixture.store.get(arm.report_id).await.unwrap().data, DATA);
 }
 
 #[tokio::test]
 async fn role_and_aspect_are_part_of_the_key() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let bare = reported("arm", None, None);
     let with_role = reported("arm", Some("left"), None);
     let with_aspect = reported("arm", None, Some("pose"));
 
-    put_all(&f.store, &[&bare, &with_role, &with_aspect]).await;
+    put_all(&fixture.store, &[&bare, &with_role, &with_aspect]).await;
 
-    assert_eq!(f.entries().await, [bare, with_role, with_aspect]);
+    assert_eq!(fixture.entries().await, [bare, with_role, with_aspect]);
 }
 
 #[tokio::test]
 async fn put_changes_nothing_if_content_is_unwritable() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
-    test_dirs::block_with_file(&f.layout.contents()).await;
+    test_dirs::block_with_file(&fixture.layout.contents()).await;
 
-    let err = f.store.put(arm, DATA).await.unwrap_err();
+    let err = fixture.store.put(arm, DATA).await.unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::FileSysErr(_)), "{err:?}");
-    assert!(f.entries().await.is_empty());
+    assert!(fixture.entries().await.is_empty());
 }
 
 #[tokio::test]
 async fn put_keeps_replaced_entry_if_content_is_unwritable() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let old = reported("arm", None, None);
     let new = newer(&old);
-    put_all(&f.store, &[&old]).await;
-    f.block_content(new.report_id).await;
+    put_all(&fixture.store, &[&old]).await;
+    fixture.block_content(new.report_id).await;
 
-    let err = f.store.put(new, DATA).await.unwrap_err();
+    let err = fixture.store.put(new, DATA).await.unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::FileSysErr(_)), "{err:?}");
-    assert_eq!(f.entries().await, std::slice::from_ref(&old));
-    assert!(f.content_ids().await.contains(&old.report_id));
+    assert_eq!(fixture.entries().await, std::slice::from_ref(&old));
+    assert!(fixture.content_ids().await.contains(&old.report_id));
 }
 
 #[tokio::test]
 async fn put_succeeds_if_replaced_content_is_undeletable() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let old = reported("arm", None, None);
     let new = newer(&old);
-    put_all(&f.store, &[&old]).await;
-    f.block_content(old.report_id).await;
+    put_all(&fixture.store, &[&old]).await;
+    fixture.block_content(old.report_id).await;
 
-    f.store.put(new.clone(), DATA).await.unwrap();
+    fixture.store.put(new.clone(), DATA).await.unwrap();
 
-    assert_eq!(f.entries().await, [new]);
+    assert_eq!(fixture.entries().await, [new]);
 }
 
 // ============================= PUT IF NEWER ============================= //
@@ -324,90 +324,94 @@ fn reported_after(metadata: &ReportMetadata, secs: i64) -> ReportMetadata {
 
 #[tokio::test]
 async fn put_if_newer_puts_a_new_key_or_a_later_report() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let old = reported("arm", None, None);
     let later = reported_after(&old, 1);
     let leg = reported("leg", None, None);
-    put_all(&f.store, &[&old]).await;
+    put_all(&fixture.store, &[&old]).await;
 
-    assert!(f.store.put_if_newer(later.clone(), DATA).await.unwrap());
-    assert!(f.store.put_if_newer(leg.clone(), DATA).await.unwrap());
+    assert!(fixture
+        .store
+        .put_if_newer(later.clone(), DATA)
+        .await
+        .unwrap());
+    assert!(fixture.store.put_if_newer(leg.clone(), DATA).await.unwrap());
 
-    assert_eq!(f.entries().await, [later, leg]);
+    assert_eq!(fixture.entries().await, [later, leg]);
 }
 
 #[tokio::test]
 async fn put_if_newer_keeps_an_entry_as_new_or_newer() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
-    put_all(&f.store, &[&arm]).await;
+    put_all(&fixture.store, &[&arm]).await;
 
     for secs in [0, -1] {
         let candidate = reported_after(&arm, secs);
         assert!(
-            !f.store.put_if_newer(candidate, DATA).await.unwrap(),
+            !fixture.store.put_if_newer(candidate, DATA).await.unwrap(),
             "{secs}"
         );
     }
 
-    assert_eq!(f.entries().await, std::slice::from_ref(&arm));
-    assert_eq!(f.content_ids().await, [arm.report_id]);
+    assert_eq!(fixture.entries().await, std::slice::from_ref(&arm));
+    assert_eq!(fixture.content_ids().await, [arm.report_id]);
 }
 
 #[tokio::test]
 async fn put_if_newer_keeps_a_newer_entry_of_another_split() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let split = reported("arm", Some("left"), None);
     let joined = ReportMetadata {
         component: "arm-left".to_string(),
         role: None,
         ..reported_after(&split, 1)
     };
-    put_all(&f.store, &[&joined]).await;
+    put_all(&fixture.store, &[&joined]).await;
 
-    assert!(!f.store.put_if_newer(split, DATA).await.unwrap());
+    assert!(!fixture.store.put_if_newer(split, DATA).await.unwrap());
 
-    assert_eq!(f.entries().await, std::slice::from_ref(&joined));
-    assert_eq!(f.content_ids().await, [joined.report_id]);
+    assert_eq!(fixture.entries().await, std::slice::from_ref(&joined));
+    assert_eq!(fixture.content_ids().await, [joined.report_id]);
 }
 
 #[tokio::test]
 async fn put_if_newer_rejects_a_new_key_at_capacity() {
-    let f = Fixture::with_capacity(1).await;
+    let fixture = Fixture::with_capacity(1).await;
     let arm = reported("arm", None, None);
-    put_all(&f.store, &[&arm]).await;
+    put_all(&fixture.store, &[&arm]).await;
 
-    let err = f
+    let err = fixture
         .store
         .put_if_newer(reported("leg", None, None), DATA)
         .await
         .unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::StoreFullErr(_)), "{err:?}");
-    assert_eq!(f.entries().await, [arm]);
+    assert_eq!(fixture.entries().await, [arm]);
 }
 
 #[tokio::test]
 async fn put_if_newer_checks_and_puts_in_one_command() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let old = reported("arm", None, None);
     let later = reported_after(&old, 1);
 
     // lint:allow(funccomment) — the queued put can't land between the check and its put
     let (put_old, put_later) = tokio::join!(
-        f.store.put_if_newer(old, DATA),
-        f.store.put(later.clone(), DATA),
+        fixture.store.put_if_newer(old, DATA),
+        fixture.store.put(later.clone(), DATA),
     );
 
     assert!(put_old.unwrap());
     put_later.unwrap();
-    assert_eq!(f.entries().await, [later]);
+    assert_eq!(fixture.entries().await, [later]);
 }
 
 // ================================= LIST ================================= //
 #[tokio::test]
 async fn list_sorts_by_key() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let sorted = [
         reported("arm", None, None),
         reported("arm", Some("left"), None),
@@ -418,16 +422,16 @@ async fn list_sorts_by_key() {
         reported("leg", None, None),
     ];
     let shuffled = [4, 0, 6, 2, 5, 1, 3].map(|i| &sorted[i]);
-    put_all(&f.store, &shuffled).await;
+    put_all(&fixture.store, &shuffled).await;
 
-    let entries = f.store.list(&Filter::default()).await.unwrap();
+    let entries = fixture.store.list(&Filter::default()).await.unwrap();
 
     assert_eq!(entries, sorted);
 }
 
 #[tokio::test]
 async fn list_filters_by_component_role_and_aspect() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let matched = reported("arm", Some("left"), Some("pose"));
     let other_component = reported("leg", Some("left"), Some("pose"));
     let other_role = reported("arm", Some("right"), Some("pose"));
@@ -445,7 +449,7 @@ async fn list_filters_by_component_role_and_aspect() {
         &role_only,
         &aspect_only,
     ];
-    put_all(&f.store, &reports).await;
+    put_all(&fixture.store, &reports).await;
     let cases = [
         (
             Filter {
@@ -467,17 +471,17 @@ async fn list_filters_by_component_role_and_aspect() {
     ];
 
     for (filter, want) in cases {
-        let entries = f.store.list(&filter).await.unwrap();
+        let entries = fixture.store.list(&filter).await.unwrap();
         assert_eq!(entries, std::slice::from_ref(want), "{filter:?}");
     }
 }
 
 #[tokio::test]
 async fn list_filters_by_component() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let bare = reported("arm", None, None);
     let with_role = reported("arm", Some("left"), None);
-    put_all(&f.store, &[&bare, &with_role]).await;
+    put_all(&fixture.store, &[&bare, &with_role]).await;
     let cases = [("arm-left", &with_role), ("arm", &bare)];
 
     for (key, want) in cases {
@@ -485,7 +489,7 @@ async fn list_filters_by_component() {
             component: vec![key.to_string()],
             ..Filter::default()
         };
-        let entries = f.store.list(&filter).await.unwrap();
+        let entries = fixture.store.list(&filter).await.unwrap();
         assert_eq!(entries, std::slice::from_ref(want), "{filter:?}");
     }
 }
@@ -493,12 +497,12 @@ async fn list_filters_by_component() {
 // ================================= GET ================================== //
 #[tokio::test]
 async fn get_returns_the_report() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let mut arm = reported("arm", None, None);
     arm.format = InstanceFormat::Yaml;
-    put_all(&f.store, &[&arm]).await;
+    put_all(&fixture.store, &[&arm]).await;
 
-    let report = f.store.get(arm.report_id).await.unwrap();
+    let report = fixture.store.get(arm.report_id).await.unwrap();
 
     let expected = Report {
         metadata: arm,
@@ -509,33 +513,35 @@ async fn get_returns_the_report() {
 
 #[tokio::test]
 async fn get_is_not_found_for_an_unknown_report() {
-    let f = Fixture::new().await;
-    put_all(&f.store, &[&reported("arm", None, None)]).await;
+    let fixture = Fixture::new().await;
+    put_all(&fixture.store, &[&reported("arm", None, None)]).await;
 
-    let err = f.store.get(Uuid::new_v4()).await.unwrap_err();
+    let err = fixture.store.get(Uuid::new_v4()).await.unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::NotFoundErr(_)), "{err:?}");
 }
 
 #[tokio::test]
 async fn get_is_not_found_when_no_entry_names_it() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let unnamed = Uuid::new_v4();
-    f.write_orphan(unnamed).await;
+    fixture.write_orphan(unnamed).await;
 
-    let err = f.store.get(unnamed).await.unwrap_err();
+    let err = fixture.store.get(unnamed).await.unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::NotFoundErr(_)), "{err:?}");
 }
 
 #[tokio::test]
 async fn get_is_not_found_when_its_content_file_is_missing() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
-    put_all(&f.store, &[&arm]).await;
-    files::delete(&f.content_file(arm.report_id)).await.unwrap();
+    put_all(&fixture.store, &[&arm]).await;
+    files::delete(&fixture.content_file(arm.report_id))
+        .await
+        .unwrap();
 
-    let err = f.store.get(arm.report_id).await.unwrap_err();
+    let err = fixture.store.get(arm.report_id).await.unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::NotFoundErr(_)), "{err:?}");
 }
@@ -543,12 +549,12 @@ async fn get_is_not_found_when_its_content_file_is_missing() {
 // ============================== INVALIDATE ============================== //
 #[tokio::test]
 async fn invalidate_marks_the_entry_and_returns_it() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
-    put_all(&f.store, &[&arm]).await;
+    put_all(&fixture.store, &[&arm]).await;
     let invalidated_at = received_at() + TimeDelta::hours(1);
 
-    let invalidated = f
+    let invalidated = fixture
         .store
         .invalidate(arm.report_id, invalidated_at)
         .await
@@ -560,40 +566,45 @@ async fn invalidate_marks_the_entry_and_returns_it() {
     };
     assert_eq!(invalidated, expected);
     assert_eq!(
-        f.reopen().await.list(&Filter::default()).await.unwrap(),
+        fixture
+            .reopen()
+            .await
+            .list(&Filter::default())
+            .await
+            .unwrap(),
         [expected]
     );
 }
 
 #[tokio::test]
 async fn invalidate_keeps_the_first_invalidation() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
-    put_all(&f.store, &[&arm]).await;
-    let first = f
+    put_all(&fixture.store, &[&arm]).await;
+    let first = fixture
         .store
         .invalidate(arm.report_id, received_at())
         .await
         .unwrap();
 
-    let second = f
+    let second = fixture
         .store
         .invalidate(arm.report_id, received_at() + TimeDelta::hours(1))
         .await
         .unwrap();
 
     assert_eq!(second, first);
-    assert_eq!(f.entries().await, [first]);
+    assert_eq!(fixture.entries().await, [first]);
 }
 
 #[tokio::test]
 async fn invalidate_is_not_found_for_replaced_or_unknown() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
-    put_all(&f.store, &[&arm, &newer(&arm)]).await;
+    put_all(&fixture.store, &[&arm, &newer(&arm)]).await;
 
     for report_id in [arm.report_id, Uuid::new_v4()] {
-        let err = f
+        let err = fixture
             .store
             .invalidate(report_id, received_at())
             .await
@@ -604,34 +615,40 @@ async fn invalidate_is_not_found_for_replaced_or_unknown() {
 
 #[tokio::test]
 async fn a_newer_report_replaces_an_invalidated_entry() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
-    put_all(&f.store, &[&arm]).await;
-    f.store
+    put_all(&fixture.store, &[&arm]).await;
+    fixture
+        .store
         .invalidate(arm.report_id, received_at())
         .await
         .unwrap();
     let replacement = newer(&arm);
 
-    put_all(&f.store, &[&replacement]).await;
+    put_all(&fixture.store, &[&replacement]).await;
 
-    assert_eq!(f.entries().await, [replacement]);
+    assert_eq!(fixture.entries().await, [replacement]);
 }
 
 // ================================ ERRORS ================================ //
 #[tokio::test]
 async fn a_corrupt_index_fails_every_call() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
-    put_all(&f.store, &[&arm]).await;
-    f.corrupt_index().await;
+    put_all(&fixture.store, &[&arm]).await;
+    fixture.corrupt_index().await;
 
     let errs = [
-        f.store.put(arm.clone(), DATA).await.unwrap_err(),
-        f.store.put_if_newer(arm.clone(), DATA).await.unwrap_err(),
-        f.store.list(&Filter::default()).await.unwrap_err(),
-        f.store.get(arm.report_id).await.unwrap_err(),
-        f.store
+        fixture.store.put(arm.clone(), DATA).await.unwrap_err(),
+        fixture
+            .store
+            .put_if_newer(arm.clone(), DATA)
+            .await
+            .unwrap_err(),
+        fixture.store.list(&Filter::default()).await.unwrap_err(),
+        fixture.store.get(arm.report_id).await.unwrap_err(),
+        fixture
+            .store
             .invalidate(arm.report_id, received_at())
             .await
             .unwrap_err(),
@@ -646,10 +663,10 @@ async fn a_corrupt_index_fails_every_call() {
 // retry at 50 ms. Time is paused, so the order is fixed.
 #[tokio::test(start_paused = true)]
 async fn list_retries_an_index_read_that_fails_for_a_moment() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
-    put_all(&f.store, &[&arm]).await;
-    let index = f.layout.index();
+    put_all(&fixture.store, &[&arm]).await;
+    let index = fixture.layout.index();
     let saved = files::read_string(&index).await.unwrap();
     test_files::block_with_dir(&index).await;
 
@@ -661,19 +678,19 @@ async fn list_retries_an_index_read_that_fails_for_a_moment() {
             .unwrap();
     });
 
-    let entries = f.store.list(&Filter::default()).await.unwrap();
+    let entries = fixture.store.list(&Filter::default()).await.unwrap();
     fixer.await.unwrap();
     assert_eq!(entries, [arm]);
 }
 
 #[tokio::test]
 async fn get_fails_when_its_content_file_cannot_be_read() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
-    put_all(&f.store, &[&arm]).await;
-    f.block_content(arm.report_id).await;
+    put_all(&fixture.store, &[&arm]).await;
+    fixture.block_content(arm.report_id).await;
 
-    let err = f.store.get(arm.report_id).await.unwrap_err();
+    let err = fixture.store.get(arm.report_id).await.unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::FileSysErr(_)), "{err:?}");
 }
@@ -681,8 +698,8 @@ async fn get_fails_when_its_content_file_cannot_be_read() {
 // =============================== SHUTDOWN =============================== //
 #[tokio::test]
 async fn commands_after_shutdown_fail() {
-    let f = Fixture::new().await;
-    let (store, handle) = f.spawn();
+    let fixture = Fixture::new().await;
+    let (store, handle) = fixture.spawn();
     store.shutdown().await.unwrap();
     handle
         .await
@@ -706,8 +723,8 @@ async fn commands_after_shutdown_fail() {
 
 #[tokio::test]
 async fn a_command_queued_behind_shutdown_fails() {
-    let f = Fixture::new().await;
-    let (store, handle) = f.spawn();
+    let fixture = Fixture::new().await;
+    let (store, handle) = fixture.spawn();
     let filter = Filter::default();
 
     let (stopped, listed) = tokio::join!(store.shutdown(), store.list(&filter));
@@ -723,23 +740,23 @@ async fn a_command_queued_behind_shutdown_fails() {
 
 #[tokio::test]
 async fn a_caller_giving_up_does_not_stop_the_store() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let arm = reported("arm", None, None);
     let filter = Filter::default();
 
     assert!(
-        f.store.list(&filter).now_or_never().is_none(),
+        fixture.store.list(&filter).now_or_never().is_none(),
         "one poll should send the command without waiting for its reply"
     );
 
-    put_all(&f.store, &[&arm]).await;
-    assert_eq!(f.entries().await, [arm]);
+    put_all(&fixture.store, &[&arm]).await;
+    assert_eq!(fixture.entries().await, [arm]);
 }
 
 #[tokio::test]
 async fn dropping_every_handle_stops_the_store() {
-    let f = Fixture::new().await;
-    let (store, handle) = f.spawn();
+    let fixture = Fixture::new().await;
+    let (store, handle) = fixture.spawn();
 
     drop(store);
 

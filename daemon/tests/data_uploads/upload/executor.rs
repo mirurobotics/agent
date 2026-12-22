@@ -100,7 +100,10 @@ async fn happy_path_creates_transfers_confirms() {
     );
     let requests = client.requests();
     assert_eq!(
-        requests.iter().map(|r| r.call.clone()).collect::<Vec<_>>(),
+        requests
+            .iter()
+            .map(|request| request.call.clone())
+            .collect::<Vec<_>>(),
         vec![Call::CreateUpload, Call::ConfirmUpload]
     );
     let sent: CreateUploadRequest =
@@ -333,7 +336,11 @@ fn ready(checkpoint: UploadCheckpoint) -> PrepareOutcome {
 }
 
 fn calls(client: &MockClient) -> Vec<Call> {
-    client.requests().iter().map(|r| r.call.clone()).collect()
+    client
+        .requests()
+        .iter()
+        .map(|request| request.call.clone())
+        .collect()
 }
 
 // A new upload is prepared without transferring anything, so the actor can
