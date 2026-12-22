@@ -30,10 +30,7 @@ pub struct Created {
     pub reported_at: DateTime<Utc>,
 }
 
-/// Accept a calibration: stamp it with `now` and the deployed deployment, if
-/// any, and hand it to the calibration uploader to queue. Nothing here waits on
-/// Miru. A deployments-cache error fails the call rather than dropping the
-/// deployment.
+/// A deployments-cache error fails the call rather than dropping the deployment.
 pub async fn create(
     cal_uploader: &Uploader,
     deployments: &disk::Deployments,

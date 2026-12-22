@@ -8,9 +8,7 @@ use crate::services::errors::ServiceErr;
 use crate::sync;
 use backend_api::models as backend_client;
 
-/// Single seam used by the services layer to fetch resources from the backend
-/// on a local-cache miss. One interface for every resource, so that stubbing
-/// one backend stubs them all.
+/// One interface for every resource fetched on a cache miss, so one stub covers them all.
 #[allow(async_fn_in_trait)]
 pub trait BackendFetcher: Send + Sync {
     async fn fetch_deployment(&self, id: &str) -> Result<backend_client::Deployment, ServiceErr>;
@@ -19,9 +17,7 @@ pub trait BackendFetcher: Send + Sync {
     async fn fetch_file_rule(&self, id: &str) -> Result<backend_client::BaseFileRule, ServiceErr>;
 }
 
-/// Production `BackendFetcher` wrapping an `http::ClientI` and an
-/// `authn::TokenManagerExt`. Holds borrows so handlers can build one per
-/// request without moving the client or the token manager.
+/// Holds borrows so handlers can build one per request without moving the client.
 pub struct HttpBackend<'a, C: ClientI, T: TokenManagerExt> {
     client: &'a C,
     token_mngr: &'a T,

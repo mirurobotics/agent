@@ -15,8 +15,7 @@ use aws_lc_rs::signature::{self, KeyPair as _, RsaKeyPair, UnparsedPublicKey};
 use pem_rfc7468::LineEnding;
 use secrecy::ExposeSecret;
 
-/// Supported RSA modulus sizes for [`gen_key_pair`], re-exported so callers name
-/// sizes in the type system instead of passing raw bit counts.
+/// Re-exported so callers name sizes in the type system instead of passing raw bit counts.
 pub use aws_lc_rs::rsa::KeySize;
 
 // Devices provisioned before the aws-lc-rs migration have PKCS#1 keys on disk.
@@ -25,12 +24,7 @@ const PKCS8_LABEL: &str = "PRIVATE KEY";
 // The control plane stores this PEM verbatim.
 const SPKI_LABEL: &str = "PUBLIC KEY";
 
-/// Generate an RSA key pair and write the private key (PKCS#8, mode 600) and
-/// public key (SPKI, mode 640) to the given files. Returns an error if a file
-/// exists and `overwrite` is [`Overwrite::Deny`]. Keys are written to disk
-/// rather than returned so they spend as little time in memory as possible.
-/// Pre-migration private keys on disk are PKCS#1 and remain readable via
-/// [`read_private_key`].
+/// Writes keys to disk rather than returning them, so they spend little time in memory.
 pub async fn gen_key_pair(
     size: KeySize,
     private_key_file: &filesys::File,
@@ -145,8 +139,7 @@ fn parse_public_key_pem(pem: &[u8]) -> Result<PublicKey, CryptErr> {
     public_key_from_spki_der(&decode_spki_pem(pem)?)
 }
 
-/// Canonical fingerprint of an RSA public key: lowercase hex SHA-256 over the
-/// DER-encoded SubjectPublicKeyInfo
+/// Lowercase hex SHA-256 over the DER-encoded SubjectPublicKeyInfo.
 pub fn fingerprint(key: &PublicKey) -> Result<String, CryptErr> {
     // Must hash the SPKI DER (`PublicKeyX509Der`) — the fingerprint is the JWT
     // `kid` the backend looks up devices by, so it must stay byte-stable.

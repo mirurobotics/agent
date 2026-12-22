@@ -4,10 +4,7 @@ use crate::disk::{self, errors::*, layout::Layout, settings::Settings};
 use crate::filesys::{self, dirs, files, Overwrite, WriteOptions};
 use crate::models;
 
-/// Wipe all stateful files and rewrite them from the supplied inputs. The
-/// device's RSA keypair under `auth/` is intentionally NOT touched here —
-/// the keypair is the device's identity at the backend, so losing it would
-/// orphan the device.
+/// Keeps the RSA keypair under `auth/`: it is the device's identity at the control plane.
 pub async fn reset(
     layout: &Layout,
     device: &models::Device,
@@ -46,8 +43,7 @@ pub async fn reset(
     Ok(())
 }
 
-/// Initialized the file system state with the given parameters. The storage state is
-/// reset if already has existing state.
+/// Resets any existing storage state.
 pub async fn bootstrap(
     layout: &Layout,
     device: &models::Device,

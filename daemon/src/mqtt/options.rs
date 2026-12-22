@@ -25,12 +25,7 @@ impl fmt::Display for Protocol {
     }
 }
 
-/// An MQTT connect address.
-///
-/// Host validity is enforced by the [`MqttHost`] type: a `ConnectAddress`
-/// always carries a loopback or allowed-domain broker host. The
-/// SSL-unless-loopback rule (non-loopback brokers must use `Protocol::SSL`)
-/// is enforced by [`ConnectAddress::new`], the only construction path.
+/// A loopback or allowed-domain broker address that uses SSL unless it is loopback.
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub struct ConnectAddress {
     protocol: Protocol,
@@ -49,8 +44,7 @@ impl Default for ConnectAddress {
 }
 
 impl ConnectAddress {
-    /// Constructs a `ConnectAddress`, enforcing the SSL-unless-loopback rule.
-    /// Host validity is already guaranteed by the `MqttHost` type.
+    /// Rejects a non-loopback broker without SSL.
     pub fn new(
         broker: MqttHost,
         protocol: Protocol,
@@ -102,11 +96,7 @@ impl fmt::Display for ConnectAddress {
     }
 }
 
-/// MQTT connection credentials.
-///
-/// The `password` carries the live auth bearer token, so it is stored as a
-/// [`SecretString`] to keep it out of `Debug`/log output. Reach the raw value
-/// only via `password.expose_secret()` at the point it is handed to the broker.
+/// The `password` is the live auth token, so it is a [`SecretString`] to stay out of logs.
 #[derive(Debug, Clone)]
 pub struct Credentials {
     pub username: String,

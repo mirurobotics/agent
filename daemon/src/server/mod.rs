@@ -17,26 +17,20 @@ pub mod v03;
 pub use self::errors::ServerErr;
 pub use self::state::State;
 
-/// Whether the TCP server is on when settings don't say. It is on for Windows,
-/// where it is the only transport, and off elsewhere, where the Unix socket
-/// restricts access to the `miru` group. TCP requests must carry the bearer
-/// token the agent writes to the discovery file.
+/// On for Windows, where TCP is the only transport; elsewhere the Unix socket restricts access.
 pub const DEFAULT_ENABLE_TCP_SERVER: bool = cfg!(windows);
 
-/// Whether the Unix socket server is on when settings don't say. Windows
-/// has no Unix socket, so it is off there.
+/// Off on Windows, which has no Unix socket.
 pub const DEFAULT_ENABLE_SOCKET_SERVER: bool = cfg!(unix);
 
-/// Loopback port used when the TCP server is enabled and no other port is set.
-/// 6478 is "MIRU" on a phone keypad (M=6, I=4, R=7, U=8).
+/// "MIRU" on a phone keypad.
 pub const DEFAULT_TCP_PORT: u16 = 6478;
 
 #[derive(Debug)]
 pub struct Options {
     /// Unix socket path (unix only).
     pub socket_file: filesys::File,
-    /// Loopback TCP port used when the TCP server is enabled. `0` lets the OS
-    /// assign a free port.
+    /// `0` lets the OS assign a free port.
     pub tcp_port: u16,
 }
 

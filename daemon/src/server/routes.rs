@@ -19,9 +19,7 @@ use tower_http::{
 };
 use tracing::Level;
 
-/// The largest request body any route accepts, sized for a calibration: 1 MiB
-/// of content doubled by JSON escaping (newlines, quotes), plus room for the
-/// other fields.
+/// Sized for a calibration: 1 MiB of content doubled by JSON escaping, plus the other fields.
 pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024 + 64 * 1024;
 
 /// Build the router both transports serve, including shared middleware.

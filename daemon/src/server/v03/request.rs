@@ -9,8 +9,7 @@ use device_api_v03::models as device_server;
 // external crates
 use serde::Deserialize;
 
-/// The create body: the v0.3 request, and the `role` and `aspect` that v0.2
-/// took, read only to reject them.
+/// The v0.3 create request, plus v0.2's `role` and `aspect`, read only to reject them.
 #[derive(Debug, Deserialize)]
 pub struct CreateCalibrationBody {
     #[serde(flatten)]
@@ -19,8 +18,7 @@ pub struct CreateCalibrationBody {
     pub aspect: Option<serde_json::Value>,
 }
 
-/// Checks the request's shape and rejects v0.2's role and aspect; the
-/// control plane judges the rest.
+/// Checks the request's shape only; the control plane judges the rest.
 impl TryFrom<CreateCalibrationBody> for calibration::CreateParams {
     type Error = InvalidRequestErr;
 
@@ -68,8 +66,6 @@ impl From<device_server::InvalidateCalibrationRequest> for calibration::Invalida
     }
 }
 
-/// The `GET /calibrations/latest` query. The filter is a comma-separated
-/// list, as the spec's `explode: false` sends it.
 /// `role` and `aspect` are the v0.2 filters, read only to reject them.
 #[derive(Debug, Default, Deserialize)]
 pub struct LatestCalibrationsQuery {

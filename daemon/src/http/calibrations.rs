@@ -12,8 +12,7 @@ use backend_api::models::{
     Calibration, CalibrationList, CreateCalibrationRequest, InvalidateCalibrationRequest,
 };
 
-/// Calibration content can be up to 1 MiB, so a request that carries it gets
-/// more time than the default request timeout.
+/// Content can be up to 1 MiB, so it gets more time than the default request timeout.
 pub const CONTENT_TIMEOUT: Duration = Duration::from_secs(60);
 
 // ================================ PARAM STRUCTS ================================== //

@@ -30,11 +30,7 @@ impl_status_enum!(
 );
 
 impl Os {
-    /// The OS family this agent was built for. The backend rejects deployments whose
-    /// release OS differs from the device's, so this is also the OS of every release
-    /// and file rule the agent caches. That makes it the one fallback for an `os` the
-    /// agent can't read: an unknown wire or backend value, or a cache entry written
-    /// before `os` existed.
+    /// The fallback for an unreadable `os`, since every release the agent caches is for this OS.
     pub const HOST: Os = if cfg!(windows) {
         Os::Windows
     } else {
