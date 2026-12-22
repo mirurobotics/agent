@@ -77,7 +77,7 @@ Run `cargo update` first to refresh `Cargo.lock`. Runs rusttools' `lint-imports 
 
 ## CI/CD
 
-The **CI** workflow (`ci.yml`) runs on pull requests, pushes to `release/*`, a nightly schedule on `main`, and manual dispatch. It does not rerun on push to `main`, since branches must be up to date with `main` before merging. See the workflow file for the current job list.
+The **CI** workflow (`ci.yml`) runs on pull requests, the merge queue, pushes to `release/*`, a nightly schedule on `main`, and manual dispatch. It does not rerun on every push to `main`, since the merge queue tests each merge first. The **Refresh Caches** workflow (`refresh-caches.yml`) reruns it when a merge changes a file the Rust cache keys depend on, so later runs don't wait for the nightly run to refresh the caches. See the workflow file for the current job list.
 
 The **Builder** workflow (`builder.yml`) builds and pushes the builder Docker image to GHCR when `build/Dockerfile.builder` changes.
 
