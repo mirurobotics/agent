@@ -42,7 +42,7 @@ async fn make_hub_w_retained(name: &str, max_retained: usize) -> (test_dirs::Tem
 
 async fn collect_n<S>(
     stream: &mut S,
-    n: usize,
+    count: usize,
     timeout: Duration,
 ) -> Vec<miru_daemon::events::model::Event>
 where
@@ -50,7 +50,7 @@ where
 {
     let mut items = Vec::new();
     let deadline = tokio::time::Instant::now() + timeout;
-    for _ in 0..n {
+    for _ in 0..count {
         match tokio::time::timeout_at(deadline, stream.next()).await {
             Ok(Some(event)) => items.push(event),
             _ => break,
@@ -159,7 +159,7 @@ mod live {
 
         let items = collect_n(&mut stream, 5, Duration::from_millis(500)).await;
 
-        let ids: Vec<i64> = items.iter().map(|e| e.id).collect();
+        let ids: Vec<i64> = items.iter().map(|event| event.id).collect();
         assert_eq!(
             ids,
             vec![1, 2, 3, 4],
@@ -179,7 +179,7 @@ mod live {
         hub.publish(make_event("c")).await.unwrap();
 
         let items = collect_n(&mut stream, 4, Duration::from_millis(500)).await;
-        let ids: Vec<i64> = items.iter().map(|e| e.id).collect();
+        let ids: Vec<i64> = items.iter().map(|event| event.id).collect();
         assert_eq!(
             ids,
             vec![1, 2, 3],
@@ -206,7 +206,7 @@ mod filter {
         let items = collect_n(&mut stream, 3, Duration::from_millis(500)).await;
 
         assert_eq!(items.len(), 2, "only type.a events should pass filter");
-        assert!(items.iter().all(|e| e.event_type == "type.a"));
+        assert!(items.iter().all(|event| event.event_type == "type.a"));
     }
 
     #[tokio::test]
@@ -237,7 +237,7 @@ mod filter {
         let items = collect_n(&mut stream, 3, Duration::from_millis(500)).await;
 
         assert_eq!(items.len(), 3, "no filter should return all events");
-        let types: Vec<&str> = items.iter().map(|e| e.event_type.as_str()).collect();
+        let types: Vec<&str> = items.iter().map(|event| event.event_type.as_str()).collect();
         assert_eq!(types, vec!["type.a", "type.b", "type.c"]);
     }
 }

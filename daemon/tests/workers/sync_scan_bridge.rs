@@ -153,9 +153,9 @@ where
         .expect("condition not met within timeout");
 }
 
-async fn await_nth_update_rules(scanner: &MockScanner, count: usize) -> Vec<FileRule> {
-    wait_until(|| scanner.update_rules_calls().len() == count).await;
-    scanner.update_rules_calls()[count - 1].1.clone()
+async fn await_nth_update_rules(scanner: &MockScanner, nth: usize) -> Vec<FileRule> {
+    wait_until(|| scanner.update_rules_calls().len() == nth).await;
+    scanner.update_rules_calls()[nth - 1].1.clone()
 }
 
 fn fire_sync_success(syncer: &MockSyncer) {

@@ -34,9 +34,9 @@ pub(crate) fn temp(prefix: &str) -> Result<TempDir, FileSysErr> {
     let guard = tempfile::Builder::new()
         .prefix(prefix)
         .tempdir()
-        .map_err(|e| {
+        .map_err(|err| {
             FileSysErr::CreateTmpDirErr(CreateTmpDirErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })?;

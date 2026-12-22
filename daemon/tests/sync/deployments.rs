@@ -262,8 +262,8 @@ mod pull_success {
         assert_deployment_stored(&fixture.deployment_stor, "dpl_1").await;
         assert_release_stored(&fixture.release_stor, "rel_2").await;
 
-        let git_commit = fixture.git_commit_stor.values().await.unwrap();
-        assert!(git_commit.is_empty(), "no git commit should be stored");
+        let git_commits = fixture.git_commit_stor.values().await.unwrap();
+        assert!(git_commits.is_empty(), "no git commit should be stored");
     }
 
     #[tokio::test]

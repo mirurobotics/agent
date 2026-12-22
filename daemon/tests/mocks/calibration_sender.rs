@@ -56,13 +56,13 @@ impl MockCalibrationSender {
     /// The `component` of every report `send` was called with, in order.
     pub fn sent(&self) -> Vec<String> {
         let sent = self.sent.lock().unwrap();
-        sent.iter().map(|r| r.metadata.component.clone()).collect()
+        sent.iter().map(|report| report.metadata.component.clone()).collect()
     }
 
     /// The `report_id` of every report `send` was called with, in order.
     pub fn report_ids(&self) -> Vec<Uuid> {
         let sent = self.sent.lock().unwrap();
-        sent.iter().map(|r| r.metadata.report_id).collect()
+        sent.iter().map(|report| report.metadata.report_id).collect()
     }
 
     /// Every report `send` was called with, in order.
