@@ -72,16 +72,16 @@ async fn refresh_once<TokenManagerT: TokenManagerExt>(
             *err_streak = 0;
             0
         }
-        Err(e) if e.is_network_conn_err() => {
-            debug!("unable to refresh token due to a network connection error: {e:?}");
+        Err(err) if err.is_network_conn_err() => {
+            debug!("unable to refresh token due to a network connection error: {err:?}");
             // we want to try network connection errors again immediately
             // (even if the previous errors were not network connection
             // errors) so we use an error streak of 0
             0
         }
-        Err(e) => {
+        Err(err) => {
             error!(
-                "error refreshing token (error streak: {}): {e:?}",
+                "error refreshing token (error streak: {}): {err:?}",
                 *err_streak
             );
             *err_streak += 1;
@@ -130,8 +130,8 @@ pub async fn calc_refresh_wait<TokenManagerT: TokenManagerExt>(
                 Duration::from_secs((secs_until_exp - refresh_advance_secs) as u64)
             }
         }
-        Err(e) => {
-            error!("Error fetching token from token manager: {:#?}", e);
+        Err(err) => {
+            error!("Error fetching token from token manager: {:#?}", err);
             Duration::from_secs(cooldown_secs as u64)
         }
     }

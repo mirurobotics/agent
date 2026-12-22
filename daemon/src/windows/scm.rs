@@ -35,8 +35,8 @@ const SERVICE_NAME: &str = "miru-agent";
 pub fn dispatch(service_main: extern "system" fn(u32, *mut *mut u16)) -> Result<(), ScmErr> {
     match service_dispatcher::start(SERVICE_NAME, service_main) {
         Ok(()) => Ok(()),
-        Err(windows_service::Error::Winapi(ref e))
-            if e.raw_os_error() == Some(ERROR_FAILED_SERVICE_CONTROLLER_CONNECT as i32) =>
+        Err(windows_service::Error::Winapi(ref err))
+            if err.raw_os_error() == Some(ERROR_FAILED_SERVICE_CONTROLLER_CONNECT as i32) =>
         {
             Err(ScmErr::NotLaunchedByScm { trace: trace!() })
         }
@@ -57,16 +57,16 @@ pub fn run(body: impl FnOnce(Latch) -> RunOutcome) {
         Ok(handle) => handle,
         // Without a status handle nothing can be reported to the SCM.
         // Tracing is not installed yet (`body` never runs).
-        Err(e) => {
-            eprintln!("miru-agent: failed to register service control handler: {e}");
+        Err(err) => {
+            eprintln!("miru-agent: failed to register service control handler: {err}");
             return;
         }
     };
-    if let Err(e) = run_lifecycle(&handle, || body(latch)) {
+    if let Err(err) = run_lifecycle(&handle, || body(latch)) {
         // Tracing is only installed inside `body`; StartPending/Running
         // failures happen before that, so also write stderr.
-        eprintln!("miru-agent: failed to report service status: {e}");
-        error!("failed to report service status: {e}");
+        eprintln!("miru-agent: failed to report service status: {err}");
+        error!("failed to report service status: {err}");
     }
 }
 

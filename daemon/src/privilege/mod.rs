@@ -36,14 +36,14 @@ fn lookup_user(name: &str) -> Result<User, PrivilegeErr> {
         trace: trace!(),
     };
     match User::from_name(name) {
-        Ok(Some(u)) => Ok(u),
+        Ok(Some(user)) => Ok(user),
         // Some libc implementations report missing entries via ENOENT/ESRCH
         // rather than `Ok(None)`.
         Ok(None) => Err(not_found()),
         Err(Errno::ENOENT | Errno::ESRCH) => Err(not_found()),
-        Err(e) => Err(PrivilegeErr::Syscall {
+        Err(err) => Err(PrivilegeErr::Syscall {
             call: "getpwnam_r",
-            errno: e,
+            errno: err,
             trace: trace!(),
         }),
     }

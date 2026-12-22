@@ -137,23 +137,23 @@ impl From<backend_client::BaseFileRule> for FileRule {
             digest: rule.digest,
             os: (&rule.os).into(),
             source: (*rule.source).into(),
-            upload: rule.upload.map(|u| (*u).into()),
-            retention: rule.retention.map(|r| FileRuleRetention {
-                require_upload: r.require_upload,
-                ttl_secs: r.ttl_secs.max(0) as u64,
+            upload: rule.upload.map(|upload| (*upload).into()),
+            retention: rule.retention.map(|retention| FileRuleRetention {
+                require_upload: retention.require_upload,
+                ttl_secs: retention.ttl_secs.max(0) as u64,
             }),
             created_at: rule
                 .created_at
                 .parse::<DateTime<Utc>>()
-                .unwrap_or_else(|e| {
-                    error!("Error parsing created_at: {}", e);
+                .unwrap_or_else(|err| {
+                    error!("Error parsing created_at: {}", err);
                     DateTime::<Utc>::UNIX_EPOCH
                 }),
             updated_at: rule
                 .updated_at
                 .parse::<DateTime<Utc>>()
-                .unwrap_or_else(|e| {
-                    error!("Error parsing updated_at: {}", e);
+                .unwrap_or_else(|err| {
+                    error!("Error parsing updated_at: {}", err);
                     DateTime::<Utc>::UNIX_EPOCH
                 }),
         }

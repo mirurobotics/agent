@@ -67,8 +67,8 @@ async fn run_impl<F, Fut, SyncerT: SyncerExt>(
 
     let mut syncer_subscriber = match syncer.subscribe().await {
         Ok(subscriber) => Some(subscriber),
-        Err(e) => {
-            error!("error subscribing to syncer events: {e:?}; disabling event subscription");
+        Err(err) => {
+            error!("error subscribing to syncer events: {err:?}; disabling event subscription");
             None
         }
     };

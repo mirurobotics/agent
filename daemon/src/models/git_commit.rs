@@ -41,17 +41,17 @@ impl Default for GitCommit {
 }
 
 impl From<backend_client::GitCommit> for GitCommit {
-    fn from(gc: backend_client::GitCommit) -> GitCommit {
+    fn from(git_commit: backend_client::GitCommit) -> GitCommit {
         GitCommit {
-            id: gc.id,
-            sha: gc.sha,
-            message: gc.message,
-            repository_owner: gc.repository_owner,
-            repository_name: gc.repository_name,
-            repository_type: gc.repository_type.to_string(),
-            repository_url: gc.repository_url,
-            commit_url: gc.commit_url,
-            created_at: gc
+            id: git_commit.id,
+            sha: git_commit.sha,
+            message: git_commit.message,
+            repository_owner: git_commit.repository_owner,
+            repository_name: git_commit.repository_name,
+            repository_type: git_commit.repository_type.to_string(),
+            repository_url: git_commit.repository_url,
+            commit_url: git_commit.commit_url,
+            created_at: git_commit
                 .created_at
                 .parse::<DateTime<Utc>>()
                 .unwrap_or(DateTime::<Utc>::UNIX_EPOCH),

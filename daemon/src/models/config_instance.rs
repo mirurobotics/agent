@@ -44,8 +44,8 @@ impl From<backend_client::ConfigInstance> for ConfigInstance {
             created_at: cfg_inst
                 .created_at
                 .parse::<DateTime<Utc>>()
-                .unwrap_or_else(|e| {
-                    error!("Error parsing created_at: {}", e);
+                .unwrap_or_else(|err| {
+                    error!("Error parsing created_at: {}", err);
                     DateTime::<Utc>::UNIX_EPOCH
                 }),
             config_schema_id: cfg_inst.config_schema_id,
@@ -71,9 +71,9 @@ impl<'de> Deserialize<'de> for ConfigInstance {
 
         let result = match DeserializeConfigInstance::deserialize(deserializer) {
             Ok(cfg_inst) => cfg_inst,
-            Err(e) => {
-                error!("Error deserializing config instance: {}", e);
-                return Err(e);
+            Err(err) => {
+                error!("Error deserializing config instance: {}", err);
+                return Err(err);
             }
         };
 

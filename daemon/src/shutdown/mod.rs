@@ -63,8 +63,8 @@ pub(crate) fn record_shutdown<T, E>(first_err: &mut Option<T>, target: &str, res
 where
     E: std::fmt::Display + Into<T>,
 {
-    if let Err(e) = result {
-        error!("failed to shutdown {target}: {e}");
-        first_err.get_or_insert(e.into());
+    if let Err(err) = result {
+        error!("failed to shutdown {target}: {err}");
+        first_err.get_or_insert(err.into());
     }
 }

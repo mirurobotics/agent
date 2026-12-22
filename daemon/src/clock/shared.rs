@@ -122,11 +122,11 @@ impl Clock {
     }
 
     fn get_anchor(&self) -> Option<Anchor> {
-        *self.anchor.read().unwrap_or_else(|e| e.into_inner())
+        *self.anchor.read().unwrap_or_else(|err| err.into_inner())
     }
 
     fn set_anchor(&self, anchor: Anchor) -> Option<Anchor> {
-        let mut guard = self.anchor.write().unwrap_or_else(|e| e.into_inner());
+        let mut guard = self.anchor.write().unwrap_or_else(|err| err.into_inner());
         guard.replace(anchor)
     }
 }

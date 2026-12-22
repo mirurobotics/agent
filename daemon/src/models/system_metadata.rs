@@ -30,8 +30,8 @@ impl SystemMetadata {
 }
 
 // An unknown OS or architecture is left out, so provisioning never fails on it.
-fn map_os(os: &str) -> Option<backend_client::Os> {
-    match os {
+fn map_os(os_name: &str) -> Option<backend_client::Os> {
+    match os_name {
         "linux" => Some(backend_client::Os::OS_LINUX),
         "windows" => Some(backend_client::Os::OS_WINDOWS),
         _ => None,
@@ -46,23 +46,23 @@ fn map_arch(arch: &str) -> Option<backend_client::Arch> {
     }
 }
 
-fn non_empty(s: String) -> Option<String> {
-    if s.trim().is_empty() {
+fn non_empty(text: String) -> Option<String> {
+    if text.trim().is_empty() {
         None
     } else {
-        Some(s)
+        Some(text)
     }
 }
 
 fn build_system_metadata(
-    os: &str,
+    os_name: &str,
     arch: &str,
     hostname: String,
     os_version: String,
     kernel_version: String,
 ) -> SystemMetadata {
     SystemMetadata {
-        os: map_os(os),
+        os: map_os(os_name),
         arch: map_arch(arch),
         hostname: non_empty(hostname),
         os_version: non_empty(os_version),

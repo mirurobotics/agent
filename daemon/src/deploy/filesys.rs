@@ -94,7 +94,7 @@ fn validate_filepath(file: &filesys::File) -> Result<(), DeployErr> {
     if file
         .path()
         .components()
-        .any(|c| matches!(c, Component::ParentDir))
+        .any(|component| matches!(component, Component::ParentDir))
     {
         return Err(DeployErr::PathNotAllowed(PathNotAllowedErr {
             filepath: file.path().display().to_string(),
@@ -111,9 +111,9 @@ async fn write_cfg_insts(
     content_stor: &disk::CfgInstContent,
 ) -> Result<(), DeployErr> {
     let mut snapshots: Vec<Snapshot> = Vec::with_capacity(cfg_insts.len());
-    if let Err(e) = write_cfg_insts_impl(&mut snapshots, cfg_insts, content_stor).await {
+    if let Err(err) = write_cfg_insts_impl(&mut snapshots, cfg_insts, content_stor).await {
         rollback(&snapshots).await;
-        return Err(e);
+        return Err(err);
     }
     Ok(())
 }
@@ -179,12 +179,12 @@ async fn write_cfg_insts_impl(
         let backup = backup_location(&dest)?;
         let snapshot = snapshot(&dest, &backup)
             .await
-            .map_err(|e| map_snapshot_err(cfg_inst, &dest, &backup, e))?;
+            .map_err(|err| map_snapshot_err(cfg_inst, &dest, &backup, err))?;
         snapshots.push(snapshot);
 
         files::write_string(&dest, &content, WriteOptions::OVERWRITE_ATOMIC)
             .await
-            .map_err(|e| map_write_err(cfg_inst, e))?;
+            .map_err(|err| map_write_err(cfg_inst, err))?;
     }
 
     remove_backups(snapshots).await;
@@ -209,9 +209,9 @@ async fn snapshot(dst: &filesys::File, backup: &filesys::File) -> Result<Snapsho
             dst: dst.clone(),
             backup: backup.clone(),
         }),
-        Err(e) => match e {
+        Err(err) => match err {
             FileSysErr::PathDoesNotExistErr(_) => Ok(Snapshot::DidNotExist { dst: dst.clone() }),
-            e => Err(e),
+            err => Err(err),
         },
     }
 }
@@ -225,8 +225,8 @@ fn backup_location(dst: &filesys::File) -> Result<filesys::File, FileSysErr> {
 
 async fn rollback(snapshots: &[Snapshot]) {
     for snapshot in snapshots.iter().rev() {
-        if let Err(e) = rollback_snapshot(snapshot).await {
-            error!("failed to rollback snapshot: {e}");
+        if let Err(err) = rollback_snapshot(snapshot).await {
+            error!("failed to rollback snapshot: {err}");
         }
     }
 }
@@ -245,11 +245,11 @@ async fn remove_backups(snapshots: &[Snapshot]) {
         let Snapshot::Existed { backup, .. } = snapshot else {
             continue;
         };
-        if let Err(e) = files::delete(backup).await {
+        if let Err(err) = files::delete(backup).await {
             warn!(
                 "failed to remove snapshot backup file '{}': {}",
                 backup.path().display(),
-                e,
+                err,
             );
         }
     }
@@ -366,8 +366,8 @@ mod tests {
 
         let actual = map_write_err(&cfg_inst, err);
         match actual {
-            DeployErr::FileSysErr(FileSysErr::AtomicWriteFileErr(e)) => {
-                assert_eq!(e.source.kind(), io::ErrorKind::NotFound);
+            DeployErr::FileSysErr(FileSysErr::AtomicWriteFileErr(err)) => {
+                assert_eq!(err.source.kind(), io::ErrorKind::NotFound);
             }
             other => panic!("expected FileSysErr(AtomicWriteFileErr), got {other:?}"),
         }
@@ -422,12 +422,12 @@ mod tests {
 
         let actual = map_snapshot_err(&cfg_inst, &dest, &backup, err);
         match actual {
-            DeployErr::BackupAccessDenied(e) => {
+            DeployErr::BackupAccessDenied(err) => {
                 // lint:allow(field-by-field-assert) — source is io::Error (no PartialEq), so a struct compare is impossible.
-                assert_eq!(e.cfg_inst_id, cfg_inst.id);
-                assert_eq!(e.filepath, cfg_inst.filepath);
-                assert_eq!(e.backup_filepath, backup.path().display().to_string());
-                assert_eq!(e.source.kind(), io::ErrorKind::PermissionDenied);
+                assert_eq!(err.cfg_inst_id, cfg_inst.id);
+                assert_eq!(err.filepath, cfg_inst.filepath);
+                assert_eq!(err.backup_filepath, backup.path().display().to_string());
+                assert_eq!(err.source.kind(), io::ErrorKind::PermissionDenied);
             }
             other => panic!("expected BackupAccessDenied, got {other:?}"),
         }
@@ -516,15 +516,15 @@ mod tests {
     #[test]
     fn validate_filepath_accepts_clean_absolute_path() {
         let tmp = tmp_fixture();
-        let f = tmp.file("myapp/config.json");
-        assert!(validate_filepath(&f).is_ok());
+        let file = tmp.file("myapp/config.json");
+        assert!(validate_filepath(&file).is_ok());
     }
 
     #[test]
     fn validate_filepath_rejects_relative_path() {
-        let f = filesys::File::new(PathBuf::from("v1/motion-control.json"));
+        let file = filesys::File::new(PathBuf::from("v1/motion-control.json"));
         assert!(matches!(
-            validate_filepath(&f),
+            validate_filepath(&file),
             Err(DeployErr::PathNotAllowed(_))
         ));
     }
@@ -532,9 +532,9 @@ mod tests {
     #[test]
     fn validate_filepath_rejects_parent_traversal() {
         let tmp = tmp_fixture();
-        let f = filesys::File::new(tmp.path().join("myapp").join("..").join("passwd"));
+        let file = filesys::File::new(tmp.path().join("myapp").join("..").join("passwd"));
         assert!(matches!(
-            validate_filepath(&f),
+            validate_filepath(&file),
             Err(DeployErr::PathNotAllowed(_))
         ));
     }

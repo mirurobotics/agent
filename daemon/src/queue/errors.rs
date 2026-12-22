@@ -41,8 +41,8 @@ pub enum EnqueueErr {
 }
 
 impl From<QueueFullErr> for EnqueueErr {
-    fn from(e: QueueFullErr) -> Self {
-        Self::QueueFullErr(e)
+    fn from(err: QueueFullErr) -> Self {
+        Self::QueueFullErr(err)
     }
 }
 

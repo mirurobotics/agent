@@ -55,16 +55,16 @@ async fn run_impl<F, Fut, ScannerT: ScannerExt>(
     info!("Running scan driver worker");
 
     // drive an initial scan immediately, then on a fixed cadence
-    if let Err(e) = scanner.scan().await {
-        error!("scan driver: initial scan failed: {e:?}");
+    if let Err(err) = scanner.scan().await {
+        error!("scan driver: initial scan failed: {err:?}");
     }
 
     let interval = Duration::from_secs(options.scan_interval_secs.max(0) as u64);
     loop {
         debug!("scan driver: sleeping {interval:?} until next scan");
         sleep_fn(interval).await;
-        if let Err(e) = scanner.scan().await {
-            error!("scan driver: scan failed, continuing: {e:?}");
+        if let Err(err) = scanner.scan().await {
+            error!("scan driver: scan failed, continuing: {err:?}");
         }
     }
 }

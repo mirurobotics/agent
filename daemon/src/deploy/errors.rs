@@ -130,74 +130,74 @@ pub enum DeployErr {
 }
 
 impl From<cache::CacheErr> for DeployErr {
-    fn from(e: cache::CacheErr) -> Self {
-        Self::CacheErr(e)
+    fn from(err: cache::CacheErr) -> Self {
+        Self::CacheErr(err)
     }
 }
 
 impl From<filesys::FileSysErr> for DeployErr {
-    fn from(e: filesys::FileSysErr) -> Self {
-        Self::FileSysErr(e)
+    fn from(err: filesys::FileSysErr) -> Self {
+        Self::FileSysErr(err)
     }
 }
 
 impl From<DiskErr> for DeployErr {
-    fn from(e: DiskErr) -> Self {
-        Self::DiskErr(e)
+    fn from(err: DiskErr) -> Self {
+        Self::DiskErr(err)
     }
 }
 
 impl From<EmptyConfigInstancesErr> for DeployErr {
-    fn from(e: EmptyConfigInstancesErr) -> Self {
-        Self::EmptyConfigInstances(e)
+    fn from(err: EmptyConfigInstancesErr) -> Self {
+        Self::EmptyConfigInstances(err)
     }
 }
 
 impl From<InvalidDeploymentTargetErr> for DeployErr {
-    fn from(e: InvalidDeploymentTargetErr) -> Self {
-        Self::InvalidDeploymentTarget(e)
+    fn from(err: InvalidDeploymentTargetErr) -> Self {
+        Self::InvalidDeploymentTarget(err)
     }
 }
 
 impl From<InvalidFileRulesErr> for DeployErr {
-    fn from(e: InvalidFileRulesErr) -> Self {
-        Self::InvalidFileRules(e)
+    fn from(err: InvalidFileRulesErr) -> Self {
+        Self::InvalidFileRules(err)
     }
 }
 
 impl From<ConflictingDeploymentsErr> for DeployErr {
-    fn from(e: ConflictingDeploymentsErr) -> Self {
-        Self::ConflictingDeployments(e)
+    fn from(err: ConflictingDeploymentsErr) -> Self {
+        Self::ConflictingDeployments(err)
     }
 }
 
 impl From<PathNotAllowedErr> for DeployErr {
-    fn from(e: PathNotAllowedErr) -> Self {
-        Self::PathNotAllowed(e)
+    fn from(err: PathNotAllowedErr) -> Self {
+        Self::PathNotAllowed(err)
     }
 }
 
 impl From<GenericErr> for DeployErr {
-    fn from(e: GenericErr) -> Self {
-        Self::GenericErr(e)
+    fn from(err: GenericErr) -> Self {
+        Self::GenericErr(err)
     }
 }
 
 impl From<DuplicateFilepathErr> for DeployErr {
-    fn from(e: DuplicateFilepathErr) -> Self {
-        Self::DuplicateFilepath(e)
+    fn from(err: DuplicateFilepathErr) -> Self {
+        Self::DuplicateFilepath(err)
     }
 }
 
 impl From<BackupAccessDeniedErr> for DeployErr {
-    fn from(e: BackupAccessDeniedErr) -> Self {
-        Self::BackupAccessDenied(e)
+    fn from(err: BackupAccessDeniedErr) -> Self {
+        Self::BackupAccessDenied(err)
     }
 }
 
 impl From<WriteAccessDeniedErr> for DeployErr {
-    fn from(e: WriteAccessDeniedErr) -> Self {
-        Self::WriteAccessDenied(e)
+    fn from(err: WriteAccessDeniedErr) -> Self {
+        Self::WriteAccessDenied(err)
     }
 }
 
