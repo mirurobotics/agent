@@ -150,9 +150,9 @@ impl Storage {
     async fn mark_device_offline(&self, first_err: &mut Option<StorErr>) {
         let device_data = match self.device.read().await {
             Ok(device_data) => device_data,
-            Err(e) => {
-                error!("failed to read device data during shutdown: {e}");
-                first_err.get_or_insert(e.into());
+            Err(err) => {
+                error!("failed to read device data during shutdown: {err}");
+                first_err.get_or_insert(err.into());
                 return;
             }
         };
@@ -203,7 +203,7 @@ impl Storage {
         );
 
         match first_err {
-            Some(e) => Err(e),
+            Some(err) => Err(err),
             None => Ok(()),
         }
     }
@@ -284,7 +284,7 @@ async fn init_deployment_storage(
 // The most common reason for a restart is "I fixed the problem, retry now."
 async fn reset_deployment_retry_state(deployments: &Deployments) -> Result<(), StorErr> {
     let entries = deployments
-        .find_entries_where(|e| !e.value.has_clean_retry_state())
+        .find_entries_where(|entry| !entry.value.has_clean_retry_state())
         .await?;
     for entry in entries {
         let id = entry.key.clone();
@@ -294,7 +294,7 @@ async fn reset_deployment_retry_state(deployments: &Deployments) -> Result<(), S
             .write(
                 id,
                 dpl,
-                |old, _| old.is_some_and(|e| e.is_dirty),
+                |old, _| old.is_some_and(|entry| entry.is_dirty),
                 Overwrite::Allow,
             )
             .await?;

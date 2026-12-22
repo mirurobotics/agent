@@ -44,7 +44,7 @@ pub async fn resolve_device_id(layout: &Layout) -> Result<String, DiskErr> {
     // attempt to get the device id from the device file
     let device_file_err = match files::read_json::<models::Device>(&layout.device()).await {
         Ok(device) => return Ok(device.id),
-        Err(e) => e,
+        Err(err) => err,
     };
 
     // attempt to get the device id from the existing token on file
@@ -53,7 +53,7 @@ pub async fn resolve_device_id(layout: &Layout) -> Result<String, DiskErr> {
     let token = token_file.read();
     let jwt_err = match jwt::extract_device_id(&token.token) {
         Ok(device_id) => return Ok(device_id),
-        Err(e) => e,
+        Err(err) => err,
     };
 
     Err(DiskErr::ResolveDeviceIDErr(Box::new(ResolveDeviceIDErr {

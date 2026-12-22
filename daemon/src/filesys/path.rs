@@ -17,9 +17,9 @@ pub trait PathExt {
         let path = match self.path().is_absolute() {
             true => self.path().clone(),
             false => {
-                let current_dir = env::current_dir().map_err(|e| {
+                let current_dir = env::current_dir().map_err(|err| {
                     FileSysErr::UnknownCurrentDirErr(UnknownCurrentDirErr {
-                        source: Box::new(e),
+                        source: Box::new(err),
                         trace: trace!(),
                     })
                 })?;
@@ -34,10 +34,10 @@ pub trait PathExt {
     }
 
     fn try_exists(&self) -> Result<bool, FileSysErr> {
-        self.path().try_exists().map_err(|e| {
+        self.path().try_exists().map_err(|err| {
             FileSysErr::PathExistenceErr(PathExistenceErr {
                 path: self.path().clone(),
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })

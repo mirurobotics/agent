@@ -60,9 +60,9 @@ impl<'de> Deserialize<'de> for Settings {
 
         let result = match DeserializeSettings::deserialize(deserializer) {
             Ok(settings) => settings,
-            Err(e) => {
-                error!("Error deserializing settings: {}", e);
-                return Err(e);
+            Err(err) => {
+                error!("Error deserializing settings: {}", err);
+                return Err(err);
             }
         };
 
@@ -126,9 +126,9 @@ impl<'de> Deserialize<'de> for TCPServer {
         let default = TCPServer::default();
         let result = match DeserializeTCPServer::deserialize(deserializer) {
             Ok(server) => server,
-            Err(e) => {
-                error!("Error deserializing tcp server: {}", e);
-                return Err(e);
+            Err(err) => {
+                error!("Error deserializing tcp server: {}", err);
+                return Err(err);
             }
         };
         Ok(TCPServer {
@@ -158,9 +158,9 @@ impl<'de> Deserialize<'de> for Backend {
 
         let result = match DeserializeBackend::deserialize(deserializer) {
             Ok(backend) => backend,
-            Err(e) => {
-                error!("Error deserializing backend: {}", e);
-                return Err(e);
+            Err(err) => {
+                error!("Error deserializing backend: {}", err);
+                return Err(err);
             }
         };
 
@@ -192,9 +192,9 @@ impl<'de> Deserialize<'de> for MQTTBroker {
 
         let result = match DeserializeMQTTBroker::deserialize(deserializer) {
             Ok(mqtt_broker) => mqtt_broker,
-            Err(e) => {
-                error!("error deserializing mqtt broker: {}", e);
-                return Err(e);
+            Err(err) => {
+                error!("error deserializing mqtt broker: {}", err);
+                return Err(err);
             }
         };
 

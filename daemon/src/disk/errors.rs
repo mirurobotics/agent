@@ -59,20 +59,20 @@ pub enum DiskErr {
 }
 
 impl From<cache::CacheErr> for DiskErr {
-    fn from(e: cache::CacheErr) -> Self {
-        Self::CacheErr(e)
+    fn from(err: cache::CacheErr) -> Self {
+        Self::CacheErr(err)
     }
 }
 
 impl From<crypt::CryptErr> for DiskErr {
-    fn from(e: crypt::CryptErr) -> Self {
-        Self::CryptErr(e)
+    fn from(err: crypt::CryptErr) -> Self {
+        Self::CryptErr(err)
     }
 }
 
 impl From<filesys::FileSysErr> for DiskErr {
-    fn from(e: filesys::FileSysErr) -> Self {
-        Self::FileSysErr(e)
+    fn from(err: filesys::FileSysErr) -> Self {
+        Self::FileSysErr(err)
     }
 }
 

@@ -27,13 +27,13 @@ use tracing::{debug, error, info, warn};
 
 pub async fn read_bytes(file: &File) -> Result<Vec<u8>, FileSysErr> {
     // read file
-    let mut f = TokioFile::open(file.path())
+    let mut tokio_file = TokioFile::open(file.path())
         .await
-        .map_err(|e| map_io_err_for_open(e, file))?;
+        .map_err(|err| map_io_err_for_open(err, file))?;
     let mut buf = Vec::new();
-    f.read_to_end(&mut buf).await.map_err(|e| {
+    tokio_file.read_to_end(&mut buf).await.map_err(|err| {
         FileSysErr::ReadFileErr(ReadFileErr {
-            source: Box::new(e),
+            source: Box::new(err),
             file: file.clone(),
             trace: trace!(),
         })
@@ -80,40 +80,40 @@ fn format_sha256(digest: &[u8]) -> String {
 }
 
 async fn read_chunks(file: &File, mut on_chunk: impl FnMut(&[u8])) -> Result<(), FileSysErr> {
-    let mut f = TokioFile::open(file.path())
+    let mut tokio_file = TokioFile::open(file.path())
         .await
-        .map_err(|e| map_io_err_for_open(e, file))?;
+        .map_err(|err| map_io_err_for_open(err, file))?;
 
     let mut buf = [0u8; 8 * 1024];
     loop {
-        let n = f.read(&mut buf).await.map_err(|e| {
+        let bytes_read = tokio_file.read(&mut buf).await.map_err(|err| {
             FileSysErr::ReadFileErr(ReadFileErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 file: file.clone(),
                 trace: trace!(),
             })
         })?;
-        if n == 0 {
+        if bytes_read == 0 {
             break;
         }
-        on_chunk(&buf[..n]);
+        on_chunk(&buf[..bytes_read]);
     }
     Ok(())
 }
 
 pub async fn read_secret_bytes(file: &File) -> Result<SecretBox<Vec<u8>>, FileSysErr> {
-    let mut f = TokioFile::open(file.path())
+    let mut tokio_file = TokioFile::open(file.path())
         .await
-        .map_err(|e| map_io_err_for_open(e, file))?;
+        .map_err(|err| map_io_err_for_open(err, file))?;
 
     // read directly into the SecretBox
     let size = size(file).await?;
     let mut secret = SecretBox::new(Box::new(Vec::with_capacity(size as usize)));
-    f.read_to_end(secret.expose_secret_mut())
+    tokio_file.read_to_end(secret.expose_secret_mut())
         .await
-        .map_err(|e| {
+        .map_err(|err| {
             FileSysErr::ReadFileErr(ReadFileErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 file: file.clone(),
                 trace: trace!(),
             })
@@ -124,9 +124,9 @@ pub async fn read_secret_bytes(file: &File) -> Result<SecretBox<Vec<u8>>, FileSy
 
 pub async fn read_string(file: &File) -> Result<String, FileSysErr> {
     let bytes = read_bytes(file).await?;
-    String::from_utf8(bytes).map_err(|e| {
+    String::from_utf8(bytes).map_err(|err| {
         FileSysErr::ConvertUTF8Err(ConvertUTF8Err {
-            source: Box::new(e.utf8_error()),
+            source: Box::new(err.utf8_error()),
             trace: trace!(),
         })
     })
@@ -134,9 +134,9 @@ pub async fn read_string(file: &File) -> Result<String, FileSysErr> {
 
 pub async fn read_json<T: DeserializeOwned>(file: &File) -> Result<T, FileSysErr> {
     let bytes = read_bytes(file).await?;
-    let obj: T = serde_json::from_slice(&bytes).map_err(|e| {
+    let obj: T = serde_json::from_slice(&bytes).map_err(|err| {
         FileSysErr::ParseJSONErr(ParseJSONErr {
-            source: Box::new(e),
+            source: Box::new(err),
             file: file.clone(),
             trace: trace!(),
         })
@@ -160,7 +160,7 @@ pub async fn read_json_with_retry<T: DeserializeOwned>(file: &File) -> Result<T,
         )
     };
     cooldown::retry(
-        |n| READ_RETRY_DELAYS.get(n as usize).copied(),
+        |retries| READ_RETRY_DELAYS.get(retries as usize).copied(),
         is_retryable,
         tokio::time::sleep,
         move || read_json(file),
@@ -174,23 +174,23 @@ pub async fn append_bytes(
     opts: crate::filesys::AppendOptions,
 ) -> Result<(), FileSysErr> {
     dirs::create_if_absent(&file.parent()?).await?;
-    let mut f = tokio::fs::OpenOptions::new()
+    let mut tokio_file = tokio::fs::OpenOptions::new()
         .create(true)
         .append(true)
         .open(file.path())
         .await
-        .map_err(|e| map_io_err_for_open(e, file))?;
-    f.write_all(buf).await.map_err(|e| {
+        .map_err(|err| map_io_err_for_open(err, file))?;
+    tokio_file.write_all(buf).await.map_err(|err| {
         FileSysErr::WriteFileErr(WriteFileErr {
-            source: Box::new(e),
+            source: Box::new(err),
             file: file.clone(),
             trace: trace!(),
         })
     })?;
     if opts.sync == crate::filesys::Sync::Yes {
-        f.sync_data().await.map_err(|e| {
+        tokio_file.sync_data().await.map_err(|err| {
             FileSysErr::WriteFileErr(WriteFileErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 file: file.clone(),
                 trace: trace!(),
             })
@@ -206,9 +206,9 @@ pub async fn append_bytes(
 #[cfg(unix)]
 fn mode_open_options(mode: Option<u32>) -> Option<std::fs::OpenOptions> {
     use std::os::unix::fs::OpenOptionsExt;
-    mode.map(|m| {
+    mode.map(|mode| {
         let mut open_opts = std::fs::OpenOptions::new();
-        open_opts.write(true).create(true).truncate(true).mode(m);
+        open_opts.write(true).create(true).truncate(true).mode(mode);
         open_opts
     })
 }
@@ -222,8 +222,8 @@ fn mode_open_options(_mode: Option<u32>) -> Option<std::fs::OpenOptions> {
 fn apply_mode(open_opts: &mut tokio::fs::OpenOptions, mode: Option<u32>) {
     // tokio's OpenOptions exposes `mode` as an inherent method under cfg(unix);
     // no OpenOptionsExt import needed here (unlike std::fs::OpenOptions above).
-    if let Some(m) = mode {
-        open_opts.mode(m);
+    if let Some(mode) = mode {
+        open_opts.mode(mode);
     }
 }
 
@@ -242,17 +242,17 @@ pub async fn write_bytes(file: &File, buf: &[u8], opts: WriteOptions) -> Result<
 }
 
 fn write_bytes_atomic(file: &File, buf: &[u8], opts: WriteOptions) -> Result<(), FileSysErr> {
-    let af = match opts.overwrite {
+    let atomic_file = match opts.overwrite {
         Overwrite::Allow => AtomicFile::new(file.path(), AllowOverwrite),
         Overwrite::Deny => AtomicFile::new(file.path(), DisallowOverwrite),
     };
     let write_res = match mode_open_options(opts.mode) {
-        Some(open_opts) => af.write_with_options(|f| f.write_all(buf), open_opts),
-        None => af.write(|f| f.write_all(buf)),
+        Some(open_opts) => atomic_file.write_with_options(|tmp_file| tmp_file.write_all(buf), open_opts),
+        None => atomic_file.write(|tmp_file| tmp_file.write_all(buf)),
     };
-    let io_err: Result<(), std::io::Error> = write_res.map_err(|e| e.into());
-    io_err.map_err(|e| {
-        if e.kind() == std::io::ErrorKind::AlreadyExists {
+    let io_err: Result<(), std::io::Error> = write_res.map_err(|err| err.into());
+    io_err.map_err(|err| {
+        if err.kind() == std::io::ErrorKind::AlreadyExists {
             FileSysErr::InvalidFileOverwriteErr(InvalidFileOverwriteErr {
                 file: file.clone(),
                 overwrite: opts.overwrite,
@@ -260,7 +260,7 @@ fn write_bytes_atomic(file: &File, buf: &[u8], opts: WriteOptions) -> Result<(),
             })
         } else {
             FileSysErr::AtomicWriteFileErr(AtomicWriteFileErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 file: file.clone(),
                 trace: trace!(),
             })
@@ -275,28 +275,28 @@ async fn write_bytes_direct(file: &File, buf: &[u8], opts: WriteOptions) -> Resu
         Overwrite::Allow => open_opts.write(true).create(true).truncate(true),
     };
     apply_mode(&mut open_opts, opts.mode);
-    let mut f = open_opts
+    let mut tokio_file = open_opts
         .open(file.path())
         .await
-        .map_err(|e| map_io_err_for_create(e, file, opts.overwrite))?;
-    f.write_all(buf).await.map_err(|e| {
+        .map_err(|err| map_io_err_for_create(err, file, opts.overwrite))?;
+    tokio_file.write_all(buf).await.map_err(|err| {
         FileSysErr::WriteFileErr(WriteFileErr {
-            source: Box::new(e),
+            source: Box::new(err),
             file: file.clone(),
             trace: trace!(),
         })
     })?;
-    f.flush().await.map_err(|e| {
+    tokio_file.flush().await.map_err(|err| {
         FileSysErr::WriteFileErr(WriteFileErr {
-            source: Box::new(e),
+            source: Box::new(err),
             file: file.clone(),
             trace: trace!(),
         })
     })
 }
 
-pub async fn write_string(file: &File, s: &str, opts: WriteOptions) -> Result<(), FileSysErr> {
-    write_bytes(file, s.as_bytes(), opts).await
+pub async fn write_string(file: &File, text: &str, opts: WriteOptions) -> Result<(), FileSysErr> {
+    write_bytes(file, text.as_bytes(), opts).await
 }
 
 pub async fn write_json<T: serde::Serialize>(
@@ -304,9 +304,9 @@ pub async fn write_json<T: serde::Serialize>(
     obj: &T,
     opts: WriteOptions,
 ) -> Result<(), FileSysErr> {
-    let json_bytes = serde_json::to_vec_pretty(obj).map_err(|e| {
+    let json_bytes = serde_json::to_vec_pretty(obj).map_err(|err| {
         FileSysErr::ParseJSONErr(ParseJSONErr {
-            source: Box::new(e),
+            source: Box::new(err),
             file: file.clone(),
             trace: trace!(),
         })
@@ -318,9 +318,9 @@ pub async fn write_json<T: serde::Serialize>(
 pub async fn delete(file: &File) -> Result<(), FileSysErr> {
     match tokio::fs::remove_file(file.path()).await {
         Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(FileSysErr::DeleteFileErr(DeleteFileErr {
-            source: Box::new(e),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(err) => Err(FileSysErr::DeleteFileErr(DeleteFileErr {
+            source: Box::new(err),
             file: file.clone(),
             trace: trace!(),
         })),
@@ -330,8 +330,8 @@ pub async fn delete(file: &File) -> Result<(), FileSysErr> {
 /// Delete `file`, logging a failure instead of returning it. A file that is
 /// already gone is fine.
 pub async fn delete_or_warn(file: &File) {
-    if let Err(e) = delete(file).await {
-        warn!("failed to delete {file}: {e}");
+    if let Err(err) = delete(file).await {
+        warn!("failed to delete {file}: {err}");
     }
 }
 
@@ -359,15 +359,15 @@ pub async fn copy_to(file: &File, dst: &File, overwrite: Overwrite) -> Result<()
 
     tokio::fs::copy(file.path(), dst.path())
         .await
-        .map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
+        .map_err(|err| {
+            if err.kind() == std::io::ErrorKind::NotFound {
                 FileSysErr::PathDoesNotExistErr(PathDoesNotExistErr {
                     path: file.path().clone(),
                     trace: trace!(),
                 })
             } else {
                 FileSysErr::CopyFileErr(CopyFileErr {
-                    source: Box::new(e),
+                    source: Box::new(err),
                     src_file: file.clone(),
                     dest_file: dst.clone(),
                     trace: trace!(),
@@ -405,15 +405,15 @@ pub async fn move_to(file: &File, new_file: &File, overwrite: Overwrite) -> Resu
     // explicit delete is needed for Overwrite::Allow.
     tokio::fs::rename(file.path(), new_file.path())
         .await
-        .map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
+        .map_err(|err| {
+            if err.kind() == std::io::ErrorKind::NotFound {
                 FileSysErr::PathDoesNotExistErr(PathDoesNotExistErr {
                     path: file.path().clone(),
                     trace: trace!(),
                 })
             } else {
                 FileSysErr::MoveFileErr(MoveFileErr {
-                    source: Box::new(e),
+                    source: Box::new(err),
                     src_file: file.clone(),
                     dest_file: new_file.clone(),
                     trace: trace!(),
@@ -431,15 +431,15 @@ pub async fn set_permissions(
 ) -> Result<(), FileSysErr> {
     tokio::fs::set_permissions(file.path(), permissions)
         .await
-        .map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
+        .map_err(|err| {
+            if err.kind() == std::io::ErrorKind::NotFound {
                 FileSysErr::PathDoesNotExistErr(PathDoesNotExistErr {
                     path: file.path().clone(),
                     trace: trace!(),
                 })
             } else {
                 FileSysErr::WriteFileErr(WriteFileErr {
-                    source: Box::new(e),
+                    source: Box::new(err),
                     file: file.clone(),
                     trace: trace!(),
                 })
@@ -479,18 +479,18 @@ pub fn validate_glob(pattern: &str) -> Result<(), FileSysErr> {
 }
 
 fn compile_glob(pattern: &str) -> Result<glob::Paths, FileSysErr> {
-    glob::glob(pattern).map_err(|e| {
+    glob::glob(pattern).map_err(|err| {
         FileSysErr::InvalidGlobErr(InvalidGlobErr {
             pattern: pattern.to_string(),
-            source: Box::new(e),
+            source: Box::new(err),
             trace: trace!(),
         })
     })
 }
 
 pub async fn metadata(file: &File) -> Result<Metadata, FileSysErr> {
-    tokio::fs::metadata(file.path()).await.map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
+    tokio::fs::metadata(file.path()).await.map_err(|err| {
+        if err.kind() == std::io::ErrorKind::NotFound {
             FileSysErr::PathDoesNotExistErr(PathDoesNotExistErr {
                 path: file.path().clone(),
                 trace: trace!(),
@@ -498,7 +498,7 @@ pub async fn metadata(file: &File) -> Result<Metadata, FileSysErr> {
         } else {
             FileSysErr::FileMetadataErr(FileMetadataErr {
                 file: file.clone(),
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         }
@@ -520,23 +520,23 @@ pub async fn size(file: &File) -> Result<u64, FileSysErr> {
     Ok(metadata(file).await?.len())
 }
 
-fn map_io_err_for_open(e: std::io::Error, file: &File) -> FileSysErr {
-    if e.kind() == std::io::ErrorKind::NotFound {
+fn map_io_err_for_open(err: std::io::Error, file: &File) -> FileSysErr {
+    if err.kind() == std::io::ErrorKind::NotFound {
         FileSysErr::PathDoesNotExistErr(PathDoesNotExistErr {
             path: file.path().clone(),
             trace: trace!(),
         })
     } else {
         FileSysErr::OpenFileErr(OpenFileErr {
-            source: Box::new(e),
+            source: Box::new(err),
             file: file.clone(),
             trace: trace!(),
         })
     }
 }
 
-fn map_io_err_for_create(e: std::io::Error, file: &File, overwrite: Overwrite) -> FileSysErr {
-    if e.kind() == std::io::ErrorKind::AlreadyExists {
+fn map_io_err_for_create(err: std::io::Error, file: &File, overwrite: Overwrite) -> FileSysErr {
+    if err.kind() == std::io::ErrorKind::AlreadyExists {
         FileSysErr::InvalidFileOverwriteErr(InvalidFileOverwriteErr {
             file: file.clone(),
             overwrite,
@@ -544,7 +544,7 @@ fn map_io_err_for_create(e: std::io::Error, file: &File, overwrite: Overwrite) -
         })
     } else {
         FileSysErr::OpenFileErr(OpenFileErr {
-            source: Box::new(e),
+            source: Box::new(err),
             file: file.clone(),
             trace: trace!(),
         })
@@ -560,25 +560,25 @@ mod tests {
     // ================================ temp ================================= //
     #[tokio::test]
     async fn temp_file_exists_until_guard_drops() {
-        let tf = temp("testing").unwrap();
+        let temp_file = temp("testing").unwrap();
 
         // the file exists while the guard is alive
-        let path = tf.path().clone();
+        let path = temp_file.path().clone();
         assert!(path.exists());
 
         // `file()`/`to_file()` return the same underlying path
-        assert_eq!(tf.file().path(), &path);
-        assert_eq!(tf.to_file().path(), &path);
+        assert_eq!(temp_file.file().path(), &path);
+        assert_eq!(temp_file.to_file().path(), &path);
 
         // round-trip bytes through the temp file
-        write_bytes(tf.file(), b"hello temp", WriteOptions::OVERWRITE_NONATOMIC)
+        write_bytes(temp_file.file(), b"hello temp", WriteOptions::OVERWRITE_NONATOMIC)
             .await
             .unwrap();
-        let bytes = read_bytes(tf.file()).await.unwrap();
+        let bytes = read_bytes(temp_file.file()).await.unwrap();
         assert_eq!(bytes, b"hello temp");
 
         // dropping the guard deletes the file
-        drop(tf);
+        drop(temp_file);
         assert!(!path.exists());
     }
 }

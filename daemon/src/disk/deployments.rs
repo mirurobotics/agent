@@ -22,8 +22,8 @@ pub async fn find_deployed(
     deployments: &Deployments,
 ) -> Result<Option<models::Deployment>, super::DiskErr> {
     let dpl = deployments
-        .find_one_optional("deployed", |d| {
-            d.activity_status == models::DplActivity::Deployed
+        .find_one_optional("deployed", |deployment| {
+            deployment.activity_status == models::DplActivity::Deployed
         })
         .await?;
     Ok(dpl)

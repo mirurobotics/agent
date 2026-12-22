@@ -140,21 +140,21 @@ where
 
     async fn send_command<R>(
         &self,
-        op: &str,
+        operation: &str,
         make_cmd: impl FnOnce(oneshot::Sender<R>) -> Command<ContentT, PatchT>,
     ) -> Result<R, FileSysErr> {
         let (send, recv) = oneshot::channel();
-        self.sender.send(make_cmd(send)).await.map_err(|e| {
-            error!("Failed to send {op} command to actor: {e:?}");
+        self.sender.send(make_cmd(send)).await.map_err(|err| {
+            error!("Failed to send {operation} command to actor: {err:?}");
             FileSysErr::SendActorMessageErr(SendActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })?;
-        recv.await.map_err(|e| {
-            error!("Failed to receive {op} response from actor: {e:?}");
+        recv.await.map_err(|err| {
+            error!("Failed to receive {operation} response from actor: {err:?}");
             FileSysErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
-                source: Box::new(e),
+                source: Box::new(err),
                 trace: trace!(),
             })
         })
