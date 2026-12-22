@@ -699,13 +699,7 @@ mod tests {
             let state = fixture.syncer.get_sync_state().await.unwrap();
             assert_eq!(state.err_streak, 1);
 
-            for call in [Call::ListDeployments, Call::UpdateDevice] {
-                assert_eq!(
-                    fixture.http_client.call_count(call),
-                    0,
-                    "sync should stop before any request"
-                );
-            }
+            assert_eq!(fixture.http_client.requests(), []);
         }
 
         #[tokio::test(start_paused = true)]
