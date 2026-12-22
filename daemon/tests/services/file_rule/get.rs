@@ -52,19 +52,19 @@ fn backend_errors() -> Vec<ErrCase> {
         (
             "404",
             request_failed(reqwest::StatusCode::NOT_FOUND),
-            |e| matches!(e, ServiceErr::HTTPErr(HTTPErr::RequestFailed(rf)) if rf.status == 404),
+            |err| matches!(err, ServiceErr::HTTPErr(HTTPErr::RequestFailed(failure)) if failure.status == 404),
         ),
         (
             "500",
             request_failed(reqwest::StatusCode::INTERNAL_SERVER_ERROR),
-            |e| matches!(e, ServiceErr::HTTPErr(HTTPErr::RequestFailed(rf)) if rf.status == 500),
+            |err| matches!(err, ServiceErr::HTTPErr(HTTPErr::RequestFailed(failure)) if failure.status == 500),
         ),
         (
             "network",
             ServiceErr::HTTPErr(HTTPErr::MockErr(HttpMockErr {
                 is_network_conn_err: true,
             })),
-            |e| matches!(e, ServiceErr::HTTPErr(HTTPErr::MockErr(_))),
+            |err| matches!(err, ServiceErr::HTTPErr(HTTPErr::MockErr(_))),
         ),
         (
             "authn",
@@ -72,14 +72,14 @@ fn backend_errors() -> Vec<ErrCase> {
                 is_network_conn_err: false,
                 trace: miru_daemon::trace!(),
             }))),
-            |e| matches!(e, ServiceErr::SyncErr(SyncErr::AuthnErr(_))),
+            |err| matches!(err, ServiceErr::SyncErr(SyncErr::AuthnErr(_))),
         ),
         (
             "sync",
             ServiceErr::SyncErr(SyncErr::MockErr(SyncMockErr {
                 is_network_conn_err: false,
             })),
-            |e| matches!(e, ServiceErr::SyncErr(SyncErr::MockErr(_))),
+            |err| matches!(err, ServiceErr::SyncErr(SyncErr::MockErr(_))),
         ),
     ]
 }

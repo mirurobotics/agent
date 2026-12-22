@@ -249,11 +249,11 @@ pub mod invalidate {
 
         let err = invalidate(&client).await.unwrap_err();
 
-        let CalibrationsErr::ReportNotRecordedErr(e) = &err else {
+        let CalibrationsErr::ReportNotRecordedErr(unrecorded_err) = &err else {
             panic!("{err:?}");
         };
-        assert_eq!(e.report_id, report_id("arm"));
-        assert_eq!(e.source.status, reqwest::StatusCode::NOT_FOUND);
+        assert_eq!(unrecorded_err.report_id, report_id("arm"));
+        assert_eq!(unrecorded_err.source.status, reqwest::StatusCode::NOT_FOUND);
         assert!(!err.is_terminal());
     }
 
