@@ -560,14 +560,7 @@ mod deploy_errors {
         );
         fixture.seed_deployment(&dpl).await;
 
-        fixture
-            .seed_deployment(&make_deployment(
-                "dpl-to-remove",
-                DplTarget::Archived,
-                DplActivity::Deployed,
-                vec![],
-            ))
-            .await;
+        fixture.seed_for_removal("dpl-to-remove", &[]).await;
 
         let outcomes = fixture.apply().await.unwrap();
         assert_eq!(outcomes.len(), 1);
@@ -602,14 +595,7 @@ mod deploy_errors {
         );
         fixture.seed_deployment(&dpl).await;
 
-        fixture
-            .seed_deployment(&make_deployment(
-                "dpl-to-remove",
-                DplTarget::Archived,
-                DplActivity::Deployed,
-                vec![],
-            ))
-            .await;
+        fixture.seed_for_removal("dpl-to-remove", &[]).await;
 
         let result = fixture.apply().await;
         assert!(
@@ -633,14 +619,7 @@ mod deploy_errors {
         );
         fixture.seed_deployment(&dpl).await;
 
-        fixture
-            .seed_deployment(&make_deployment(
-                "dpl-to-remove",
-                DplTarget::Archived,
-                DplActivity::Deployed,
-                vec![],
-            ))
-            .await;
+        fixture.seed_for_removal("dpl-to-remove", &[]).await;
 
         let outcomes = fixture.apply().await.unwrap();
         assert_eq!(outcomes.len(), 1);
@@ -729,14 +708,7 @@ mod deploy_errors {
             .seed_for_deploy("dpl-inaccessible-dest", &[&cfg_inst])
             .await;
 
-        fixture
-            .seed_deployment(&make_deployment(
-                "dpl-to-remove",
-                DplTarget::Archived,
-                DplActivity::Deployed,
-                vec![],
-            ))
-            .await;
+        fixture.seed_for_removal("dpl-to-remove", &[]).await;
 
         let outcomes = fixture.apply().await.unwrap();
 
@@ -773,14 +745,7 @@ mod deploy_errors {
         dpl.attempts = 3;
         fixture.seed_deployment(&dpl).await;
 
-        fixture
-            .seed_deployment(&make_deployment(
-                "dpl-to-remove",
-                DplTarget::Archived,
-                DplActivity::Deployed,
-                vec![],
-            ))
-            .await;
+        fixture.seed_for_removal("dpl-to-remove", &[]).await;
 
         let outcomes = fixture.apply().await.unwrap();
         assert_eq!(outcomes.len(), 1);
@@ -815,14 +780,7 @@ mod deploy_errors {
         );
         fixture.seed_deployment(&dpl).await;
 
-        fixture
-            .seed_deployment(&make_deployment(
-                "dpl-to-remove",
-                DplTarget::Archived,
-                DplActivity::Deployed,
-                vec![],
-            ))
-            .await;
+        fixture.seed_for_removal("dpl-to-remove", &[]).await;
 
         let policy = RetryPolicy {
             max_attempts: 1,
