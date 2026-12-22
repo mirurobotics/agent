@@ -29,7 +29,6 @@ impl Store {
 
         let written = self.exec_multipart_upload(&src, dst, &upload_id).await;
         if !matches!(written, Ok(WriteOutcome::Created)) {
-            // lint:allow(funccomment) — a failed abort must not mask the original error
             let _ = self.abort_multipart_upload(dst, &upload_id).await;
         }
         written.map(|_| ())
@@ -156,7 +155,6 @@ impl Store {
         let part_size = Self::part_size_for(size);
         let mut plan = Vec::new();
         let mut offset: u64 = 0;
-        // lint:allow(funccomment) — S3 part numbers start at 1
         let mut part_number: i32 = 1;
 
         while offset < size {
@@ -722,7 +720,6 @@ mod tests {
 
         #[tokio::test]
         async fn source_truncated_after_open_maps_to_local_io_err() {
-            // lint:allow(funccomment) — truncated after it was sized, so building the part fails
             let src = temp_file_with(b"multipart-body").await;
             let source = source_of(&src).await;
             tokio::fs::OpenOptions::new()

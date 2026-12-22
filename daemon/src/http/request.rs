@@ -29,7 +29,6 @@ pub struct Params<'a> {
 
 impl fmt::Debug for Params<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // lint:allow(funccomment) — destructured so a new field fails to compile until it is listed
         let Params {
             method,
             url,

@@ -161,7 +161,6 @@ where
             msg: format!("request timed out: {err:?}"),
             trace: crate::trace!(),
         }),
-        // lint:allow(funccomment) — the SDK calls a failed read of our request body a user error
         SdkError::DispatchFailure(err) if err.is_user() => S3Err::LocalIoErr(LocalIoErr {
             operation: operation.to_string(),
             object: object.clone(),
@@ -206,7 +205,6 @@ where
                 trace: crate::trace!(),
             })
         }
-        // lint:allow(funccomment) — `SdkError` is non-exhaustive, so future variants land here
         other => S3Err::RequestFailedErr(RequestFailedErr {
             operation: operation.to_string(),
             object: object.clone(),
@@ -377,7 +375,6 @@ mod tests {
 
     #[test]
     fn service_error_leaves_out_the_rest_of_the_body() {
-        // lint:allow(funccomment) — S3 echoes the signed request, session token included
         let msg = service_error_msg(
             "<Error><Code>SignatureDoesNotMatch</Code><Message>Signature mismatch.</Message>\
              <CanonicalRequest>x-amz-security-token:secret-session-token</CanonicalRequest></Error>",
@@ -561,7 +558,6 @@ mod tests {
         #[tokio::test]
         async fn filesys_err_delegates_to_underlying_error() {
             let fs_err: filesys::FileSysErr = files::read_bytes(&missing_file()).await.unwrap_err();
-            // lint:allow(funccomment) — `Code` isn't `PartialEq`, so compare its `Debug` form
             let want_code = format!("{:?}", fs_err.code());
             let want_status = fs_err.http_status().as_u16();
             let want_display = fs_err.to_string();

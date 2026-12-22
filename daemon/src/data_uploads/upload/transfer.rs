@@ -324,7 +324,6 @@ mod tests {
             .await
             .unwrap();
 
-        // lint:allow(funccomment) — the replay client can't buffer the streamed body to compare it
         let requests = replay.actual_requests().collect::<Vec<_>>();
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].method(), "PUT");
@@ -392,7 +391,6 @@ mod tests {
 
     #[tokio::test]
     async fn gcs_invalid_token_surfaces_executor_err() {
-        // lint:allow(funccomment) — a newline isn't valid in an HTTP header
         let creds = credentials("gcs", Value::Null, gcs_credentials_json("bad\ntoken"));
         let err = SdkTransfer::default()
             .transfer(&creds, &upload_checkpoint(), &File::new("/data/a.log"))

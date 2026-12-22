@@ -88,7 +88,6 @@ impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> LiveExecutor<C, T, X> {
                 credentials,
             }));
         }
-        // lint:allow(funccomment) — confirm accepts a gone upload only if it was already confirmed
         match self.confirm_upload(id).await {
             Ok(()) => {
                 info!("upload: upload {id} was already confirmed");
@@ -174,7 +173,6 @@ impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> UploadExecutor for LiveE
             PrepareOutcome::Ready(prepared) => prepared,
             PrepareOutcome::AlreadyUploaded => return Ok(PrepareOutcome::AlreadyUploaded),
         };
-        // lint:allow(funccomment) — best effort: the transfer rechecks the saved multipart upload
         match self
             .transfer
             .reuse_or_create_multipart(&prepared.credentials, &prepared.checkpoint, &job.file)

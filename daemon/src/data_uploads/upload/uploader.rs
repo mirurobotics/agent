@@ -109,7 +109,6 @@ where
     async fn run_attempt(&mut self, entry: QueueEntry) -> Flow {
         let started = Instant::now();
         match self.attempt(&entry).await {
-            // lint:allow(funccomment) — the entry stays queued, so the next boot picks it up
             None => Flow::Shutdown,
             Some(result) => {
                 let ran_for = started.elapsed();
@@ -151,7 +150,6 @@ where
         loop {
             tokio::select! {
                 result = &mut fut => return Some(result),
-                // lint:allow(funccomment) — recv is cancel-safe, so no command is dropped
                 cmd = self.receiver.recv() => match cmd {
                     None => return None,
                     Some(cmd) => {

@@ -53,7 +53,6 @@ impl<C: ClientI, T: TokenManagerExt> Sender for HttpSender<C, T> {
         };
         match http::calibrations::create(self.http_client.as_ref(), params).await {
             Ok(_) => Ok(()),
-            // lint:allow(funccomment) — only a 2xx body is parsed, so the report is stored
             Err(HTTPErr::UnmarshalJSONErr(err)) => {
                 warn!("calibrations: Miru accepted a report but its response could not be parsed: {err}");
                 Ok(())
@@ -76,7 +75,6 @@ impl<C: ClientI, T: TokenManagerExt> Sender for HttpSender<C, T> {
         };
         match http::calibrations::invalidate(self.http_client.as_ref(), params).await {
             Ok(_) => Ok(()),
-            // lint:allow(funccomment) — the report isn't recorded yet, so retry, don't drop it
             Err(HTTPErr::RequestFailed(err)) if err.status == StatusCode::NOT_FOUND => {
                 Err(ReportNotRecordedErr {
                     report_id,

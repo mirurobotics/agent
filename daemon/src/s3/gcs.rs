@@ -63,7 +63,6 @@ pub fn config(token: Token, http_client: SharedHttpClient) -> aws_sdk_s3::Config
         .force_path_style(true)
         .request_checksum_calculation(RequestChecksumCalculation::WhenRequired)
         .response_checksum_validation(ResponseChecksumValidation::WhenRequired)
-        // lint:allow(funccomment) — the SDK signs nothing; the interceptor adds the bearer header
         .allow_no_auth()
         .interceptor(GcsInterceptor { token })
         .retry_classifier(TooManyRequests)
@@ -449,7 +448,6 @@ mod tests {
 
         #[tokio::test]
         async fn unsendable_token_fails_before_sending() {
-            // lint:allow(funccomment) — `Token::new` refuses this token, so build it directly
             let replay = StaticReplayClient::new(vec![]);
             let token = Token(SecretString::from("bad\ntoken"));
             let http_client = SharedHttpClient::new(replay.clone());
@@ -597,7 +595,6 @@ mod tests {
 
         #[tokio::test]
         async fn complete_no_such_part_is_a_failed_request() {
-            // lint:allow(funccomment) — for a bad part ETag, S3 answers 400 InvalidPart instead
             let replay = StaticReplayClient::new(vec![
                 ReplayEvent::new(req("POST", "big.bin?uploads"), create_resp()),
                 ReplayEvent::new(req("PUT", "big.bin"), part_resp("\"e1\"")),

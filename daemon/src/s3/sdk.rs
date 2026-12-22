@@ -81,7 +81,6 @@ mod tests {
 
         #[tokio::test]
         async fn http_client_builds_a_connector() {
-            // lint:allow(funccomment) — the SDK builds and times a connector only on a request
             let time_source = aws_sdk_s3::Config::builder().build().time_source();
             let components = RuntimeComponentsBuilder::for_tests()
                 .with_time_source(time_source)
