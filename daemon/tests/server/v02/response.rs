@@ -416,7 +416,6 @@ pub mod file_rule_response {
 
     #[test]
     fn converts_retention_only_rule_omits_require_upload() {
-        // A stored absence is copied through and omitted from the JSON.
         let rule = rule(
             None,
             Some(FileRuleRetention {

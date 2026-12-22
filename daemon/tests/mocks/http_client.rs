@@ -371,7 +371,6 @@ impl MockClient {
             Call::ConfirmUpload => json(&(self.confirm_upload_fn.lock().unwrap())()?),
             Call::CreateCalibration => json(&(self.create_calibration_fn.lock().unwrap())()?),
             Call::GetConfigInstanceContent => {
-                // Extract ID from /config_instances/{id}/content
                 let id = path
                     .strip_prefix("/config_instances/")
                     .and_then(|rest| rest.strip_suffix("/content"))
