@@ -80,7 +80,7 @@ where
 
     async fn values(&self) -> Result<Vec<V>, CacheErr> {
         let cache = self.read_cache().await?;
-        Ok(cache.values().map(|v| v.value.clone()).collect())
+        Ok(cache.values().map(|entry| entry.value.clone()).collect())
     }
 
     async fn entry_map(&self) -> Result<HashMap<K, CacheEntry<K, V>>, CacheErr> {
@@ -89,7 +89,10 @@ where
 
     async fn value_map(&self) -> Result<HashMap<K, V>, CacheErr> {
         let cache = self.read_cache().await?;
-        Ok(cache.into_iter().map(|(k, v)| (k, v.value)).collect())
+        Ok(cache
+            .into_iter()
+            .map(|(key, entry)| (key, entry.value))
+            .collect())
     }
 }
 

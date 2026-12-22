@@ -75,8 +75,8 @@ pub enum CacheErr {
 }
 
 impl From<filesys::FileSysErr> for CacheErr {
-    fn from(e: filesys::FileSysErr) -> Self {
-        Self::FileSysErr(e)
+    fn from(err: filesys::FileSysErr) -> Self {
+        Self::FileSysErr(err)
     }
 }
 

@@ -41,10 +41,10 @@ pub async fn run(
     let mut shutdown_manager = ShutdownManager::new(shutdown_tx.clone(), options.lifecycle);
 
     // initialize the app (and shutdown if failures occur)
-    if let Err(e) = init(&options, shutdown_tx.clone(), &mut shutdown_manager).await {
-        error!("Failed to start server: {}", e);
+    if let Err(err) = init(&options, shutdown_tx.clone(), &mut shutdown_manager).await {
+        error!("Failed to start server: {}", err);
         shutdown_manager.shutdown().await?;
-        return Err(e);
+        return Err(err);
     }
 
     shutdown_signal.await;
@@ -117,8 +117,8 @@ async fn init_optional_services(
 // a discovery file left by a crash or a forced exit would point clients at a
 // dead port with a stale token; the tcp server writes a fresh one when it starts
 async fn remove_stale_discovery_file(layout: &Layout) {
-    if let Err(e) = disk::device_api::remove(&layout.device_api()).await {
-        tracing::warn!("Failed to remove stale discovery file: {e}");
+    if let Err(err) = disk::device_api::remove(&layout.device_api()).await {
+        tracing::warn!("Failed to remove stale discovery file: {err}");
     }
 }
 
@@ -179,8 +179,8 @@ async fn init_token_refresh_worker(
     info!("Initializing token refresh worker...");
 
     // refresh the token before starting the refresh worker if it is expired
-    if let Err(e) = refresh_if_expired(&token_mngr).await {
-        error!("Failed to refresh expired token: {}", e);
+    if let Err(err) = refresh_if_expired(&token_mngr).await {
+        error!("Failed to refresh expired token: {}", err);
     }
 
     // start the refresh worker
@@ -455,8 +455,8 @@ async fn init_tcp_server(
         Ok((handle, discovery_file)) => {
             shutdown_manager.with_tcp_server_handle(handle, discovery_file)
         }
-        Err(e) => {
-            error!("Failed to start tcp server, continuing without it: {e}");
+        Err(err) => {
+            error!("Failed to start tcp server, continuing without it: {err}");
             Ok(())
         }
     }
@@ -641,7 +641,7 @@ impl ShutdownManager {
         self.shutdown_app_state(&mut first_err).await;
 
         match first_err {
-            Some(e) => Err(e),
+            Some(err) => Err(err),
             None => {
                 info!("Program shutdown complete");
                 Ok(())
@@ -672,8 +672,8 @@ impl ShutdownManager {
         let tcp_handle = self.tcp_server_handle.take();
         shutdown_server(tcp_handle, "tcp", first_err).await;
         if let Some(file) = self.tcp_discovery_file.take() {
-            if let Err(e) = disk::device_api::remove(&file).await {
-                tracing::warn!("Failed to remove discovery file: {e}");
+            if let Err(err) = disk::device_api::remove(&file).await {
+                tracing::warn!("Failed to remove discovery file: {err}");
             }
         }
     }
@@ -739,9 +739,9 @@ async fn join_worker(
     record_shutdown(first_err, &format!("{name} worker"), result);
 }
 
-fn join_err(e: tokio::task::JoinError) -> ServerErr {
+fn join_err(err: tokio::task::JoinError) -> ServerErr {
     ServerErr::JoinHandleErr(JoinHandleErr {
-        source: Box::new(e),
+        source: Box::new(err),
         trace: trace!(),
     })
 }
