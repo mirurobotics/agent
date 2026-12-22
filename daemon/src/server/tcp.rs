@@ -26,17 +26,17 @@ use tracing::{info, warn};
 /// Binds IPv4 loopback only, so the device API is never reachable from the network.
 pub async fn bind(port: u16) -> Result<(TcpListener, u16), ServerErr> {
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
-    let listener = TcpListener::bind(addr).await.map_err(|e| {
+    let listener = TcpListener::bind(addr).await.map_err(|err| {
         ServerErr::BindTcpListenerErr(BindTcpListenerErr {
             addr,
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })?;
-    let bound = listener.local_addr().map_err(|e| {
+    let bound = listener.local_addr().map_err(|err| {
         ServerErr::BindTcpListenerErr(BindTcpListenerErr {
             addr,
-            source: e,
+            source: err,
             trace: trace!(),
         })
     })?;
@@ -74,9 +74,9 @@ async fn run(
     axum::serve(listener, router)
         .with_graceful_shutdown(shutdown_signal)
         .await
-        .map_err(|e| {
+        .map_err(|err| {
             ServerErr::RunAxumServerErr(RunAxumServerErr {
-                source: e,
+                source: err,
                 trace: trace!(),
             })
         })

@@ -26,7 +26,10 @@ pub async fn get<B: BackendFetcher>(
             },
         ))
     })?;
-    let cfg_inst_ids: Vec<String> = cfg_insts.iter().map(|ci| ci.id.clone()).collect();
+    let cfg_inst_ids: Vec<String> = cfg_insts
+        .iter()
+        .map(|cfg_inst| cfg_inst.id.clone())
+        .collect();
 
     let storage_dpl = models::Deployment::from_backend(backend_dpl, cfg_inst_ids);
     cache_deployment(deployments, storage_dpl.clone()).await;
@@ -35,15 +38,15 @@ pub async fn get<B: BackendFetcher>(
 
 async fn cache_deployment(deployments: &disk::Deployments, storage_dpl: models::Deployment) {
     let id = storage_dpl.id.clone();
-    if let Err(e) = deployments
+    if let Err(err) = deployments
         .write(
             id.clone(),
             storage_dpl,
-            |old, _| old.is_some_and(|e| e.is_dirty),
+            |old, _| old.is_some_and(|entry| entry.is_dirty),
             Overwrite::Allow,
         )
         .await
     {
-        error!("failed to cache fetched deployment {id}: {e}");
+        error!("failed to cache fetched deployment {id}: {err}");
     }
 }

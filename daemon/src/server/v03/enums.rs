@@ -71,8 +71,8 @@ impl From<&models::DplTarget> for device_server::DeploymentTargetStatus {
 }
 
 impl From<&models::Os> for device_server::Os {
-    fn from(os: &models::Os) -> Self {
-        match os {
+    fn from(os_name: &models::Os) -> Self {
+        match os_name {
             models::Os::Linux => Self::OS_LINUX,
             models::Os::Windows => Self::OS_WINDOWS,
         }

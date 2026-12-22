@@ -62,7 +62,7 @@ where
         if latch.is_triggered() {
             return Ok(Reconcile::Stopped);
         }
-        let Err(e) = result else {
+        let Err(err) = result else {
             info!(
                 "upgrade: resetting storage state for version '{}' complete",
                 version
@@ -72,7 +72,7 @@ where
                 attempts,
             }));
         };
-        warn!("updating daemon version storage failed: {e}");
+        warn!("updating daemon version storage failed: {err}");
         attempts = attempts.saturating_add(1);
         if is_stopped_while_waiting(attempts, &sleep_fn, latch).await {
             return Ok(Reconcile::Stopped);
@@ -116,8 +116,8 @@ pub async fn needs_upgrade(layout: &Layout, cur_version: &str) -> bool {
             );
             true
         }
-        Err(e) => {
-            error!("unable to read daemon version marker file: {e}");
+        Err(err) => {
+            error!("unable to read daemon version marker file: {err}");
             info!("unable to determine previous miru daemon package version");
             true
         }
@@ -140,8 +140,8 @@ pub async fn reconcile_impl<HTTPClientT: ClientI>(
     let device = fetch_device(http_client, &token).await?;
     let settings = match files::read_json::<Settings>(&layout.settings()).await {
         Ok(settings) => settings,
-        Err(e) => {
-            warn!("unable to read settings.json; falling back to defaults: {e}");
+        Err(err) => {
+            warn!("unable to read settings.json; falling back to defaults: {err}");
             Settings::default()
         }
     };

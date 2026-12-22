@@ -7,8 +7,8 @@ pub async fn get_current(
     deployments: &disk::Deployments,
 ) -> Result<models::Deployment, ServiceErr> {
     let dpl = deployments
-        .find_one("deployed", |d| {
-            d.activity_status == models::DplActivity::Deployed
+        .find_one("deployed", |deployment| {
+            deployment.activity_status == models::DplActivity::Deployed
         })
         .await?;
     Ok(dpl)

@@ -173,80 +173,80 @@ pub enum ServerErr {
 }
 
 impl From<events::errors::EventsErr> for ServerErr {
-    fn from(e: events::errors::EventsErr) -> Self {
-        Self::EventsErr(e)
+    fn from(err: events::errors::EventsErr) -> Self {
+        Self::EventsErr(err)
     }
 }
 
 impl From<authn::AuthnErr> for ServerErr {
-    fn from(e: authn::AuthnErr) -> Self {
-        Self::AuthnErr(e)
+    fn from(err: authn::AuthnErr) -> Self {
+        Self::AuthnErr(err)
     }
 }
 
 impl From<cache::CacheErr> for ServerErr {
-    fn from(e: cache::CacheErr) -> Self {
-        Self::CacheErr(e)
+    fn from(err: cache::CacheErr) -> Self {
+        Self::CacheErr(err)
     }
 }
 
 impl From<CalibrationsErr> for ServerErr {
-    fn from(e: CalibrationsErr) -> Self {
-        Self::CalibrationsErr(e)
+    fn from(err: CalibrationsErr) -> Self {
+        Self::CalibrationsErr(err)
     }
 }
 
 impl From<crypt::CryptErr> for ServerErr {
-    fn from(e: crypt::CryptErr) -> Self {
-        Self::CryptErr(e)
+    fn from(err: crypt::CryptErr) -> Self {
+        Self::CryptErr(err)
     }
 }
 
 impl From<filesys::FileSysErr> for ServerErr {
-    fn from(e: filesys::FileSysErr) -> Self {
-        Self::FileSysErr(e)
+    fn from(err: filesys::FileSysErr) -> Self {
+        Self::FileSysErr(err)
     }
 }
 
 impl From<http::HTTPErr> for ServerErr {
-    fn from(e: http::HTTPErr) -> Self {
-        Self::HTTPErr(e)
+    fn from(err: http::HTTPErr) -> Self {
+        Self::HTTPErr(err)
     }
 }
 
 impl From<services::ServiceErr> for ServerErr {
-    fn from(e: services::ServiceErr) -> Self {
-        Self::ServiceErr(e)
+    fn from(err: services::ServiceErr) -> Self {
+        Self::ServiceErr(err)
     }
 }
 
 impl From<DiskErr> for ServerErr {
-    fn from(e: DiskErr) -> Self {
-        Self::DiskErr(e)
+    fn from(err: DiskErr) -> Self {
+        Self::DiskErr(err)
     }
 }
 
 impl From<retention::DeleteErr> for ServerErr {
-    fn from(e: retention::DeleteErr) -> Self {
-        Self::DeleteErr(Box::new(e))
+    fn from(err: retention::DeleteErr) -> Self {
+        Self::DeleteErr(Box::new(err))
     }
 }
 
 impl From<scan::ScanErr> for ServerErr {
-    fn from(e: scan::ScanErr) -> Self {
-        Self::ScanErr(Box::new(e))
+    fn from(err: scan::ScanErr) -> Self {
+        Self::ScanErr(Box::new(err))
     }
 }
 
 impl From<sync::SyncErr> for ServerErr {
-    fn from(e: sync::SyncErr) -> Self {
-        Self::SyncErr(Box::new(e))
+    fn from(err: sync::SyncErr) -> Self {
+        Self::SyncErr(Box::new(err))
     }
 }
 
 impl From<upload::UploadErr> for ServerErr {
-    fn from(e: upload::UploadErr) -> Self {
-        Self::UploadErr(Box::new(e))
+    fn from(err: upload::UploadErr) -> Self {
+        Self::UploadErr(Box::new(err))
     }
 }
 

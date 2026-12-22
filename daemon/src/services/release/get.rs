@@ -28,7 +28,7 @@ pub async fn get<B: BackendFetcher>(
         })
     })?;
     let file_rule_ids: Vec<models::FileRuleID> =
-        bknd_file_rules.iter().map(|r| r.id.clone()).collect();
+        bknd_file_rules.iter().map(|rule| rule.id.clone()).collect();
     let storage_rls = models::Release::from_backend(backend_rls, file_rule_ids);
     // A failed rule write is logged and does not block caching the release; sync
     // backfills missing rule bodies for active deployments.
@@ -41,18 +41,18 @@ async fn cache_file_rules(file_rules: &disk::FileRules, rules: Vec<backend_clien
     for rule in rules {
         let rule = models::FileRule::from(rule);
         let id = rule.id.clone();
-        if let Err(e) = file_rules
+        if let Err(err) = file_rules
             .write_if_absent(id.clone(), rule, |_, _| false)
             .await
         {
-            error!("failed to cache file rule {id}: {e}");
+            error!("failed to cache file rule {id}: {err}");
         }
     }
 }
 
 async fn cache_release(releases: &disk::Releases, storage_rls: models::Release) {
     let id = storage_rls.id.clone();
-    if let Err(e) = releases
+    if let Err(err) = releases
         .write(
             id.clone(),
             storage_rls,
@@ -61,6 +61,6 @@ async fn cache_release(releases: &disk::Releases, storage_rls: models::Release) 
         )
         .await
     {
-        error!("failed to cache release {id}: {e}");
+        error!("failed to cache release {id}: {err}");
     }
 }

@@ -159,8 +159,9 @@ pub async fn get_git_commit(
     handle(
         async {
             let backend = HttpBackend::new(state.http_client.as_ref(), state.token_mngr.as_ref());
-            let gc = git_cmt_svc::get(&state.storage.git_commits, &backend, git_commit_id).await?;
-            Ok::<_, ServerErr>(device_server::GitCommit::from(&gc))
+            let git_commit =
+                git_cmt_svc::get(&state.storage.git_commits, &backend, git_commit_id).await?;
+            Ok::<_, ServerErr>(device_server::GitCommit::from(&git_commit))
         },
         "Error getting git commit",
     )
@@ -252,7 +253,7 @@ pub async fn get_latest_calibration_content(
 ) -> Response {
     match calibration_svc::get_content(&state.latest_cals, &report_id).await {
         Ok(content) => calibration_content(content),
-        Err(e) => error_response(e.into(), "Error getting calibration content").into_response(),
+        Err(err) => error_response(err.into(), "Error getting calibration content").into_response(),
     }
 }
 
@@ -265,25 +266,25 @@ where
 {
     match service.await {
         Ok(val) => (StatusCode::OK, Json(json!(val))),
-        Err(e) => error_response(e.into(), err_msg),
+        Err(err) => error_response(err.into(), err_msg),
     }
 }
 
-fn error_response(e: ServerErr, err_msg: &str) -> (StatusCode, Json<Value>) {
-    error!("{err_msg}: {e:?}");
-    (e.http_status(), Json(json!(to_error_response(e))))
+fn error_response(err: ServerErr, err_msg: &str) -> (StatusCode, Json<Value>) {
+    error!("{err_msg}: {err:?}");
+    (err.http_status(), Json(json!(to_error_response(err))))
 }
 
-fn to_error_response(e: impl Error) -> device_server::ErrorResponse {
-    let params = e
+fn to_error_response(err: impl Error) -> device_server::ErrorResponse {
+    let params = err
         .params()
-        .and_then(|v| serde_json::from_value(v).ok())
+        .and_then(|params| serde_json::from_value(params).ok())
         .unwrap_or_default();
     device_server::ErrorResponse {
         error: Box::new(device_server::Error {
-            code: e.code().as_str().to_string(),
+            code: err.code().as_str().to_string(),
             params,
-            message: e.to_string(),
+            message: err.to_string(),
         }),
     }
 }

@@ -76,8 +76,8 @@ fn to_sse_event(
                 .data(json);
             Some(Ok(sse_event))
         }
-        Err(e) => {
-            warn!("failed to convert event {}: {e}", event.id);
+        Err(err) => {
+            warn!("failed to convert event {}: {err}", event.id);
             None
         }
     }
@@ -91,10 +91,10 @@ fn resolve_cursor(params: &EventsQuery, headers: &HeaderMap) -> Result<Option<i6
             .map_err(|_| EventsErr::MalformedCursorErr(MalformedCursorErr { trace: trace!() }));
     }
     if let Some(last_event_id) = headers.get("Last-Event-ID") {
-        let s = last_event_id
+        let cursor = last_event_id
             .to_str()
             .map_err(|_| EventsErr::MalformedCursorErr(MalformedCursorErr { trace: trace!() }))?;
-        return s
+        return cursor
             .parse::<i64>()
             .map(Some)
             .map_err(|_| EventsErr::MalformedCursorErr(MalformedCursorErr { trace: trace!() }));

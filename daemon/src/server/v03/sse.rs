@@ -26,16 +26,16 @@ pub async fn events(
 ) -> Result<impl IntoResponse, (StatusCode, Json<serde_json::Value>)> {
     sse::event_stream(state, params, headers, to_sse_data)
         .await
-        .map_err(|e| {
-            error!("SSE error: {e:?}");
+        .map_err(|err| {
+            error!("SSE error: {err:?}");
             let err_response = device_server::ErrorResponse {
                 error: Box::new(device_server::Error {
-                    code: e.code().as_str().to_string(),
+                    code: err.code().as_str().to_string(),
                     params: Default::default(),
-                    message: e.to_string(),
+                    message: err.to_string(),
                 }),
             };
-            (e.http_status(), Json(serde_json::json!(err_response)))
+            (err.http_status(), Json(serde_json::json!(err_response)))
         })
 }
 

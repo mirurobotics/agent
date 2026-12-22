@@ -15,11 +15,11 @@ pub async fn get<B: BackendFetcher>(
         return Ok(git_commit);
     }
     let git_commit = models::GitCommit::from(backend.fetch_git_commit(&id).await?);
-    if let Err(e) = git_commits
+    if let Err(err) = git_commits
         .write_if_absent(git_commit.id.clone(), git_commit.clone(), |_, _| false)
         .await
     {
-        error!("failed to cache git commit {}: {e}", git_commit.id);
+        error!("failed to cache git commit {}: {err}", git_commit.id);
     }
     Ok(git_commit)
 }
