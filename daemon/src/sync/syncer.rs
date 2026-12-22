@@ -619,11 +619,8 @@ mod tests {
         async fn success_resets_err_streak() {
             let f = Fixture::new("sync_success_resets_streak").await;
 
-            f.http_client.set_list_all_deployments(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                }))
-            });
+            f.http_client
+                .set_list_all_deployments(|| Err(http_err(false)));
 
             // cause 3 non-network failures
             for _ in 0..3 {
@@ -712,16 +709,9 @@ mod tests {
 
             // all errors need to be a network connection error for the syncer to return a
             // network connection error so only set one false to test this
-            f.http_client.set_list_all_deployments(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                }))
-            });
-            f.http_client.set_update_deployment(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
+            f.http_client
+                .set_list_all_deployments(|| Err(http_err(false)));
+            f.http_client.set_update_deployment(|| Err(http_err(true)));
 
             for i in 0..10 {
                 let cooldown_secs = cooldown::calc(&f.backoff, i + 1);
@@ -780,7 +770,8 @@ mod tests {
             let state = f.syncer.get_sync_state().await.unwrap();
             let window = StateAssert::new(before, after);
             window.assert_failed(&state, cooldown, err_streak);
-            assert_in_cooldown_then_expire(f, state, before).await;
+            assert_in_cooldown(f, &state).await;
+            f.reset_cooldown().await;
         }
 
         async fn assert_sync_succeeds(f: &Fixture, cooldown: TimeDelta) {
@@ -791,40 +782,25 @@ mod tests {
             let state = f.syncer.get_sync_state().await.unwrap();
             let window = StateAssert::new(before, after);
             window.assert_success(&state, cooldown, 0);
-            assert_in_cooldown_then_expire(f, state, before).await;
+            assert_in_cooldown(f, &state).await;
+            f.reset_cooldown().await;
         }
 
-        async fn assert_in_cooldown_then_expire(
-            f: &Fixture,
-            state: State,
-            cooldown_ends_at: DateTime<Utc>,
-        ) {
+        async fn assert_in_cooldown(f: &Fixture, state: &State) {
             // double check sync state functions
             assert_eq!(
                 f.syncer.get_cooldown_ends_at().await.unwrap(),
                 state.cooldown_ends_at
             );
             assert!(f.syncer.is_in_cooldown().await.unwrap());
-
-            // reset the syncer state
-            f.syncer
-                .set_sync_state(State {
-                    cooldown_ends_at,
-                    ..state
-                })
-                .await
-                .unwrap();
         }
 
         #[tokio::test(start_paused = true)]
         async fn network_error_preserves_err_streak() {
             let f = Fixture::new("sync_net_preserves_streak").await;
 
-            f.http_client.set_list_all_deployments(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                }))
-            });
+            f.http_client
+                .set_list_all_deployments(|| Err(http_err(false)));
 
             // Cause 3 non-network failures to build up err_streak = 3
             for _ in 0..3 {
@@ -1007,16 +983,7 @@ mod tests {
         async fn network_sync_failure() {
             let f = Fixture::new("subscribe_sync_failure").await;
 
-            f.http_client.set_list_all_deployments(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
-            f.http_client.set_update_deployment(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            });
+            f.fail_requests(true);
 
             let mut subscriber = f.syncer.subscribe().await.unwrap();
             let events = Arc::new(Mutex::new(vec![]));
@@ -1061,11 +1028,8 @@ mod tests {
         async fn non_network_sync_failure() {
             let f = Fixture::new("subscribe_non_network_failure").await;
 
-            f.http_client.set_list_all_deployments(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                }))
-            });
+            f.http_client
+                .set_list_all_deployments(|| Err(http_err(false)));
 
             let mut subscriber = f.syncer.subscribe().await.unwrap();
             let events = Arc::new(Mutex::new(vec![]));
