@@ -55,32 +55,27 @@ impl Default for Device {
     }
 }
 
+#[derive(Deserialize)]
+struct DeserializeAgent {
+    // the old field name was device_id so we'll keep it for backwards
+    // compatibility
+    device_id: String,
+    session_id: String,
+    name: Option<String>,
+    activated: Option<bool>,
+    status: Option<DeviceStatus>,
+    last_synced_at: Option<DateTime<Utc>>,
+    last_connected_at: Option<DateTime<Utc>>,
+    last_disconnected_at: Option<DateTime<Utc>>,
+}
+
 impl<'de> Deserialize<'de> for Device {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
-        #[derive(Deserialize)]
-        struct DeserializeAgent {
-            // the old field name was device_id so we'll keep it for backwards
-            // compatibility
-            device_id: String,
-            session_id: String,
-            name: Option<String>,
-            activated: Option<bool>,
-            status: Option<DeviceStatus>,
-            last_synced_at: Option<DateTime<Utc>>,
-            last_connected_at: Option<DateTime<Utc>>,
-            last_disconnected_at: Option<DateTime<Utc>>,
-        }
-
-        let result = match DeserializeAgent::deserialize(deserializer) {
-            Ok(agent) => agent,
-            Err(e) => {
-                error!("Error deserializing agent: {}", e);
-                return Err(e);
-            }
-        };
+        let result = DeserializeAgent::deserialize(deserializer)
+            .inspect_err(|e| error!("Error deserializing agent: {}", e))?;
 
         let default = Device::default();
 

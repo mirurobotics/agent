@@ -17,6 +17,7 @@ use crate::http;
 #[cfg(unix)]
 use crate::server::unix::serve;
 use crate::server::{self, auth::BearerToken, errors::*, tcp};
+use crate::shutdown::record_shutdown;
 use crate::trace;
 use crate::workers::{
     mqtt, poller, sync_scan_bridge,
@@ -633,60 +634,9 @@ impl ShutdownManager {
 
         let mut first_err: Option<ServerErr> = None;
 
-        // 1. refresh
-        join_worker(
-            self.token_refresh_worker_handle.take(),
-            "token refresh",
-            &mut first_err,
-        )
-        .await;
-
-        // 2. poller
-        join_worker(self.poller_worker_handle.take(), "poller", &mut first_err).await;
-
-        // 3. mqtt
-        join_worker(self.mqtt_worker_handle.take(), "MQTT", &mut first_err).await;
-
-        // 4. servers (each handle carries the server's own Result)
-        let socket_handle = self.socket_server_handle.take();
-        shutdown_server(socket_handle, "socket", &mut first_err).await;
-        let tcp_handle = self.tcp_server_handle.take();
-        shutdown_server(tcp_handle, "tcp", &mut first_err).await;
-        if let Some(file) = self.tcp_discovery_file.take() {
-            if let Err(e) = disk::device_api::remove(&file).await {
-                tracing::warn!("Failed to remove discovery file: {e}");
-            }
-        }
-
-        // 5. scan driver worker
-        join_worker(
-            self.scan_worker_handle.take(),
-            "scan driver",
-            &mut first_err,
-        )
-        .await;
-
-        // 6. sync-scan bridge worker
-        join_worker(
-            self.sync_scan_bridge_worker_handle.take(),
-            "sync-scan bridge",
-            &mut first_err,
-        )
-        .await;
-
-        // 7. delete driver worker (must join before app state shutdown so no
-        // sweeps race the deleter actor's shutdown)
-        join_worker(
-            self.delete_worker_handle.take(),
-            "delete driver",
-            &mut first_err,
-        )
-        .await;
-
-        // 8. calibrations pull (must join before app state shutdown so no pull
-        // writes to the latest store after it stops)
-        let pull_handle = self.calibrations_pull_handle.take();
-        join_worker(pull_handle, "calibrations pull", &mut first_err).await;
+        self.join_workers_before_servers(&mut first_err).await;
+        self.shutdown_servers(&mut first_err).await;
+        self.join_workers_after_servers(&mut first_err).await;
 
         // 9. app state
         self.shutdown_app_state(&mut first_err).await;
@@ -700,16 +650,64 @@ impl ShutdownManager {
         }
     }
 
+    async fn join_workers_before_servers(&mut self, first_err: &mut Option<ServerErr>) {
+        // 1. refresh
+        join_worker(
+            self.token_refresh_worker_handle.take(),
+            "token refresh",
+            first_err,
+        )
+        .await;
+
+        // 2. poller
+        join_worker(self.poller_worker_handle.take(), "poller", first_err).await;
+
+        // 3. mqtt
+        join_worker(self.mqtt_worker_handle.take(), "MQTT", first_err).await;
+    }
+
+    async fn shutdown_servers(&mut self, first_err: &mut Option<ServerErr>) {
+        // 4. servers (each handle carries the server's own Result)
+        let socket_handle = self.socket_server_handle.take();
+        shutdown_server(socket_handle, "socket", first_err).await;
+        let tcp_handle = self.tcp_server_handle.take();
+        shutdown_server(tcp_handle, "tcp", first_err).await;
+        if let Some(file) = self.tcp_discovery_file.take() {
+            if let Err(e) = disk::device_api::remove(&file).await {
+                tracing::warn!("Failed to remove discovery file: {e}");
+            }
+        }
+    }
+
+    async fn join_workers_after_servers(&mut self, first_err: &mut Option<ServerErr>) {
+        // 5. scan driver worker
+        join_worker(self.scan_worker_handle.take(), "scan driver", first_err).await;
+
+        // 6. sync-scan bridge worker
+        join_worker(
+            self.sync_scan_bridge_worker_handle.take(),
+            "sync-scan bridge",
+            first_err,
+        )
+        .await;
+
+        // 7. delete driver worker (must join before app state shutdown so no
+        // sweeps race the deleter actor's shutdown)
+        join_worker(self.delete_worker_handle.take(), "delete driver", first_err).await;
+
+        // 8. calibrations pull (must join before app state shutdown so no pull
+        // writes to the latest store after it stops)
+        let pull_handle = self.calibrations_pull_handle.take();
+        join_worker(pull_handle, "calibrations pull", first_err).await;
+    }
+
     async fn shutdown_app_state(&mut self, first_err: &mut Option<ServerErr>) {
         let Some(app_state) = self.app_state.take() else {
             info!("App state not found, skipping app state shutdown...");
             return;
         };
 
-        if let Err(e) = app_state.state.shutdown().await {
-            error!("Failed to shutdown app state: {}", e);
-            first_err.get_or_insert(e);
-        }
+        record_shutdown(first_err, "app state", app_state.state.shutdown().await);
         app_state.state_handle.await;
     }
 }
@@ -724,22 +722,8 @@ async fn shutdown_server(
         return;
     };
 
-    match handle.await {
-        Err(e) => {
-            error!("Failed to shutdown {name} server: {}", e);
-            first_err.get_or_insert_with(|| {
-                ServerErr::JoinHandleErr(JoinHandleErr {
-                    source: Box::new(e),
-                    trace: trace!(),
-                })
-            });
-        }
-        Ok(Err(e)) => {
-            error!("Failed to shutdown {name} server: {}", e);
-            first_err.get_or_insert(e);
-        }
-        Ok(Ok(())) => {}
-    }
+    let result = handle.await.map_err(join_err).and_then(|result| result);
+    record_shutdown(first_err, &format!("{name} server"), result);
 }
 
 async fn join_worker(
@@ -752,15 +736,15 @@ async fn join_worker(
         return;
     };
 
-    if let Err(e) = handle.await {
-        error!("Failed to shutdown {name} worker: {}", e);
-        first_err.get_or_insert_with(|| {
-            ServerErr::JoinHandleErr(JoinHandleErr {
-                source: Box::new(e),
-                trace: trace!(),
-            })
-        });
-    }
+    let result = handle.await.map_err(join_err);
+    record_shutdown(first_err, &format!("{name} worker"), result);
+}
+
+fn join_err(e: tokio::task::JoinError) -> ServerErr {
+    ServerErr::JoinHandleErr(JoinHandleErr {
+        source: Box::new(e),
+        trace: trace!(),
+    })
 }
 
 #[cfg(test)]
@@ -992,13 +976,11 @@ mod tests {
     }
 
     // ============================= shutdown_impl ============================= //
-    #[tokio::test]
-    async fn shutdown_impl_runs_state_shutdown_after_panic() {
-        let mut mgr = new_shutdown_manager();
+    fn register_core_handles(mgr: &mut ShutdownManager, token_refresh: JoinHandle<()>) {
         mgr.register_handle(
             |mgr| &mut mgr.token_refresh_worker_handle,
             "token_refresh_handle",
-            spawn_panicking_handle(),
+            token_refresh,
         )
         .unwrap();
         mgr.register_handle(
@@ -1015,6 +997,12 @@ mod tests {
         .unwrap();
         mgr.with_socket_server_handle(tokio::spawn(async { Ok(()) }))
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn shutdown_impl_runs_state_shutdown_after_panic() {
+        let mut mgr = new_shutdown_manager();
+        register_core_handles(&mut mgr, spawn_panicking_handle());
         let (_tmp, state, state_handle) = init_app_state().await;
         mgr.with_app_state(state, state_handle).unwrap();
 
@@ -1223,26 +1211,7 @@ mod tests {
     #[tokio::test]
     async fn shutdown_impl_ok_when_all_steps_succeed() {
         let mut mgr = new_shutdown_manager();
-        mgr.register_handle(
-            |mgr| &mut mgr.token_refresh_worker_handle,
-            "token_refresh_handle",
-            spawn_immediate_handle(),
-        )
-        .unwrap();
-        mgr.register_handle(
-            |mgr| &mut mgr.poller_worker_handle,
-            "poller_handle",
-            spawn_immediate_handle(),
-        )
-        .unwrap();
-        mgr.register_handle(
-            |mgr| &mut mgr.mqtt_worker_handle,
-            "mqtt_handle",
-            spawn_immediate_handle(),
-        )
-        .unwrap();
-        mgr.with_socket_server_handle(tokio::spawn(async { Ok(()) }))
-            .unwrap();
+        register_core_handles(&mut mgr, spawn_immediate_handle());
         mgr.register_handle(
             |mgr| &mut mgr.scan_worker_handle,
             "scan_handle",

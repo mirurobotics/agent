@@ -1,4 +1,5 @@
 // standard crates
+use std::future::{pending, Future};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -11,6 +12,7 @@ use miru_daemon::workers::scan;
 
 // external crates
 use tokio::sync::oneshot;
+use tokio::task::JoinHandle;
 
 pub mod run {
     use super::*;
@@ -27,22 +29,7 @@ pub mod run {
         let options = scan::Options::default();
         let scanner = Arc::new(MockScanner::default());
         let sleep_ctrl = Arc::new(SleepController::new());
-
-        let options_for_spawn = options.clone();
-        let scanner_for_spawn = scanner.clone();
-        let sleep_ctrl_for_spawn = sleep_ctrl.clone();
-        let shutdown_signal = Box::pin(async move {
-            std::future::pending::<()>().await;
-        });
-        let _handle = tokio::spawn(async move {
-            scan::run(
-                &options_for_spawn,
-                scanner_for_spawn.as_ref(),
-                sleep_ctrl_for_spawn.sleep_fn(),
-                shutdown_signal,
-            )
-            .await;
-        });
+        let _handle = spawn_worker(&options, &scanner, &sleep_ctrl, pending());
 
         // the initial scan runs immediately, before the first sleep
         sleep_ctrl.await_sleep().await;
@@ -64,27 +51,32 @@ pub mod run {
         }
     }
 
+    fn spawn_worker(
+        options: &scan::Options,
+        scanner: &Arc<MockScanner>,
+        sleep_ctrl: &Arc<SleepController>,
+        shutdown_signal: impl Future<Output = ()> + Send + 'static,
+    ) -> JoinHandle<()> {
+        let options = options.clone();
+        let scanner = scanner.clone();
+        let sleep_ctrl = sleep_ctrl.clone();
+        tokio::spawn(async move {
+            scan::run(
+                &options,
+                scanner.as_ref(),
+                sleep_ctrl.sleep_fn(),
+                Box::pin(shutdown_signal),
+            )
+            .await;
+        })
+    }
+
     #[tokio::test]
     async fn survives_scan_error_and_continues() {
         let options = scan::Options::default();
         let scanner = Arc::new(MockScanner::default());
         let sleep_ctrl = Arc::new(SleepController::new());
-
-        let options_for_spawn = options.clone();
-        let scanner_for_spawn = scanner.clone();
-        let sleep_ctrl_for_spawn = sleep_ctrl.clone();
-        let shutdown_signal = Box::pin(async move {
-            std::future::pending::<()>().await;
-        });
-        let handle = tokio::spawn(async move {
-            scan::run(
-                &options_for_spawn,
-                scanner_for_spawn.as_ref(),
-                sleep_ctrl_for_spawn.sleep_fn(),
-                shutdown_signal,
-            )
-            .await;
-        });
+        let handle = spawn_worker(&options, &scanner, &sleep_ctrl, pending());
 
         sleep_ctrl.await_sleep().await;
         assert_eq!(scanner.num_scan_calls(), 1);
@@ -118,21 +110,10 @@ pub mod run {
         let sleep_ctrl = Arc::new(SleepController::new());
 
         let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
-        let options_for_spawn = options.clone();
-        let scanner_for_spawn = scanner.clone();
-        let sleep_ctrl_for_spawn = sleep_ctrl.clone();
-        let shutdown_signal = Box::pin(async move {
+        let shutdown_signal = async move {
             let _ = shutdown_rx.await;
-        });
-        let handle = tokio::spawn(async move {
-            scan::run(
-                &options_for_spawn,
-                scanner_for_spawn.as_ref(),
-                sleep_ctrl_for_spawn.sleep_fn(),
-                shutdown_signal,
-            )
-            .await;
-        });
+        };
+        let handle = spawn_worker(&options, &scanner, &sleep_ctrl, shutdown_signal);
 
         // the initial scan ran and the worker is parked in its first sleep
         sleep_ctrl.await_sleep().await;

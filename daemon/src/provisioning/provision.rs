@@ -23,17 +23,7 @@ pub async fn provision<HTTPClientT: http::ClientI>(
     device_name: Option<String>,
 ) -> Result<backend_client::Device, ProvisionErr> {
     if disk::assert_activated(layout).is_ok() {
-        let device_name = match files::read_json::<models::Device>(&layout.device()).await {
-            Ok(device) => device.name,
-            Err(e) => {
-                error!("unable to read device.json: {e}");
-                "unknown".to_string()
-            }
-        };
-        return Err(ProvisionErr::AlreadyProvisionedErr(AlreadyProvisionedErr {
-            device_name,
-            trace: trace!(),
-        }));
+        return Err(already_provisioned_err(layout).await);
     }
 
     let temp_dir = layout.temp_dir();
@@ -68,6 +58,20 @@ pub async fn provision<HTTPClientT: http::ClientI>(
 
     shared::cleanup_temp_files(&[&private_key_file, &public_key_file]).await;
     result
+}
+
+async fn already_provisioned_err(layout: &disk::Layout) -> ProvisionErr {
+    let device_name = match files::read_json::<models::Device>(&layout.device()).await {
+        Ok(device) => device.name,
+        Err(e) => {
+            error!("unable to read device.json: {e}");
+            "unknown".to_string()
+        }
+    };
+    ProvisionErr::AlreadyProvisionedErr(AlreadyProvisionedErr {
+        device_name,
+        trace: trace!(),
+    })
 }
 
 async fn provision_with_backend<HTTPClientT: http::ClientI>(

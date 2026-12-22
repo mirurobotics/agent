@@ -1,4 +1,4 @@
-//! Process-wide shutdown types.
+//! Process-wide shutdown types and helpers.
 //!
 //! [`Latch`] is the process-wide stop latch: one `trigger()` completes every
 //! current and future `wait()` that `run_agent` awaits (activation, upgrade
@@ -10,6 +10,7 @@ use std::future::Future;
 
 // external crates
 use tokio::sync::watch;
+use tracing::error;
 
 /// How the agent body finished.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,5 +66,15 @@ impl Latch {
         async move {
             let _ = rx.wait_for(|triggered| *triggered).await;
         }
+    }
+}
+
+pub(crate) fn record_shutdown<T, E>(first_err: &mut Option<T>, target: &str, result: Result<(), E>)
+where
+    E: std::fmt::Display + Into<T>,
+{
+    if let Err(e) = result {
+        error!("failed to shutdown {target}: {e}");
+        first_err.get_or_insert(e.into());
     }
 }

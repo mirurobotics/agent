@@ -59,24 +59,24 @@ impl From<backend_client::GitCommit> for GitCommit {
     }
 }
 
+#[derive(Deserialize)]
+struct DeserializeGitCommit {
+    id: String,
+    sha: String,
+    message: String,
+    repository_owner: Option<String>,
+    repository_name: Option<String>,
+    repository_type: Option<String>,
+    repository_url: Option<String>,
+    commit_url: String,
+    created_at: Option<DateTime<Utc>>,
+}
+
 impl<'de> Deserialize<'de> for GitCommit {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
-        #[derive(Deserialize)]
-        pub struct DeserializeGitCommit {
-            id: String,
-            sha: String,
-            message: String,
-            repository_owner: Option<String>,
-            repository_name: Option<String>,
-            repository_type: Option<String>,
-            repository_url: Option<String>,
-            commit_url: String,
-            created_at: Option<DateTime<Utc>>,
-        }
-
         let result = DeserializeGitCommit::deserialize(deserializer)?;
         let default = GitCommit::default();
 
