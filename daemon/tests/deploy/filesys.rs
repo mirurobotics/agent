@@ -74,33 +74,25 @@ impl Fixture {
     }
 
     fn new_queued(&self, cfg_insts: &[ConfigInstance]) -> Deployment {
-        Deployment {
-            target_status: DplTarget::Deployed,
-            activity_status: DplActivity::Queued,
-            config_instance_ids: cfg_insts
-                .iter()
-                .map(|cfg_inst| cfg_inst.id.clone())
-                .collect(),
-            ..Default::default()
-        }
+        Self::new_deployment(DplTarget::Deployed, DplActivity::Queued, cfg_insts)
     }
 
     fn new_staged(&self, cfg_insts: &[ConfigInstance]) -> Deployment {
-        Deployment {
-            target_status: DplTarget::Staged,
-            activity_status: DplActivity::Staged,
-            config_instance_ids: cfg_insts
-                .iter()
-                .map(|cfg_inst| cfg_inst.id.clone())
-                .collect(),
-            ..Default::default()
-        }
+        Self::new_deployment(DplTarget::Staged, DplActivity::Staged, cfg_insts)
     }
 
     fn new_removing(&self, cfg_insts: &[ConfigInstance]) -> Deployment {
+        Self::new_deployment(DplTarget::Archived, DplActivity::Removing, cfg_insts)
+    }
+
+    fn new_deployment(
+        target_status: DplTarget,
+        activity_status: DplActivity,
+        cfg_insts: &[ConfigInstance],
+    ) -> Deployment {
         Deployment {
-            target_status: DplTarget::Archived,
-            activity_status: DplActivity::Removing,
+            target_status,
+            activity_status,
             config_instance_ids: cfg_insts
                 .iter()
                 .map(|cfg_inst| cfg_inst.id.clone())
@@ -557,22 +549,12 @@ pub mod deploy_func_validation_errs {
         let fixture = Fixture::new().await;
 
         let good_path = fixture.fixture_path("good.json").await;
-        let good_cfg = ConfigInstance {
-            filepath: good_path.clone(),
-            ..Default::default()
-        };
-        let bad_cfg = ConfigInstance {
-            filepath: "relative/config.json".to_string(),
-            ..Default::default()
-        };
-        fixture
-            .seed_cfg_inst(&good_cfg, "good content".to_string())
-            .await;
-        fixture
-            .seed_cfg_inst(&bad_cfg, "bad content".to_string())
+        let good_cfg = fixture.seed_new_cfg_inst(&good_path, "good content").await;
+        let bad_cfg = fixture
+            .seed_new_cfg_inst("relative/config.json", "bad content")
             .await;
 
-        let deployment = fixture.new_queued(&[good_cfg.clone(), bad_cfg.clone()]);
+        let deployment = fixture.new_queued(&[good_cfg, bad_cfg]);
         let result = fixture.deploy(&deployment).await;
         assert!(
             matches!(result, Err(DeployErr::PathNotAllowed(_))),
@@ -860,12 +842,12 @@ pub mod remove_func_success {
     #[tokio::test]
     async fn remove_multiple_files() {
         let fixture = Fixture::new().await;
-        let ci_a = seed_and_deploy(&fixture, "a.json", r#"{"a": 1}"#).await;
-        let ci_b = seed_and_deploy(&fixture, "nested/b.json", r#"{"b": 2}"#).await;
-        let dest_a = filesys::File::new(&ci_a.filepath);
-        let dest_b = filesys::File::new(&ci_b.filepath);
+        let a_cfg = seed_and_deploy(&fixture, "a.json", r#"{"a": 1}"#).await;
+        let b_cfg = seed_and_deploy(&fixture, "nested/b.json", r#"{"b": 2}"#).await;
+        let dest_a = filesys::File::new(&a_cfg.filepath);
+        let dest_b = filesys::File::new(&b_cfg.filepath);
 
-        let dpl = fixture.new_removing(&[ci_a, ci_b]);
+        let dpl = fixture.new_removing(&[a_cfg, b_cfg]);
         fixture.remove(&dpl, &[]).await.unwrap();
         assert!(!dest_a.path().exists(), "a.json should be deleted");
         assert!(!dest_b.path().exists(), "b.json should be deleted");
@@ -874,12 +856,12 @@ pub mod remove_func_success {
     #[tokio::test]
     async fn keeps_protected_files() {
         let fixture = Fixture::new().await;
-        let ci_keep = seed_and_deploy(&fixture, "keep.json", r#"{"keep": true}"#).await;
-        let ci_remove = seed_and_deploy(&fixture, "remove.json", r#"{"remove": true}"#).await;
-        let keep_file = filesys::File::new(&ci_keep.filepath);
-        let remove_file = filesys::File::new(&ci_remove.filepath);
+        let keep_cfg = seed_and_deploy(&fixture, "keep.json", r#"{"keep": true}"#).await;
+        let remove_cfg = seed_and_deploy(&fixture, "remove.json", r#"{"remove": true}"#).await;
+        let keep_file = filesys::File::new(&keep_cfg.filepath);
+        let remove_file = filesys::File::new(&remove_cfg.filepath);
 
-        let dpl = fixture.new_removing(&[ci_keep, ci_remove]);
+        let dpl = fixture.new_removing(&[keep_cfg, remove_cfg]);
         fixture
             .remove(&dpl, std::slice::from_ref(&keep_file))
             .await
@@ -1018,18 +1000,10 @@ pub mod remove_func_errs {
         let fixture = Fixture::new().await;
 
         let good_path = fixture.fixture_path("good.json").await;
-        let good_cfg = ConfigInstance {
-            filepath: good_path.clone(),
-            ..Default::default()
-        };
-        let bad_cfg = ConfigInstance {
-            filepath: "relative/config.json".to_string(),
-            ..Default::default()
-        };
-        fixture
-            .seed_cfg_inst(&good_cfg, "good content".to_string())
+        let good_cfg = fixture.seed_new_cfg_inst(&good_path, "good content").await;
+        let bad_cfg = fixture
+            .seed_new_cfg_inst("relative/config.json", "bad content")
             .await;
-        fixture.seed_cfg_inst(&bad_cfg, "bad".to_string()).await;
 
         test_files::seed(&filesys::File::new(&good_path), "on_disk_before_remove").await;
 
