@@ -70,7 +70,8 @@ pub async fn sync<HTTPClientT: http::ClientI>(
     let wait = apply_deployments(args.storage, args.opts, args.event_hub, &mut errors).await;
 
     debug!("pushing deployment status updates to server");
-    if let Err(err) = push_deployments(args.http_client, args.storage.deployments, args.token).await {
+    if let Err(err) = push_deployments(args.http_client, args.storage.deployments, args.token).await
+    {
         errors.push(err);
     }
 
@@ -324,13 +325,19 @@ async fn apply_deployments<'a>(
     let mut wait: Option<chrono::TimeDelta> = None;
     for outcome in outcomes {
         if let Some(err) = outcome.error {
-            error!("error applying deployment {}: {}", outcome.deployment.id, err);
+            error!(
+                "error applying deployment {}: {}",
+                outcome.deployment.id, err
+            );
         } else if outcome.transitioned {
             debug!("successfully applied deployment {}", outcome.deployment.id);
             // emit deployment events on success
             emit_deployment_event(event_hub, &outcome.deployment).await;
         }
-        if let Some(outcome_wait) = outcome.wait.filter(|outcome_wait| *outcome_wait > chrono::TimeDelta::zero()) {
+        if let Some(outcome_wait) = outcome
+            .wait
+            .filter(|outcome_wait| *outcome_wait > chrono::TimeDelta::zero())
+        {
             wait = Some(wait.map_or(outcome_wait, |cur_wait| cur_wait.min(outcome_wait)));
         }
     }
@@ -377,8 +384,12 @@ async fn push_deployment<HTTPClientT: http::ClientI>(
     let payload = UpdateDeploymentRequest {
         activity_status: activity,
         error_status,
-        deployed_at: deployment.deployed_at.map(|timestamp| timestamp.to_rfc3339()),
-        archived_at: deployment.archived_at.map(|timestamp| timestamp.to_rfc3339()),
+        deployed_at: deployment
+            .deployed_at
+            .map(|timestamp| timestamp.to_rfc3339()),
+        archived_at: deployment
+            .archived_at
+            .map(|timestamp| timestamp.to_rfc3339()),
     };
 
     debug!(

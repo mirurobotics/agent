@@ -558,7 +558,8 @@ mod tests {
         async fn true_when_in_cooldown() {
             let fixture = Fixture::new("syncer_ext_cooldown_true").await;
 
-            fixture.syncer
+            fixture
+                .syncer
                 .set_sync_state(State {
                     cooldown_ends_at: Utc::now() + TimeDelta::seconds(60),
                     ..State::default()
@@ -585,7 +586,8 @@ mod tests {
             let fixture = Fixture::new("syncer_ext_cooldown_ends").await;
             let target = Utc::now() + TimeDelta::seconds(120);
 
-            fixture.syncer
+            fixture
+                .syncer
                 .set_sync_state(State {
                     cooldown_ends_at: target,
                     ..State::default()
@@ -636,7 +638,8 @@ mod tests {
             };
 
             let backend_dep_cloned = backend_dep.clone();
-            fixture.http_client
+            fixture
+                .http_client
                 .set_list_all_deployments(move || Ok(vec![backend_dep_cloned.clone()]));
 
             fixture.assert_sync_succeeds().await;
@@ -650,7 +653,8 @@ mod tests {
         async fn success_resets_err_streak() {
             let fixture = Fixture::new("sync_success_resets_streak").await;
 
-            fixture.http_client
+            fixture
+                .http_client
                 .set_list_all_deployments(|| Err(http_err(false)));
 
             // cause 3 non-network failures
@@ -678,7 +682,8 @@ mod tests {
             let fixture = Fixture::new("sync_in_cooldown_error").await;
 
             // set the syncer state to be in cooldown
-            fixture.syncer
+            fixture
+                .syncer
                 .set_sync_state(State {
                     last_attempted_sync_at: DateTime::<Utc>::UNIX_EPOCH,
                     last_synced_at: DateTime::<Utc>::UNIX_EPOCH,
@@ -733,14 +738,19 @@ mod tests {
 
             // all errors need to be a network connection error for the syncer to return a
             // network connection error so only set one false to test this
-            fixture.http_client
+            fixture
+                .http_client
                 .set_list_all_deployments(|| Err(http_err(false)));
-            fixture.http_client.set_update_deployment(|| Err(http_err(true)));
+            fixture
+                .http_client
+                .set_update_deployment(|| Err(http_err(true)));
 
             for i in 0..10 {
                 let cooldown_secs = cooldown::calc(&fixture.backoff, i + 1);
                 let cooldown_duration = TimeDelta::seconds(cooldown_secs);
-                fixture.assert_sync_fails(false, cooldown_duration, i + 1).await;
+                fixture
+                    .assert_sync_fails(false, cooldown_duration, i + 1)
+                    .await;
             }
         }
 
@@ -754,7 +764,9 @@ mod tests {
             for i in 0..10 {
                 let cooldown_secs = cooldown::calc(&fixture.backoff, i + 1);
                 let cooldown_duration = TimeDelta::seconds(cooldown_secs);
-                fixture.assert_sync_fails(false, cooldown_duration, i + 1).await;
+                fixture
+                    .assert_sync_fails(false, cooldown_duration, i + 1)
+                    .await;
             }
 
             // set the http client to return a network connection error
@@ -764,13 +776,15 @@ mod tests {
             let cur_err_streak = 10;
             let base_cooldown = TimeDelta::seconds(fixture.backoff.base_secs);
             for _ in 0..10 {
-                fixture.assert_sync_fails(true, base_cooldown, cur_err_streak)
+                fixture
+                    .assert_sync_fails(true, base_cooldown, cur_err_streak)
                     .await;
             }
 
             // set the http client to not return an error
             fixture.http_client.set_list_all_deployments(|| Ok(vec![]));
-            fixture.http_client
+            fixture
+                .http_client
                 .set_update_deployment(|| Ok(backend_api::models::Deployment::default()));
 
             // recovery
@@ -783,7 +797,8 @@ mod tests {
         async fn network_error_preserves_err_streak() {
             let fixture = Fixture::new("sync_net_preserves_streak").await;
 
-            fixture.http_client
+            fixture
+                .http_client
                 .set_list_all_deployments(|| Err(http_err(false)));
 
             // Cause 3 non-network failures to build up err_streak = 3
@@ -834,7 +849,8 @@ mod tests {
         #[tokio::test]
         async fn skipped_when_backend_unreachable() {
             let fixture = Fixture::new("sync_system_metadata_unreachable").await;
-            fixture.http_client
+            fixture
+                .http_client
                 .set_list_all_deployments(|| Err(http_err(true)));
 
             fixture.syncer.sync().await.unwrap_err();
@@ -847,7 +863,8 @@ mod tests {
         #[tokio::test]
         async fn reported_after_non_network_sync_failure() {
             let fixture = Fixture::new("sync_system_metadata_non_network_failure").await;
-            fixture.http_client
+            fixture
+                .http_client
                 .set_list_all_deployments(|| Err(http_err(false)));
 
             fixture.syncer.sync().await.unwrap_err();
@@ -860,7 +877,9 @@ mod tests {
         #[tokio::test]
         async fn failure_does_not_fail_sync() {
             let fixture = Fixture::new("sync_system_metadata_failure").await;
-            fixture.http_client.set_update_device(|| Err(http_err(false)));
+            fixture
+                .http_client
+                .set_update_device(|| Err(http_err(false)));
 
             fixture.assert_sync_succeeds().await;
 
@@ -877,7 +896,8 @@ mod tests {
         async fn skips_when_in_cooldown() {
             let fixture = Fixture::new("sync_if_not_in_cooldown_skip").await;
 
-            fixture.syncer
+            fixture
+                .syncer
                 .set_sync_state(State {
                     cooldown_ends_at: Utc::now() + TimeDelta::seconds(10),
                     ..State::default()
@@ -946,7 +966,8 @@ mod tests {
         async fn non_network_sync_failure() {
             let fixture = Fixture::new("subscribe_non_network_failure").await;
 
-            fixture.http_client
+            fixture
+                .http_client
                 .set_list_all_deployments(|| Err(http_err(false)));
 
             let subscriber = fixture.syncer.subscribe().await.unwrap();
@@ -1077,14 +1098,16 @@ mod tests {
                 cooldown_ends_at: Utc::now() + TimeDelta::seconds(5),
                 ..Default::default()
             };
-            fixture.storage
+            fixture
+                .storage
                 .deployments
                 .write("dpl_1".to_string(), seeded, |_, _| false, Overwrite::Allow)
                 .await
                 .unwrap();
 
             // Pre-cache content so content pull doesn't fail
-            fixture.storage
+            fixture
+                .storage
                 .cfg_insts
                 .content
                 .write(
@@ -1105,7 +1128,8 @@ mod tests {
                 }]),
                 ..Default::default()
             };
-            fixture.http_client
+            fixture
+                .http_client
                 .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
         }
     }
