@@ -634,9 +634,9 @@ impl ShutdownManager {
 
         let mut first_err: Option<ServerErr> = None;
 
-        self.join_sync_workers(&mut first_err).await;
+        self.join_workers_before_servers(&mut first_err).await;
         self.shutdown_servers(&mut first_err).await;
-        self.join_app_state_workers(&mut first_err).await;
+        self.join_workers_after_servers(&mut first_err).await;
 
         // 9. app state
         self.shutdown_app_state(&mut first_err).await;
@@ -650,7 +650,7 @@ impl ShutdownManager {
         }
     }
 
-    async fn join_sync_workers(&mut self, first_err: &mut Option<ServerErr>) {
+    async fn join_workers_before_servers(&mut self, first_err: &mut Option<ServerErr>) {
         // 1. refresh
         join_worker(
             self.token_refresh_worker_handle.take(),
@@ -679,7 +679,7 @@ impl ShutdownManager {
         }
     }
 
-    async fn join_app_state_workers(&mut self, first_err: &mut Option<ServerErr>) {
+    async fn join_workers_after_servers(&mut self, first_err: &mut Option<ServerErr>) {
         // 5. scan driver worker
         join_worker(self.scan_worker_handle.take(), "scan driver", first_err).await;
 
