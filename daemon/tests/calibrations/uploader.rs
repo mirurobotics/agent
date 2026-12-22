@@ -67,12 +67,6 @@ impl Harness {
         }
     }
 
-    async fn snapshot_file(&self) -> QueueSnapshotFile {
-        QueueSnapshotFile::new_with_default(self.layout.queue(), Default::default())
-            .await
-            .unwrap()
-    }
-
     async fn queued_on_disk(&self) -> usize {
         Queue::from_snapshot(1000, self.snapshot_file().await, Persistence::Durable).len()
     }
@@ -99,6 +93,12 @@ impl Harness {
         self.handle = Some(handle);
     }
 
+    async fn snapshot_file(&self) -> QueueSnapshotFile {
+        QueueSnapshotFile::new_with_default(self.layout.queue(), Default::default())
+            .await
+            .unwrap()
+    }
+
     fn sleep_fn(&self) -> impl Fn(Duration) -> BoxFuture<'static, ()> + Send + 'static {
         let sleep = self.sleep.sleep_fn();
         let clock = self.clock.clone();
@@ -118,16 +118,8 @@ impl Harness {
         move || *clock.lock().unwrap()
     }
 
-    fn uploader(&self) -> &Uploader {
-        self.uploader.as_ref().expect("spawned")
-    }
-
     async fn report(&self, slug: &str) {
         guard(self.uploader().report(report(slug))).await.unwrap();
-    }
-
-    async fn num_queued_uploads(&self) -> usize {
-        guard(self.uploader().num_queued_uploads()).await.unwrap()
     }
 
     async fn latest_entries(&self) -> Vec<ReportMetadata> {
@@ -159,64 +151,18 @@ impl Harness {
         .await;
     }
 
+    async fn num_queued_uploads(&self) -> usize {
+        guard(self.uploader().num_queued_uploads()).await.unwrap()
+    }
+
     async fn stop(&mut self) {
         guard(self.uploader().shutdown()).await.unwrap();
         guard(self.handle.take().unwrap()).await.unwrap();
     }
-}
 
-async fn preloaded(harness: &Harness, slugs: &[&str]) -> Vec<Uuid> {
-    let mut queue = Queue::from_snapshot(1000, harness.snapshot_file().await, Persistence::Durable);
-    let mut ids = Vec::with_capacity(slugs.len());
-    for slug in slugs {
-        let report = report(slug);
-        let id = queue.enqueue(Job::Report(report.metadata)).await.unwrap();
-        let file = harness.report_file(id);
-        files::write_string(&file, &report.data, WriteOptions::OVERWRITE_ATOMIC)
-            .await
-            .unwrap();
-        ids.push(id);
+    fn uploader(&self) -> &Uploader {
+        self.uploader.as_ref().expect("spawned")
     }
-    ids
-}
-
-async fn guard<T>(future: impl Future<Output = T>) -> T {
-    tokio::time::timeout(HANG_GUARD, future)
-        .await
-        .expect("timed out")
-}
-
-async fn eventually<F, Fut>(check: F)
-where
-    F: Fn() -> Fut,
-    Fut: Future<Output = bool>,
-{
-    guard(async {
-        while !check().await {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await;
-}
-
-fn strings(names: &[&str]) -> Vec<String> {
-    names.iter().map(|name| name.to_string()).collect()
-}
-
-fn invalidated_at() -> DateTime<Utc> {
-    received_at() + TimeDelta::hours(1)
-}
-
-fn invalidation(report_id: Uuid) -> Invalidation {
-    Invalidation {
-        report_id,
-        invalidated_at: invalidated_at(),
-        reason: "power cycle".to_string(),
-    }
-}
-
-async fn invalidate(harness: &Harness, report_id: Uuid) -> Result<(), CalibrationsErr> {
-    guard(harness.uploader().invalidate(invalidation(report_id))).await
 }
 
 #[tokio::test]
@@ -523,4 +469,58 @@ async fn a_command_queued_behind_shutdown_fails() {
     );
     guard(harness.handle.take().unwrap()).await.unwrap();
     assert_eq!(harness.queued_on_disk().await, 0);
+}
+
+async fn eventually<F, Fut>(check: F)
+where
+    F: Fn() -> Fut,
+    Fut: Future<Output = bool>,
+{
+    guard(async {
+        while !check().await {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+}
+
+fn strings(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| name.to_string()).collect()
+}
+
+async fn invalidate(harness: &Harness, report_id: Uuid) -> Result<(), CalibrationsErr> {
+    guard(harness.uploader().invalidate(invalidation(report_id))).await
+}
+
+async fn guard<T>(future: impl Future<Output = T>) -> T {
+    tokio::time::timeout(HANG_GUARD, future)
+        .await
+        .expect("timed out")
+}
+
+fn invalidation(report_id: Uuid) -> Invalidation {
+    Invalidation {
+        report_id,
+        invalidated_at: invalidated_at(),
+        reason: "power cycle".to_string(),
+    }
+}
+
+fn invalidated_at() -> DateTime<Utc> {
+    received_at() + TimeDelta::hours(1)
+}
+
+async fn preloaded(harness: &Harness, slugs: &[&str]) -> Vec<Uuid> {
+    let mut queue = Queue::from_snapshot(1000, harness.snapshot_file().await, Persistence::Durable);
+    let mut ids = Vec::with_capacity(slugs.len());
+    for slug in slugs {
+        let report = report(slug);
+        let id = queue.enqueue(Job::Report(report.metadata)).await.unwrap();
+        let file = harness.report_file(id);
+        files::write_string(&file, &report.data, WriteOptions::OVERWRITE_ATOMIC)
+            .await
+            .unwrap();
+        ids.push(id);
+    }
+    ids
 }
