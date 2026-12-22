@@ -79,7 +79,6 @@ where
             None => return Ok(None),
         };
 
-        // update the last accessed time
         self.set_last_accessed(&mut entry, Utc::now()).await?;
 
         Ok(Some(entry))
@@ -128,7 +127,6 @@ where
     where
         F: Fn(Option<&CacheEntry<K, V>>, &V) -> bool + Send + Sync,
     {
-        // if the entry already exists, keep the original created_at time
         let (created_at, last_accessed, is_dirty) = match self.read_entry_optional(&key).await? {
             Some(existing_entry) => (
                 existing_entry.created_at,
@@ -148,7 +146,6 @@ where
             is_dirty,
         };
 
-        // write the entry
         self.write_entry(&entry, overwrite).await?;
         Ok(())
     }
@@ -171,7 +168,6 @@ where
     async fn prune(&mut self) -> Result<(), CacheErr> {
         let capacity = self.capacity().await?;
 
-        // check if there are too many files
         let size = self.size().await?;
         if size <= capacity {
             return Ok(());
@@ -184,10 +180,8 @@ where
             capacity
         );
 
-        // prune the invalid entries first
         self.prune_invalid_entries().await?;
 
-        // prune by last accessed time
         let mut entries = self.entries().await?;
         if entries.len() <= capacity {
             return Ok(());
@@ -208,7 +202,6 @@ where
         let mut filtered_entries: Vec<CacheEntry<K, V>> =
             entries.into_iter().filter(|entry| filter(entry)).collect();
 
-        // update the last accessed time
         for entry in filtered_entries.iter_mut() {
             self.set_last_accessed(entry, Utc::now()).await?;
         }
