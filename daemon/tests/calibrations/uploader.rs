@@ -245,7 +245,10 @@ async fn drains_reports_buffered_before_start_in_order() {
     harness.spawn().await;
 
     harness.await_drained(&["a", "b", "c"]).await;
-    assert!(dirs::files(&harness.layout.reports()).await.unwrap().is_empty());
+    assert!(dirs::files(&harness.layout.reports())
+        .await
+        .unwrap()
+        .is_empty());
     assert!(harness.sleeps_secs().is_empty());
 }
 
@@ -286,12 +289,17 @@ async fn a_failed_store_write_queues_nothing() {
     harness.spawn().await;
     test_dirs::block_with_file(&harness.latest_layout.contents()).await;
 
-    let err = guard(harness.uploader().report(report("a"))).await.unwrap_err();
+    let err = guard(harness.uploader().report(report("a")))
+        .await
+        .unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::FileSysErr(_)), "{err:?}");
     assert_eq!(harness.num_queued_uploads().await, 0);
     assert_eq!(harness.queued_on_disk().await, 0);
-    assert!(dirs::files(&harness.layout.reports()).await.unwrap().is_empty());
+    assert!(dirs::files(&harness.layout.reports())
+        .await
+        .unwrap()
+        .is_empty());
     assert!(harness.sender.sent().is_empty());
 }
 
@@ -307,7 +315,9 @@ async fn a_rejected_report_is_not_stored() {
     harness.spawn_with(options).await;
     harness.report("a").await;
 
-    let err = guard(harness.uploader().report(report("b"))).await.unwrap_err();
+    let err = guard(harness.uploader().report(report("b")))
+        .await
+        .unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::QueueFullErr(_)), "{err:?}");
     assert_eq!(harness.latest_entries().await, [report("a").metadata]);
@@ -322,7 +332,9 @@ async fn an_oversized_report_is_not_stored() {
     };
     harness.spawn_with(options).await;
 
-    let err = guard(harness.uploader().report(report("a"))).await.unwrap_err();
+    let err = guard(harness.uploader().report(report("a")))
+        .await
+        .unwrap_err();
 
     assert!(matches!(err, CalibrationsErr::TooLargeErr(_)), "{err:?}");
     assert_eq!(harness.num_queued_uploads().await, 0);
@@ -345,7 +357,8 @@ async fn an_invalidation_is_stored_and_uploaded() {
     };
     assert_eq!(harness.latest_entries().await, [invalidated]);
     eventually(|| async {
-        harness.sender.invalidations() == [invalidation(report_id)] && harness.num_queued_uploads().await == 0
+        harness.sender.invalidations() == [invalidation(report_id)]
+            && harness.num_queued_uploads().await == 0
     })
     .await;
 }
@@ -482,7 +495,11 @@ async fn a_caller_giving_up_does_not_stop_the_uploader() {
     harness.spawn().await;
 
     assert!(
-        harness.uploader().num_queued_uploads().now_or_never().is_none(),
+        harness
+            .uploader()
+            .num_queued_uploads()
+            .now_or_never()
+            .is_none(),
         "one poll should send the command without waiting for its reply"
     );
 

@@ -85,7 +85,9 @@ async fn writes_the_control_planes_latest_into_the_store() {
     assert_eq!(found, expected);
     assert_eq!(fixture.client.call_count(Call::GetCalibrationContent), 2);
     let requests = fixture.client.requests();
-    assert!(requests.iter().all(|request| request.token.as_deref() == Some("tok")));
+    assert!(requests
+        .iter()
+        .all(|request| request.token.as_deref() == Some("tok")));
     let expand = ("expand".to_string(), "reported_by".to_string());
     assert!(requests[0].query.contains(&expand));
 }
@@ -217,7 +219,9 @@ async fn an_unreadable_store_fails_the_call() {
 #[tokio::test]
 async fn a_failed_list_fails_the_call() {
     let fixture = Fixture::new();
-    fixture.client.set_list_latest_calibrations(|| Err(mock_err()));
+    fixture
+        .client
+        .set_list_latest_calibrations(|| Err(mock_err()));
 
     let result = fixture.pull(latest::DEFAULT_CAPACITY).await;
 
@@ -260,7 +264,9 @@ fn fail_lists(fixture: &Fixture, failures: &[bool]) -> Arc<Mutex<Vec<Instant>>> 
             None => Ok(list.clone()),
         }
     });
-    fixture.client.set_get_calibration_content(|id| Ok(content(id)));
+    fixture
+        .client
+        .set_get_calibration_content(|id| Ok(content(id)));
     times
 }
 
@@ -271,7 +277,8 @@ fn gaps(times: &Mutex<Vec<Instant>>) -> Vec<Duration> {
 
 async fn pull_until_success(fixture: &Fixture) -> Vec<ReportMetadata> {
     let store = latest_store(&fixture.dir, latest::DEFAULT_CAPACITY).await;
-    calibrations::pull_latest_until_success(&store, &fixture.client, token_manager().as_ref()).await;
+    calibrations::pull_latest_until_success(&store, &fixture.client, token_manager().as_ref())
+        .await;
     store.list(&Filter::default()).await.unwrap()
 }
 
