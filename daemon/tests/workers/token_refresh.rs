@@ -20,15 +20,15 @@ use chrono::{TimeDelta, Utc};
 use tokio::sync::broadcast;
 use tokio::task::JoinHandle;
 
+const REFRESH_ADVANCE_SECS: i64 = 10 * 60; // 10 minutes
+const BACKOFF: cooldown::Backoff = cooldown::Backoff {
+    base_secs: 30,
+    growth_factor: 2,
+    max_secs: 12 * 60 * 60,
+};
+
 pub mod run_refresh_token_worker {
     use super::*;
-
-    const REFRESH_ADVANCE_SECS: i64 = 10 * 60; // 10 minutes
-    const BACKOFF: cooldown::Backoff = cooldown::Backoff {
-        base_secs: 30,
-        growth_factor: 2,
-        max_secs: 12 * 60 * 60,
-    };
 
     struct Worker {
         token_mngr: Arc<MockTokenManager>,
@@ -242,18 +242,11 @@ pub mod calc_refresh_wait {
         };
         let token_mngr = MockTokenManager::new(token);
 
-        let refresh_advance = 10 * 60; // 10 minutes
-        let cooldown = cooldown::Backoff {
-            base_secs: 30,
-            growth_factor: 2,
-            max_secs: 12 * 60 * 60,
-        };
-
         for i in 0..10 {
             let err_streak = i;
             let actual =
-                calc_refresh_wait(&token_mngr, refresh_advance, err_streak, cooldown).await;
-            let expected_secs = cooldown::calc(&cooldown, err_streak);
+                calc_refresh_wait(&token_mngr, REFRESH_ADVANCE_SECS, err_streak, BACKOFF).await;
+            let expected_secs = cooldown::calc(&BACKOFF, err_streak);
             let expected = Duration::from_secs(expected_secs as u64);
             assert_eq!(expected, actual);
         }
@@ -267,18 +260,11 @@ pub mod calc_refresh_wait {
         };
         let token_mngr = MockTokenManager::new(token);
 
-        let refresh_advance = 10 * 60; // 10 minutes
-        let cooldown = cooldown::Backoff {
-            base_secs: 30,
-            growth_factor: 2,
-            max_secs: 12 * 60 * 60,
-        };
-
         for i in 0..10 {
             let err_streak = i;
             let sleep_duration =
-                calc_refresh_wait(&token_mngr, refresh_advance, err_streak, cooldown).await;
-            let expected_secs = cooldown::calc(&cooldown, err_streak);
+                calc_refresh_wait(&token_mngr, REFRESH_ADVANCE_SECS, err_streak, BACKOFF).await;
+            let expected_secs = cooldown::calc(&BACKOFF, err_streak);
             let expected = Duration::from_secs(expected_secs as u64);
             assert_eq!(sleep_duration, expected);
         }
@@ -292,18 +278,11 @@ pub mod calc_refresh_wait {
         };
         let token_mngr = MockTokenManager::new(token);
 
-        let refresh_advance = 10 * 60; // 10 minutes
-        let cooldown = cooldown::Backoff {
-            base_secs: 30,
-            growth_factor: 2,
-            max_secs: 12 * 60 * 60,
-        };
-
         // expect to wait until 10 minutes before expiration (25 minutes)
         for i in 0..10 {
             let err_streak = i;
             let actual =
-                calc_refresh_wait(&token_mngr, refresh_advance, err_streak, cooldown).await;
+                calc_refresh_wait(&token_mngr, REFRESH_ADVANCE_SECS, err_streak, BACKOFF).await;
             let expected = Duration::from_secs(25 * 60);
             assert!(actual < expected);
             assert!(actual > expected - Duration::from_secs(5));
