@@ -88,8 +88,7 @@ impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> LiveExecutor<C, T, X> {
                 credentials,
             }));
         }
-        // A gone upload isn't pending, so confirm accepts it only if an earlier
-        // attempt confirmed it, and rejects a deleted or failed one.
+        // lint:allow(funccomment) — confirm accepts a gone upload only if it was already confirmed
         match self.confirm_upload(id).await {
             Ok(()) => {
                 info!("upload: upload {id} was already confirmed");
@@ -175,7 +174,7 @@ impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> UploadExecutor for LiveE
             PrepareOutcome::Ready(prepared) => prepared,
             PrepareOutcome::AlreadyUploaded => return Ok(PrepareOutcome::AlreadyUploaded),
         };
-        // Best effort: on failure, the transfer rechecks the saved multipart upload.
+        // lint:allow(funccomment) — best effort: the transfer rechecks the saved multipart upload
         match self
             .transfer
             .reuse_or_create_multipart(&prepared.credentials, &prepared.checkpoint, &job.file)
@@ -254,8 +253,6 @@ mod tests {
 
     #[tokio::test]
     async fn end_to_end_with_sdk_transfer_over_replayed_s3() {
-        // Same composition as production — LiveExecutor over the real
-        // SdkTransfer — with the S3 exchange replayed offline.
         let replay = replayed_put();
         let client = Arc::new(MockClient::default());
         client.set_create_upload(|| Ok(pending_response()));
@@ -274,9 +271,6 @@ mod tests {
         };
         executor.upload(&job, &prepared).await.unwrap();
 
-        // The replay client saw exactly one PUT at the expected URI — the create
-        // response's credentials and destination drove the production transfer —
-        // stamped with the create response's metadata map.
         let requests = replay.actual_requests().collect::<Vec<_>>();
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].method(), "PUT");

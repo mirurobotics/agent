@@ -29,8 +29,7 @@ impl Store {
 
         let written = self.exec_multipart_upload(&src, dst, &upload_id).await;
         if !matches!(written, Ok(WriteOutcome::Created)) {
-            // Best-effort cleanup: don't mask the original error if the abort
-            // itself fails.
+            // lint:allow(funccomment) — a failed abort must not mask the original error
             let _ = self.abort_multipart_upload(dst, &upload_id).await;
         }
         written.map(|_| ())
@@ -48,7 +47,6 @@ impl Store {
         let written = self
             .complete_multipart_upload(dst, upload_id, &parts)
             .await?;
-        // The object already existed: abort this upload's leftover parts
         if matches!(written, WriteOutcome::AlreadyExists) {
             let _ = self.abort_multipart_upload(dst, upload_id).await;
         }
@@ -158,7 +156,8 @@ impl Store {
         let part_size = Self::part_size_for(size);
         let mut plan = Vec::new();
         let mut offset: u64 = 0;
-        let mut part_number: i32 = 1; // S3 part numbers are 1-based.
+        // lint:allow(funccomment) — S3 part numbers start at 1
+        let mut part_number: i32 = 1;
 
         while offset < size {
             let len = part_size.min(size - offset);
@@ -305,7 +304,6 @@ mod tests {
 
     #[test]
     fn part_size_uses_fixed_size_below_the_part_ceiling() {
-        // A file that fits in ≤ 10,000 fixed-size parts keeps the fixed size.
         assert_eq!(Store::part_size_for(0), PART_SIZE);
         assert_eq!(Store::part_size_for(PART_SIZE), PART_SIZE);
         assert_eq!(Store::part_size_for(PART_SIZE * MAX_PARTS), PART_SIZE);
@@ -313,8 +311,6 @@ mod tests {
 
     #[test]
     fn part_size_grows_to_stay_under_the_part_ceiling() {
-        // One byte past the fixed-size ceiling forces a larger part size so the
-        // count stays ≤ 10,000.
         let size = PART_SIZE * MAX_PARTS + 1;
         let part = Store::part_size_for(size);
         assert!(part > PART_SIZE);
@@ -323,16 +319,11 @@ mod tests {
 
     #[test]
     fn part_size_never_drops_below_the_minimum() {
-        // Pathological: a size that would compute a sub-5-MiB part is floored at
-        // the S3 minimum. `ceil(size / 10_000)` < 5 MiB when size is small, but
-        // such sizes take the fixed-size branch; to hit the floor directly we
-        // check the max() guard holds at the branch boundary.
         assert!(Store::part_size_for(u64::MAX) >= MIN_PART_SIZE);
     }
 
     #[test]
     fn part_plan_final_part_carries_the_remainder() {
-        // A full part plus a small tail: two parts, the last carrying the leftover.
         assert_eq!(
             Store::part_plan(PART_SIZE + 1024),
             vec![(1, 0, PART_SIZE), (2, PART_SIZE, 1024)]
@@ -341,7 +332,6 @@ mod tests {
 
     #[test]
     fn part_plan_exact_multiple_has_no_trailing_zero_part() {
-        // An exact multiple of the part size splits evenly with no zero-length tail.
         assert_eq!(
             Store::part_plan(3 * PART_SIZE),
             vec![
@@ -354,15 +344,11 @@ mod tests {
 
     #[test]
     fn part_plan_single_full_part() {
-        // Exactly one part size yields a single full part.
         assert_eq!(Store::part_plan(PART_SIZE), vec![(1, 0, PART_SIZE)]);
     }
 
     #[test]
     fn part_plan_grown_size_fits_limit_and_covers_all() {
-        // A size that forces `part_size_for` to grow past the fixed size. The plan
-        // must stay within the part limit, be contiguous with ascending 1-based
-        // part numbers, and cover every byte exactly once (no gap/overlap).
         let size = PART_SIZE * MAX_PARTS + 1;
         let plan = Store::part_plan(size);
 
@@ -371,12 +357,12 @@ mod tests {
         let mut expected_offset: u64 = 0;
         let mut total_len: u64 = 0;
         for (i, &(part_number, offset, len)) in plan.iter().enumerate() {
-            assert_eq!(part_number, (i + 1) as i32); // 1-based, ascending.
-            assert_eq!(offset, expected_offset); // contiguous.
+            assert_eq!(part_number, (i + 1) as i32);
+            assert_eq!(offset, expected_offset);
             expected_offset += len;
             total_len += len;
         }
-        assert_eq!(total_len, size); // full coverage, no gap/overlap.
+        assert_eq!(total_len, size, "the parts should cover every byte once");
     }
 
     const UPLOAD_ID: &str = "test-upload-id";
@@ -499,9 +485,6 @@ mod tests {
         #[tokio::test]
         async fn small_file_uploads_as_single_part() {
             let key = "big.bin";
-            // The 8 MiB part size dwarfs this file, so it uploads as a single part —
-            // enough to exercise the full create → upload_part → complete sequence
-            // without a huge fixture.
             let src = temp_file_with(b"multipart-body").await;
 
             let (store, replay) = store_with(vec![
@@ -515,7 +498,6 @@ mod tests {
                 .await
                 .unwrap();
 
-            // create → upload_part → complete (bodies ignored via [`shape`]).
             assert_eq!(
                 actual_shapes(&replay),
                 vec![create_shape(), upload_part_shape(1), complete_shape()]
@@ -536,18 +518,19 @@ mod tests {
                 .await
                 .unwrap();
 
-            // Only the complete writes the object; create and the parts don't.
             let precondition = replay
                 .actual_requests()
                 .map(|request| request.headers().get("if-none-match").map(str::to_string))
                 .collect::<Vec<_>>();
-            assert_eq!(precondition, vec![None, None, Some("*".to_string())]);
+            assert_eq!(
+                precondition,
+                vec![None, None, Some("*".to_string())],
+                "only the complete request writes the object"
+            );
         }
 
         #[tokio::test]
         async fn existing_object_counts_as_uploaded() {
-            // An earlier upload created the object, so completing this one gets
-            // 412 and its parts are aborted rather than left behind.
             let src = temp_file_with(b"multipart-body").await;
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(create_req(), create_resp()),
@@ -589,8 +572,6 @@ mod tests {
                 .await
                 .unwrap();
 
-            // Metadata is fixed at initiation: only the CreateMultipartUpload
-            // request carries the header.
             let requests = replay.actual_requests().collect::<Vec<_>>();
             assert_eq!(
                 requests[0].headers().get("x-amz-meta-device_id"),
@@ -603,7 +584,6 @@ mod tests {
             let key = "big.bin";
             let src = temp_file_with(b"multipart-body").await;
 
-            // Well-formed XML but with no <UploadId> element.
             let no_id_resp = http::Response::builder()
             .status(200)
             .header("content-type", "application/xml")
@@ -627,9 +607,6 @@ mod tests {
             let key = "big.bin";
             let src = temp_file_with(b"multipart-body").await;
 
-            // The part upload succeeds (200) but the response omits the ETag header,
-            // so `upload_part` yields `InvalidResponseErr`, which propagates through
-            // `exec_multipart_upload` and triggers the best-effort abort.
             let part_no_etag = http::Response::builder()
                 .status(200)
                 .body(SdkBody::empty())
@@ -647,7 +624,6 @@ mod tests {
                 .unwrap_err();
             assert!(matches!(err, S3Err::InvalidResponseErr(_)));
 
-            // Missing ETag → best-effort abort as the final request.
             assert_eq!(
                 actual_shapes(&replay),
                 vec![create_shape(), upload_part_shape(1), abort_shape()]
@@ -659,8 +635,6 @@ mod tests {
             let key = "big.bin";
             let src = temp_file_with(b"multipart-body").await;
 
-            // CreateMultipartUpload itself fails with a 403 — no upload exists to
-            // abort, so the error surfaces directly.
             let (store, _replay) =
                 store_with(vec![ReplayEvent::new(create_req(), access_denied_resp())]);
 
@@ -676,7 +650,6 @@ mod tests {
             let key = "big.bin";
             let src = temp_file_with(b"multipart-body").await;
 
-            // The upload_part call fails with a 403, which must trigger an abort.
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(create_req(), create_resp()),
                 ReplayEvent::new(upload_part_req(1), access_denied_resp()),
@@ -700,8 +673,6 @@ mod tests {
             let key = "big.bin";
             let src = temp_file_with(b"multipart-body").await;
 
-            // The part uploads fine, but CompleteMultipartUpload fails, which must
-            // trigger an abort of the in-progress upload.
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(create_req(), create_resp()),
                 ReplayEvent::new(upload_part_req(1), upload_part_resp("\"etag-part-1\"")),
@@ -731,9 +702,6 @@ mod tests {
             let key = "big.bin";
             let src = temp_file_with(b"multipart-body").await;
 
-            // The part upload fails, triggering a best-effort abort — but the abort
-            // itself also fails (403). The abort is best-effort, so its failure is
-            // swallowed and the ORIGINAL upload_part error still surfaces.
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(create_req(), create_resp()),
                 ReplayEvent::new(upload_part_req(1), access_denied_resp()),
@@ -744,10 +712,8 @@ mod tests {
                 .put_multipart(source_of(&src).await, &obj(key), &HashMap::new())
                 .await
                 .unwrap_err();
-            // The surfaced error is the original part failure, not the abort failure.
             assert!(matches!(err, S3Err::RequestFailedErr(_)));
 
-            // Abort was still attempted (best-effort) as the final request.
             assert_eq!(
                 actual_shapes(&replay),
                 vec![create_shape(), upload_part_shape(1), abort_shape()]
@@ -756,9 +722,7 @@ mod tests {
 
         #[tokio::test]
         async fn source_truncated_after_open_maps_to_local_io_err() {
-            // A file truncated after it was sized is shorter than the part, so
-            // building the part's body fails and the upload is aborted before
-            // any part leaves the client.
+            // lint:allow(funccomment) — truncated after it was sized, so building the part fails
             let src = temp_file_with(b"multipart-body").await;
             let source = source_of(&src).await;
             tokio::fs::OpenOptions::new()
@@ -922,13 +886,11 @@ mod tests {
                 .await
                 .unwrap();
 
-            // list_parts → upload part 2 only → complete. Part 1 is never re-uploaded.
             assert_eq!(
                 actual_shapes(&replay),
                 vec![list_parts_shape(), upload_part_shape(2), complete_shape()]
             );
 
-            // Both parts listed in order: part 1 reuses its landed etag, part 2 the fresh one.
             assert_complete_manifest(&replay, &[(1, "landed-1"), (2, "fresh-2")]);
         }
 
@@ -951,7 +913,6 @@ mod tests {
             assert!(matches!(err.code(), Code::ResourceNotFound));
             assert_eq!(err.http_status().as_u16(), 404);
 
-            // Only the list_parts call fired — no upload, no complete (and no abort).
             assert_eq!(actual_shapes(&replay), vec![list_parts_shape()]);
         }
 
@@ -1011,8 +972,6 @@ mod tests {
                 .await
                 .unwrap();
 
-            // Two list pages (the second following the marker), then complete —
-            // every part landed via the listing, so nothing is re-uploaded.
             assert_eq!(
                 actual_shapes(&replay),
                 vec![
@@ -1031,9 +990,6 @@ mod tests {
 
         #[tokio::test]
         async fn resume_part_failure_does_not_abort() {
-            // Part 1 landed; uploading part 2 fails (403). A resume must NOT abort —
-            // no abort (or complete) event is queued, so an abort would panic the
-            // replay client on an unexpected request.
             let temp_file = two_part_file().await;
             let src = source_of(&temp_file).await;
 
@@ -1051,7 +1007,6 @@ mod tests {
                 .unwrap_err();
             assert!(matches!(err, S3Err::RequestFailedErr(_)));
 
-            // list_parts → upload part 2 (which failed). No abort, no complete.
             assert_eq!(
                 actual_shapes(&replay),
                 vec![list_parts_shape(), upload_part_shape(2)]
@@ -1060,8 +1015,6 @@ mod tests {
 
         #[tokio::test]
         async fn resume_zero_landed_uploads_all() {
-            // A valid upload with zero landed parts (empty listing) is NOT a missing
-            // upload: every part is uploaded, then complete.
             let temp_file = two_part_file().await;
             let src = source_of(&temp_file).await;
 
@@ -1090,8 +1043,6 @@ mod tests {
 
         #[tokio::test]
         async fn resume_all_landed_uploads_nothing() {
-            // Both parts already landed (single page): nothing is re-uploaded, and
-            // the complete manifest carries both landed etags in ascending order.
             let temp_file = two_part_file().await;
             let src = source_of(&temp_file).await;
 
@@ -1114,20 +1065,16 @@ mod tests {
                 .await
                 .unwrap();
 
-            // list_parts → complete. No upload_part: every part was already landed.
             assert_eq!(
                 actual_shapes(&replay),
                 vec![list_parts_shape(), complete_shape()]
             );
 
-            // Both landed parts listed in ascending order.
             assert_complete_manifest(&replay, &[(1, "landed-1"), (2, "landed-2")]);
         }
 
         #[tokio::test]
         async fn resume_of_an_existing_object_is_aborted() {
-            // An earlier attempt stored the object, so completing gets 412 and
-            // this upload is aborted.
             let temp_file = two_part_file().await;
             let src = source_of(&temp_file).await;
 
@@ -1163,8 +1110,6 @@ mod tests {
 
         #[tokio::test]
         async fn small_file_routes_to_single_put() {
-            // A body well under PART_SIZE must take the single-part branch:
-            // exactly one PutObject, no multipart calls.
             let src = temp_file_with(b"tiny").await;
             let (store, replay) =
                 store_expecting(req("PUT", "small.bin?x-id=PutObject"), resp(200, &[]));
@@ -1182,11 +1127,6 @@ mod tests {
 
         #[tokio::test]
         async fn large_file_routes_to_multipart() {
-            // The crate constant is private; re-declare it locally to size a
-            // fixture just past the routing threshold. 8 MiB + 1 KiB => 2 parts
-            // (8 MiB, 1 KiB).
-            const PART_SIZE: u64 = 8 * 1024 * 1024;
-            // Recognizable byte pattern so each part's body can be checked against its slice.
             let big: Vec<u8> = (0..(PART_SIZE + 1024)).map(|i| i as u8).collect();
             let src = temp_file_with(&big).await;
 
@@ -1215,7 +1155,6 @@ mod tests {
             assert_complete_manifest(&replay, &[(1, "etag-part-1"), (2, "etag-part-2")]);
 
             let requests = replay.actual_requests().collect::<Vec<_>>();
-            // Each part must carry its own file slice (right offset and length).
             assert!(
                 recorded_payload(requests[1]).await == big[..PART_SIZE as usize],
                 "part 1 must be the first PART_SIZE bytes of the source"

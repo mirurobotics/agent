@@ -158,16 +158,11 @@ impl Store {
     }
 
     async fn write_body(mut body: ByteStream, src: &Object, dest: &File) -> Result<(), S3Err> {
-        // Stream the body straight to `dest`, chunk by chunk, so a body-read
-        // failure (a retryable transport error) is classified distinctly from a
-        // local write failure. `File::create` truncates any existing file. On
-        // failure a partially-written `dest` may remain; cleaning that up is the
-        // caller's responsibility.
+        // lint:allow(funccomment) — a failure can leave a partial `dest` for the caller to clean
         let file = tokio::fs::File::create(dest.path())
             .await
             .map_err(|err| errors::map_body_io_err("get_object", src, dest, err))?;
-        // Every write on an unbuffered tokio File dispatches a blocking task —
-        // buffer so large downloads don't pay one dispatch per body chunk.
+        // lint:allow(funccomment) — an unbuffered tokio File dispatches a blocking task per write
         let mut writer = tokio::io::BufWriter::with_capacity(512 * 1024, file);
         while let Some(chunk) = body.next().await {
             let chunk = chunk.map_err(|err| errors::map_body_read_err("get_object", src, &err))?;
@@ -296,7 +291,7 @@ pub(super) mod tests {
     }
 
     pub(crate) fn store_on(client: impl HttpClient + 'static) -> Store {
-        // Path-style URLs, so request URIs match `uri()`.
+        // lint:allow(funccomment) — path-style URLs, so request URIs match `uri()`
         let config = aws::config(test_config(), SharedHttpClient::new(client), true);
         Store::new(Options { config, gcs: false })
     }
@@ -422,7 +417,6 @@ pub(super) mod tests {
                 },
                 region: "us-west-2".to_string(),
             };
-            // Constructing must not panic or touch the network.
             let config = aws::config(cfg, sdk::http_client(), false);
             let _store = Store::new(Options { config, gcs: false });
         }
@@ -467,9 +461,8 @@ pub(super) mod tests {
                 .await
                 .unwrap_err();
 
-            // Only the call's time limit can end it: stall protection measures on
-            // the wall clock, which barely moves while paused time races ahead.
             assert!(matches!(err, S3Err::ConnectionErr(_)), "got {err:?}");
+            // lint:allow(funccomment) — stall protection uses the wall clock, not paused time
             assert_eq!(start.elapsed(), sdk::upload_timeout(len as u64));
         }
 
@@ -478,7 +471,6 @@ pub(super) mod tests {
             let dst = obj("k");
             let temp_file = temp_file_with(&vec![0u8; 256 * 1024]).await;
             let src = Source::open(temp_file.to_file(), &dst).await.unwrap();
-            // A 1 s grace and no SDK retries keep the test short.
             let fast_stall = StalledStreamProtectionConfig::enabled()
                 .grace_period(Duration::from_secs(1))
                 .build();
@@ -490,10 +482,9 @@ pub(super) mod tests {
                 .build();
             let store = Store::new(Options { config, gcs: false });
 
-            // Shorter than the call's time limit, so only stall protection can
-            // end the call.
             let metadata = HashMap::new();
             let put = store.put_singlepart(src, &dst, &metadata);
+            // lint:allow(funccomment) — below the call's limit, so only stall protection ends it
             let result = tokio::time::timeout(Duration::from_secs(30), put)
                 .await
                 .expect("stall protection ends the call");
@@ -551,8 +542,6 @@ pub(super) mod tests {
             #[tokio::test]
             async fn put_empty_file_succeeds() {
                 let key = "artifacts/empty.txt";
-                // A 0-byte source must still produce exactly one PUT — an empty body
-                // is a valid object, not a skipped request.
                 let src = temp_file_with(b"").await;
                 let (store, replay) = store_expecting(
                     req("PUT", "artifacts/empty.txt?x-id=PutObject"),
@@ -618,8 +607,6 @@ pub(super) mod tests {
 
             #[tokio::test]
             async fn put_of_an_existing_object_counts_as_uploaded() {
-                // A retry after a lost success: the object is already there, so
-                // the create-only write gets 412.
                 let key = "artifacts/hello.txt";
                 let src = temp_file_with(b"hello world").await;
                 let (store, replay) = store_expecting(
@@ -671,8 +658,6 @@ pub(super) mod tests {
 
             #[tokio::test]
             async fn put_missing_source_maps_to_filesys_err() {
-                // `put` opens the source before routing by size, so a missing
-                // file fails before any request is dispatched.
                 let (store, replay) = store_with(vec![]);
                 let missing = missing_file();
 
@@ -690,9 +675,7 @@ pub(super) mod tests {
 
             #[tokio::test]
             async fn put_unopenable_source_maps_to_local_io_err() {
-                // Every platform rejects a path with an interior NUL byte as
-                // `InvalidInput` rather than `NotFound`, so the open fails as
-                // `LocalIoErr` before any request.
+                // lint:allow(funccomment) — a NUL byte is `InvalidInput`, not `NotFound`
                 let src = File::new("/tmp/bad\0name.bin");
                 let (store, replay) = store_with(vec![]);
 
@@ -738,10 +721,8 @@ pub(super) mod tests {
             #[tokio::test]
             async fn get_overwrites_existing_destination() {
                 let key = "blobs/data.bin";
-                // Pre-write stale content that is LONGER than the new payload, so an
-                // accidental append (or a failure to truncate) would leave trailing
-                // bytes and be caught by the exact-equality assertion below.
                 let dest = test_files::temp("s3-dest").unwrap();
+                // lint:allow(funccomment) — longer than the new payload, so a missed truncate shows
                 files::write_bytes(
                     dest.file(),
                     b"OLD-STALE-CONTENT",
@@ -764,7 +745,6 @@ pub(super) mod tests {
             #[tokio::test]
             async fn get_empty_object_writes_empty_file() {
                 let key = "blobs/empty.bin";
-                // An empty object body is a success: a 0-byte file is written.
                 let dest = test_files::temp("s3-dest").unwrap();
                 let (store, replay) =
                     store_expecting(req("GET", "blobs/empty.bin?x-id=GetObject"), resp(200, &[]));
@@ -782,9 +762,6 @@ pub(super) mod tests {
             #[tokio::test]
             async fn get_to_missing_parent_dir_maps_to_local_io_err() {
                 let key = "blobs/data.bin";
-                // The destination's parent directory does not exist, so creating the
-                // file fails after the object is fetched — exercising the streaming
-                // I/O error path.
                 let dest = File::new("/nonexistent/dir/out.bin");
                 let (store, _replay) = store_expecting(
                     req("GET", "blobs/data.bin?x-id=GetObject"),
@@ -794,7 +771,6 @@ pub(super) mod tests {
                 let err = store.get(&obj(key), &dest).await.unwrap_err();
 
                 assert!(matches!(err, S3Err::LocalIoErr(_)));
-                // Creating the file failed, so nothing was written at `dest`.
                 assert!(!dest.path().exists());
             }
         }
@@ -876,10 +852,8 @@ pub(super) mod tests {
 
             #[tokio::test]
             async fn transport_failure_maps_to_connection_err() {
-                // With no replay events, the connector fails to dispatch the request,
-                // which the SDK surfaces as `SdkError::DispatchFailure` — the mapper's
-                // network-connection path.
                 let dest = test_files::temp("s3-dest").unwrap();
+                // lint:allow(funccomment) — with no replay events, the request fails to dispatch
                 let (store, _replay) = store_with(vec![]);
 
                 let err = store.get(&obj("any.txt"), dest.file()).await.unwrap_err();
@@ -911,9 +885,8 @@ pub(super) mod tests {
 
             #[tokio::test]
             async fn delete_missing_key_is_idempotent() {
-                // S3 returns 204 whether or not the key existed — this documents the
-                // module's "delete is idempotent for missing keys" contract.
                 let key = "blobs/never-existed.bin";
+                // lint:allow(funccomment) — S3 returns 204 whether or not the key existed
                 let (store, replay) = store_expecting(
                     req("DELETE", "blobs/never-existed.bin?x-id=DeleteObject"),
                     resp(204, &[]),
@@ -975,7 +948,6 @@ pub(super) mod tests {
 
             #[tokio::test]
             async fn head_403_propagates_as_request_failed() {
-                // HEAD has no response body; a 403 has no XML payload.
                 let (store, _replay) = store_expecting(req("HEAD", "denied.txt"), resp(403, &[]));
 
                 let err = store.exists(&obj("denied.txt")).await.unwrap_err();

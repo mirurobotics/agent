@@ -91,17 +91,13 @@ where
         loop {
             let flow = match self.uploader.next_attempt().await {
                 NextAttempt::Ready(entry) => self.run_attempt(entry).await,
-                // idle: nothing to interleave, just wait for the next command
                 NextAttempt::Empty => {
                     info!("upload: queue empty; awaiting next command");
                     let Some(cmd) = self.receiver.recv().await else {
-                        // all senders dropped
                         break;
                     };
                     self.handle_command(cmd).await
                 }
-                // every queued entry is waiting out its backoff: sleep until
-                // the earliest deadline (or a command) and re-evaluate
                 NextAttempt::Backoff(wait) => self.idle_wait(wait).await,
             };
             if let Flow::Shutdown = flow {
@@ -113,8 +109,7 @@ where
     async fn run_attempt(&mut self, entry: QueueEntry) -> Flow {
         let started = Instant::now();
         match self.attempt(&entry).await {
-            // the attempt was cancelled -> leave the entry in the queue so the next
-            // boot picks it up rather than losing it
+            // lint:allow(funccomment) — the entry stays queued, so the next boot picks it up
             None => Flow::Shutdown,
             Some(result) => {
                 let ran_for = started.elapsed();
@@ -144,7 +139,6 @@ where
         tokio::select! {
             biased;
             cmd = self.receiver.recv() => match cmd {
-                // all senders dropped
                 None => Flow::Shutdown,
                 Some(cmd) => self.handle_command(cmd).await,
             },
@@ -157,7 +151,7 @@ where
         loop {
             tokio::select! {
                 result = &mut fut => return Some(result),
-                // recv is cancel-safe: losing the race never drops a command
+                // lint:allow(funccomment) — recv is cancel-safe, so no command is dropped
                 cmd = self.receiver.recv() => match cmd {
                     None => return None,
                     Some(cmd) => {
