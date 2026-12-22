@@ -129,6 +129,7 @@ pub mod run {
         };
         p.syncer.set_state(state);
 
+        // lint:allow(funccomment) — the poller sleeps for the longer of the two waits
         for _ in 0..10 {
             p.assert_next_sleep(secs_until_cooldown, 0).await;
             p.sleep_ctrl.release().await;
