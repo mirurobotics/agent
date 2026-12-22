@@ -41,12 +41,15 @@ pub mod write {
         let value: Value = files::read_json(&file).await.unwrap();
         assert_eq!(value, json!({"port": 1234, "token": token.expose_secret()}));
 
-        // the atomic write leaves no temp files behind
         let names: Vec<String> = std::fs::read_dir(file.parent().unwrap().path())
             .unwrap()
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
-        assert_eq!(names, vec!["device-api.json".to_string()]);
+        assert_eq!(
+            names,
+            vec!["device-api.json".to_string()],
+            "the atomic write should leave no temp files"
+        );
     }
 
     #[cfg(unix)]

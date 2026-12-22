@@ -64,11 +64,9 @@ mod display {
         let rendered = format!("{err}");
         assert!(rendered.contains("device file error"));
         assert!(rendered.contains("jwt error"));
-        // confirm both source error displays are interpolated
         assert!(rendered.contains(&format!("{}", filesys_err())));
         assert!(rendered.contains(&format!("{}", crypt_err())));
 
-        // ensure the wrapped variant routes through Display via transparent
         let storage: DiskErr = DiskErr::ResolveDeviceIDErr(Box::new(ResolveDeviceIDErr {
             device_file_err: Box::new(filesys_err()),
             jwt_err: Box::new(crypt_err()),

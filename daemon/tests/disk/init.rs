@@ -116,7 +116,6 @@ pub mod reset_retry_state_on_init {
 
         let storage = init_storage(&layout).await;
 
-        // dirty deployment should be reset
         let loaded_dirty = storage
             .deployments
             .read_optional("dpl-dirty".to_string())
@@ -126,7 +125,6 @@ pub mod reset_retry_state_on_init {
         assert_eq!(dpl.attempts, 0);
         assert!(dpl.has_clean_retry_state());
 
-        // clean deployment should still be clean (unchanged)
         let loaded_clean = storage
             .deployments
             .read_optional("dpl-clean".to_string())
@@ -162,7 +160,6 @@ pub mod reset_retry_state_on_init {
 
         let storage = init_storage(&layout).await;
 
-        // retry state is reset but the pending push (dirty flag) survives
         let entry = storage
             .deployments
             .read_entry("dpl-dirty-pending".to_string())
@@ -175,7 +172,6 @@ pub mod reset_retry_state_on_init {
             "dirty flag should survive the retry state reset"
         );
 
-        // the clean, non-dirty entry is untouched
         let entry = storage
             .deployments
             .read_entry("dpl-clean".to_string())

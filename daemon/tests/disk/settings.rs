@@ -30,7 +30,6 @@ fn serialize_deserialize_settings() {
 
 #[test]
 fn deserialize_settings() {
-    // valid deserialization
     let settings = Settings {
         log_level: LogLevel::Debug,
         backend: Backend {
@@ -58,21 +57,16 @@ fn deserialize_settings() {
     let deserialized = serde_json::from_value::<Settings>(valid_input).unwrap();
     assert_eq!(deserialized, settings);
 
-    // no fields are required so we can't test that w/out required fields throws error
-
-    // exclude default fields
     let settings = Settings::default();
     let valid_input = json!({});
     let deserialized = serde_json::from_value::<Settings>(valid_input).unwrap();
     assert_eq!(deserialized, settings);
 
-    // invalid JSON
     assert!(serde_json::from_str::<Settings>("invalid-json").is_err());
 }
 
 #[test]
 fn deserialize_ignores_legacy_is_persistent() {
-    // settings files from before the removal of non-persistent mode still load
     let deserialized = serde_json::from_value::<Settings>(json!({"is_persistent": false})).unwrap();
     assert_eq!(deserialized, Settings::default());
 }
@@ -107,7 +101,6 @@ fn backend_default_uses_backend_host_default() {
 
 #[test]
 fn deserialize_backend() {
-    // valid deserialization
     let backend = Backend {
         host: BackendHost::new("staging.mirurobotics.com").unwrap(),
     };
@@ -117,15 +110,11 @@ fn deserialize_backend() {
     let deserialized = serde_json::from_value::<Backend>(valid_input).unwrap();
     assert_eq!(deserialized, backend);
 
-    // no fields are required so we can't test that w/out required fields throws error
-
-    // exclude default fields
     let backend = Backend::default();
     let valid_input = json!({});
     let deserialized = serde_json::from_value::<Backend>(valid_input).unwrap();
     assert_eq!(deserialized, backend);
 
-    // invalid JSON
     assert!(serde_json::from_str::<Backend>("invalid-json").is_err());
 }
 
@@ -141,7 +130,6 @@ fn serialize_deserialize_mqtt_broker() {
 
 #[test]
 fn deserialize_mqtt_broker() {
-    // valid deserialization
     let mqtt_broker = MQTTBroker {
         host: MqttHost::new("mqtt.staging.mirurobotics.com").unwrap(),
     };
@@ -151,27 +139,16 @@ fn deserialize_mqtt_broker() {
     let deserialized = serde_json::from_value::<MQTTBroker>(valid_input).unwrap();
     assert_eq!(deserialized, mqtt_broker);
 
-    // no fields are required so we can't test that w/out required fields throws error
-
-    // exclude default fields
     let mqtt_broker = MQTTBroker::default();
     let valid_input = json!({});
     let deserialized = serde_json::from_value::<MQTTBroker>(valid_input).unwrap();
     assert_eq!(deserialized, mqtt_broker);
 
-    // invalid JSON
     assert!(serde_json::from_str::<MQTTBroker>("invalid-json").is_err());
 }
 
 #[test]
 fn deserialize_backend_falls_back_on_disallowed_host() {
-    // Invalid hosts must not refuse the daemon's startup. Deserialization
-    // succeeds with the default host so the agent still talks to prod
-    // (and the operator sees a warning in the logs). This case also serves
-    // as the regression for legacy on-disk files: a JSON object containing
-    // only the legacy `base_url` field is silently ignored as an unknown
-    // key, the new `host` field is missing, and the warn-and-default path
-    // produces `Backend::default()`.
     let input = json!({"host": "evilmirurobotics.com"});
     let backend = serde_json::from_value::<Backend>(input).unwrap();
     assert_eq!(backend, Backend::default());
