@@ -436,14 +436,15 @@ mod tests {
             self.reset_cooldown().await;
         }
 
-        async fn assert_sync_succeeds(&self, cooldown: TimeDelta) {
+        async fn assert_sync_succeeds(&self) {
             let before = Utc::now();
             self.syncer.sync().await.unwrap();
             let after = Utc::now();
 
             let state = self.syncer.get_sync_state().await.unwrap();
             let window = StateAssert::new(before, after);
-            window.assert_success(&state, cooldown, 0);
+            let base_cooldown = TimeDelta::seconds(self.backoff.base_secs);
+            window.assert_success(&state, base_cooldown, 0);
             self.assert_in_cooldown(&state).await;
             self.reset_cooldown().await;
         }
@@ -637,8 +638,7 @@ mod tests {
             f.http_client
                 .set_list_all_deployments(move || Ok(vec![backend_dep_cloned.clone()]));
 
-            let base_cooldown = TimeDelta::seconds(f.backoff.base_secs);
-            f.assert_sync_succeeds(base_cooldown).await;
+            f.assert_sync_succeeds().await;
 
             assert_deployment_stored(&f.storage.deployments, "dpl_1").await;
             assert_cfg_inst_stored(&f.storage.cfg_insts.index, "cfg_inst_1").await;
@@ -665,8 +665,7 @@ mod tests {
             f.http_client.set_list_all_deployments(|| Ok(vec![]));
 
             // sync successfully
-            let base_cooldown = TimeDelta::seconds(f.backoff.base_secs);
-            f.assert_sync_succeeds(base_cooldown).await;
+            f.assert_sync_succeeds().await;
         }
     }
 
@@ -775,7 +774,7 @@ mod tests {
 
             // recovery
             for _ in 0..10 {
-                f.assert_sync_succeeds(base_cooldown).await;
+                f.assert_sync_succeeds().await;
             }
         }
 
@@ -862,8 +861,7 @@ mod tests {
             let f = Fixture::new("sync_system_metadata_failure").await;
             f.http_client.set_update_device(|| Err(http_err(false)));
 
-            let base_cooldown = TimeDelta::seconds(f.backoff.base_secs);
-            f.assert_sync_succeeds(base_cooldown).await;
+            f.assert_sync_succeeds().await;
 
             assert_eq!(f.http_client.call_count(Call::UpdateDevice), 1);
             let cached = cache::read(&f.sys_metadata_cache).await.unwrap();
