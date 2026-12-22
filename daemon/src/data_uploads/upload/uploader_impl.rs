@@ -20,7 +20,7 @@ use crate::queue::{NextAttempt, Persistence, RetryPolicy, Verdict};
 use chrono::{DateTime, TimeDelta, Utc};
 use tracing::{debug, error, info, warn};
 
-// A failure this late is likely expired storage credentials, so it doesn't use up an attempt.
+// A non-terminal failure this late is likely expired credentials, so it doesn't use up an attempt.
 const LONG_ATTEMPT: Duration = Duration::from_secs(30 * 60);
 
 #[derive(Clone, Debug)]
