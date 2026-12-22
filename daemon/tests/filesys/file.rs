@@ -69,14 +69,14 @@ pub mod is_absolute {
     #[test]
     fn returns_true_for_absolute_path() {
         let tmp = crate::test_utils::filesys::dirs::temp("file-abs").unwrap();
-        let f = tmp.file("foo.json");
-        assert!(f.is_absolute());
+        let file = tmp.file("foo.json");
+        assert!(file.is_absolute());
     }
 
     #[test]
     fn returns_false_for_relative_path() {
-        let f = filesys::File::new(PathBuf::from("foo/bar.json"));
-        assert!(!f.is_absolute());
+        let file = filesys::File::new(PathBuf::from("foo/bar.json"));
+        assert!(!file.is_absolute());
     }
 }
 

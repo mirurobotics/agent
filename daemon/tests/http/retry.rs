@@ -22,18 +22,6 @@ impl Error for RetryErr {
     }
 }
 
-fn network_err() -> RetryErr {
-    RetryErr {
-        is_network_conn_err: true,
-    }
-}
-
-fn app_err() -> RetryErr {
-    RetryErr {
-        is_network_conn_err: false,
-    }
-}
-
 #[tokio::test(start_paused = true)]
 async fn success_on_first_attempt() {
     let attempts = RefCell::new(Vec::new());
@@ -172,4 +160,16 @@ async fn recovers_on_last_attempt() {
         assert!((Duration::from_millis(500)..=Duration::from_millis(1000)).contains(&gap));
     }
     assert_eq!(*attempts.last().unwrap(), Instant::now());
+}
+
+fn app_err() -> RetryErr {
+    RetryErr {
+        is_network_conn_err: false,
+    }
+}
+
+fn network_err() -> RetryErr {
+    RetryErr {
+        is_network_conn_err: true,
+    }
 }

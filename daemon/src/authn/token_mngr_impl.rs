@@ -32,15 +32,12 @@ impl<HTTPClientT: http::ClientI> TokenManagerImpl<HTTPClientT> {
     }
 
     pub(crate) async fn get_token(&self) -> Arc<Token> {
-        // get the token
         self.token_file.read()
     }
 
     pub(crate) async fn refresh_token(&mut self) -> Result<(), AuthnErr> {
-        // attempt to issue a new token
         let token = self.issue_token().await?;
 
-        // update the token file
         self.token_file.write(token).await?;
 
         Ok(())

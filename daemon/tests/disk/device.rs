@@ -137,8 +137,6 @@ pub mod resolve_device_id {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
 
-        // no device.json — write a token.json containing a JWT with the
-        // device id encoded in the `sub` claim
         let auth = layout.auth();
         dirs::create_if_absent(&auth.root).await.unwrap();
         let token = Token {
@@ -158,7 +156,6 @@ pub mod resolve_device_id {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
 
-        // empty layout: no device.json, no token.json
         let err = resolve_device_id(&layout).await.unwrap_err();
         assert!(matches!(err, DiskErr::ResolveDeviceIDErr(_)));
     }

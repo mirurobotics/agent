@@ -80,9 +80,7 @@ impl PathExt for File {
 pub fn sanitize_filename(name: &str) -> String {
     name.chars()
         .map(|character| match character {
-            // Allow alphanumeric and some safe characters
             'a'..='z' | 'A'..='Z' | '0'..='9' | '-' | '_' | '.' => character,
-            // Replace everything else with underscore
             _ => '_',
         })
         .collect()

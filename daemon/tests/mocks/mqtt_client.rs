@@ -116,12 +116,7 @@ impl ClientI for MockClient {
 }
 
 // ================================ MOCK BROKER ==================================== //
-/// Guard that keeps a `rumqttd` broker alive for the duration of a test.
-///
-/// `rumqttd::Broker::start()` blocks indefinitely and exposes no shutdown API,
-/// so the spawned thread will outlive this guard. Dropping the guard is still
-/// the correct idiom: it signals intent and keeps port allocation scoped to the
-/// test. Each test MUST use a unique port to avoid conflicts.
+/// `rumqttd` can't be shut down, so its thread outlives this; each test needs a unique port.
 pub struct BrokerGuard {
     _handle: thread::JoinHandle<()>,
     port: u16,
@@ -145,12 +140,7 @@ impl BrokerGuard {
     }
 }
 
-/// Starts a minimal TCP server that accepts one MQTT connection, reads the
-/// CONNECT packet, and replies with a CONNACK containing the given return code.
-///
-/// `rumqttd` has a protocol violation where it drops the TCP connection on auth
-/// failure instead of sending a CONNACK refusal. This mock sends the correct
-/// MQTT 3.1.1 CONNACK so we can test the client's error classification locally.
+/// Sends the CONNACK refusal that `rumqttd` omits when it drops a failed login.
 pub async fn run_rejecting_broker(port: u16, return_code: u8) -> tokio::task::JoinHandle<()> {
     let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
     tokio::spawn(async move {
@@ -167,8 +157,8 @@ pub async fn run_rejecting_broker(port: u16, return_code: u8) -> tokio::task::Jo
 }
 
 pub fn run_broker(port: u16, auth: Option<HashMap<String, String>>) -> BrokerGuard {
-    let mut v4 = HashMap::new();
-    v4.insert(
+    let mut listeners = HashMap::new();
+    listeners.insert(
         "1".to_string(),
         ServerSettings {
             name: "v4-test".to_string(),
@@ -195,7 +185,7 @@ pub fn run_broker(port: u16, auth: Option<HashMap<String, String>>) -> BrokerGua
             max_segment_count: 10,
             ..RouterConfig::default()
         },
-        v4: Some(v4),
+        v4: Some(listeners),
         v5: None,
         ws: None,
         cluster: None,

@@ -343,11 +343,11 @@ pub mod entry_map {
         let result = cache.entry_map().await.unwrap();
         assert_eq!(result.len(), 2);
         assert_eq!(
-            result.get(&key1).map(|e| e.value.clone()),
+            result.get(&key1).map(|entry| entry.value.clone()),
             Some(value1.clone())
         );
         assert_eq!(
-            result.get(&key2).map(|e| e.value.clone()),
+            result.get(&key2).map(|entry| entry.value.clone()),
             Some(value2.clone())
         );
     }

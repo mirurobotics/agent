@@ -104,7 +104,6 @@ impl EventStore {
         let content = self.get_compacted_content(drain_count)?;
         self.write_compacted_content(&content).await?;
 
-        // only trim in-memory after disk write succeeded
         self.events.drain(..drain_count);
         Ok(())
     }

@@ -66,8 +66,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         if wait <= TimeDelta::zero() {
             return;
         }
-        // add 1 second to the cooldown period to ensure that the cooldown period is
-        // cleared when sending the cooldown end event.
+        // lint:allow(funccomment) — a second more, so the cooldown is over at its end event
         let cooldown_secs = (wait.num_seconds().max(0) + 1) as u64;
         let tx = self.subscriber_tx.clone();
         tokio::spawn(async move {
@@ -111,7 +110,6 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         self.state.last_attempted_sync_at = Utc::now();
         let result = self.sync_impl().await;
 
-        // determine the syncer's own cooldown period
         let (event, sync_wait) = match &result {
             Ok(_) => (CooldownEnd::SyncSuccess, self.handle_sync_success()),
             Err(err) => (CooldownEnd::SyncFailure, self.handle_sync_failure(err)),
@@ -123,7 +121,6 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
             self.state.cooldown_ends_at
         );
 
-        // send an orthogonal notification when the next deployment may be attempted
         if let Ok(Some(deployment_wait)) = result {
             self.schedule_cooldown_end_event(deployment_wait, CooldownEnd::DeploymentWait);
         }
@@ -154,11 +151,7 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         })) {
             error!("failed to send sync failed event: {:?}", err);
         }
-        // network connection errors are expected to happen and do not count
-        // toward the error streak. We want to be able to retry syncing from
-        // network connection errors even if the previous errors were not
-        // network connection errors so we use an error streak of 0 when
-        // calculating the cooldown period
+        // lint:allow(funccomment) — network errors are expected: retry at the base cooldown
         if err.is_network_conn_err() {
             debug!(
                 "unable to sync with backend due to a network connection error: {:?}",
@@ -192,8 +185,8 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         })
         .await;
 
-        // skip while the backend is unreachable; the next sync retries
-        if !matches!(&result, Err(err) if err.is_network_conn_err()) {
+        let is_unreachable = matches!(&result, Err(err) if err.is_network_conn_err());
+        if !is_unreachable {
             self.sync_system_metadata(&token.token).await;
         }
         result

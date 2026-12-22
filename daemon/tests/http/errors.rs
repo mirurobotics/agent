@@ -174,8 +174,8 @@ pub mod reqwest_err_kind {
     // the HTTPErr wrapper and test is_network_conn_err on ReqwestErrKind.
     #[test]
     fn connection_is_network_conn_err() {
-        let rt = tokio::runtime::Runtime::new().unwrap();
-        let err = rt
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let err = runtime
             .block_on(async {
                 reqwest::Client::new()
                     .get("http://127.0.0.1:1")
@@ -204,8 +204,8 @@ pub mod reqwest_err_kind {
 
     #[test]
     fn other_is_not_network_connection_error() {
-        let rt = tokio::runtime::Runtime::new().unwrap();
-        let err = rt
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let err = runtime
             .block_on(async {
                 reqwest::Client::new()
                     .get("http://127.0.0.1:1")
@@ -347,7 +347,7 @@ pub mod reqwest_err_to_http_client_err_fn {
 
         let result = reqwest_err_to_http_client_err(err, meta(), trace());
         match result {
-            HTTPErr::ReqwestErr(e) => assert_eq!(e.kind, ReqwestErrKind::Connection),
+            HTTPErr::ReqwestErr(err) => assert_eq!(err.kind, ReqwestErrKind::Connection),
             other => panic!("expected ReqwestErr(Connection), got: {other}"),
         }
     }
@@ -375,7 +375,7 @@ pub mod reqwest_err_to_http_client_err_fn {
         let result = reqwest_err_to_http_client_err(err, meta(), trace());
         match result {
             // lint:allow(funccomment) — reqwest's message doesn't say "timed out" on every platform
-            HTTPErr::TimeoutErr(e) => assert!(!e.msg.is_empty()),
+            HTTPErr::TimeoutErr(err) => assert!(!err.msg.is_empty()),
             other => panic!("expected TimeoutErr, got: {other}"),
         }
     }
@@ -395,7 +395,7 @@ pub mod reqwest_err_to_http_client_err_fn {
 
         let result = reqwest_err_to_http_client_err(err, meta(), trace());
         match result {
-            HTTPErr::ReqwestErr(e) => assert_eq!(e.kind, ReqwestErrKind::DecodeBody),
+            HTTPErr::ReqwestErr(err) => assert_eq!(err.kind, ReqwestErrKind::DecodeBody),
             other => panic!("expected ReqwestErr(DecodeBody), got: {other}"),
         }
     }
@@ -415,7 +415,7 @@ pub mod reqwest_err_to_http_client_err_fn {
 
         let result = reqwest_err_to_http_client_err(err, meta(), trace());
         match result {
-            HTTPErr::ReqwestErr(e) => assert_eq!(e.kind, ReqwestErrKind::Other),
+            HTTPErr::ReqwestErr(err) => assert_eq!(err.kind, ReqwestErrKind::Other),
             other => panic!("expected ReqwestErr(Other), got: {other}"),
         }
     }

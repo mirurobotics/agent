@@ -364,8 +364,6 @@ mod tests {
             let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
             let seeded = seed_n(&mut state, 4);
             let kept = &seeded[..3];
-            // give one retained key a two-entry history to prove the whole
-            // Vec survives, not just the latest entry.
             state
                 .ledger
                 .get_mut(&kept[0])
@@ -377,7 +375,11 @@ mod tests {
             for file in kept {
                 assert!(state.ledger.contains_key(file));
             }
-            assert_eq!(state.ledger.get(&kept[0]).unwrap().len(), 2);
+            assert_eq!(
+                state.ledger.get(&kept[0]).unwrap().len(),
+                2,
+                "a kept file's whole history should survive"
+            );
             assert!(!state.ledger.contains_key(&seeded[3]));
         }
 

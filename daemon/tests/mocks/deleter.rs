@@ -14,10 +14,7 @@ pub enum MockStep {
     Err,
 }
 
-/// A test double for [`DeleterExt`] that records every `enqueue`d
-/// [`Job`] and follows a scripted result queue (an empty script
-/// defaults to `Ok`). `sweep` calls are counted with a settable
-/// result. The other trait methods return sensible defaults.
+/// Records enqueued jobs and follows scripted results; an empty script succeeds.
 pub struct MockDeleter {
     script: Mutex<VecDeque<MockStep>>,
     pub calls: Mutex<Vec<Job>>,
@@ -48,8 +45,7 @@ impl MockDeleter {
         self.num_sweep_calls.load(Ordering::Relaxed)
     }
 
-    /// Override the result returned by `sweep` (the call is still counted
-    /// before the result is produced).
+    /// The call is still counted before the result is produced.
     pub fn set_sweep<F>(&self, handler: F)
     where
         F: Fn() -> Result<(), DeleteErr> + Send + Sync + 'static,

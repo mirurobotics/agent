@@ -61,63 +61,63 @@ fn network_err() -> HTTPErr {
 // ============================ TESTS ============================ //
 #[tokio::test]
 async fn returns_unchanged_when_cache_matches_live() {
-    let f = Fixture::new("system_metadata_sync_unchanged").await;
+    let fixture = Fixture::new("system_metadata_sync_unchanged").await;
     let live = models::system_metadata();
-    disk::system_metadata::write(&f.cache_file, &live)
+    disk::system_metadata::write(&fixture.cache_file, &live)
         .await
         .unwrap();
 
-    let outcome = sync(&f.args()).await.unwrap();
+    let outcome = sync(&fixture.args()).await.unwrap();
 
     assert_eq!(outcome, Synced::Unchanged);
-    assert_eq!(f.http_client.num_update_device_calls(), 0);
-    assert_eq!(f.read_cache().await, Some(live));
+    assert_eq!(fixture.http_client.num_update_device_calls(), 0);
+    assert_eq!(fixture.read_cache().await, Some(live));
 }
 
 #[tokio::test]
 async fn updates_device_and_writes_cache_when_cache_absent() {
-    let f = Fixture::new("system_metadata_sync_absent").await;
+    let fixture = Fixture::new("system_metadata_sync_absent").await;
     let live = models::system_metadata();
 
-    let outcome = sync(&f.args()).await.unwrap();
+    let outcome = sync(&fixture.args()).await.unwrap();
 
     assert_eq!(outcome, Synced::Updated);
-    assert_eq!(f.http_client.num_update_device_calls(), 1);
-    assert_eq!(f.read_cache().await, Some(live));
+    assert_eq!(fixture.http_client.num_update_device_calls(), 1);
+    assert_eq!(fixture.read_cache().await, Some(live));
 }
 
 #[tokio::test]
 async fn returns_err_and_keeps_cache_when_update_fails() {
-    let f = Fixture::new("system_metadata_sync_update_fails").await;
+    let fixture = Fixture::new("system_metadata_sync_update_fails").await;
     let stale = SystemMetadata {
         hostname: Some("stale-host-xyz".to_string()),
         ..SystemMetadata::default()
     };
-    disk::system_metadata::write(&f.cache_file, &stale)
+    disk::system_metadata::write(&fixture.cache_file, &stale)
         .await
         .unwrap();
-    f.http_client.set_update_device(|| Err(network_err()));
+    fixture.http_client.set_update_device(|| Err(network_err()));
 
-    let err = sync(&f.args())
+    let err = sync(&fixture.args())
         .await
         .expect_err("expected HTTPErr from the failed update");
 
     assert!(matches!(err, SyncErr::HTTPClientErr(_)));
-    assert_eq!(f.http_client.num_update_device_calls(), 1);
-    assert_eq!(f.read_cache().await, Some(stale));
+    assert_eq!(fixture.http_client.num_update_device_calls(), 1);
+    assert_eq!(fixture.read_cache().await, Some(stale));
 }
 
 #[tokio::test]
 async fn treats_unreadable_cache_as_absent_and_updates() {
-    let f = Fixture::new("system_metadata_sync_unreadable_cache").await;
-    let blocking_dir = Dir::new(f.cache_file.path().clone());
+    let fixture = Fixture::new("system_metadata_sync_unreadable_cache").await;
+    let blocking_dir = Dir::new(fixture.cache_file.path().clone());
     dirs::create(&blocking_dir).await.unwrap();
-    f.http_client.set_update_device(|| Err(network_err()));
+    fixture.http_client.set_update_device(|| Err(network_err()));
 
-    let err = sync(&f.args())
+    let err = sync(&fixture.args())
         .await
         .expect_err("expected HTTPErr after the unreadable cache forced an update");
 
     assert!(matches!(err, SyncErr::HTTPClientErr(_)));
-    assert_eq!(f.http_client.num_update_device_calls(), 1);
+    assert_eq!(fixture.http_client.num_update_device_calls(), 1);
 }

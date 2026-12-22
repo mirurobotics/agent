@@ -294,10 +294,6 @@ pub mod marshal_json {
 pub mod build {
     use super::*;
 
-    fn make_client() -> reqwest::Client {
-        reqwest::Client::new()
-    }
-
     #[test]
     fn get_request_has_correct_method_and_url() {
         let client = make_client();
@@ -354,5 +350,9 @@ pub mod build {
                 assert!(headers.contains_key(key.as_str()), "missing {key}");
             }
         }
+    }
+
+    fn make_client() -> reqwest::Client {
+        reqwest::Client::new()
     }
 }

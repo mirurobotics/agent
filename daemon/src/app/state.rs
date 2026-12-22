@@ -54,25 +54,19 @@ impl AppState {
         http_client: Arc<http::Client>,
         dpl_retry_policy: fsm::RetryPolicy,
     ) -> Result<(Self, impl Future<Output = ()>), server::ServerErr> {
-        // storage layout stuff
         let auth_files = setup_auth_files(layout).await?;
 
-        // get the device id
         let device_id = disk::resolve_device_id(layout).await?;
 
-        // initialize storage
         let (stor, storage_handle) = disk::Storage::init(layout, capacities, device_id).await?;
         let storage = Arc::new(stor);
 
-        // initialize the token manager
         let (token_mngr, token_mngr_handle) =
             Self::init_token_mngr(http_client.clone(), auth_files)?;
 
-        // initialize the event hub
         let (event_hub, event_hub_handle) =
             events::EventHub::spawn(layout.events_log_file(), Default::default()).await?;
 
-        // initialize the syncer
         let syncer_args = build_syncer_args(
             storage.clone(),
             http_client.clone(),
@@ -84,11 +78,9 @@ impl AppState {
         let (syncer, syncer_handle) = sync::Syncer::spawn(64, syncer_args)?;
         let syncer = Arc::new(syncer);
 
-        // initialize the data upload pipeline (deleter, uploader, scanner)
         let (deleter, uploader, scanner, [scanner_handle, deleter_handle, uploader_handle]) =
             Self::init_data_uploads(layout, http_client.clone(), token_mngr.clone()).await?;
 
-        // initialize the calibrations pipeline (latest store, uploader)
         let (latest_cals, cal_uploader, [latest_cals_handle, cal_uploader_handle]) =
             Self::init_calibrations(layout, http_client.clone(), token_mngr.clone()).await;
 
@@ -317,38 +309,26 @@ impl AppState {
     pub async fn shutdown(&self) -> Result<(), server::ServerErr> {
         let mut first_err: Option<server::ServerErr> = None;
 
-        // shutdown the calibration uploader first: nothing else in the app
-        // depends on it
+        // lint:allow(funccomment) — each actor but the scanner stops before the ones it uses
         record_shutdown(
             &mut first_err,
             "calibration uploader",
             self.cal_uploader.shutdown().await,
         );
 
-        // shutdown the latest calibrations store after the calibration uploader,
-        // whose worker writes it
         record_shutdown(
             &mut first_err,
             "latest calibrations store",
             self.latest_cals.shutdown().await,
         );
 
-        // shutdown the data uploader next: it depends on nothing else in the app. The
-        // scanner's upload sink may still enqueue into the stopped uploader if a
-        // scan tick races this shutdown; the sink logs a warn and the tick
-        // completes, so ordering stays safe.
+        // lint:allow(funccomment) — a scan calling this or the deleter once stopped only logs
         record_shutdown(&mut first_err, "uploader", self.uploader.shutdown().await);
 
-        // shutdown the deleter after the uploader and alongside the scanner's
-        // retention sink going quiet; a sink racing this shutdown logs a warn
-        // and the tick completes, same as the upload sink.
         record_shutdown(&mut first_err, "deleter", self.deleter.shutdown().await);
 
-        // shutdown the scanner before the syncer (it uses syncer to determine the
-        // correct set of rules to use for scanning)
         record_shutdown(&mut first_err, "scanner", self.scanner.shutdown().await);
 
-        // shutdown the syncer before storage (it uses storage during sync)
         record_shutdown(&mut first_err, "syncer", self.syncer.shutdown().await);
 
         record_shutdown(&mut first_err, "event hub", self.event_hub.shutdown().await);
@@ -408,7 +388,7 @@ fn build_syncer_args(
         backoff: cooldown::Backoff {
             base_secs: 1,
             growth_factor: 2,
-            max_secs: 12 * 60 * 60, // 12 hours
+            max_secs: 12 * 60 * 60,
         },
         event_hub,
         sys_metadata_cache,

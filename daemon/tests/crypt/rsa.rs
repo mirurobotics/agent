@@ -58,7 +58,7 @@ pub mod fingerprint {
         assert_eq!(fp_a.len(), 64);
         assert!(fp_a
             .chars()
-            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+            .all(|character| character.is_ascii_hexdigit() && !character.is_ascii_uppercase()));
     }
 
     #[tokio::test]
@@ -520,11 +520,7 @@ pub mod verify {
     }
 }
 
-/// Golden-fixture parity tests. The fixtures in `testdata/crypt/` were generated
-/// once with the OpenSSL CLI (see the exec plan) and pin the on-disk formats every
-/// provisioned device depends on: PKCS#1 and PKCS#8 private-key reads, deterministic
-/// RSASSA-PKCS1-v1_5 signatures, and the SPKI fingerprint the backend uses as the
-/// JWT `kid`. They must keep passing, byte-for-byte, across any crypto-stack change.
+/// OpenSSL-generated fixtures pin formats provisioned devices rely on; these must keep passing.
 pub mod golden {
     use super::*;
 
@@ -542,7 +538,7 @@ pub mod golden {
     async fn fixture_bytes(name: &str) -> Vec<u8> {
         files::read_bytes(&fixture_file(name))
             .await
-            .unwrap_or_else(|e| panic!("read fixture {name}: {e}"))
+            .unwrap_or_else(|err| panic!("read fixture {name}: {err}"))
     }
 
     #[tokio::test]

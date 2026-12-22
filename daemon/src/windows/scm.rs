@@ -55,16 +55,13 @@ pub fn run(body: impl FnOnce(Latch) -> RunOutcome) {
         handle_control(control, &handler_latch)
     }) {
         Ok(handle) => handle,
-        // Without a status handle nothing can be reported to the SCM.
-        // Tracing is not installed yet (`body` never runs).
         Err(err) => {
             eprintln!("miru-agent: failed to register service control handler: {err}");
             return;
         }
     };
     if let Err(err) = run_lifecycle(&handle, || body(latch)) {
-        // Tracing is only installed inside `body`; StartPending/Running
-        // failures happen before that, so also write stderr.
+        // lint:allow(funccomment) — a failure before `body` installs tracing only reaches stderr
         eprintln!("miru-agent: failed to report service status: {err}");
         error!("failed to report service status: {err}");
     }
@@ -74,7 +71,7 @@ pub fn run(body: impl FnOnce(Latch) -> RunOutcome) {
 fn handle_control(control: ServiceControl, latch: &Latch) -> ServiceControlHandlerResult {
     match control {
         ServiceControl::Stop | ServiceControl::Shutdown => {
-            // Status stays `Running` until the body ends, so a long reset isn't timed.
+            // lint:allow(funccomment) — status stays `Running` until the body ends, so a long reset isn't timed
             latch.trigger();
             ServiceControlHandlerResult::NoError
         }

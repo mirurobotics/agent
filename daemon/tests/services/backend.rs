@@ -128,10 +128,10 @@ async fn fetch_git_commit_returns_deserialized_value() {
     let token_mngr = StubTokenManager::ok("test-token");
     let backend = HttpBackend::new(&mock, &token_mngr);
 
-    let gc = backend.fetch_git_commit("gc_1").await.unwrap();
-    assert_eq!(gc.id, "gc_1");
-    assert_eq!(gc.sha, "abc123");
-    assert_eq!(gc.message, "initial commit");
+    let git_commit = backend.fetch_git_commit("gc_1").await.unwrap();
+    assert_eq!(git_commit.id, "gc_1");
+    assert_eq!(git_commit.sha, "abc123");
+    assert_eq!(git_commit.message, "initial commit");
 }
 
 #[tokio::test]
@@ -172,8 +172,8 @@ async fn fetch_deployment_404_propagates_as_request_failed() {
     let result = backend.fetch_deployment("dpl_1").await;
     let err = result.expect_err("expected 404 to propagate as error");
     match err {
-        ServiceErr::HTTPErr(HTTPErr::RequestFailed(rf)) => {
-            assert_eq!(rf.status, reqwest::StatusCode::NOT_FOUND);
+        ServiceErr::HTTPErr(HTTPErr::RequestFailed(failure)) => {
+            assert_eq!(failure.status, reqwest::StatusCode::NOT_FOUND);
         }
         other => panic!("expected ServiceErr::HTTPErr(RequestFailed), got {other:?}"),
     }
@@ -198,8 +198,8 @@ async fn fetch_deployment_5xx_propagates_as_request_failed() {
     let result = backend.fetch_deployment("dpl_1").await;
     let err = result.expect_err("expected 5xx to propagate as error");
     match err {
-        ServiceErr::HTTPErr(HTTPErr::RequestFailed(rf)) => {
-            assert_eq!(rf.status, reqwest::StatusCode::INTERNAL_SERVER_ERROR);
+        ServiceErr::HTTPErr(HTTPErr::RequestFailed(failure)) => {
+            assert_eq!(failure.status, reqwest::StatusCode::INTERNAL_SERVER_ERROR);
         }
         other => panic!("expected ServiceErr::HTTPErr(RequestFailed), got {other:?}"),
     }
@@ -210,8 +210,8 @@ async fn fetch_deployment_retry_recovers_from_network_error() {
     let mock = MockClient::default();
     let counter = AtomicUsize::new(0);
     mock.set_get_deployment(move || {
-        let n = counter.fetch_add(1, Ordering::SeqCst);
-        if n < 2 {
+        let call_index = counter.fetch_add(1, Ordering::SeqCst);
+        if call_index < 2 {
             Err(HTTPErr::MockErr(HttpMockErr {
                 is_network_conn_err: true,
             }))
@@ -269,8 +269,8 @@ async fn fetch_release_404_propagates_as_request_failed() {
     let result = backend.fetch_release("rls_1").await;
     let err = result.expect_err("expected 404 to propagate as error");
     match err {
-        ServiceErr::HTTPErr(HTTPErr::RequestFailed(rf)) => {
-            assert_eq!(rf.status, reqwest::StatusCode::NOT_FOUND);
+        ServiceErr::HTTPErr(HTTPErr::RequestFailed(failure)) => {
+            assert_eq!(failure.status, reqwest::StatusCode::NOT_FOUND);
         }
         other => panic!("expected ServiceErr::HTTPErr(RequestFailed), got {other:?}"),
     }
@@ -281,8 +281,8 @@ async fn fetch_release_retry_recovers_from_network_error() {
     let mock = MockClient::default();
     let counter = AtomicUsize::new(0);
     mock.set_get_release(move || {
-        let n = counter.fetch_add(1, Ordering::SeqCst);
-        if n < 2 {
+        let call_index = counter.fetch_add(1, Ordering::SeqCst);
+        if call_index < 2 {
             Err(HTTPErr::MockErr(HttpMockErr {
                 is_network_conn_err: true,
             }))
@@ -340,8 +340,8 @@ async fn fetch_git_commit_404_propagates_as_request_failed() {
     let result = backend.fetch_git_commit("gc_1").await;
     let err = result.expect_err("expected 404 to propagate as error");
     match err {
-        ServiceErr::HTTPErr(HTTPErr::RequestFailed(rf)) => {
-            assert_eq!(rf.status, reqwest::StatusCode::NOT_FOUND);
+        ServiceErr::HTTPErr(HTTPErr::RequestFailed(failure)) => {
+            assert_eq!(failure.status, reqwest::StatusCode::NOT_FOUND);
         }
         other => panic!("expected ServiceErr::HTTPErr(RequestFailed), got {other:?}"),
     }
@@ -352,8 +352,8 @@ async fn fetch_git_commit_retry_recovers_from_network_error() {
     let mock = MockClient::default();
     let counter = AtomicUsize::new(0);
     mock.set_get_git_commit(move || {
-        let n = counter.fetch_add(1, Ordering::SeqCst);
-        if n < 2 {
+        let call_index = counter.fetch_add(1, Ordering::SeqCst);
+        if call_index < 2 {
             Err(HTTPErr::MockErr(HttpMockErr {
                 is_network_conn_err: true,
             }))
@@ -367,8 +367,8 @@ async fn fetch_git_commit_retry_recovers_from_network_error() {
     let token_mngr = StubTokenManager::ok("test-token");
     let backend = HttpBackend::new(&mock, &token_mngr);
 
-    let gc = backend.fetch_git_commit("gc_1").await.unwrap();
-    assert_eq!(gc.id, "gc_1");
+    let git_commit = backend.fetch_git_commit("gc_1").await.unwrap();
+    assert_eq!(git_commit.id, "gc_1");
     assert_eq!(mock.call_count(Call::GetGitCommit), 3);
 }
 
@@ -451,8 +451,8 @@ async fn fetch_file_rule_404_propagates_as_request_failed() {
     let result = backend.fetch_file_rule("fr_1").await;
     let err = result.expect_err("expected 404 to propagate as error");
     match err {
-        ServiceErr::HTTPErr(HTTPErr::RequestFailed(rf)) => {
-            assert_eq!(rf.status, reqwest::StatusCode::NOT_FOUND);
+        ServiceErr::HTTPErr(HTTPErr::RequestFailed(failure)) => {
+            assert_eq!(failure.status, reqwest::StatusCode::NOT_FOUND);
         }
         other => panic!("expected ServiceErr::HTTPErr(RequestFailed), got {other:?}"),
     }

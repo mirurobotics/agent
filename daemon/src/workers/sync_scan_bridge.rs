@@ -30,7 +30,6 @@ pub async fn run<ScannerT: ScannerExt, SyncerT: SyncerExt>(
         _ = shutdown_signal.as_mut() => {
             info!("Sync-scan bridge worker shutdown complete");
         }
-        // doesn't return but we do need to run it in the background
         _ = run_impl(scanner, syncer, storage) => {}
     }
 }
@@ -50,11 +49,9 @@ async fn run_impl<ScannerT: ScannerExt, SyncerT: SyncerExt>(
         }
     };
 
-    // consume the seed value FIRST so a SyncSuccess landing during the startup disk
-    // read is not coalesced away by borrow_and_update after the read.
+    // lint:allow(funccomment) — read before the first push, so a sync during it isn't missed
     let _ = subscriber.borrow_and_update();
 
-    // resolve and push once at startup so the scanner reflects current deployment
     resolve_and_push(scanner, storage).await;
 
     let mut subscriber = Some(subscriber);
@@ -64,9 +61,7 @@ async fn run_impl<ScannerT: ScannerExt, SyncerT: SyncerExt>(
         }
     }
 
-    // sync stream ended (all Senders dropped). Do NOT return — that would silently
-    // retire the worker while the app believes it is live. Log and idle so the only
-    // exit is run()'s shutdown arm.
+    // lint:allow(funccomment) — returning would retire the worker while the app thinks it is live
     error!("sync-scan bridge: syncer event stream ended; worker idling until shutdown");
     idle_forever().await
 }

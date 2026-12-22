@@ -5,9 +5,6 @@ use miru_daemon::privilege::PrivilegeErr;
 
 #[test]
 fn verify_effective_user_rejects_others_when_not_root() {
-    // The CI runner / dev machine is not root and is not the `miru` user, so
-    // the entry point must reject the run with WrongUser. The root and
-    // already-miru branches are covered by the smoke-test steps in the plan.
     let err = privilege::verify_effective_user("miru")
         .expect_err("non-root, non-miru user must be rejected");
     match err {
@@ -22,9 +19,7 @@ fn verify_effective_user_rejects_others_when_not_root() {
             assert_eq!(actual_uid, real_uid);
             assert!(!argv0.is_empty());
         }
-        // `UserNotFound` is also acceptable on a Linux host that lacks a
-        // `miru` passwd entry (e.g. a vanilla CI runner). Both branches
-        // demonstrate the entry point refuses to silently proceed.
+        // lint:allow(funccomment) — a CI runner may have no `miru` passwd entry
         PrivilegeErr::UserNotFound { name, .. } => {
             assert_eq!(name, "miru");
         }

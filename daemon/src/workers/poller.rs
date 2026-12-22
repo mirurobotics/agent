@@ -44,7 +44,6 @@ pub async fn run<F, Fut, SyncerT: SyncerExt>(
         _ = shutdown_signal.as_mut() => {
             info!("Poller worker shutdown complete");
         }
-        // doesn't return but we do need to run it in the background
         _ = run_impl(
             options,
             syncer,
@@ -73,13 +72,11 @@ async fn run_impl<F, Fut, SyncerT: SyncerExt>(
         }
     };
 
-    // begin by syncing
     let _ = syncer.sync_if_not_in_cooldown().await;
 
     loop {
         let wait_secs = next_wait_secs(options, syncer).await;
 
-        // log the next scheduled sync time
         let next_sync_at = Utc::now() + TimeDelta::seconds(wait_secs);
         debug!(
             "Waiting until {:?} ({:?} seconds) for next *scheduled* device sync",
@@ -87,12 +84,10 @@ async fn run_impl<F, Fut, SyncerT: SyncerExt>(
         );
 
         tokio::select! {
-            // next scheduled sync
             _ = sleep_fn(Duration::from_secs(wait_secs as u64)) => {
                 let _ = syncer.sync_if_not_in_cooldown().await;
             }
 
-            // listen for syncer events from the syncer worker (this device)
             event = next_sync_event(&mut syncer_subscriber) => {
                 if let Some(event) = event {
                     handle_syncer_event(&event, syncer, device_stor).await;

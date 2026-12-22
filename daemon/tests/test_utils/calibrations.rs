@@ -49,8 +49,7 @@ pub fn report(slug: &str) -> Report {
     }
 }
 
-/// Miru's latest calibration for the fixture report for `slug`; it converts to
-/// that report's metadata.
+/// Converts to the metadata of the fixture report for `slug`.
 pub fn miru_calibration(slug: &str) -> backend_client::Calibration {
     backend_client::Calibration {
         id: format!("cal_{slug}"),
@@ -62,8 +61,6 @@ pub fn miru_calibration(slug: &str) -> backend_client::Calibration {
     }
 }
 
-/// A fixture report's metadata for the key (`component`, `role`, `aspect`),
-/// with its own `report_id`.
 pub fn reported(component: &str, role: Option<&str>, aspect: Option<&str>) -> ReportMetadata {
     ReportMetadata {
         report_id: Uuid::new_v4(),
@@ -99,8 +96,7 @@ pub fn latest_cals_layout(dir: &TempDir) -> LatestCalsLayout {
     layout(dir).latest()
 }
 
-/// A latest store under `dir` holding at most `capacity` keys, once its worker
-/// has pruned the content no entry names.
+/// Returns once the worker has pruned the content no entry names.
 pub async fn latest_store(dir: &TempDir, capacity: usize) -> LatestStore {
     let (store, _) = LatestStore::spawn(64, latest_cals_layout(dir), capacity);
     // lint:allow(funccomment) — commands queue behind the prune, so any reply, even an error, means it ran
@@ -108,8 +104,7 @@ pub async fn latest_store(dir: &TempDir, capacity: usize) -> LatestStore {
     store
 }
 
-/// A calibration uploader under `dir` that keeps its queue in memory, writes
-/// through to `latest`, and uploads through `sender`.
+/// Keeps its queue in memory and writes through to `latest`.
 pub fn cal_uploader<S: Sender + 'static>(
     dir: &TempDir,
     sender: Arc<S>,

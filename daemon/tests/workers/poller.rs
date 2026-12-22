@@ -69,11 +69,6 @@ pub mod run {
         }
     }
 
-    fn assert_sleep_near(sleep: Duration, expected_secs: i64) {
-        assert!(sleep.as_secs() <= expected_secs as u64);
-        assert!(sleep.as_secs() >= expected_secs as u64 - 1);
-    }
-
     #[tokio::test]
     async fn poll_interval_holds_through_sync_errors() {
         let options = poller::Options::default();
@@ -105,12 +100,6 @@ pub mod run {
             poller.assert_next_sleep(expected_sleep_secs, i + 21).await;
             poller.sleep_ctrl.release().await;
         }
-    }
-
-    fn sync_err(is_network_conn_err: bool) -> SyncErr {
-        SyncErr::MockErr(SyncMockErr {
-            is_network_conn_err,
-        })
     }
 
     #[tokio::test]
@@ -278,5 +267,16 @@ pub mod run {
                 .send(SyncEvent::CooldownEnd(CooldownEnd::SyncFailure))
                 .unwrap();
         }
+    }
+
+    fn sync_err(is_network_conn_err: bool) -> SyncErr {
+        SyncErr::MockErr(SyncMockErr {
+            is_network_conn_err,
+        })
+    }
+
+    fn assert_sleep_near(sleep: Duration, expected_secs: i64) {
+        assert!(sleep.as_secs() <= expected_secs as u64);
+        assert!(sleep.as_secs() >= expected_secs as u64 - 1);
     }
 }

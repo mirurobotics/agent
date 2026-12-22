@@ -16,10 +16,6 @@ use tokio::task::JoinHandle;
 pub mod run {
     use super::*;
 
-    fn sweep_err() -> DeleteErr {
-        EnqueueErr::from(QueueFullErr::new("delete", 0, "mock sweep failure")).into()
-    }
-
     #[tokio::test]
     async fn drives_sweep_on_each_tick() {
         let options = delete::Options::default();
@@ -43,26 +39,6 @@ pub mod run {
                 Duration::from_secs(options.sweep_interval_secs as u64)
             );
         }
-    }
-
-    fn spawn_worker(
-        options: &delete::Options,
-        deleter: &Arc<MockDeleter>,
-        sleep_ctrl: &Arc<SleepController>,
-        shutdown_signal: impl Future<Output = ()> + Send + 'static,
-    ) -> JoinHandle<()> {
-        let options = options.clone();
-        let deleter = deleter.clone();
-        let sleep_ctrl = sleep_ctrl.clone();
-        tokio::spawn(async move {
-            delete::run(
-                &options,
-                deleter.as_ref(),
-                sleep_ctrl.sleep_fn(),
-                Box::pin(shutdown_signal),
-            )
-            .await;
-        })
     }
 
     #[tokio::test]
@@ -114,5 +90,29 @@ pub mod run {
         shutdown_tx.send(()).unwrap();
         handle.await.unwrap();
         assert_eq!(deleter.num_sweep_calls(), pre_shutdown_calls);
+    }
+
+    fn spawn_worker(
+        options: &delete::Options,
+        deleter: &Arc<MockDeleter>,
+        sleep_ctrl: &Arc<SleepController>,
+        shutdown_signal: impl Future<Output = ()> + Send + 'static,
+    ) -> JoinHandle<()> {
+        let options = options.clone();
+        let deleter = deleter.clone();
+        let sleep_ctrl = sleep_ctrl.clone();
+        tokio::spawn(async move {
+            delete::run(
+                &options,
+                deleter.as_ref(),
+                sleep_ctrl.sleep_fn(),
+                Box::pin(shutdown_signal),
+            )
+            .await;
+        })
+    }
+
+    fn sweep_err() -> DeleteErr {
+        EnqueueErr::from(QueueFullErr::new("delete", 0, "mock sweep failure")).into()
     }
 }

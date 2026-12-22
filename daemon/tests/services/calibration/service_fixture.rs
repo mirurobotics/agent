@@ -38,8 +38,6 @@ impl Fixture {
         Self::with_options(UploaderOptions::default(), latest::DEFAULT_CAPACITY).await
     }
 
-    /// A fixture whose calibration uploader takes `options` and whose latest store holds
-    /// at most `latest_capacity` keys.
     pub async fn with_options(options: UploaderOptions, latest_capacity: usize) -> Self {
         let dir = test_dirs::temp("calibration_service_test").unwrap();
         let calibrations = layout(&dir);
@@ -111,8 +109,7 @@ impl Fixture {
         self.sender.reports().remove(0)
     }
 
-    /// The first invalidation the calibration uploader sends, once it has sent
-    /// one.
+    /// Waits until the calibration uploader has sent one.
     pub async fn uploaded_invalidation(&mut self) -> Invalidation {
         while self.sender.invalidations().is_empty() {
             self.await_started().await;

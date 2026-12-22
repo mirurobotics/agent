@@ -17,13 +17,6 @@ use tokio::task::JoinHandle;
 pub mod run {
     use super::*;
 
-    fn scan_err() -> ScanErr {
-        ScanErr::InternalError(InternalError {
-            message: "mock scan failure".to_string(),
-            trace: trace!(),
-        })
-    }
-
     #[tokio::test]
     async fn drives_scan_on_each_tick() {
         let options = scan::Options::default();
@@ -47,26 +40,6 @@ pub mod run {
                 Duration::from_secs(options.scan_interval_secs as u64)
             );
         }
-    }
-
-    fn spawn_worker(
-        options: &scan::Options,
-        scanner: &Arc<MockScanner>,
-        sleep_ctrl: &Arc<SleepController>,
-        shutdown_signal: impl Future<Output = ()> + Send + 'static,
-    ) -> JoinHandle<()> {
-        let options = options.clone();
-        let scanner = scanner.clone();
-        let sleep_ctrl = sleep_ctrl.clone();
-        tokio::spawn(async move {
-            scan::run(
-                &options,
-                scanner.as_ref(),
-                sleep_ctrl.sleep_fn(),
-                Box::pin(shutdown_signal),
-            )
-            .await;
-        })
     }
 
     #[tokio::test]
@@ -118,5 +91,32 @@ pub mod run {
         shutdown_tx.send(()).unwrap();
         handle.await.unwrap();
         assert_eq!(scanner.num_scan_calls(), pre_shutdown_calls);
+    }
+
+    fn spawn_worker(
+        options: &scan::Options,
+        scanner: &Arc<MockScanner>,
+        sleep_ctrl: &Arc<SleepController>,
+        shutdown_signal: impl Future<Output = ()> + Send + 'static,
+    ) -> JoinHandle<()> {
+        let options = options.clone();
+        let scanner = scanner.clone();
+        let sleep_ctrl = sleep_ctrl.clone();
+        tokio::spawn(async move {
+            scan::run(
+                &options,
+                scanner.as_ref(),
+                sleep_ctrl.sleep_fn(),
+                Box::pin(shutdown_signal),
+            )
+            .await;
+        })
+    }
+
+    fn scan_err() -> ScanErr {
+        ScanErr::InternalError(InternalError {
+            message: "mock scan failure".to_string(),
+            trace: trace!(),
+        })
     }
 }

@@ -74,8 +74,7 @@ impl MockSyncer {
             .clone()
     }
 
-    /// Drop the mock's event sender so the subscription stream ends (as long
-    /// as no clones from `get_transmitter` are still alive).
+    /// Ends the subscription stream once no `get_transmitter` clones are alive.
     pub fn drop_transmitter(&self) {
         *self.subscribe_tx.lock().unwrap() = None;
     }

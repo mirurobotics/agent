@@ -21,27 +21,6 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use uuid::Uuid;
 
-fn report_id() -> Uuid {
-    Uuid::from_u128(0x0b6f3c2e_6a51_4e0f_9a43_2f1d7c9e8b10)
-}
-
-fn payload() -> CreateCalibrationRequest {
-    CreateCalibrationRequest {
-        report_id: report_id(),
-        deployment_id: Some("dpl_1".to_string()),
-        component: "front-camera".to_string(),
-        role: Some("left".to_string()),
-        serial_number: Some("SN-123".to_string()),
-        reported_by: Some("Ada Lovelace".to_string()),
-        aspect: Some("intrinsics".to_string()),
-        content: Box::new(InstanceContent {
-            format: InstanceFormat::INSTANCE_FORMAT_JSON,
-            data: r#"{"fx":1.0}"#.to_string(),
-        }),
-        reported_at: "2026-10-19T12:00:00Z".to_string(),
-    }
-}
-
 fn mock_err() -> HTTPErr {
     HTTPErr::MockErr(MockErr {
         is_network_conn_err: false,
@@ -71,6 +50,27 @@ async fn create(client: &impl http::ClientI) -> Result<Calibration, HTTPErr> {
         },
     )
     .await
+}
+
+fn payload() -> CreateCalibrationRequest {
+    CreateCalibrationRequest {
+        report_id: report_id(),
+        deployment_id: Some("dpl_1".to_string()),
+        component: "front-camera".to_string(),
+        role: Some("left".to_string()),
+        serial_number: Some("SN-123".to_string()),
+        reported_by: Some("Ada Lovelace".to_string()),
+        aspect: Some("intrinsics".to_string()),
+        content: Box::new(InstanceContent {
+            format: InstanceFormat::INSTANCE_FORMAT_JSON,
+            data: r#"{"fx":1.0}"#.to_string(),
+        }),
+        reported_at: "2026-10-19T12:00:00Z".to_string(),
+    }
+}
+
+fn report_id() -> Uuid {
+    Uuid::from_u128(0x0b6f3c2e_6a51_4e0f_9a43_2f1d7c9e8b10)
 }
 
 pub mod create {
@@ -235,24 +235,6 @@ pub mod list_latest {
 pub mod list_all_latest {
     use super::*;
 
-    async fn list_all_latest(mock: &MockClient) -> Result<Vec<Calibration>, HTTPErr> {
-        calibrations::list_all_latest(
-            mock,
-            ListAllLatestParams {
-                expansions: &[],
-                token: "test-token",
-            },
-        )
-        .await
-    }
-
-    fn calibration_with_id(id: &str) -> Calibration {
-        Calibration {
-            id: id.to_string(),
-            ..calibration()
-        }
-    }
-
     #[tokio::test]
     async fn single_page() {
         let mock = MockClient::default();
@@ -348,21 +330,28 @@ pub mod list_all_latest {
 
         assert!(matches!(result, Err(HTTPErr::MockErr(_))));
     }
-}
 
-pub mod get_content {
-    use super::*;
+    fn calibration_with_id(id: &str) -> Calibration {
+        Calibration {
+            id: id.to_string(),
+            ..calibration()
+        }
+    }
 
-    async fn get_content(client: &impl http::ClientI) -> Result<String, HTTPErr> {
-        calibrations::get_content(
-            client,
-            GetContentParams {
-                id: "cal_1",
+    async fn list_all_latest(mock: &MockClient) -> Result<Vec<Calibration>, HTTPErr> {
+        calibrations::list_all_latest(
+            mock,
+            ListAllLatestParams {
+                expansions: &[],
                 token: "test-token",
             },
         )
         .await
     }
+}
+
+pub mod get_content {
+    use super::*;
 
     #[tokio::test]
     async fn success() {
@@ -418,30 +407,21 @@ pub mod get_content {
         assert!(start.elapsed() >= CONTENT_TIMEOUT);
         assert!(err.is_network_conn_err());
     }
-}
 
-pub mod invalidate {
-    use super::*;
-
-    fn payload() -> InvalidateCalibrationRequest {
-        InvalidateCalibrationRequest {
-            report_id: report_id(),
-            invalidated_at: "2026-10-20T12:00:00Z".to_string(),
-            reason: "sensor was bumped".to_string(),
-        }
-    }
-
-    async fn invalidate(client: &impl http::ClientI) -> Result<Calibration, HTTPErr> {
-        let payload = payload();
-        calibrations::invalidate(
+    async fn get_content(client: &impl http::ClientI) -> Result<String, HTTPErr> {
+        calibrations::get_content(
             client,
-            InvalidateParams {
-                payload: &payload,
+            GetContentParams {
+                id: "cal_1",
                 token: "test-token",
             },
         )
         .await
     }
+}
+
+pub mod invalidate {
+    use super::*;
 
     #[tokio::test]
     async fn success() {
@@ -473,5 +453,25 @@ pub mod invalidate {
         let result = invalidate(&mock).await;
 
         assert!(matches!(result, Err(HTTPErr::MockErr(_))));
+    }
+
+    async fn invalidate(client: &impl http::ClientI) -> Result<Calibration, HTTPErr> {
+        let payload = payload();
+        calibrations::invalidate(
+            client,
+            InvalidateParams {
+                payload: &payload,
+                token: "test-token",
+            },
+        )
+        .await
+    }
+
+    fn payload() -> InvalidateCalibrationRequest {
+        InvalidateCalibrationRequest {
+            report_id: report_id(),
+            invalidated_at: "2026-10-20T12:00:00Z".to_string(),
+            reason: "sensor was bumped".to_string(),
+        }
     }
 }

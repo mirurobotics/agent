@@ -39,7 +39,6 @@ pub async fn run<F, Fut, DeleterT: DeleterExt>(
         _ = shutdown_signal.as_mut() => {
             info!("delete: driver worker shutdown complete");
         }
-        // doesn't return but we do need to run it in the background
         _ = run_impl(options, deleter, sleep_fn) => {}
     }
 }
@@ -54,8 +53,7 @@ async fn run_impl<F, Fut, DeleterT: DeleterExt>(
 {
     info!("delete: running driver worker");
 
-    // drive an initial sweep immediately, then on a fixed cadence, so entries
-    // that came due while the agent was down are processed promptly on restart
+    // lint:allow(funccomment) — entries that came due while the agent was down shouldn't wait
     if let Err(err) = deleter.sweep().await {
         error!("delete: initial sweep failed: {err:?}");
     }

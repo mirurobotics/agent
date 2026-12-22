@@ -24,8 +24,6 @@ pub async fn reprovision<HTTPClientT: http::ClientI>(
     let public_key_file = temp_dir.file("public.key");
 
     let result = async {
-        // generate new public and private keys in a temporary directory which
-        // will become the device's new authentication if successful
         rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
             &private_key_file,
@@ -44,7 +42,7 @@ pub async fn reprovision<HTTPClientT: http::ClientI>(
             version::VERSION,
         )
         .await?;
-        // drop the old device's calibrations, upload queue included
+        // lint:allow(funccomment) — the old device's calibrations, upload queue included
         dirs::delete(&layout.calibrations().root).await?;
         Ok(device)
     }
@@ -134,10 +132,6 @@ mod tests {
 
         #[test]
         fn invalid_backend_host_falls_back_to_default() {
-            // A scheme-prefixed input is rejected by `BackendHost::new` (the
-            // `://` rule). The override must fall back to the default rather
-            // than panic. Disallowed-domain inputs are also rejected; either
-            // path exercises the warn-and-fall-back behavior.
             let args = cli::ReprovisionArgs {
                 backend_host: Some("http://evil.example.com".to_string()),
                 ..Default::default()
@@ -151,8 +145,6 @@ mod tests {
 
         #[test]
         fn invalid_mqtt_broker_host_falls_back_to_default() {
-            // A host that isn't loopback and isn't in the allowed-domain set
-            // is rejected by `MqttHost::new` and must fall back to the default.
             let args = cli::ReprovisionArgs {
                 mqtt_broker_host: Some("evil.example.com".to_string()),
                 ..Default::default()

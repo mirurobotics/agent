@@ -87,20 +87,6 @@ pub mod run_refresh_token_worker {
         }
     }
 
-    fn expired_token_mngr() -> Arc<MockTokenManager> {
-        Arc::new(MockTokenManager::new(Token {
-            token: "token".to_string(),
-            expires_at: Utc::now(),
-        }))
-    }
-
-    fn refresh_err(is_network_conn_err: bool) -> AuthnErr {
-        AuthnErr::MockError(MockError {
-            is_network_conn_err,
-            trace: trace!(),
-        })
-    }
-
     #[tokio::test]
     async fn success() {
         let token_mngr = expired_token_mngr();
@@ -208,6 +194,20 @@ pub mod run_refresh_token_worker {
         }
 
         worker.shutdown().await;
+    }
+
+    fn refresh_err(is_network_conn_err: bool) -> AuthnErr {
+        AuthnErr::MockError(MockError {
+            is_network_conn_err,
+            trace: trace!(),
+        })
+    }
+
+    fn expired_token_mngr() -> Arc<MockTokenManager> {
+        Arc::new(MockTokenManager::new(Token {
+            token: "token".to_string(),
+            expires_at: Utc::now(),
+        }))
     }
 }
 
