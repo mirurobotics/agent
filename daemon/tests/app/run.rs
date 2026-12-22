@@ -33,7 +33,6 @@ const HANG_GUARD: Duration = Duration::from_secs(60);
 // offending test via the outer timeout instead.
 const SHUTDOWN_WATCHDOG: Duration = Duration::from_secs(300);
 
-// ================================== HELPERS ====================================== //
 struct RunningAgent {
     shutdown: oneshot::Sender<()>,
     handle: JoinHandle<Result<(), ServerErr>>,
@@ -51,7 +50,6 @@ impl RunningAgent {
     }
 }
 
-// =================================== TESTS ======================================= //
 #[tokio::test]
 async fn invalid_app_state_initialization() {
     let dir = test_dirs::temp("testing").unwrap();
