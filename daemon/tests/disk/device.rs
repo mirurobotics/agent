@@ -14,13 +14,6 @@ use chrono::{Duration, Utc};
 pub mod assert_activated {
     use super::*;
 
-    async fn fresh_layout() -> (Layout, test_dirs::TempDir) {
-        let dir = test_dirs::temp("testing").unwrap();
-        let layout = Layout::new(dir.to_dir());
-        dirs::create_if_absent(&layout.auth().root).await.unwrap();
-        (layout, dir)
-    }
-
     #[tokio::test]
     async fn returns_err_when_both_keys_missing() {
         let (layout, _tmp) = fresh_layout().await;
@@ -56,10 +49,6 @@ pub mod assert_activated {
 
         assert_activated(&layout).unwrap();
     }
-}
-
-pub mod activation_state {
-    use super::*;
 
     async fn fresh_layout() -> (Layout, test_dirs::TempDir) {
         let dir = test_dirs::temp("testing").unwrap();
@@ -67,6 +56,10 @@ pub mod activation_state {
         dirs::create_if_absent(&layout.auth().root).await.unwrap();
         (layout, dir)
     }
+}
+
+pub mod activation_state {
+    use super::*;
 
     #[tokio::test]
     async fn not_activated_when_both_keys_missing() {
@@ -101,6 +94,13 @@ pub mod activation_state {
         assert_eq!(Activation::Activated, activation_state(&layout).unwrap());
     }
 
+    async fn fresh_layout() -> (Layout, test_dirs::TempDir) {
+        let dir = test_dirs::temp("testing").unwrap();
+        let layout = Layout::new(dir.to_dir());
+        dirs::create_if_absent(&layout.auth().root).await.unwrap();
+        (layout, dir)
+    }
+
     #[test]
     fn errs_when_auth_path_is_invalid() {
         let result = activation_state(&Layout::new(Dir::new("invalid\0path")));
@@ -114,21 +114,6 @@ pub mod activation_state {
 
 pub mod resolve_device_id {
     use super::*;
-
-    fn new_jwt(device_id: &str) -> String {
-        let payload = serde_json::json!({
-            "iss": "miru",
-            "aud": "device",
-            "exp": 1_721_517_034u64,
-            "iat": 1_721_495_434u64,
-            "sub": device_id,
-        })
-        .to_string();
-        format!(
-            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.{}.UIqAz_V-ZuZLIHUXwLHw-A2CrXBQrpXnJAMlVfmMXYY",
-            base64::encode_string_url_safe_no_pad(&payload)
-        )
-    }
 
     #[tokio::test]
     async fn returns_id_from_device_file_when_valid() {
@@ -166,6 +151,21 @@ pub mod resolve_device_id {
 
         let id = resolve_device_id(&layout).await.unwrap();
         assert_eq!(id, "dvc_from_jwt");
+    }
+
+    fn new_jwt(device_id: &str) -> String {
+        let payload = serde_json::json!({
+            "iss": "miru",
+            "aud": "device",
+            "exp": 1_721_517_034u64,
+            "iat": 1_721_495_434u64,
+            "sub": device_id,
+        })
+        .to_string();
+        format!(
+            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.{}.UIqAz_V-ZuZLIHUXwLHw-A2CrXBQrpXnJAMlVfmMXYY",
+            base64::encode_string_url_safe_no_pad(&payload)
+        )
     }
 
     #[tokio::test]
