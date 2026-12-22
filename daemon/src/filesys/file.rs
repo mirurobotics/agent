@@ -28,12 +28,6 @@ impl Display for File {
     }
 }
 
-impl PathExt for File {
-    fn path(&self) -> &PathBuf {
-        &self.path
-    }
-}
-
 impl File {
     pub fn new<T: Into<PathBuf>>(path: T) -> Self {
         let path: PathBuf = path.into().components().collect();
@@ -74,6 +68,12 @@ impl File {
                 },
             ))?;
         Ok(Dir::new(parent))
+    }
+}
+
+impl PathExt for File {
+    fn path(&self) -> &PathBuf {
+        &self.path
     }
 }
 

@@ -85,14 +85,6 @@ mod tests {
     // external crates
     use uuid::Uuid;
 
-    async fn store_with_arm() -> (test_dirs::TempDir, LatestStore, Report) {
-        let dir = test_dirs::temp("resolve_latest_entry").unwrap();
-        let store = latest_store(&dir, latest::DEFAULT_CAPACITY).await;
-        let arm = report("arm");
-        store.put(arm.metadata.clone(), &arm.data).await.unwrap();
-        (dir, store, arm)
-    }
-
     #[test]
     fn a_blank_reason_is_refused() {
         for reason in ["", " \n"] {
@@ -155,5 +147,13 @@ mod tests {
             .unwrap_err();
 
         assert_eq!(err.to_string(), "no latest calibration of arm matches");
+    }
+
+    async fn store_with_arm() -> (test_dirs::TempDir, LatestStore, Report) {
+        let dir = test_dirs::temp("resolve_latest_entry").unwrap();
+        let store = latest_store(&dir, latest::DEFAULT_CAPACITY).await;
+        let arm = report("arm");
+        store.put(arm.metadata.clone(), &arm.data).await.unwrap();
+        (dir, store, arm)
     }
 }

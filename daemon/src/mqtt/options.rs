@@ -44,6 +44,17 @@ impl Default for ConnectAddress {
 }
 
 impl ConnectAddress {
+    pub fn new_or(broker: MqttHost, protocol: Protocol, port: u16, fallback: Self) -> Self {
+        match Self::new(broker.clone(), protocol, port) {
+            Ok(addr) => addr,
+            Err(err) => {
+                warn!("`{broker}` is not a valid MQTT connect address: {err}");
+                warn!("falling back to default `{fallback}`");
+                fallback
+            }
+        }
+    }
+
     /// Rejects a non-loopback broker without SSL.
     pub fn new(
         broker: MqttHost,
@@ -64,17 +75,6 @@ impl ConnectAddress {
             broker,
             port,
         })
-    }
-
-    pub fn new_or(broker: MqttHost, protocol: Protocol, port: u16, fallback: Self) -> Self {
-        match Self::new(broker.clone(), protocol, port) {
-            Ok(addr) => addr,
-            Err(err) => {
-                warn!("`{broker}` is not a valid MQTT connect address: {err}");
-                warn!("falling back to default `{fallback}`");
-                fallback
-            }
-        }
     }
 
     pub fn protocol(&self) -> Protocol {

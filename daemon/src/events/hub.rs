@@ -135,14 +135,6 @@ impl EventHub {
         self.broadcast_tx.subscribe()
     }
 
-    pub async fn publish(&self, event: EventArgs) -> Result<Event, EventsErr> {
-        self.send_command(|tx| Command::Publish {
-            event,
-            respond_to: tx,
-        })
-        .await?
-    }
-
     pub async fn replay_after(&self, cursor: i64) -> Result<Vec<Event>, EventsErr> {
         self.send_command(|tx| Command::ReplayAfter {
             cursor,
@@ -155,6 +147,14 @@ impl EventHub {
         if let Err(err) = self.publish(event).await {
             error!("failed to publish event: {err}");
         }
+    }
+
+    pub async fn publish(&self, event: EventArgs) -> Result<Event, EventsErr> {
+        self.send_command(|tx| Command::Publish {
+            event,
+            respond_to: tx,
+        })
+        .await?
     }
 
     pub async fn shutdown(&self) -> Result<(), EventsErr> {

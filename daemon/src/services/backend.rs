@@ -23,21 +23,6 @@ pub struct HttpBackend<'a, C: ClientI, T: TokenManagerExt> {
     token_mngr: &'a T,
 }
 
-impl<'a, C: ClientI, T: TokenManagerExt> HttpBackend<'a, C, T> {
-    pub fn new(client: &'a C, token_mngr: &'a T) -> Self {
-        Self { client, token_mngr }
-    }
-
-    async fn token(&self) -> Result<Arc<Token>, ServiceErr> {
-        // TokenManagerExt::get_token returns AuthnErr; route through SyncErr
-        // so we don't add a new ServiceErr variant.
-        self.token_mngr
-            .get_token()
-            .await
-            .map_err(|err| ServiceErr::SyncErr(sync::SyncErr::from(err)))
-    }
-}
-
 impl<'a, C: ClientI, T: TokenManagerExt> BackendFetcher for HttpBackend<'a, C, T> {
     async fn fetch_deployment(&self, id: &str) -> Result<backend_client::Deployment, ServiceErr> {
         let token = self.token().await?;
@@ -73,5 +58,20 @@ impl<'a, C: ClientI, T: TokenManagerExt> BackendFetcher for HttpBackend<'a, C, T
         })
         .await
         .map_err(ServiceErr::from)
+    }
+}
+
+impl<'a, C: ClientI, T: TokenManagerExt> HttpBackend<'a, C, T> {
+    pub fn new(client: &'a C, token_mngr: &'a T) -> Self {
+        Self { client, token_mngr }
+    }
+
+    async fn token(&self) -> Result<Arc<Token>, ServiceErr> {
+        // TokenManagerExt::get_token returns AuthnErr; route through SyncErr
+        // so we don't add a new ServiceErr variant.
+        self.token_mngr
+            .get_token()
+            .await
+            .map_err(|err| ServiceErr::SyncErr(sync::SyncErr::from(err)))
     }
 }
