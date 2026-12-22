@@ -219,8 +219,8 @@ mod subdirs {
 
         let subdirs = dirs::subdirs(&dir).await.unwrap();
         assert_eq!(subdirs.len(), 2);
-        assert!(subdirs.iter().any(|d| d.path() == subdir1.path()));
-        assert!(subdirs.iter().any(|d| d.path() == subdir2.path()));
+        assert!(subdirs.iter().any(|subdir| subdir.path() == subdir1.path()));
+        assert!(subdirs.iter().any(|subdir| subdir.path() == subdir2.path()));
     }
 }
 
@@ -248,8 +248,8 @@ mod list_files {
 
         let files = dirs::files(&dir).await.unwrap();
         assert_eq!(files.len(), 2);
-        assert!(files.iter().any(|f| f.path() == file1.path()));
-        assert!(files.iter().any(|f| f.path() == file2.path()));
+        assert!(files.iter().any(|file| file.path() == file1.path()));
+        assert!(files.iter().any(|file| file.path() == file2.path()));
     }
 }
 
