@@ -313,8 +313,6 @@ mod poll_error_classification {
     // verify the classification indirectly through real connection attempts.
     #[tokio::test]
     async fn unreachable_host_is_network_conn_err() {
-        // Connect to a port that refuses connections
-        // unlikely to have anything listening on port 1
         let opts = test_mqtt::options().with_connect_address(
             ConnectAddress::new(MqttHost::new("127.0.0.1").unwrap(), Protocol::TCP, 1).unwrap(),
         );

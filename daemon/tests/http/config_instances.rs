@@ -79,7 +79,6 @@ pub mod get_content {
         .await
         .unwrap();
 
-        // Content is returned as-is (raw text, not parsed as JSON)
         assert_eq!(result, "key: value\nother: 123");
     }
 }

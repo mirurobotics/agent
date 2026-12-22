@@ -11,8 +11,6 @@ async fn test_reload_level_no_op_when_env_filter_locked() {
     unsafe {
         std::env::set_var("RUST_LOG", "off");
     }
-    // The contract here is that env_filter_locked() reports the lock;
-    // emission semantics are exercised in tests/logs/mod.rs.
     let dir = tempfile::Builder::new()
         .prefix("miru_test_logs_locked")
         .tempdir()
@@ -27,7 +25,6 @@ async fn test_reload_level_no_op_when_env_filter_locked() {
         guard.env_filter_locked(),
         "RUST_LOG=off should lock the env filter"
     );
-    // reload_level should be a no-op (Ok(()) without touching the handle).
     guard
         .reload_level(LogLevel::Trace)
         .expect("reload_level should be a no-op when locked");

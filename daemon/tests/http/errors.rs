@@ -174,7 +174,6 @@ pub mod reqwest_err_kind {
     // the HTTPErr wrapper and test is_network_conn_err on ReqwestErrKind.
     #[test]
     fn connection_is_network_conn_err() {
-        // Make a real reqwest::Error by connecting to a refused port
         let rt = tokio::runtime::Runtime::new().unwrap();
         let err = rt
             .block_on(async {
@@ -357,7 +356,6 @@ pub mod reqwest_err_to_http_client_err_fn {
     async fn timeout_error_maps_to_timeout() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        // Accept the connection but never respond so the client times out.
         tokio::spawn(async move {
             let (_socket, _) = listener.accept().await.unwrap();
             tokio::time::sleep(std::time::Duration::from_secs(60)).await;
@@ -376,8 +374,7 @@ pub mod reqwest_err_to_http_client_err_fn {
 
         let result = reqwest_err_to_http_client_err(err, meta(), trace());
         match result {
-            // Variant match is the primary assertion; msg is reqwest's Display
-            // which may not contain "timed out" on all platforms.
+            // lint:allow(funccomment) — reqwest's message doesn't say "timed out" on every platform
             HTTPErr::TimeoutErr(e) => assert!(!e.msg.is_empty()),
             other => panic!("expected TimeoutErr, got: {other}"),
         }

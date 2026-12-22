@@ -50,8 +50,6 @@ mod subscribe_all {
         let result = device::subscribe_all(&client, "dvc_123").await;
         assert!(result.is_err());
 
-        // The `?` after subscribe_sync must short-circuit before subscribe_ping,
-        // so only the sync subscribe was attempted.
         let calls = client.get_calls();
         assert_eq!(calls.len(), 1);
         assert!(matches!(
@@ -77,7 +75,6 @@ mod subscribe_all {
         let result = device::subscribe_all(&client, "dvc_123").await;
         assert!(result.is_err());
 
-        // sync succeeded, ping was attempted and failed — both calls recorded.
         let calls = client.get_calls();
         assert_eq!(calls.len(), 2);
         assert!(matches!(
@@ -208,7 +205,6 @@ mod publish_pong {
                 assert!(!*retained);
                 let pong: Pong = serde_json::from_slice(payload).unwrap();
                 assert_eq!(pong.message_id, "msg-123");
-                // timestamp should be valid RFC3339
                 chrono::DateTime::parse_from_rfc3339(&pong.timestamp).unwrap();
             }
             other => panic!("expected Publish, got {other:?}"),

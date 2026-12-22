@@ -103,8 +103,7 @@ pub fn latest_cals_layout(dir: &TempDir) -> LatestCalsLayout {
 /// has pruned the content no entry names.
 pub async fn latest_store(dir: &TempDir, capacity: usize) -> LatestStore {
     let (store, _) = LatestStore::spawn(64, latest_cals_layout(dir), capacity);
-    // a reply means the prune ran, since commands queue behind it; an
-    // unreadable index fails the reply, so its result is ignored
+    // lint:allow(funccomment) — commands queue behind the prune, so any reply, even an error, means it ran
     let _ = store.list(&Filter::default()).await;
     store
 }

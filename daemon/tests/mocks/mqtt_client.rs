@@ -155,11 +155,12 @@ pub async fn run_rejecting_broker(port: u16, return_code: u8) -> tokio::task::Jo
     let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
     tokio::spawn(async move {
         if let Ok((mut stream, _)) = listener.accept().await {
-            // Read and discard the CONNECT packet
-            let mut buf = [0u8; 1024];
-            let _ = stream.read(&mut buf).await;
-            // CONNACK: packet type 0x20, remaining length 0x02, no session (0x00), return code
-            let connack = [0x20, 0x02, 0x00, return_code];
+            let mut connect_packet = [0u8; 1024];
+            let _ = stream.read(&mut connect_packet).await;
+            let packet_type = 0x20;
+            let remaining_len = 0x02;
+            let no_session = 0x00;
+            let connack = [packet_type, remaining_len, no_session, return_code];
             let _ = stream.write_all(&connack).await;
         }
     })

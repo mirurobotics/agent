@@ -6,8 +6,11 @@ mod format {
 
     #[test]
     fn device_sync_format() {
-        // device_sync uses legacy format without version prefix
-        assert_eq!(topics::device_sync("dev-001"), "cmd/devices/dev-001/sync");
+        assert_eq!(
+            topics::device_sync("dev-001"),
+            "cmd/devices/dev-001/sync",
+            "sync keeps its legacy topic without a version prefix"
+        );
     }
 
     #[test]
@@ -50,7 +53,6 @@ mod parse_subscription {
 
     #[test]
     fn pong_is_unknown() {
-        // pong is a response topic, not a subscription topic
         let topic = topics::device_pong("123");
         assert_eq!(
             topics::parse_subscription("123", &topic),
@@ -60,7 +62,6 @@ mod parse_subscription {
 
     #[test]
     fn wrong_device_id() {
-        // topic for device "abc" parsed with device "xyz" should be Unknown
         let topic = topics::device_sync("abc");
         assert_eq!(
             topics::parse_subscription("xyz", &topic),
