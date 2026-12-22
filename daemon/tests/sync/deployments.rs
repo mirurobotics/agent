@@ -288,7 +288,12 @@ mod pull_success {
         let content_2 = read_content(&fixture.cfg_inst_content_stor, "cfg_inst_2").await;
         assert_eq!(content_2, "beta: yes");
 
-        assert_eq!(fixture.http_client.call_count(Call::GetConfigInstanceContent), 2);
+        assert_eq!(
+            fixture
+                .http_client
+                .call_count(Call::GetConfigInstanceContent),
+            2
+        );
     }
 
     #[tokio::test]
@@ -313,7 +318,9 @@ mod pull_success {
         fixture.sync().await.unwrap();
 
         assert_eq!(
-            fixture.http_client.call_count(Call::GetConfigInstanceContent),
+            fixture
+                .http_client
+                .call_count(Call::GetConfigInstanceContent),
             0,
             "should skip HTTP fetch when content is already cached"
         );
@@ -404,7 +411,9 @@ mod pull_success {
         fixture.sync().await.unwrap();
 
         assert_eq!(
-            fixture.http_client.call_count(Call::GetConfigInstanceContent),
+            fixture
+                .http_client
+                .call_count(Call::GetConfigInstanceContent),
             1,
             "shared config instance content should be fetched only once"
         );
@@ -438,7 +447,9 @@ mod pull_success {
     #[tokio::test]
     async fn pull_deployments_no_retry_on_app_error() {
         let fixture = Fixture::new("sync_retry_no_app").await;
-        fixture.http_client.set_list_all_deployments(|| Err(app_err()));
+        fixture
+            .http_client
+            .set_list_all_deployments(|| Err(app_err()));
 
         fixture.sync().await.unwrap_err();
         assert_eq!(fixture.http_client.call_count(Call::ListDeployments), 1);
@@ -483,7 +494,7 @@ mod pull_failure {
         let is_unexpanded = matches!(err, SyncErr::CfgInstsNotExpanded(_))
             || matches!(
                 &err,
-                SyncErr::SyncErrors(failures) if failures.errors.iter().any(|err| matches!(err, SyncErr::CfgInstsNotExpanded(_)))
+                SyncErr::SyncErrors(sync_errs) if sync_errs.errors.iter().any(|err| matches!(err, SyncErr::CfgInstsNotExpanded(_)))
             );
         assert!(
             is_unexpanded,
@@ -505,7 +516,7 @@ mod pull_failure {
         let is_unexpanded = matches!(err, SyncErr::FileRulesNotExpanded(_))
             || matches!(
                 &err,
-                SyncErr::SyncErrors(failures) if failures.errors.iter().any(|err| matches!(err, SyncErr::FileRulesNotExpanded(_)))
+                SyncErr::SyncErrors(sync_errs) if sync_errs.errors.iter().any(|err| matches!(err, SyncErr::FileRulesNotExpanded(_)))
             );
         assert!(
             is_unexpanded,
@@ -534,7 +545,9 @@ mod pull_failure {
         assert_eq!(content_2, "success content");
 
         assert_eq!(
-            fixture.http_client.call_count(Call::GetConfigInstanceContent),
+            fixture
+                .http_client
+                .call_count(Call::GetConfigInstanceContent),
             2,
             "both content fetches should be attempted"
         );
@@ -550,7 +563,9 @@ mod pull_failure {
         fixture
             .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        fixture.http_client.set_get_cfg_inst_content(|_id| Err(app_err()));
+        fixture
+            .http_client
+            .set_get_cfg_inst_content(|_id| Err(app_err()));
 
         let err = fixture.sync().await.unwrap_err();
 
@@ -558,7 +573,9 @@ mod pull_failure {
         assert_content_not_stored(&fixture.cfg_inst_content_stor, "cfg_inst_2").await;
 
         assert_eq!(
-            fixture.http_client.call_count(Call::GetConfigInstanceContent),
+            fixture
+                .http_client
+                .call_count(Call::GetConfigInstanceContent),
             2,
             "both content fetches should be attempted"
         );
@@ -603,7 +620,9 @@ mod pull_failure {
             "content fetches should overlap: one at a time takes at least 4s, took {elapsed:?}"
         );
         assert_eq!(
-            fixture.http_client.call_count(Call::GetConfigInstanceContent),
+            fixture
+                .http_client
+                .call_count(Call::GetConfigInstanceContent),
             12,
             "each fetch should make 3 attempts"
         );
@@ -617,7 +636,9 @@ mod pull_failure {
         fixture
             .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        fixture.http_client.set_get_cfg_inst_content(|_id| Err(app_err()));
+        fixture
+            .http_client
+            .set_get_cfg_inst_content(|_id| Err(app_err()));
 
         let err = fixture.sync().await.unwrap_err();
         assert!(
@@ -710,7 +731,9 @@ mod pull_failure {
             .await
             .unwrap();
 
-        fixture.http_client.set_list_all_deployments(|| Err(app_err()));
+        fixture
+            .http_client
+            .set_list_all_deployments(|| Err(app_err()));
         fixture
             .http_client
             .set_get_cfg_inst_content(|_id| Ok("fetched content".to_string()));
@@ -719,7 +742,12 @@ mod pull_failure {
 
         let content = read_content(&fixture.cfg_inst_content_stor, "cfg_inst_1").await;
         assert_eq!(content, "fetched content");
-        assert_eq!(fixture.http_client.call_count(Call::GetConfigInstanceContent), 1);
+        assert_eq!(
+            fixture
+                .http_client
+                .call_count(Call::GetConfigInstanceContent),
+            1
+        );
     }
 }
 
@@ -774,8 +802,10 @@ pub mod apply_success {
 
         fixture.seed_cfg_inst_content("cfg_inst_1").await;
 
-        let backend_dep =
-            make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1", "cfg_inst_2"]));
+        let backend_dep = make_deployment(
+            "dpl_1",
+            cfg_inst_args(&fixture, &["cfg_inst_1", "cfg_inst_2"]),
+        );
         fixture
             .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
