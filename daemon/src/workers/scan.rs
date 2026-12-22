@@ -39,7 +39,6 @@ pub async fn run<F, Fut, ScannerT: ScannerExt>(
         _ = shutdown_signal.as_mut() => {
             info!("Scan driver worker shutdown complete");
         }
-        // doesn't return but we do need to run it in the background
         _ = run_impl(options, scanner, sleep_fn) => {}
     }
 }
@@ -54,7 +53,6 @@ async fn run_impl<F, Fut, ScannerT: ScannerExt>(
 {
     info!("Running scan driver worker");
 
-    // drive an initial scan immediately, then on a fixed cadence
     if let Err(err) = scanner.scan().await {
         error!("scan driver: initial scan failed: {err:?}");
     }

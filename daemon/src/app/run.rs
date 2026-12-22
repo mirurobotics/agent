@@ -35,12 +35,10 @@ pub async fn run(
 ) -> Result<(), ServerErr> {
     info!("Initializing miru daemon...");
 
-    // Create a single shutdown channel that all components will listen to
     let (shutdown_tx, _shutdown_rx): (tokio::sync::broadcast::Sender<()>, _) =
         tokio::sync::broadcast::channel(1);
     let mut shutdown_manager = ShutdownManager::new(shutdown_tx.clone(), options.lifecycle);
 
-    // initialize the app (and shutdown if failures occur)
     if let Err(err) = init(&options, shutdown_tx.clone(), &mut shutdown_manager).await {
         error!("Failed to start server: {}", err);
         shutdown_manager.shutdown().await?;
@@ -50,7 +48,6 @@ pub async fn run(
     shutdown_signal.await;
     info!("Shutdown signal received, shutting down...");
 
-    // shutdown the server
     drop(shutdown_tx);
     shutdown_manager.shutdown().await
 }
@@ -178,12 +175,10 @@ async fn init_token_refresh_worker(
 ) -> Result<(), ServerErr> {
     info!("Initializing token refresh worker...");
 
-    // refresh the token before starting the refresh worker if it is expired
     if let Err(err) = refresh_if_expired(&token_mngr).await {
         error!("Failed to refresh expired token: {}", err);
     }
 
-    // start the refresh worker
     let token_refresh_handle = tokio::spawn(async move {
         run_token_refresh_worker(
             &options,
@@ -449,8 +444,7 @@ async fn init_tcp_server(
     shutdown_tx: &broadcast::Sender<()>,
 ) -> Result<(), ServerErr> {
     info!("Initializing tcp server...");
-    // the tcp listener is optional, so a failure to start it (e.g. a taken
-    // port) leaves the agent running
+    // lint:allow(funccomment) — a taken port must not stop the agent
     match start_tcp_server(options, server_state, shutdown_tx).await {
         Ok((handle, discovery_file)) => {
             shutdown_manager.with_tcp_server_handle(handle, discovery_file)
@@ -605,7 +599,6 @@ impl ShutdownManager {
     }
 
     pub async fn shutdown(&mut self) -> Result<(), ServerErr> {
-        // send the shutdown signal to all components
         let _ = self.shutdown_tx.send(());
 
         match tokio::time::timeout(
@@ -626,9 +619,6 @@ impl ShutdownManager {
     }
 
     async fn shutdown_impl(&mut self) -> Result<(), ServerErr> {
-        // the shutdown order is important here. The refresh and server threads rely on
-        // the state so the state must be shutdown last. Shutdown is best-effort: every
-        // step is attempted and the first error encountered is returned at the end.
         info!("Shutting down miru daemon...");
 
         let mut first_err: Option<ServerErr> = None;
@@ -637,7 +627,7 @@ impl ShutdownManager {
         self.shutdown_servers(&mut first_err).await;
         self.join_workers_after_servers(&mut first_err).await;
 
-        // 9. app state
+        // lint:allow(funccomment) — workers and servers use the app state, so it stops last
         self.shutdown_app_state(&mut first_err).await;
 
         match first_err {
@@ -650,7 +640,6 @@ impl ShutdownManager {
     }
 
     async fn join_workers_before_servers(&mut self, first_err: &mut Option<ServerErr>) {
-        // 1. refresh
         join_worker(
             self.token_refresh_worker_handle.take(),
             "token refresh",
@@ -658,15 +647,12 @@ impl ShutdownManager {
         )
         .await;
 
-        // 2. poller
         join_worker(self.poller_worker_handle.take(), "poller", first_err).await;
 
-        // 3. mqtt
         join_worker(self.mqtt_worker_handle.take(), "MQTT", first_err).await;
     }
 
     async fn shutdown_servers(&mut self, first_err: &mut Option<ServerErr>) {
-        // 4. servers (each handle carries the server's own Result)
         let socket_handle = self.socket_server_handle.take();
         shutdown_server(socket_handle, "socket", first_err).await;
         let tcp_handle = self.tcp_server_handle.take();
@@ -679,10 +665,8 @@ impl ShutdownManager {
     }
 
     async fn join_workers_after_servers(&mut self, first_err: &mut Option<ServerErr>) {
-        // 5. scan driver worker
         join_worker(self.scan_worker_handle.take(), "scan driver", first_err).await;
 
-        // 6. sync-scan bridge worker
         join_worker(
             self.sync_scan_bridge_worker_handle.take(),
             "sync-scan bridge",
@@ -690,12 +674,8 @@ impl ShutdownManager {
         )
         .await;
 
-        // 7. delete driver worker (must join before app state shutdown so no
-        // sweeps race the deleter actor's shutdown)
         join_worker(self.delete_worker_handle.take(), "delete driver", first_err).await;
 
-        // 8. calibrations pull (must join before app state shutdown so no pull
-        // writes to the latest store after it stops)
         let pull_handle = self.calibrations_pull_handle.take();
         join_worker(pull_handle, "calibrations pull", first_err).await;
     }
@@ -937,8 +917,6 @@ mod tests {
             .await
             .expect_err("worker panic should surface");
 
-        // every slot drained proves all five steps were attempted despite the
-        // token refresh worker panicking in step 1
         assert!(matches!(err, ServerErr::JoinHandleErr(_)));
         assert!(mgr.token_refresh_worker_handle.is_none());
         assert!(mgr.poller_worker_handle.is_none());
@@ -970,9 +948,10 @@ mod tests {
             .await
             .expect_err("poller panic should surface");
 
-        // the poller's join error (step 2) wins over the mqtt join error
-        // (step 3) and the socket server's sentinel error (step 4)
-        assert!(matches!(err, ServerErr::JoinHandleErr(_)));
+        assert!(
+            matches!(err, ServerErr::JoinHandleErr(_)),
+            "the poller's error should win over the socket server's: {err:?}"
+        );
         assert!(mgr.socket_server_handle.is_none());
     }
 
@@ -1077,7 +1056,6 @@ mod tests {
 
     #[tokio::test]
     async fn shutdown_impl_logs_discovery_removal_failure() {
-        // a directory at the discovery path makes the removal fail
         let dir = filesys::Dir::new(
             std::env::temp_dir().join(format!("miru-discovery-{}", uuid::Uuid::new_v4())),
         );
@@ -1089,7 +1067,6 @@ mod tests {
         )
         .unwrap();
 
-        // the removal failure is logged, not returned
         mgr.shutdown_impl().await.unwrap();
 
         assert!(dir.path().is_dir());

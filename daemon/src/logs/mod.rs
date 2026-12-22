@@ -103,14 +103,12 @@ impl LoggingGuard {
 pub fn build_layers(
     options: Options,
 ) -> Result<(BoxedLogLayer, WorkerGuard, ReloadHandle, bool), LogsErr> {
-    // initialize the file appender for logging
     let file_appender = RollingFileAppender::builder()
         .rotation(Rotation::HOURLY)
         .filename_prefix("miru.log")
         .build(options.log_dir)?;
     let (non_blocking, worker_guard) = tracing_appender::non_blocking(file_appender);
 
-    // respect RUST_LOG environment variable if set, otherwise use provided log level
     let (env_filter, env_filter_locked) = match EnvFilter::try_from_default_env() {
         Ok(env_filter) => (env_filter, true),
         Err(_) => (EnvFilter::new(options.log_level.to_string()), false),

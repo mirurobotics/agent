@@ -202,8 +202,7 @@ enum Snapshot {
 }
 
 async fn snapshot(dst: &filesys::File, backup: &filesys::File) -> Result<Snapshot, FileSysErr> {
-    // The backup only needs to survive within the same process run for
-    // application-level rollback, not across power loss.
+    // lint:allow(funccomment) — the backup need not survive a power loss, only this process
     match files::copy_to(dst, backup, filesys::Overwrite::Allow).await {
         Ok(()) => Ok(Snapshot::Existed {
             dst: dst.clone(),
@@ -544,15 +543,6 @@ mod tests {
     async fn rollback_continues_past_failed_restore() {
         let tmp = test_dirs::temp("rollback_continues_past_failed_restore").unwrap();
 
-        // Asymmetric setup: rollback iterates `snapshots.iter().rev()`, so
-        // the LAST entry in the vec is processed first. We put the failing
-        // Existed snapshot last (so reversed iteration hits it first) and
-        // the writable DidNotExist snapshot first (so reversed iteration
-        // hits it second). The load-bearing assertion below — that
-        // dne_parent/dst.json was deleted — only holds if rollback walked
-        // PAST the failing first iteration to reach the second one. If
-        // rollback bailed on the first error, dne_parent/dst.json would
-        // still be on disk and the assertion would fail.
         let existed_parent = tmp.subdir("existed_parent");
         let dne_parent = tmp.subdir("dne_parent");
         filesys::dirs::create(&existed_parent).await.unwrap();
@@ -561,13 +551,9 @@ mod tests {
         test_files::seed(&existed_parent.file("backup.json"), "backup content").await;
         test_files::seed(&dne_parent.file("dst.json"), "leftover").await;
 
-        // Only lock existed_parent so its rename-back fails with access
-        // denied. Leave dne_parent writable so its remove_file succeeds.
         let _read_only = make_read_only(&existed_parent);
 
-        // Vec order matters: rollback walks `.iter().rev()`, so index 1
-        // (Existed, locked) is processed first and index 0 (DidNotExist,
-        // writable) is processed second.
+        // lint:allow(funccomment) — rollback runs in reverse, so the failing restore goes first
         let snapshots = vec![
             Snapshot::DidNotExist {
                 dst: dne_parent.file("dst.json"),
@@ -598,23 +584,17 @@ mod tests {
     async fn remove_backups_continues_when_delete_fails() {
         let tmp = test_dirs::temp("remove_backups_continues_when_delete_fails").unwrap();
 
-        // Writable dir: backup can be deleted
         let writable_dir = tmp.subdir("writable");
         filesys::dirs::create(&writable_dir).await.unwrap();
         test_files::seed(&writable_dir.file("dst.json"), "content").await;
         test_files::seed(&writable_dir.file("miru.backup.dst.json"), "backup").await;
 
-        // Locked dir: backup cannot be deleted (access denied)
         let locked_dir = tmp.subdir("locked");
         filesys::dirs::create(&locked_dir).await.unwrap();
         test_files::seed(&locked_dir.file("dst.json"), "content").await;
         test_files::seed(&locked_dir.file("miru.backup.dst.json"), "backup").await;
         let _read_only = make_read_only(&locked_dir);
 
-        // Vec order matters: remove_backups iterates forward, so index 0
-        // (locked) is processed first and fails, index 1 (writable) is
-        // processed second. If remove_backups bailed on the first error,
-        // the writable backup would still be on disk.
         let snapshots = vec![
             Snapshot::Existed {
                 dst: locked_dir.file("dst.json"),
@@ -628,13 +608,11 @@ mod tests {
 
         remove_backups(&snapshots).await;
 
-        // Writable backup was successfully deleted
         assert!(
             !writable_dir.file("miru.backup.dst.json").exists(),
-            "writable backup should have been deleted"
+            "writable backup should be deleted after the locked one before it fails"
         );
 
-        // Locked backup still exists — delete failed, error was logged at warn!
         assert!(
             locked_dir.file("miru.backup.dst.json").exists(),
             "locked backup should still exist since delete was blocked by permissions"

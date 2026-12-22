@@ -64,7 +64,6 @@ pub async fn run<F, Fut, TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
         _ = shutdown_signal.as_mut() => {
             info!("MQTT worker shutdown complete");
         }
-        // doesn't return but we do need to run it in the background
         _ = run_impl(
             options,
             token_mngr,
@@ -92,7 +91,6 @@ pub async fn run_impl<F, Fut, TokenManagerT: TokenManagerExt, SyncerT: SyncerExt
 
     loop {
         tokio::select! {
-            // listen for syncer events from the syncer worker (this device)
             event = next_sync_event(&mut syncer_subscriber) => {
                 if let Some(event) = event {
                     handle_syncer_event(&event, &device.id, &state.client).await;
@@ -102,7 +100,6 @@ pub async fn run_impl<F, Fut, TokenManagerT: TokenManagerExt, SyncerT: SyncerExt
                 }
             }
 
-            // listen for sync commands from the backend (via mqtt broker)
             mqtt_result = poll(&mut state.eventloop) => {
                 state = handle_poll_result(
                     state,
@@ -116,7 +113,6 @@ pub async fn run_impl<F, Fut, TokenManagerT: TokenManagerExt, SyncerT: SyncerExt
             }
         }
 
-        // sleep for the cooldown period to prevent throttling from mqtt errors
         let cooldown_secs = cooldown::calc(&options.backoff, state.err_streak);
         let cooldown_duration = Duration::from_secs(cooldown_secs as u64);
         sleep_fn(cooldown_duration).await;
@@ -133,7 +129,6 @@ async fn init_state<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
     Arc<models::Device>,
     Option<watch::Receiver<SyncEvent>>,
 ) {
-    // subscribe to syncer events
     let syncer_subscriber = match syncer.subscribe().await {
         Ok(subscriber) => Some(subscriber),
         Err(err) => {
@@ -147,7 +142,6 @@ async fn init_state<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
         .await
         .unwrap_or_else(|_| Arc::new(models::Device::default()));
 
-    // create the mqtt client
     let (mqtt_client, eventloop) = init_client(
         &device.id,
         &device.session_id,
@@ -174,8 +168,6 @@ pub async fn handle_syncer_event<ClientT: ClientI>(
         return;
     }
 
-    // whenever the syncer has synced, we need to publish this synchronization to the
-    // backend
     match mqtt::device::publish_sync(mqtt_client, device_id).await {
         Ok(_) => {
             info!("successfully published device sync to backend");
@@ -227,7 +219,6 @@ pub async fn handle_event<ClientT: ClientI, SyncerT: SyncerExt>(
     let err_streak = 0;
 
     match event {
-        // update the device connection status on successful connections
         Event::Incoming(Incoming::ConnAck(connack)) => {
             if connack.code != ConnectReturnCode::Success {
                 return err_streak;
@@ -235,20 +226,16 @@ pub async fn handle_event<ClientT: ClientI, SyncerT: SyncerExt>(
             info!("Established connection to mqtt broker");
             let _ = device_stor.patch(device::Updates::connected()).await;
 
-            // Re-subscribe on every successful (re)connect. rumqttc auto-reconnects
-            // internally without replaying subscribes, and the broker may have
-            // discarded session state, so we must restate our subscriptions here.
+            // lint:allow(funccomment) — rumqttc reconnects without restoring subscriptions
             if let Err(err) = mqtt::device::subscribe_all(mqtt_client, device_id).await {
                 error!("error subscribing to device topic: {err:?}");
             };
         }
-        // update the device connection status on successful disconnections
         Event::Incoming(Incoming::Disconnect) => {
             info!("Disconnected from mqtt broker");
             let _ = device_stor.patch(device::Updates::disconnected()).await;
         }
 
-        // sync the device if the payload is a sync request
         Event::Incoming(Incoming::Publish(publish)) => {
             handle_publish(publish, mqtt_client, syncer, device_id).await;
         }
@@ -332,16 +319,13 @@ pub async fn handle_error<TokenManagerT: TokenManagerExt>(
     device_stor: &disk::Device,
 ) -> State {
     state.err_streak = if err.is_network_conn_err() {
-        // don't increment the error streak on network connection errors
         state.err_streak
     } else {
         state.err_streak + 1
     };
 
-    // update the device to be offline
     mark_device_offline(device_stor).await;
 
-    // auth error -> refresh token and reinitialize the mqtt client
     if err.is_authentication_error() {
         error!("authentication error while polling backend for sync command via mqtt: {err:?}");
         info!("attempting to refresh token");
@@ -358,12 +342,9 @@ pub async fn handle_error<TokenManagerT: TokenManagerExt>(
         state.client = mqtt_client;
         state.eventloop = eventloop;
         state
-    }
-    // network connection error -> ignore
-    else if err.is_network_conn_err() {
+    } else if err.is_network_conn_err() {
         debug!("network connection error while polling backend for sync command via mqtt: {err:?}");
         state
-    // other errors -> log
     } else {
         error!("error polling backend for sync command via mqtt: {err:?}");
         state
@@ -376,13 +357,11 @@ async fn init_client<TokenManagerT: TokenManagerExt>(
     token_mngr: &TokenManagerT,
     broker_address: ConnectAddress,
 ) -> (mqtt::Client, EventLoop) {
-    // update the mqtt password
     let token = match token_mngr.get_token().await {
         Ok(token) => token.token.clone(),
         Err(_) => authn::Token::default().token,
     };
 
-    // initialize the mqtt client
     let credentials = Credentials {
         username: device_session_id.to_string(),
         password: SecretString::from(token),
@@ -392,7 +371,6 @@ async fn init_client<TokenManagerT: TokenManagerExt>(
         .with_client_id(device_id.to_string());
     let (mqtt_client, eventloop) = mqtt::Client::new(&options);
 
-    // subscribe to device synchronization updates
     if let Err(err) = mqtt::device::subscribe_all(&mqtt_client, device_id).await {
         error!("error subscribing to device topic: {err:?}");
     };

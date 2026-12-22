@@ -37,9 +37,8 @@ fn lookup_user(name: &str) -> Result<User, PrivilegeErr> {
     };
     match User::from_name(name) {
         Ok(Some(user)) => Ok(user),
-        // Some libc implementations report missing entries via ENOENT/ESRCH
-        // rather than `Ok(None)`.
         Ok(None) => Err(not_found()),
+        // lint:allow(funccomment) — some libcs report a missing entry as ENOENT or ESRCH
         Err(Errno::ENOENT | Errno::ESRCH) => Err(not_found()),
         Err(err) => Err(PrivilegeErr::Syscall {
             call: "getpwnam_r",
@@ -94,8 +93,6 @@ mod tests {
 
     #[test]
     fn lookup_user_returns_root_for_root() {
-        // Exercises the production path against the host passwd database;
-        // root is guaranteed present on every Linux system.
         let user = lookup_user("root").expect("root should always be present");
         assert_eq!(user.uid.as_raw(), 0);
         assert_eq!(user.gid.as_raw(), 0);
@@ -104,10 +101,6 @@ mod tests {
 
     #[test]
     fn lookup_user_is_user_not_found_for_missing_name() {
-        // Exercises the `Ok(None)` / ENOENT branch against the host passwd
-        // database. The name is constructed so that no real account collides
-        // (NUL bytes in passwd entries are forbidden, so a deliberately long
-        // unlikely name is used).
         let err = lookup_user("__miru_nonexistent_user_for_tests__")
             .expect_err("synthetic name must not resolve");
         let PrivilegeErr::UserNotFound { name, .. } = err else {
@@ -118,8 +111,6 @@ mod tests {
 
     #[test]
     fn verify_returns_user_not_found_for_missing_name() {
-        // Drives the `pub fn verify_effective_user` entry point through the
-        // lookup-failure path so the early-return `?` branch is exercised.
         let err = verify_effective_user("__miru_nonexistent_user_for_tests__")
             .expect_err("synthetic name must not resolve");
         let PrivilegeErr::UserNotFound { name, .. } = err else {
