@@ -5,8 +5,7 @@ use crate::calibrations::{invalidation::Invalidation, report::ReportMetadata};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-/// A queued upload. A report is stored as its bare metadata, so a
-/// `queue.json` from an older agent still loads.
+/// A report is stored as its bare metadata, so a `queue.json` from an older agent still loads.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Job {

@@ -15,15 +15,9 @@ use backend_api::models::{S3UploadCredentials, UploadCredentials};
 use aws_sdk_s3::config::SharedHttpClient;
 use tracing::info;
 
-/// Transfers a file to the checkpoint's object in cloud storage.
-///
-/// # Cancel safety
-///
-/// Either future may be dropped at any await point.
+/// Cancel safe: either future may be dropped at any await point.
 pub trait ObjectTransfer: Send + Sync {
-    /// The multipart upload [`Self::transfer`] resumes: the saved one if it
-    /// still matches `file`, else a new one, or [`TransferMethod::SinglePart`]
-    /// for a single-part file.
+    /// Returns the saved multipart upload only if it still matches `file`.
     fn reuse_or_create_multipart(
         &self,
         credentials: &UploadCredentials,
@@ -49,17 +43,13 @@ pub enum TransferMethod {
     SinglePart,
 }
 
-/// Production [`ObjectTransfer`] built on aws-sdk-s3 for both schemes: S3 with
-/// the vended SigV4 session credentials, and GCS through its S3-compatible XML
-/// API with the vended OAuth2 bearer token (see [`s3::gcs`]). Both go through
-/// [`resume_or_put`]. Tests can replace the HTTP client of both stores.
+/// Uses aws-sdk-s3 for both S3 and GCS, the latter through its S3-compatible XML API.
 pub struct SdkTransfer {
     http_client: SharedHttpClient,
     s3_force_path_style: bool,
 }
 
-/// Every upload through this transfer shares one HTTPS client and its
-/// connection pool.
+/// Every upload through this transfer shares one HTTPS client and its connection pool.
 impl Default for SdkTransfer {
     fn default() -> Self {
         Self {

@@ -182,11 +182,7 @@ fn respond<T>(respond_to: oneshot::Sender<T>, value: T, op: &str) {
 }
 
 // ================================== HANDLE ======================================= //
-/// Handle to the calibration uploader: one task that owns the calibration
-/// queue, writes intake and invalidations to it and the latest store, and
-/// uploads them to the control plane one at a time, oldest due first, retrying
-/// a failed one at the tail after its own backoff. It keeps serving intake
-/// during an upload or a backoff.
+/// Handle to the one task that owns the calibration queue; intake continues during an upload.
 #[derive(Debug)]
 pub struct Uploader {
     sender: mpsc::Sender<Command>,
@@ -219,10 +215,7 @@ impl Uploader {
         (Self { sender }, tokio::spawn(worker.run()))
     }
 
-    /// Queue `report` durably and write it to the latest store. A full queue
-    /// is the 507 [`CalibrationsErr::QueueFullErr`], a full store the 507
-    /// [`CalibrationsErr::StoreFullErr`], and a report over the size cap the
-    /// 413 [`CalibrationsErr::TooLargeErr`].
+    /// Queues `report` durably, then writes it to the latest store.
     pub async fn report(&self, report: Report) -> Result<(), CalibrationsErr> {
         self.send_command("enqueue_report", |respond_to| Command::EnqueueReport {
             report: Box::new(report),
@@ -231,9 +224,7 @@ impl Uploader {
         .await?
     }
 
-    /// Queue the upload of `invalidation`, then mark its report's entry invalid
-    /// unless a newer report replaced it. A failed store write still leaves the
-    /// upload queued.
+    /// A failed store write still leaves the upload queued.
     pub async fn invalidate(&self, invalidation: Invalidation) -> Result<(), CalibrationsErr> {
         self.send_command("invalidate", |respond_to| Command::Invalidate {
             invalidation,
@@ -248,8 +239,7 @@ impl Uploader {
             .await
     }
 
-    /// Stop the uploader, dropping any in-flight upload. Queued reports,
-    /// including the interrupted one, stay on disk for the next boot.
+    /// Drops any in-flight upload; queued reports, that one included, stay on disk.
     pub async fn shutdown(&self) -> Result<(), CalibrationsErr> {
         info!("calibrations: shutting down uploader...");
         self.send_command("shutdown", |respond_to| Command::Shutdown { respond_to })

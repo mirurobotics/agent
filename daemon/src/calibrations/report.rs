@@ -11,24 +11,18 @@ use serde::{Deserialize, Serialize};
 use tracing::error;
 use uuid::Uuid;
 
-/// A calibration report: what intake hands the uploader and what the uploader
-/// sends to the control plane. The metadata is queued in `queue.json`; the data
-/// is kept in its own file, `reports/<entry id>`.
+/// The metadata is queued in `queue.json`; the data is its own file, `reports/<entry id>`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Report {
     pub metadata: ReportMetadata,
-    /// The calibration's values, serialized in [`ReportMetadata::format`] and
-    /// kept exactly as given.
+    /// Serialized in [`ReportMetadata::format`] and kept exactly as given.
     pub data: String,
 }
 
-/// A report's metadata. Everything but `invalidated_at` is captured at
-/// intake, so an upload hours later still reports the deployment and time the
-/// calibration was taken under.
+/// Captured at intake, except `invalidated_at`, so a late upload reports the original context.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ReportMetadata {
-    /// Minted at intake and sent with every upload, so the control plane
-    /// records the report once.
+    /// Sent with every upload, so the control plane records the report once.
     #[serde(default = "Uuid::new_v4")]
     pub report_id: Uuid,
     pub component: String,

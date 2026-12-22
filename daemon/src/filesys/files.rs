@@ -41,20 +41,14 @@ pub async fn read_bytes(file: &File) -> Result<Vec<u8>, FileSysErr> {
     Ok(buf)
 }
 
-/// Computes the SHA-256 content digest of `file`, returned as `sha256:<lowercase-hex>`.
-///
-/// Streams the file through a fixed 8 KiB buffer, so memory use is constant
-/// regardless of file size (the whole file is never materialized). Hashing is
-/// CPU-heavy, so callers may wrap this in `tokio::task::spawn_blocking` for very
-/// large files to avoid stalling the async runtime.
+/// Returns `sha256:<lowercase-hex>`, streaming the file so memory use stays constant.
 pub async fn sha256(file: &File) -> Result<String, FileSysErr> {
     let mut hasher = digest::Context::new(&digest::SHA256);
     read_chunks(file, |chunk| hasher.update(chunk)).await?;
     Ok(format_sha256(hasher.finish().as_ref()))
 }
 
-/// Computes `file`'s [`sha256`] digest and its CRC32C (Castagnoli) checksum in
-/// one read.
+/// Computes both digests in one read.
 pub async fn sha256_and_crc32c(file: &File) -> Result<(String, u32), FileSysErr> {
     let mut hasher = digest::Context::new(&digest::SHA256);
     let mut crc32c = crc_fast::Digest::new(CrcAlgorithm::Crc32Iscsi);
@@ -150,8 +144,7 @@ const READ_RETRY_DELAYS: [Duration; 3] = [
     Duration::from_millis(1000),
 ];
 
-/// [`read_json`], retrying errors other than "missing" and "unparseable",
-/// which a retry won't change, after each of [`READ_RETRY_DELAYS`].
+/// [`read_json`], retrying errors other than "missing" and "unparseable".
 pub async fn read_json_with_retry<T: DeserializeOwned>(file: &File) -> Result<T, FileSysErr> {
     let is_retryable = |err: &FileSysErr| {
         !matches!(
@@ -327,16 +320,14 @@ pub async fn delete(file: &File) -> Result<(), FileSysErr> {
     }
 }
 
-/// Delete `file`, logging a failure instead of returning it. A file that is
-/// already gone is fine.
+/// A file that is already gone is fine.
 pub async fn delete_or_warn(file: &File) {
     if let Err(e) = delete(file).await {
         warn!("failed to delete {file}: {e}");
     }
 }
 
-/// Copy `file` to `dst`. Permissions follow `tokio::fs::copy` (Unix mode bits
-/// and Windows attributes).
+/// Permissions follow `tokio::fs::copy`.
 pub async fn copy_to(file: &File, dst: &File, overwrite: Overwrite) -> Result<(), FileSysErr> {
     if file.path() == dst.path() {
         file.assert_exists()?;
@@ -448,13 +439,7 @@ pub async fn set_permissions(
     Ok(())
 }
 
-/// Returns the regular files matching a shell-style glob `pattern`.
-///
-/// A pattern-syntax error (an invalid glob) returns [`FileSysErr::InvalidGlobErr`].
-/// Entries that error mid-traversal (e.g. an unreadable directory) are skipped
-/// rather than aborting the walk (skip-and-continue). Matching follows symlinks
-/// and returns only regular files (per [`Path::is_file`]), so directories are
-/// excluded from the results.
+/// Returns matching regular files, following symlinks and skipping entries that can't be read.
 pub fn glob(pattern: &str) -> Result<Vec<File>, FileSysErr> {
     let mut matches = Vec::new();
 
@@ -472,8 +457,7 @@ pub fn glob(pattern: &str) -> Result<Vec<File>, FileSysErr> {
     Ok(matches)
 }
 
-/// Checks that `pattern` is a glob [`glob`] accepts, without walking the
-/// filesystem. An invalid pattern returns [`FileSysErr::InvalidGlobErr`].
+/// Checks that [`glob`] accepts `pattern`, without walking the filesystem.
 pub fn validate_glob(pattern: &str) -> Result<(), FileSysErr> {
     compile_glob(pattern).map(drop)
 }

@@ -47,10 +47,7 @@ const GOOG_META: &str = "x-goog-meta-";
 pub struct Token(SecretString);
 
 impl Token {
-    /// `None` unless the token is non-empty printable ASCII, so it can be sent
-    /// in a header. Checked here because the interceptor's own failure reaches
-    /// callers as a connection error, which the uploader would retry without
-    /// counting.
+    /// `None` unless `token` fits in a header; a later failure would look like a retryable error.
     pub fn new(token: impl Into<String>) -> Option<Self> {
         let token = token.into();
         let is_printable = token.bytes().all(|b| b.is_ascii_graphic() || b == b' ');

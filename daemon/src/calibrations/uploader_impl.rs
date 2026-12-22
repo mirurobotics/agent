@@ -23,13 +23,11 @@ use uuid::Uuid;
 
 #[derive(Debug, Clone)]
 pub struct UploaderOptions {
-    /// The most reports and invalidations queued at once; intake is rejected
-    /// beyond it.
+    /// The most reports and invalidations queued at once; intake is rejected beyond it.
     pub capacity: usize,
     /// The largest report data accepted, in bytes.
     pub max_report_bytes: u64,
-    /// When a failed job is retried and when it is dropped. Its age counts
-    /// from when it was queued.
+    /// A job's age counts from when it was queued.
     pub retry: RetryPolicy,
 }
 
@@ -49,16 +47,7 @@ impl Default for UploaderOptions {
 
 pub(crate) type NextAttempt = queue::NextAttempt<Job>;
 
-/// Single-threaded calibration uploader state and logic: the queue of report
-/// metadata, the directory of report files, and the sender that uploads them.
-/// [`Uploader`] runs it inside an actor and does the waiting.
-///
-/// Each queued report's data is its own file, `<reports>/<entry id>`, so large
-/// data is never rewritten with the queue. A failed report is
-/// retried at the tail of the queue after its own backoff, as in
-/// `data_uploads::upload`, so one failing report never blocks the others.
-///
-/// [`Uploader`]: crate::calibrations::Uploader
+/// Single-threaded state and logic that `Uploader` runs inside an actor.
 pub struct UploaderImpl<S, N> {
     sender: Arc<S>,
     queue: Queue,

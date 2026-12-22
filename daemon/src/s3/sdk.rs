@@ -33,9 +33,7 @@ pub(super) fn timeout(limit: Duration) -> aws_sdk_s3::config::Builder {
     aws_sdk_s3::Config::builder().timeout_config(timeouts)
 }
 
-/// One HTTPS client for every store built from it, so uploads reuse pooled
-/// connections instead of a fresh TCP+TLS handshake per upload. Mirrors the
-/// SDK default client: rustls with aws-lc, proxy settings from the environment.
+/// Shared by every store so uploads reuse connections; mirrors the SDK default client.
 pub fn http_client() -> SharedHttpClient {
     Builder::new().build_with_connector_fn(|settings, components| {
         let provider = tls::Provider::Rustls(tls::rustls_provider::CryptoMode::AwsLc);

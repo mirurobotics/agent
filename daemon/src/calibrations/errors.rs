@@ -11,9 +11,7 @@ use uuid::Uuid;
 pub type SendActorMessageErr = crate::cache::errors::SendActorMessageErr;
 pub type ReceiveActorMessageErr = crate::cache::errors::ReceiveActorMessageErr;
 
-/// The calibration queue is at its report cap: 507
-/// `calibration_buffer_full`. Nothing was written and nothing already
-/// queued was dropped; the caller should retry once uploads drain it.
+/// The queue is at its report cap; nothing was written, so retry once uploads drain it.
 #[derive(Debug, thiserror::Error)]
 #[error(transparent)]
 pub struct CalibrationBufferFullErr(pub QueueFullErr);
@@ -34,8 +32,7 @@ impl crate::errors::Error for CalibrationBufferFullErr {
     }
 }
 
-/// The report is over the per-report size cap: 413 `calibration_too_large`.
-/// Nothing was written.
+/// The report is over the per-report size cap; nothing was written.
 #[derive(Debug, thiserror::Error)]
 #[error("calibration report is {report_bytes} bytes, over the {max_bytes}-byte cap")]
 pub struct CalibrationTooLargeErr {
@@ -60,8 +57,7 @@ impl crate::errors::Error for CalibrationTooLargeErr {
     }
 }
 
-/// The latest store is at its key cap and the report is for a new key: 507
-/// `calibration_store_full`. Nothing was written.
+/// The latest store is at its key cap and the report is for a new key; nothing was written.
 #[derive(Debug, thiserror::Error)]
 #[error("latest calibrations store is full ({capacity} keys)")]
 pub struct CalibrationStoreFullErr {
@@ -103,9 +99,7 @@ impl crate::errors::Error for CalibrationNotFoundErr {
     }
 }
 
-/// A buffered report that can never be sent, because its file is missing or
-/// not UTF-8.
-/// Terminal, so the worker drops it instead of retrying.
+/// A buffered report whose file is missing or not UTF-8; terminal, so the worker drops it.
 #[derive(Debug, thiserror::Error)]
 #[error("invalid calibration report: {reason}")]
 pub struct InvalidReportErr {
@@ -119,9 +113,7 @@ impl crate::errors::Error for InvalidReportErr {
     }
 }
 
-/// The control plane has no report with an invalidation's `report_id` yet,
-/// usually because the report is still queued. Not terminal, so the worker
-/// retries the invalidation.
+/// Usually the report is still queued, so this is not terminal and the invalidation is retried.
 #[derive(Debug, thiserror::Error)]
 #[error("the control plane has not recorded report {report_id} yet: {source}")]
 pub struct ReportNotRecordedErr {
@@ -131,9 +123,7 @@ pub struct ReportNotRecordedErr {
 
 impl crate::errors::Error for ReportNotRecordedErr {}
 
-/// Getting a device token for an upload or a pull failed. Never terminal,
-/// whatever the token request's status: a token failure says nothing about the
-/// calibration, so the caller retries.
+/// Never terminal: a token failure says nothing about the calibration, so the caller retries.
 #[derive(Debug, thiserror::Error)]
 #[error("failed to get a device token: {0}")]
 pub struct TokenErr(pub AuthnErr);

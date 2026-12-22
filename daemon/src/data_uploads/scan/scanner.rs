@@ -122,11 +122,7 @@ impl Worker {
     }
 }
 
-/// Command handle to the [`ScannerImpl`] actor. Reactive, not
-/// self-scheduling: each [`scan`](ScannerExt::scan) call performs exactly one
-/// discover/evaluate pass and reports newly-stable files exactly once. The
-/// cadence that drives repeated passes is imposed by an external driver (future
-/// PR), not by this type.
+/// Handle to the [`ScannerImpl`] actor, which scans only when an external driver asks.
 #[derive(Debug)]
 pub struct Scanner {
     sender: mpsc::Sender<Command>,

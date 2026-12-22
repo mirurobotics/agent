@@ -4,10 +4,7 @@ use crate::errors::Trace;
 // external crates
 use uuid::Uuid;
 
-/// Returned (inside [`EnqueueErr`]) by [`super::FileQueue::enqueue`] when the
-/// queue is at capacity. Nothing was written and nothing already queued was
-/// dropped.
-/// Workers wrap this in their own error enum via `From`.
+/// The queue is at capacity; nothing was written and nothing already queued was dropped.
 #[derive(Debug, thiserror::Error)]
 #[error("{label} queue is full (capacity {capacity}); rejected job for file {name}")]
 pub struct QueueFullErr {
@@ -30,8 +27,6 @@ impl QueueFullErr {
     }
 }
 
-/// Returned by [`super::FileQueue::enqueue`]: either the queue is full or, for a
-/// durable queue, the snapshot holding the new entry could not be written.
 #[derive(Debug, thiserror::Error)]
 pub enum EnqueueErr {
     #[error(transparent)]

@@ -21,8 +21,7 @@ pub enum Overwrite {
     Allow,
 }
 
-/// Whether a write should be performed atomically (write to a temporary file,
-/// then rename into place).
+/// Whether to write to a temporary file, then rename it into place.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Atomic {
     No,
@@ -30,8 +29,7 @@ pub enum Atomic {
     Yes,
 }
 
-/// Whether a write should be followed by `fdatasync` to ensure the data
-/// reaches stable storage before returning.
+/// Whether to `fdatasync` a write before returning.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Sync {
     No,
@@ -44,8 +42,7 @@ pub enum Sync {
 pub struct WriteOptions {
     pub overwrite: Overwrite,
     pub atomic: Atomic,
-    /// Unix permission bits for created files; ignored on Windows (NTFS
-    /// ACLs inherited from the parent directory own this concern).
+    /// Unix permission bits for created files; ignored on Windows, where NTFS ACLs are inherited.
     pub mode: Option<u32>,
 }
 

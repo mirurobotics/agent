@@ -231,11 +231,7 @@ mod tests {
     // external crates
     use chrono::{DateTime, Utc};
 
-    /// A controllable monotonic-ish clock for deterministic sweep tests. Holds
-    /// the current time as epoch seconds in a shared atomic so a test can step
-    /// it forward independently of wall-clock time. `now_fn()` produces the
-    /// `Fn() -> DateTime<Utc>` closure that the deleter's injected `now_fn`
-    /// expects.
+    /// A clock that tests step forward independently of wall-clock time.
     #[derive(Clone)]
     pub struct Clock {
         secs: Arc<AtomicI64>,

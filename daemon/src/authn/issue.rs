@@ -55,11 +55,7 @@ pub async fn issue_token(
     })
 }
 
-/// Build a self-signed RS512 JWT (RFC 7519) whose header carries the device's public
-/// key fingerprint as `kid` (RFC 7515 §4.1.4). The backend looks up the enrolled device
-/// by this fingerprint and verifies the signature with the stored public key. The
-/// payload contains a unique `jti`, the current `iat`, and an `exp` two minutes in the
-/// future.
+/// The JWT's `kid` is the public key's fingerprint, by which the control plane finds the device.
 pub async fn mint_jwt(private_key_file: &File, public_key_file: &File) -> Result<String, AuthnErr> {
     // load the public key and compute its canonical fingerprint
     let public_key = rsa::read_public_key(public_key_file).await?;

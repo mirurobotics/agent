@@ -25,9 +25,7 @@ macro_rules! dispatch {
 pub type TokenFile = StateFile<Token, token::Updates>;
 
 // =================================== TRAIT ======================================= //
-/// Futures are declared `+ Send` (like [`http::ClientI::execute`]) so generic
-/// consumers whose own futures must be `Send` (e.g. the upload executor) can
-/// await them.
+/// Futures are `+ Send` so generic consumers whose own futures must be `Send` can await them.
 pub trait TokenManagerExt: Send + Sync {
     fn shutdown(&self) -> impl std::future::Future<Output = Result<(), AuthnErr>> + Send;
     fn get_token(&self) -> impl std::future::Future<Output = Result<Arc<Token>, AuthnErr>> + Send;

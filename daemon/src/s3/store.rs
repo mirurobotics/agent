@@ -36,12 +36,9 @@ impl std::fmt::Display for Object {
 
 /// What a [`Store`] is built from.
 pub struct Options {
-    /// The SDK config, from [`aws::config`](crate::s3::aws::config) or
-    /// [`gcs::config`](crate::s3::gcs::config).
+    /// From [`aws::config`](crate::s3::aws::config) or [`gcs::config`](crate::s3::gcs::config).
     pub config: aws_sdk_s3::Config,
-    /// Set for a [`gcs::config`](crate::s3::gcs::config). Bodies then carry a
-    /// `Content-MD5` the store computes, since the GCS client turns the SDK's
-    /// own request checksums off.
+    /// Sends a computed `Content-MD5`, since the GCS client turns the SDK's checksums off.
     pub gcs: bool,
 }
 
@@ -51,8 +48,7 @@ pub struct Store {
 }
 
 impl Store {
-    /// Builds a store from `opts`. No network I/O happens here; the first
-    /// request is made lazily on the first call.
+    /// No network I/O happens here.
     pub fn new(opts: Options) -> Self {
         Self {
             client: Client::from_conf(opts.config),
@@ -60,14 +56,7 @@ impl Store {
         }
     }
 
-    /// Creates an object from a local file, sized once as a [`Source`]. Never
-    /// overwrites: an existing object counts as written (see
-    /// [`Self::finish_write`]).
-    ///
-    /// Files at or below [`PART_SIZE`] go through one `PutObject`
-    /// ([`Self::put_singlepart`]); larger files go part-by-part through a
-    /// stateless multipart upload ([`Self::put_multipart`]). Either way the
-    /// bytes stream from the file.
+    /// Never overwrites: an existing object counts as written.
     pub async fn put(
         &self,
         src: File,
@@ -143,9 +132,7 @@ impl Store {
         }
     }
 
-    /// Streams an object's body to a destination file. A missing object maps to
-    /// [`S3Err::ObjectNotFoundErr`]. The body is copied through a bounded buffer rather
-    /// than collected into memory.
+    /// A missing object is [`S3Err::ObjectNotFoundErr`]; the body is never collected into memory.
     pub async fn get(&self, src: &Object, dest: &File) -> Result<(), S3Err> {
         let output = match self
             .client
@@ -200,8 +187,7 @@ impl Store {
         Ok(())
     }
 
-    /// Deletes an object. Idempotent per S3 semantics (deleting a missing key still
-    /// returns success).
+    /// Deleting a missing key succeeds.
     pub async fn delete(&self, obj: &Object) -> Result<(), S3Err> {
         self.client
             .delete_object()
@@ -213,8 +199,6 @@ impl Store {
         Ok(())
     }
 
-    /// Returns `true` if the object exists (HEAD 200), `false` on a 404. Other errors
-    /// propagate.
     pub async fn exists(&self, obj: &Object) -> Result<bool, S3Err> {
         match self
             .client
