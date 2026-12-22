@@ -118,13 +118,19 @@ impl Fixture {
     }
 
     async fn seed_for_deploy(&self, id: &str, cfg_insts: &[&ConfigInstance]) {
-        let ids = cfg_insts.iter().map(|cfg_inst| cfg_inst.id.clone()).collect();
+        let ids = cfg_insts
+            .iter()
+            .map(|cfg_inst| cfg_inst.id.clone())
+            .collect();
         let dpl = make_deployment(id, DplTarget::Deployed, DplActivity::Queued, ids);
         self.seed_deployment(&dpl).await;
     }
 
     async fn seed_for_removal(&self, id: &str, cfg_insts: &[&ConfigInstance]) {
-        let ids = cfg_insts.iter().map(|cfg_inst| cfg_inst.id.clone()).collect();
+        let ids = cfg_insts
+            .iter()
+            .map(|cfg_inst| cfg_inst.id.clone())
+            .collect();
         let dpl = make_deployment(id, DplTarget::Archived, DplActivity::Deployed, ids);
         self.seed_deployment(&dpl).await;
     }
@@ -132,7 +138,7 @@ impl Fixture {
     async fn seed_release(&self, release_id: &str, rules: &[FileRule]) {
         let release = Release {
             id: release_id.to_string(),
-            file_rule_ids: rules.iter().map(|request| request.id.clone()).collect(),
+            file_rule_ids: rules.iter().map(|rule| rule.id.clone()).collect(),
             ..Default::default()
         };
         self.releases
@@ -333,7 +339,9 @@ mod find_target_deployed {
         let fixture = Fixture::new().await;
 
         let cfg_inst = make_cfg_inst(fixture.fixture_path("healthy.json"));
-        fixture.seed_cfg_inst(&cfg_inst, "healthy-content".into()).await;
+        fixture
+            .seed_cfg_inst(&cfg_inst, "healthy-content".into())
+            .await;
 
         let healthy = make_deployment(
             "dpl-healthy",
@@ -385,7 +393,9 @@ mod deploy_success {
         let fixture = Fixture::new().await;
 
         let cfg_inst = make_cfg_inst(fixture.fixture_path("test/filepath.json"));
-        fixture.seed_cfg_inst(&cfg_inst, r#"{"speed": 4}"#.into()).await;
+        fixture
+            .seed_cfg_inst(&cfg_inst, r#"{"speed": 4}"#.into())
+            .await;
 
         let dpl = make_deployment(
             "dpl-1",
@@ -504,21 +514,27 @@ mod deploy_success {
         let ci_old_only = make_cfg_inst(fixture.fixture_path("old-only.json"));
         let ci_shared = make_cfg_inst(fixture.fixture_path("shared.json"));
         let ci_new_only = make_cfg_inst(fixture.fixture_path("new-only.json"));
-        fixture.seed_cfg_inst(&ci_old_only, r#"{"file": "x"}"#.into())
+        fixture
+            .seed_cfg_inst(&ci_old_only, r#"{"file": "x"}"#.into())
             .await;
-        fixture.seed_cfg_inst(&ci_shared, r#"{"file": "y-old"}"#.into())
+        fixture
+            .seed_cfg_inst(&ci_shared, r#"{"file": "y-old"}"#.into())
             .await;
-        fixture.seed_cfg_inst(&ci_new_only, r#"{"file": "z"}"#.into())
+        fixture
+            .seed_cfg_inst(&ci_new_only, r#"{"file": "z"}"#.into())
             .await;
 
         fixture.deploy("dpl-a", &[&ci_old_only, &ci_shared]).await;
 
-        fixture.seed_cfg_inst_content(&ci_shared, r#"{"file": "y-new"}"#.into())
+        fixture
+            .seed_cfg_inst_content(&ci_shared, r#"{"file": "y-new"}"#.into())
             .await;
 
-        fixture.seed_for_deploy("dpl-b", &[&ci_shared, &ci_new_only])
+        fixture
+            .seed_for_deploy("dpl-b", &[&ci_shared, &ci_new_only])
             .await;
-        fixture.seed_for_removal("dpl-a", &[&ci_old_only, &ci_shared])
+        fixture
+            .seed_for_removal("dpl-a", &[&ci_old_only, &ci_shared])
             .await;
 
         let outcomes = fixture.apply().await.unwrap();
@@ -556,13 +572,14 @@ mod deploy_errors {
         );
         fixture.seed_deployment(&dpl).await;
 
-        fixture.seed_deployment(&make_deployment(
-            "dpl-to-remove",
-            DplTarget::Archived,
-            DplActivity::Deployed,
-            vec![],
-        ))
-        .await;
+        fixture
+            .seed_deployment(&make_deployment(
+                "dpl-to-remove",
+                DplTarget::Archived,
+                DplActivity::Deployed,
+                vec![],
+            ))
+            .await;
 
         let outcomes = fixture.apply().await.unwrap();
         assert_eq!(outcomes.len(), 1);
@@ -597,13 +614,14 @@ mod deploy_errors {
         );
         fixture.seed_deployment(&dpl).await;
 
-        fixture.seed_deployment(&make_deployment(
-            "dpl-to-remove",
-            DplTarget::Archived,
-            DplActivity::Deployed,
-            vec![],
-        ))
-        .await;
+        fixture
+            .seed_deployment(&make_deployment(
+                "dpl-to-remove",
+                DplTarget::Archived,
+                DplActivity::Deployed,
+                vec![],
+            ))
+            .await;
 
         let result = fixture.apply().await;
         assert!(
@@ -627,13 +645,14 @@ mod deploy_errors {
         );
         fixture.seed_deployment(&dpl).await;
 
-        fixture.seed_deployment(&make_deployment(
-            "dpl-to-remove",
-            DplTarget::Archived,
-            DplActivity::Deployed,
-            vec![],
-        ))
-        .await;
+        fixture
+            .seed_deployment(&make_deployment(
+                "dpl-to-remove",
+                DplTarget::Archived,
+                DplActivity::Deployed,
+                vec![],
+            ))
+            .await;
 
         let outcomes = fixture.apply().await.unwrap();
         assert_eq!(outcomes.len(), 1);
@@ -658,7 +677,9 @@ mod deploy_errors {
         let fixture = Fixture::new().await;
 
         let ci_old = make_cfg_inst(fixture.fixture_path("old-config.json"));
-        fixture.seed_cfg_inst(&ci_old, r#"{"old": true}"#.into()).await;
+        fixture
+            .seed_cfg_inst(&ci_old, r#"{"old": true}"#.into())
+            .await;
 
         fixture.deploy("dpl-old", &[&ci_old]).await;
 
@@ -712,7 +733,9 @@ mod deploy_errors {
         let _read_only = make_read_only(&locked_dir);
 
         let cfg_inst = make_cfg_inst(locked_dir.file("config.json").path().display().to_string());
-        fixture.seed_cfg_inst(&cfg_inst, r#"{"locked": true}"#.into()).await;
+        fixture
+            .seed_cfg_inst(&cfg_inst, r#"{"locked": true}"#.into())
+            .await;
 
         let dpl = make_deployment(
             "dpl-inaccessible-dest",
@@ -722,13 +745,14 @@ mod deploy_errors {
         );
         fixture.seed_deployment(&dpl).await;
 
-        fixture.seed_deployment(&make_deployment(
-            "dpl-to-remove",
-            DplTarget::Archived,
-            DplActivity::Deployed,
-            vec![],
-        ))
-        .await;
+        fixture
+            .seed_deployment(&make_deployment(
+                "dpl-to-remove",
+                DplTarget::Archived,
+                DplActivity::Deployed,
+                vec![],
+            ))
+            .await;
 
         let outcomes = fixture.apply().await.unwrap();
 
@@ -765,13 +789,14 @@ mod deploy_errors {
         dpl.attempts = 3;
         fixture.seed_deployment(&dpl).await;
 
-        fixture.seed_deployment(&make_deployment(
-            "dpl-to-remove",
-            DplTarget::Archived,
-            DplActivity::Deployed,
-            vec![],
-        ))
-        .await;
+        fixture
+            .seed_deployment(&make_deployment(
+                "dpl-to-remove",
+                DplTarget::Archived,
+                DplActivity::Deployed,
+                vec![],
+            ))
+            .await;
 
         let outcomes = fixture.apply().await.unwrap();
         assert_eq!(outcomes.len(), 1);
@@ -806,13 +831,14 @@ mod deploy_errors {
         );
         fixture.seed_deployment(&dpl).await;
 
-        fixture.seed_deployment(&make_deployment(
-            "dpl-to-remove",
-            DplTarget::Archived,
-            DplActivity::Deployed,
-            vec![],
-        ))
-        .await;
+        fixture
+            .seed_deployment(&make_deployment(
+                "dpl-to-remove",
+                DplTarget::Archived,
+                DplActivity::Deployed,
+                vec![],
+            ))
+            .await;
 
         let policy = RetryPolicy {
             max_attempts: 1,
@@ -846,13 +872,14 @@ mod deploy_errors {
 
         fixture.seed_for_deploy("dpl-target", &[]).await;
 
-        fixture.seed_deployment(&make_deployment(
-            "dpl-to-archive",
-            DplTarget::Archived,
-            DplActivity::Queued,
-            vec![],
-        ))
-        .await;
+        fixture
+            .seed_deployment(&make_deployment(
+                "dpl-to-archive",
+                DplTarget::Archived,
+                DplActivity::Queued,
+                vec![],
+            ))
+            .await;
 
         let outcomes = fixture.apply().await.unwrap();
 
@@ -891,13 +918,14 @@ mod deploy_errors {
 
         fixture.seed_for_deploy("dpl-target", &[]).await;
 
-        fixture.seed_deployment(&make_deployment(
-            "dpl-to-archive",
-            DplTarget::Archived,
-            DplActivity::Queued,
-            vec![],
-        ))
-        .await;
+        fixture
+            .seed_deployment(&make_deployment(
+                "dpl-to-archive",
+                DplTarget::Archived,
+                DplActivity::Queued,
+                vec![],
+            ))
+            .await;
 
         fixture.seed_for_removal("dpl-to-remove", &[]).await;
 
@@ -991,11 +1019,15 @@ mod remove_action {
         let fixture = Fixture::new().await;
 
         let cfg_inst = make_cfg_inst(fixture.fixture_path("remove-me.json"));
-        fixture.seed_cfg_inst(&cfg_inst, r#"{"old": true}"#.into()).await;
+        fixture
+            .seed_cfg_inst(&cfg_inst, r#"{"old": true}"#.into())
+            .await;
 
         fixture.deploy("dpl-deploy-first", &[&cfg_inst]).await;
 
-        fixture.seed_for_removal("dpl-deploy-first", &[&cfg_inst]).await;
+        fixture
+            .seed_for_removal("dpl-deploy-first", &[&cfg_inst])
+            .await;
 
         let dest = File::new(&cfg_inst.filepath);
         assert!(dest.path().exists(), "file should exist before removal");
@@ -1026,7 +1058,9 @@ mod remove_action {
         let fixture = Fixture::new().await;
 
         let cfg_inst = make_cfg_inst(fixture.fixture_path("staged-remove.json"));
-        fixture.seed_cfg_inst(&cfg_inst, r#"{"staged": true}"#.into()).await;
+        fixture
+            .seed_cfg_inst(&cfg_inst, r#"{"staged": true}"#.into())
+            .await;
 
         fixture.deploy("dpl-staged-remove", &[&cfg_inst]).await;
 
@@ -1138,15 +1172,20 @@ mod remove_action {
         let fixture = Fixture::new().await;
 
         let ci_shared = make_cfg_inst(fixture.fixture_path("shared.json"));
-        fixture.seed_cfg_inst(&ci_shared, r#"{"shared": true}"#.into())
+        fixture
+            .seed_cfg_inst(&ci_shared, r#"{"shared": true}"#.into())
             .await;
         let ci_old = make_cfg_inst(fixture.fixture_path("old-only.json"));
-        fixture.seed_cfg_inst(&ci_old, r#"{"old": true}"#.into()).await;
+        fixture
+            .seed_cfg_inst(&ci_old, r#"{"old": true}"#.into())
+            .await;
 
         fixture.deploy("dpl-old", &[&ci_shared, &ci_old]).await;
 
         fixture.seed_for_deploy("dpl-new", &[&ci_shared]).await;
-        fixture.seed_for_removal("dpl-old", &[&ci_shared, &ci_old]).await;
+        fixture
+            .seed_for_removal("dpl-old", &[&ci_shared, &ci_old])
+            .await;
 
         let shared_dest = File::new(&ci_shared.filepath);
         let old_dest = File::new(&ci_old.filepath);
@@ -1194,7 +1233,9 @@ mod remove_action {
         let fixture = Fixture::new().await;
 
         let cfg_inst = make_cfg_inst(fixture.fixture_path("removing.json"));
-        fixture.seed_cfg_inst(&cfg_inst, r#"{"removing": true}"#.into()).await;
+        fixture
+            .seed_cfg_inst(&cfg_inst, r#"{"removing": true}"#.into())
+            .await;
 
         fixture.deploy("dpl-removing", &[&cfg_inst]).await;
 
@@ -1236,7 +1277,9 @@ mod remove_action {
         let fixture = Fixture::new().await;
 
         let cfg_inst = make_cfg_inst(fixture.fixture_path("remove-locked/config.json"));
-        fixture.seed_cfg_inst(&cfg_inst, r#"{"locked": true}"#.into()).await;
+        fixture
+            .seed_cfg_inst(&cfg_inst, r#"{"locked": true}"#.into())
+            .await;
 
         fixture.deploy("dpl-remove-locked", &[&cfg_inst]).await;
 
@@ -1249,7 +1292,9 @@ mod remove_action {
         let parent_dir = dest.parent().unwrap();
         let _read_only = make_read_only(&parent_dir);
 
-        fixture.seed_for_removal("dpl-remove-locked", &[&cfg_inst]).await;
+        fixture
+            .seed_for_removal("dpl-remove-locked", &[&cfg_inst])
+            .await;
 
         let outcomes = fixture.apply().await.unwrap();
 
@@ -1402,8 +1447,10 @@ mod no_action {
     async fn non_actionable_deployments_skipped() {
         let fixture = Fixture::new().await;
 
-        let deployment1 = make_deployment("dpl-noop-1", DplTarget::Staged, DplActivity::Staged, vec![]);
-        let deployment2 = make_deployment("dpl-noop-2", DplTarget::Staged, DplActivity::Staged, vec![]);
+        let deployment1 =
+            make_deployment("dpl-noop-1", DplTarget::Staged, DplActivity::Staged, vec![]);
+        let deployment2 =
+            make_deployment("dpl-noop-2", DplTarget::Staged, DplActivity::Staged, vec![]);
         fixture.seed_deployment(&deployment1).await;
         fixture.seed_deployment(&deployment2).await;
 
