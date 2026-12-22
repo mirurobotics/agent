@@ -13,7 +13,6 @@ use miru_daemon::http::{self, errors::MockErr, request::Params, HTTPErr};
 use axum::http::StatusCode;
 use axum::Json;
 use axum::Router;
-use reqwest::Method;
 use serde::Serialize;
 use tokio::net::TcpListener;
 use tokio::time::Duration;
@@ -316,52 +315,32 @@ impl MockClient {
 
     // lint:allow(funclen) — route table; one arm per endpoint
     fn match_route(method: &reqwest::Method, path: &str) -> Call {
-        match (method, path) {
-            (method, path) if *method == Method::POST && path == "/devices/provision" => Call::ProvisionDevice,
-            (method, path) if *method == Method::POST && path == "/devices/reprovision" => Call::ReprovisionDevice,
-            (method, path) if *method == Method::POST && path.ends_with("/devices/token") => Call::IssueDeviceToken,
-            (method, path) if *method == Method::PATCH && path.starts_with("/devices/") => Call::UpdateDevice,
-            (method, path) if *method == Method::GET && path == "/device" => Call::GetDevice,
-            (method, path) if *method == Method::GET && path == "/deployments" => Call::ListDeployments,
-            (method, path)
-                if *method == Method::GET
-                    && path.starts_with("/config_instances/")
-                    && path.ends_with("/content") =>
-            {
+        match (method.as_str(), path) {
+            ("POST", "/devices/provision") => Call::ProvisionDevice,
+            ("POST", "/devices/reprovision") => Call::ReprovisionDevice,
+            ("POST", _) if path.ends_with("/devices/token") => Call::IssueDeviceToken,
+            ("PATCH", _) if path.starts_with("/devices/") => Call::UpdateDevice,
+            ("GET", "/device") => Call::GetDevice,
+            ("GET", "/deployments") => Call::ListDeployments,
+            ("GET", _) if path.starts_with("/config_instances/") && path.ends_with("/content") => {
                 Call::GetConfigInstanceContent
             }
-            (method, path) if *method == Method::GET && path.starts_with("/deployments/") => Call::GetDeployment,
-            (method, path) if *method == Method::PATCH && path.starts_with("/deployments/") => {
-                Call::UpdateDeployment
-            }
-            (method, path) if *method == Method::GET && path.starts_with("/releases/") => Call::GetRelease,
-            (method, path) if *method == Method::GET && path.starts_with("/git_commits/") => Call::GetGitCommit,
-            (method, path) if *method == Method::GET && path.starts_with("/file_rules/") => Call::GetFileRule,
-            (method, path)
-                if *method == Method::POST
-                    && path.starts_with("/uploads/")
-                    && path.ends_with("/credentials") =>
-            {
+            ("GET", _) if path.starts_with("/deployments/") => Call::GetDeployment,
+            ("PATCH", _) if path.starts_with("/deployments/") => Call::UpdateDeployment,
+            ("GET", _) if path.starts_with("/releases/") => Call::GetRelease,
+            ("GET", _) if path.starts_with("/git_commits/") => Call::GetGitCommit,
+            ("GET", _) if path.starts_with("/file_rules/") => Call::GetFileRule,
+            ("POST", _) if path.starts_with("/uploads/") && path.ends_with("/credentials") => {
                 Call::VendUploadCredentials
             }
-            (method, path)
-                if *method == Method::POST && path.starts_with("/uploads/") && path.ends_with("/confirm") =>
-            {
+            ("POST", _) if path.starts_with("/uploads/") && path.ends_with("/confirm") => {
                 Call::ConfirmUpload
             }
-            (method, path) if *method == Method::POST && path == "/uploads" => Call::CreateUpload,
-            (method, path) if *method == Method::POST && path == "/calibrations" => Call::CreateCalibration,
-            (method, path) if *method == Method::POST && path == "/calibrations/invalidate" => {
-                Call::InvalidateCalibration
-            }
-            (method, path) if *method == Method::GET && path == "/calibrations/latest" => {
-                Call::ListLatestCalibrations
-            }
-            (method, path)
-                if *method == Method::GET
-                    && path.starts_with("/calibrations/")
-                    && path.ends_with("/content") =>
-            {
+            ("POST", "/uploads") => Call::CreateUpload,
+            ("POST", "/calibrations") => Call::CreateCalibration,
+            ("POST", "/calibrations/invalidate") => Call::InvalidateCalibration,
+            ("GET", "/calibrations/latest") => Call::ListLatestCalibrations,
+            ("GET", _) if path.starts_with("/calibrations/") && path.ends_with("/content") => {
                 Call::GetCalibrationContent
             }
             _ => panic!("MockClient: unhandled route: {method} {path}"),
