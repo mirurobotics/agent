@@ -20,7 +20,7 @@ agent/
 │   └── build.rs            #   Build script (embeds git hash, validates version)
 ├── api/                    # OpenAPI specs and codegen config
 ├── build/                  # Docker, GoReleaser, release scripts
-├── libs/                   # Generated libraries (do not edit)
+├── libs/                   # API crates (src/models/ is generated, do not edit)
 │   ├── backend-api/        #   Backend API client
 │   ├── device-api-v02/     #   Device API v0.2 server
 │   └── device-api-v03/     #   Device API v0.3 server
@@ -57,7 +57,7 @@ Ordinary Cargo tests require no custom features or logging environment.
 The main suite in `daemon/tests/mod.rs` is an external integration target that
 exercises the ordinary library's public APIs; cases needing private access live
 in inline `#[cfg(test)]` modules under `daemon/src/`. See `AGENTS.md` § Testing
-for target layout, fixture rules, and `#[serial]` conventions.
+for fixture rules and `#[serial]` conventions.
 
 ### Coverage gates
 
