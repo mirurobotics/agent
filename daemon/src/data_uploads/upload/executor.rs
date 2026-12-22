@@ -249,14 +249,13 @@ mod tests {
 
     // internal crates
     use crate::test_utils::{
-        filesys::files as test_files,
+        filesys::{dirs as test_dirs, files as test_files},
         http_client::{Call, MockClient},
         upload::{make_job, pending_response, token_manager},
     };
     use miru_daemon::data_uploads::upload::{
         LiveExecutor, PrepareOutcome, SdkTransfer, UploadExecutor,
     };
-    use miru_daemon::filesys::{files, WriteOptions};
 
     // external crates
     use aws_smithy_http_client::test_util::{ReplayEvent, StaticReplayClient};
@@ -271,30 +270,13 @@ mod tests {
     async fn end_to_end_with_sdk_transfer_over_replayed_s3() {
         // Same composition as production — LiveExecutor over the real
         // SdkTransfer — with the S3 exchange replayed offline.
-        let replay = StaticReplayClient::new(vec![ReplayEvent::new(
-            http::Request::builder()
-                .method("PUT")
-                .uri(S3_PUT_URI)
-                .body(SdkBody::empty())
-                .unwrap(),
-            http::Response::builder()
-                .status(200)
-                .header("content-length", "0")
-                .body(SdkBody::empty())
-                .unwrap(),
-        )]);
+        let replay = replayed_put();
         let client = Arc::new(MockClient::default());
         client.set_create_upload(|| Ok(pending_response()));
-        let src = test_files::temp("upload-executor-test").unwrap();
-        files::write_bytes(
-            src.file(),
-            b"hello world",
-            WriteOptions::OVERWRITE_NONATOMIC,
-        )
-        .await
-        .unwrap();
+        let dir = test_dirs::temp("upload-executor-test").unwrap();
         let mut job = make_job("a.log");
-        job.file = src.file().clone();
+        job.file = dir.file("a.log");
+        test_files::seed(&job.file, "hello world").await;
         let executor = LiveExecutor::new(
             client.clone(),
             token_manager(),
@@ -318,5 +300,20 @@ mod tests {
             Some("dvc_1")
         );
         assert_eq!(client.call_count(Call::ConfirmUpload), 1);
+    }
+
+    fn replayed_put() -> StaticReplayClient {
+        StaticReplayClient::new(vec![ReplayEvent::new(
+            http::Request::builder()
+                .method("PUT")
+                .uri(S3_PUT_URI)
+                .body(SdkBody::empty())
+                .unwrap(),
+            http::Response::builder()
+                .status(200)
+                .header("content-length", "0")
+                .body(SdkBody::empty())
+                .unwrap(),
+        )])
     }
 }

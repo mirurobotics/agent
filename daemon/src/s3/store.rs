@@ -179,12 +179,15 @@ impl Store {
             }
         };
 
+        Self::write_body(output.body, src, dest).await
+    }
+
+    async fn write_body(mut body: ByteStream, src: &Object, dest: &File) -> Result<(), S3Err> {
         // Stream the body straight to `dest`, chunk by chunk, so a body-read
         // failure (a retryable transport error) is classified distinctly from a
         // local write failure. `File::create` truncates any existing file. On
         // failure a partially-written `dest` may remain; cleaning that up is the
         // caller's responsibility.
-        let mut body = output.body;
         let file = tokio::fs::File::create(dest.path())
             .await
             .map_err(|e| errors::map_body_io_err("get_object", src, dest, e))?;
@@ -438,8 +441,12 @@ pub(super) mod tests {
         if !aws_chunked {
             return wire.to_vec();
         }
+        decode_aws_chunked(&wire)
+    }
+
+    fn decode_aws_chunked(wire: &[u8]) -> Vec<u8> {
         let mut payload = Vec::new();
-        let mut rest = &wire[..];
+        let mut rest = wire;
         loop {
             let header_end = rest
                 .windows(2)
