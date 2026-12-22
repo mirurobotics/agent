@@ -15,6 +15,10 @@ pub enum Colors {
     White,
 }
 
+pub fn format_info(text: &str) -> String {
+    format!("{}{}", color("==> ", Colors::Green), text)
+}
+
 /// Green is Miru green (#059669) as bold truecolor to match the CLI; the others are basic ANSI.
 pub fn color(text: &str, color: Colors) -> String {
     let params = match color {
@@ -27,10 +31,6 @@ pub fn color(text: &str, color: Colors) -> String {
         Colors::White => "37",
     };
     format!("\x1b[{params}m{text}\x1b[0m")
-}
-
-pub fn format_info(text: &str) -> String {
-    format!("{}{}", color("==> ", Colors::Green), text)
 }
 
 /// Best effort: a no-op without a console, and never fails startup.

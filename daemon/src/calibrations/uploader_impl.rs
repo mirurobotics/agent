@@ -311,12 +311,6 @@ mod tests {
             }
         }
 
-        async fn snapshot_file(&self) -> QueueSnapshotFile {
-            QueueSnapshotFile::new_with_default(self.layout.queue(), Default::default())
-                .await
-                .unwrap()
-        }
-
         async fn queued_on_disk(&self) -> Vec<QueueEntry> {
             let snapshot_file = self.snapshot_file().await;
             let queue = Queue::from_snapshot(1000, snapshot_file, Persistence::Durable);
@@ -330,6 +324,12 @@ mod tests {
         async fn uploader_with(&self, options: UploaderOptions) -> TestUploader {
             let snapshot_file = Some(self.snapshot_file().await);
             self.uploader_on(snapshot_file, options)
+        }
+
+        async fn snapshot_file(&self) -> QueueSnapshotFile {
+            QueueSnapshotFile::new_with_default(self.layout.queue(), Default::default())
+                .await
+                .unwrap()
         }
 
         fn uploader_on(
@@ -348,12 +348,12 @@ mod tests {
             )
         }
 
-        fn advance(&self, delta: TimeDelta) {
-            *self.clock.lock().unwrap() += delta;
-        }
-
         fn advance_secs(&self, secs: u64) {
             self.advance(TimeDelta::seconds(secs as i64));
+        }
+
+        fn advance(&self, delta: TimeDelta) {
+            *self.clock.lock().unwrap() += delta;
         }
 
         fn report_file(&self, id: Uuid) -> File {
@@ -362,55 +362,6 @@ mod tests {
 
         fn sent(&self) -> Vec<String> {
             self.sender.sent()
-        }
-    }
-
-    async fn preloaded(fixture: &Fixture, slugs: &[&str]) -> Vec<Uuid> {
-        let mut queue =
-            Queue::from_snapshot(1000, fixture.snapshot_file().await, Persistence::Durable);
-        let mut ids = Vec::with_capacity(slugs.len());
-        for slug in slugs {
-            let report = report(slug);
-            let id = queue.enqueue(Job::Report(report.metadata)).await.unwrap();
-            files::write_string(
-                &fixture.report_file(id),
-                &report.data,
-                WriteOptions::OVERWRITE_ATOMIC,
-            )
-            .await
-            .unwrap();
-            ids.push(id);
-        }
-        ids
-    }
-
-    async fn run_next_attempt(uploader: &mut TestUploader) {
-        let next = uploader.next_attempt().await;
-        let NextAttempt::Ready(entry) = next else {
-            panic!("no report is due: {next:?}");
-        };
-        let result = uploader.attempt(&entry).await;
-        uploader.finish_attempt(entry, result).await;
-    }
-
-    async fn assert_backoff(uploader: &mut TestUploader, secs: u64) {
-        let wait = Duration::from_secs(secs);
-        assert_eq!(uploader.next_attempt().await, NextAttempt::Backoff(wait));
-    }
-
-    async fn assert_empty(uploader: &mut TestUploader) {
-        assert_eq!(uploader.next_attempt().await, NextAttempt::Empty);
-    }
-
-    fn strings(names: &[&str]) -> Vec<String> {
-        names.iter().map(|name| name.to_string()).collect()
-    }
-
-    fn invalidation_at(invalidated_at: DateTime<Utc>) -> Invalidation {
-        Invalidation {
-            report_id: report_id("a"),
-            invalidated_at,
-            reason: "power cycle".to_string(),
         }
     }
 
@@ -920,5 +871,54 @@ mod tests {
         run_next_attempt(&mut uploader).await;
 
         assert_backoff(&mut uploader, 10).await;
+    }
+
+    fn invalidation_at(invalidated_at: DateTime<Utc>) -> Invalidation {
+        Invalidation {
+            report_id: report_id("a"),
+            invalidated_at,
+            reason: "power cycle".to_string(),
+        }
+    }
+
+    async fn assert_backoff(uploader: &mut TestUploader, secs: u64) {
+        let wait = Duration::from_secs(secs);
+        assert_eq!(uploader.next_attempt().await, NextAttempt::Backoff(wait));
+    }
+
+    async fn run_next_attempt(uploader: &mut TestUploader) {
+        let next = uploader.next_attempt().await;
+        let NextAttempt::Ready(entry) = next else {
+            panic!("no report is due: {next:?}");
+        };
+        let result = uploader.attempt(&entry).await;
+        uploader.finish_attempt(entry, result).await;
+    }
+
+    async fn assert_empty(uploader: &mut TestUploader) {
+        assert_eq!(uploader.next_attempt().await, NextAttempt::Empty);
+    }
+
+    fn strings(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| name.to_string()).collect()
+    }
+
+    async fn preloaded(fixture: &Fixture, slugs: &[&str]) -> Vec<Uuid> {
+        let mut queue =
+            Queue::from_snapshot(1000, fixture.snapshot_file().await, Persistence::Durable);
+        let mut ids = Vec::with_capacity(slugs.len());
+        for slug in slugs {
+            let report = report(slug);
+            let id = queue.enqueue(Job::Report(report.metadata)).await.unwrap();
+            files::write_string(
+                &fixture.report_file(id),
+                &report.data,
+                WriteOptions::OVERWRITE_ATOMIC,
+            )
+            .await
+            .unwrap();
+            ids.push(id);
+        }
+        ids
     }
 }

@@ -50,6 +50,10 @@ pub struct ReportMetadata {
 }
 
 impl ReportMetadata {
+    pub(crate) fn is_as_new_as(&self, other: &ReportMetadata) -> bool {
+        self.key() == other.key() && self.reported_at >= other.reported_at
+    }
+
     // The component the control plane files this report under.
     pub(crate) fn key(&self) -> String {
         let parts = [
@@ -63,10 +67,6 @@ impl ReportMetadata {
             .filter(|part| !part.is_empty())
             .collect();
         parts.join("-")
-    }
-
-    pub(crate) fn is_as_new_as(&self, other: &ReportMetadata) -> bool {
-        self.key() == other.key() && self.reported_at >= other.reported_at
     }
 }
 
@@ -135,14 +135,6 @@ mod tests {
     use chrono::TimeDelta;
     use uuid::Uuid;
 
-    fn reported_after(metadata: &ReportMetadata, secs: i64) -> ReportMetadata {
-        ReportMetadata {
-            report_id: Uuid::new_v4(),
-            reported_at: metadata.reported_at + TimeDelta::seconds(secs),
-            ..metadata.clone()
-        }
-    }
-
     // ============================ IS AS NEW AS ============================ //
     #[test]
     fn is_as_new_as_its_keys_equal_or_earlier_report() {
@@ -175,6 +167,14 @@ mod tests {
                 ..other.clone()
             };
             assert!(!later.is_as_new_as(&arm), "{other:?}");
+        }
+    }
+
+    fn reported_after(metadata: &ReportMetadata, secs: i64) -> ReportMetadata {
+        ReportMetadata {
+            report_id: Uuid::new_v4(),
+            reported_at: metadata.reported_at + TimeDelta::seconds(secs),
+            ..metadata.clone()
         }
     }
 
