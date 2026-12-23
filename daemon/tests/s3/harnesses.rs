@@ -165,7 +165,7 @@ pub async fn resume_aborted_upload_fails<B: RealBucket>() {
     assert!(matches!(err, S3Err::NoSuchUploadErr(_)), "{err:?}");
 }
 
-/// Covers a retry after a lost success response: the store counts the bucket's 412 as done.
+/// Covers a retry after a lost success response: the store counts a failed precondition as done.
 pub async fn put_keeps_existing_object<B: RealBucket>() {
     let bucket = B::load();
     for (name, len) in [("exists-single.bin", SMALL), ("exists-multi.bin", LARGE)] {
