@@ -226,3 +226,21 @@ mod determine_stability {
         );
     }
 }
+
+fn prior_with_digest(file: File, digest: &str) -> StableFile {
+    let mut prev = stable_file(file, ts(900));
+    prev.digest = digest.to_string();
+    prev
+}
+
+fn assert_stable(outcome: Outcome) {
+    assert!(matches!(outcome, Outcome::Stable(sf) if sf.digest == HASH_AAAA));
+}
+
+fn assert_already_in_ledger(outcome: Outcome) {
+    assert!(matches!(outcome, Outcome::AlreadyInLedger { .. }));
+}
+
+fn assert_unstable(outcome: Outcome) {
+    assert!(matches!(outcome, Outcome::Unstable));
+}
