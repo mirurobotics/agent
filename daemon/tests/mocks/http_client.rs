@@ -2,56 +2,17 @@
 use std::sync::{Arc, Mutex};
 
 // internal crates
+pub use super::http_requests::{Call, CapturedRequest};
+pub use super::http_server::*;
 use backend_api::models::{
     BaseFileRule as BackendFileRule, Calibration, CalibrationList, Deployment as BackendDeployment,
-    DeploymentList, Device, Error as ApiError, ErrorResponse, GitCommit as BackendGitCommit,
-    Release as BackendRelease, TokenResponse, Upload, UploadCredentials, UploadWithCredentials,
+    DeploymentList, Device, GitCommit as BackendGitCommit, Release as BackendRelease,
+    TokenResponse, Upload, UploadCredentials, UploadWithCredentials,
 };
 use miru_daemon::http::{self, errors::MockErr, request::Params, HTTPErr};
 
 // external crates
-use axum::http::StatusCode;
-use axum::Json;
-use axum::Router;
 use serde::Serialize;
-use tokio::net::TcpListener;
-use tokio::time::Duration;
-
-// ================================ MOCK CALL ======================================= //
-#[derive(Clone, Debug, PartialEq)]
-pub enum Call {
-    ProvisionDevice,
-    ReprovisionDevice,
-    IssueDeviceToken,
-    UpdateDevice,
-    GetDevice,
-    ListDeployments,
-    GetDeployment,
-    UpdateDeployment,
-    GetConfigInstanceContent,
-    GetRelease,
-    GetGitCommit,
-    GetFileRule,
-    CreateUpload,
-    VendUploadCredentials,
-    ConfirmUpload,
-    CreateCalibration,
-    ListLatestCalibrations,
-    GetCalibrationContent,
-    InvalidateCalibration,
-}
-
-// ================================ CAPTURED REQUEST ================================ //
-#[derive(Clone, Debug, PartialEq)]
-pub struct CapturedRequest {
-    pub call: Call,
-    pub method: reqwest::Method,
-    pub path: String,
-    pub url: String,
-    pub query: Vec<(String, String)>,
-    pub body: Option<String>,
-    pub token: Option<String>,
-}
 
 // ================================ MOCK ERRORS ==================================== //
 pub fn network_err() -> HTTPErr {
@@ -150,7 +111,7 @@ impl http::ClientI for MockClient {
             .strip_prefix(http::ClientI::base_url(self))
             .unwrap_or(url_str);
         let path = path.split('?').next().unwrap_or(path);
-        let call = Self::match_route(&params.method, path);
+        let call = Call::from_route(&params.method, path);
         self.requests.lock().unwrap().push(CapturedRequest {
             call: call.clone(),
             method: params.method.clone(),
@@ -313,40 +274,6 @@ impl MockClient {
         self.requests.lock().unwrap().clone()
     }
 
-    // lint:allow(funclen) — route table; one arm per endpoint
-    fn match_route(method: &reqwest::Method, path: &str) -> Call {
-        match (method.as_str(), path) {
-            ("POST", "/devices/provision") => Call::ProvisionDevice,
-            ("POST", "/devices/reprovision") => Call::ReprovisionDevice,
-            ("POST", _) if path.ends_with("/devices/token") => Call::IssueDeviceToken,
-            ("PATCH", _) if path.starts_with("/devices/") => Call::UpdateDevice,
-            ("GET", "/device") => Call::GetDevice,
-            ("GET", "/deployments") => Call::ListDeployments,
-            ("GET", _) if path.starts_with("/config_instances/") && path.ends_with("/content") => {
-                Call::GetConfigInstanceContent
-            }
-            ("GET", _) if path.starts_with("/deployments/") => Call::GetDeployment,
-            ("PATCH", _) if path.starts_with("/deployments/") => Call::UpdateDeployment,
-            ("GET", _) if path.starts_with("/releases/") => Call::GetRelease,
-            ("GET", _) if path.starts_with("/git_commits/") => Call::GetGitCommit,
-            ("GET", _) if path.starts_with("/file_rules/") => Call::GetFileRule,
-            ("POST", _) if path.starts_with("/uploads/") && path.ends_with("/credentials") => {
-                Call::VendUploadCredentials
-            }
-            ("POST", _) if path.starts_with("/uploads/") && path.ends_with("/confirm") => {
-                Call::ConfirmUpload
-            }
-            ("POST", "/uploads") => Call::CreateUpload,
-            ("POST", "/calibrations") => Call::CreateCalibration,
-            ("POST", "/calibrations/invalidate") => Call::InvalidateCalibration,
-            ("GET", "/calibrations/latest") => Call::ListLatestCalibrations,
-            ("GET", _) if path.starts_with("/calibrations/") && path.ends_with("/content") => {
-                Call::GetCalibrationContent
-            }
-            _ => panic!("MockClient: unhandled route: {method} {path}"),
-        }
-    }
-
     // lint:allow(funclen) — route dispatch table; one arm per Call variant
     fn handle_route(&self, call: &Call, path: &str) -> Result<String, HTTPErr> {
         match call {
@@ -396,68 +323,4 @@ impl MockClient {
 
 fn json<T: Serialize>(val: &T) -> Result<String, HTTPErr> {
     Ok(serde_json::to_string(val).unwrap())
-}
-
-// ================================ MOCK SERVER ==================================== //
-pub struct Server {
-    pub base_url: String,
-    _handle: tokio::task::JoinHandle<()>,
-}
-
-pub async fn run_server(router: Router) -> Server {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let base_url = format!("http://{}", listener.local_addr().unwrap());
-    let handle = tokio::spawn(async move {
-        axum::serve(listener, router).await.unwrap();
-    });
-    Server {
-        base_url,
-        _handle: handle,
-    }
-}
-
-pub async fn ok() -> &'static str {
-    "ok"
-}
-
-pub async fn hello() -> &'static str {
-    "hello"
-}
-
-pub async fn empty() -> &'static str {
-    ""
-}
-
-pub async fn echo(body: String) -> String {
-    body
-}
-
-pub async fn json_response() -> Json<serde_json::Value> {
-    Json(serde_json::json!({"name": "alice", "age": 30}))
-}
-
-pub async fn not_found() -> StatusCode {
-    StatusCode::NOT_FOUND
-}
-
-pub async fn unauthorized() -> (StatusCode, Json<ErrorResponse>) {
-    let body = ErrorResponse::new(ApiError::new(
-        "invalid_jwt_auth".to_string(),
-        std::collections::HashMap::new(),
-        "invalid token".to_string(),
-    ));
-    (StatusCode::UNAUTHORIZED, Json(body))
-}
-
-pub async fn internal_server_error() -> StatusCode {
-    StatusCode::INTERNAL_SERVER_ERROR
-}
-
-pub async fn bad_json() -> &'static str {
-    "not valid json{"
-}
-
-pub async fn slow() -> &'static str {
-    tokio::time::sleep(Duration::from_secs(5)).await;
-    "done"
 }

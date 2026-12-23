@@ -3,6 +3,8 @@ pub mod calibration_sender;
 pub mod deleter;
 pub mod error;
 pub mod http_client;
+pub mod http_requests;
+pub mod http_server;
 pub mod mqtt_client;
 pub mod object_transfer;
 pub mod scanner;
