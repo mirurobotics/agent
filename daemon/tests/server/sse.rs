@@ -121,32 +121,6 @@ impl Fixture {
     }
 }
 
-pub fn events_request(uri: &str) -> Request<Body> {
-    Request::builder()
-        .uri(uri)
-        .header("Accept", "text/event-stream")
-        .body(Body::empty())
-        .unwrap()
-}
-
-pub fn deployed() -> EventArgs {
-    EventArgs::deployed(&deployment()).unwrap()
-}
-
-pub fn removed() -> EventArgs {
-    EventArgs::removed(&deployment()).unwrap()
-}
-
-fn deployment() -> Deployment {
-    Deployment {
-        id: "dpl-1".into(),
-        release_id: "rls-1".into(),
-        activity_status: DplActivity::Deployed,
-        target_status: DplTarget::Deployed,
-        ..Default::default()
-    }
-}
-
 #[tokio::test]
 async fn malformed_last_event_id_returns_400() {
     let fixture = Fixture::new("sse_bad_lei").await;
@@ -312,4 +286,30 @@ async fn types_with_whitespace_are_trimmed() {
         body.contains("event: deployment.removed"),
         "removed should match after trim, body: {body}"
     );
+}
+
+pub fn events_request(uri: &str) -> Request<Body> {
+    Request::builder()
+        .uri(uri)
+        .header("Accept", "text/event-stream")
+        .body(Body::empty())
+        .unwrap()
+}
+
+pub fn deployed() -> EventArgs {
+    EventArgs::deployed(&deployment()).unwrap()
+}
+
+pub fn removed() -> EventArgs {
+    EventArgs::removed(&deployment()).unwrap()
+}
+
+fn deployment() -> Deployment {
+    Deployment {
+        id: "dpl-1".into(),
+        release_id: "rls-1".into(),
+        activity_status: DplActivity::Deployed,
+        target_status: DplTarget::Deployed,
+        ..Default::default()
+    }
 }
