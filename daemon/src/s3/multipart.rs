@@ -555,7 +555,7 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn existing_object_reported_with_a_200_counts_as_uploaded() {
+        async fn existing_object_in_a_200_counts_as_uploaded() {
             let src = temp_file_with(b"multipart-body").await;
             let (store, replay) = store_with(vec![
                 ReplayEvent::new(create_req(), create_resp()),

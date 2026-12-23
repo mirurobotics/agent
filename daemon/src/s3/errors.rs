@@ -147,7 +147,6 @@ pub fn is_precondition_failed<E: ProvideErrorMetadata>(err: &SdkError<E>) -> boo
     status(err) == Some(HTTPCode::PRECONDITION_FAILED) || err.code() == Some("PreconditionFailed")
 }
 
-/// The HTTP status of the response an `SdkError` carries, if any.
 fn status<E>(err: &SdkError<E>) -> Option<HTTPCode> {
     let code = err.raw_response()?.status().as_u16();
     HTTPCode::from_u16(code).ok()
@@ -387,7 +386,7 @@ mod tests {
     }
 
     #[test]
-    fn is_precondition_failed_detects_412_without_a_parsed_code() {
+    fn is_precondition_failed_detects_412_without_code() {
         let unparseable: SdkError<ErrorMetadata> = SdkError::response_error(
             Box::<dyn std::error::Error + Send + Sync>::from("unparseable"),
             raw_response(412),
