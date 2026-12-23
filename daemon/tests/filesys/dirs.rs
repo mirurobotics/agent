@@ -500,17 +500,6 @@ mod delete_if_empty_recursive {
 mod move_to {
     use super::*;
 
-    async fn assert_no_trash_dirs(dir: &filesys::Dir) {
-        let siblings = dirs::subdirs(dir).await.unwrap();
-        for sibling in &siblings {
-            let name = sibling.name().unwrap();
-            assert!(
-                !name.starts_with(".rename_trash_"),
-                "leftover trash directory found: {name}"
-            );
-        }
-    }
-
     #[tokio::test]
     async fn src_doesnt_exist() {
         let base_dir = test_dirs::temp("testing").unwrap();
@@ -733,6 +722,17 @@ mod move_to {
         );
 
         assert_no_trash_dirs(&base_dir).await;
+    }
+
+    async fn assert_no_trash_dirs(dir: &filesys::Dir) {
+        let siblings = dirs::subdirs(dir).await.unwrap();
+        for sibling in &siblings {
+            let name = sibling.name().unwrap();
+            assert!(
+                !name.starts_with(".rename_trash_"),
+                "leftover trash directory found: {name}"
+            );
+        }
     }
 }
 

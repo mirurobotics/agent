@@ -97,35 +97,6 @@ impl Fixture {
             .unwrap();
     }
 
-    async fn seed_deployment(&self, deployment: &Deployment) {
-        let release = Release {
-            id: deployment.release_id.clone(),
-            ..Default::default()
-        };
-        self.releases
-            .write_if_absent(release.id.clone(), release, |_, _| false)
-            .await
-            .unwrap();
-        self.deployments
-            .write(
-                deployment.id.clone(),
-                deployment.clone(),
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
-    }
-
-    async fn seed_for_deploy(&self, id: &str, cfg_insts: &[&ConfigInstance]) {
-        let ids = cfg_insts
-            .iter()
-            .map(|cfg_inst| cfg_inst.id.clone())
-            .collect();
-        let dpl = make_deployment(id, DplTarget::Deployed, DplActivity::Queued, ids);
-        self.seed_deployment(&dpl).await;
-    }
-
     async fn seed_for_removal(&self, id: &str, cfg_insts: &[&ConfigInstance]) {
         let ids = cfg_insts
             .iter()
@@ -158,30 +129,6 @@ impl Fixture {
         }
     }
 
-    fn storage(&self) -> apply::Storage<'_> {
-        apply::Storage {
-            deployments: &self.deployments,
-            cfg_insts: disk::CfgInstRef {
-                index: &self.cfg_insts,
-                content: &self.cfg_inst_content,
-            },
-            releases: &self.releases,
-            file_rules: &self.file_rules,
-        }
-    }
-
-    async fn apply(&self) -> Result<Vec<Outcome>, DeployErr> {
-        let storage = self.storage();
-        let opts = apply::DeployOpts {
-            retry_policy: RetryPolicy::default(),
-        };
-        let args = apply::Args {
-            storage: &storage,
-            opts: &opts,
-        };
-        apply(&args).await
-    }
-
     async fn deploy(&self, id: &str, cfg_insts: &[&ConfigInstance]) {
         self.seed_for_deploy(id, cfg_insts).await;
         self.apply().await.unwrap();
@@ -198,6 +145,59 @@ impl Fixture {
             opts: &opts,
         };
         apply(&args).await
+    }
+
+    async fn apply(&self) -> Result<Vec<Outcome>, DeployErr> {
+        let storage = self.storage();
+        let opts = apply::DeployOpts {
+            retry_policy: RetryPolicy::default(),
+        };
+        let args = apply::Args {
+            storage: &storage,
+            opts: &opts,
+        };
+        apply(&args).await
+    }
+
+    async fn seed_for_deploy(&self, id: &str, cfg_insts: &[&ConfigInstance]) {
+        let ids = cfg_insts
+            .iter()
+            .map(|cfg_inst| cfg_inst.id.clone())
+            .collect();
+        let dpl = make_deployment(id, DplTarget::Deployed, DplActivity::Queued, ids);
+        self.seed_deployment(&dpl).await;
+    }
+
+    async fn seed_deployment(&self, deployment: &Deployment) {
+        let release = Release {
+            id: deployment.release_id.clone(),
+            ..Default::default()
+        };
+        self.releases
+            .write_if_absent(release.id.clone(), release, |_, _| false)
+            .await
+            .unwrap();
+        self.deployments
+            .write(
+                deployment.id.clone(),
+                deployment.clone(),
+                |_, _| false,
+                Overwrite::Allow,
+            )
+            .await
+            .unwrap();
+    }
+
+    fn storage(&self) -> apply::Storage<'_> {
+        apply::Storage {
+            deployments: &self.deployments,
+            cfg_insts: disk::CfgInstRef {
+                index: &self.cfg_insts,
+                content: &self.cfg_inst_content,
+            },
+            releases: &self.releases,
+            file_rules: &self.file_rules,
+        }
     }
 }
 
@@ -1545,56 +1545,6 @@ mod ordering_and_composition {
 mod file_rule_validation {
     use super::*;
 
-    async fn seed_replacement(fixture: &Fixture, release_id: &str) -> (File, File) {
-        let ci_old = make_cfg_inst(fixture.fixture_path("old-config.json"));
-        fixture
-            .seed_cfg_inst(&ci_old, r#"{"old": true}"#.into())
-            .await;
-        fixture.seed_for_deploy("dpl-old", &[&ci_old]).await;
-        fixture.apply().await.unwrap();
-        fixture.seed_for_removal("dpl-old", &[&ci_old]).await;
-
-        let ci_new = make_cfg_inst(fixture.fixture_path("new-config.json"));
-        fixture
-            .seed_cfg_inst(&ci_new, r#"{"new": true}"#.into())
-            .await;
-        let mut dpl = make_deployment(
-            "dpl-new",
-            DplTarget::Deployed,
-            DplActivity::Queued,
-            vec![ci_new.id.clone()],
-        );
-        dpl.release_id = release_id.to_string();
-        fixture.seed_deployment(&dpl).await;
-
-        (File::new(&ci_new.filepath), File::new(&ci_old.filepath))
-    }
-
-    async fn assert_rejected(fixture: &Fixture, new_file: &File, old_file: &File) {
-        let outcomes = fixture.apply().await.unwrap();
-
-        assert_eq!(outcomes.len(), 1);
-        assert_eq!(
-            ComparableOutcome::from(&outcomes[0]),
-            ComparableOutcome {
-                id: "dpl-new".into(),
-                activity: DplActivity::Queued,
-                error_status: DplErrStatus::Retrying,
-                attempts: 1,
-                has_error: true,
-                has_wait: true,
-                in_cooldown: true,
-                transitioned: true,
-            }
-        );
-        assert!(matches!(
-            outcomes[0].error,
-            Some(DeployErr::InvalidFileRules(_))
-        ));
-        assert!(!new_file.exists(), "rejected config should not be written");
-        assert!(old_file.exists(), "old config should survive the rejection");
-    }
-
     #[tokio::test]
     async fn invalid_glob_rejects_deployment() {
         let fixture = Fixture::new().await;
@@ -1661,5 +1611,55 @@ mod file_rule_validation {
         );
         assert!(new_file.exists(), "valid release config should be written");
         assert!(!old_file.exists(), "old config should be removed");
+    }
+
+    async fn assert_rejected(fixture: &Fixture, new_file: &File, old_file: &File) {
+        let outcomes = fixture.apply().await.unwrap();
+
+        assert_eq!(outcomes.len(), 1);
+        assert_eq!(
+            ComparableOutcome::from(&outcomes[0]),
+            ComparableOutcome {
+                id: "dpl-new".into(),
+                activity: DplActivity::Queued,
+                error_status: DplErrStatus::Retrying,
+                attempts: 1,
+                has_error: true,
+                has_wait: true,
+                in_cooldown: true,
+                transitioned: true,
+            }
+        );
+        assert!(matches!(
+            outcomes[0].error,
+            Some(DeployErr::InvalidFileRules(_))
+        ));
+        assert!(!new_file.exists(), "rejected config should not be written");
+        assert!(old_file.exists(), "old config should survive the rejection");
+    }
+
+    async fn seed_replacement(fixture: &Fixture, release_id: &str) -> (File, File) {
+        let ci_old = make_cfg_inst(fixture.fixture_path("old-config.json"));
+        fixture
+            .seed_cfg_inst(&ci_old, r#"{"old": true}"#.into())
+            .await;
+        fixture.seed_for_deploy("dpl-old", &[&ci_old]).await;
+        fixture.apply().await.unwrap();
+        fixture.seed_for_removal("dpl-old", &[&ci_old]).await;
+
+        let ci_new = make_cfg_inst(fixture.fixture_path("new-config.json"));
+        fixture
+            .seed_cfg_inst(&ci_new, r#"{"new": true}"#.into())
+            .await;
+        let mut dpl = make_deployment(
+            "dpl-new",
+            DplTarget::Deployed,
+            DplActivity::Queued,
+            vec![ci_new.id.clone()],
+        );
+        dpl.release_id = release_id.to_string();
+        fixture.seed_deployment(&dpl).await;
+
+        (File::new(&ci_new.filepath), File::new(&ci_old.filepath))
     }
 }
