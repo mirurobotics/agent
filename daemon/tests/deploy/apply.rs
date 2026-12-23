@@ -479,14 +479,8 @@ mod remove_action {
 #[path = "apply_remove_errors.rs"]
 mod remove_errors;
 
-#[path = "apply_archive_action.rs"]
-mod archive_action;
-
-#[path = "apply_no_action.rs"]
-mod no_action;
-
-#[path = "apply_wait_action.rs"]
-mod wait_action;
+#[path = "apply_actions.rs"]
+mod actions;
 
 #[path = "apply_ordering_and_composition.rs"]
 mod ordering_and_composition;
