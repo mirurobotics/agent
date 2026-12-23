@@ -71,10 +71,7 @@ mod construction {
     async fn existing_state_file_restores_scanner() {
         let dir = test_dirs::temp("testing").unwrap();
         let state_path = dir.file("scanner.json");
-        let rule_state = RuleState::new(Config {
-            deployment: deployment("d"),
-            rule: upload_rule(DEFAULT_RULE_ID, "/none/*.mcap", 0),
-        });
+        let rule_state = RuleState::new(config("d", DEFAULT_RULE_ID, "/none/*.mcap", 0));
         let expected = ScannerSnapshot {
             rules: HashMap::from([(DEFAULT_RULE_ID.to_string(), rule_state)]),
             deployed: HashSet::from([DEFAULT_RULE_ID.to_string()]),
@@ -104,12 +101,9 @@ mod load_snapshot {
     async fn loads_existing_snapshot() {
         let dir = test_dirs::temp("testing").unwrap();
         let state_path = dir.file("scanner.json");
-        let config = Config {
-            deployment: deployment("d"),
-            rule: upload_rule(DEFAULT_RULE_ID, "/none/*.mcap", 0),
-        };
+        let cfg = config("d", DEFAULT_RULE_ID, "/none/*.mcap", 0);
         let expected = ScannerSnapshot {
-            rules: HashMap::from([(DEFAULT_RULE_ID.to_string(), RuleState::new(config))]),
+            rules: HashMap::from([(DEFAULT_RULE_ID.to_string(), RuleState::new(cfg))]),
             deployed: HashSet::from([DEFAULT_RULE_ID.to_string()]),
         };
         let mut snapshot_file = state_file(&state_path).await;
@@ -132,11 +126,8 @@ mod persist_snapshot {
         let dir = test_dirs::temp("testing").unwrap();
         let state_path = dir.file("scanner.json");
         let clock = Clock::new(1000);
-        let config = Config {
-            deployment: deployment("d"),
-            rule: upload_rule(DEFAULT_RULE_ID, "/none/*.mcap", 0),
-        };
-        let rule_state = RuleState::new(config);
+        let cfg = config("d", DEFAULT_RULE_ID, "/none/*.mcap", 0);
+        let rule_state = RuleState::new(cfg);
         let expected = ScannerSnapshot {
             rules: HashMap::from([(DEFAULT_RULE_ID.to_string(), rule_state.clone())]),
             deployed: HashSet::from([DEFAULT_RULE_ID.to_string()]),
@@ -162,10 +153,7 @@ mod persist_snapshot {
     async fn write_failure_is_swallowed() {
         let dir = test_dirs::temp("testing").unwrap();
         let state_path = dir.file("scanner.json");
-        let rule_state = RuleState::new(Config {
-            deployment: deployment("d"),
-            rule: upload_rule(DEFAULT_RULE_ID, "/none/*.mcap", 0),
-        });
+        let rule_state = RuleState::new(config("d", DEFAULT_RULE_ID, "/none/*.mcap", 0));
         let mut scanner = ScannerImpl::new(ScannerArgs {
             snapshot_file: Some(state_file(&state_path).await),
             sinks: vec![Arc::new(RecordingSink::new())],

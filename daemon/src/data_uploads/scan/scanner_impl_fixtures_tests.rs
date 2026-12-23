@@ -10,9 +10,10 @@ use crate::data_uploads::scan::{
     scanner_impl::{ScannerArgs, ScannerImpl},
     sink::StableFileSink,
     state::{ScanSnapshotFile, ScannerSnapshot, StableFile},
+    state_fixtures::{deployment, mcap_glob, upload_rule},
 };
 use crate::filesys::{files, Dir, File, PathExt, WriteOptions};
-use crate::models::{Deployment, DplActivity, FileRule, FileRuleSource, FileRuleUpload};
+use crate::models::{FileRule, FileRuleUpload};
 use crate::test_utils::filesys::dirs as test_dirs;
 
 // external crates
@@ -96,7 +97,7 @@ pub(super) const DEFAULT_RULE_ID: &str = "r";
 
 pub(super) async fn single_rule(window: i64) -> (test_dirs::TempDir, Clock, ScannerImpl) {
     let dir = test_dirs::temp("testing").unwrap();
-    let glob = format!("{}/*.mcap", dir.path().display());
+    let glob = mcap_glob(&dir);
     let clock = Clock::new(1000);
     let mut scanner = new_scanner(&clock);
     deploy_single_rule(&mut scanner, &glob, window).await;
@@ -112,7 +113,7 @@ pub(super) async fn single_rule_with_sink(
     window: i64,
 ) -> (test_dirs::TempDir, Clock, ScannerImpl, RecordingSink) {
     let dir = test_dirs::temp("testing").unwrap();
-    let glob = format!("{}/*.mcap", dir.path().display());
+    let glob = mcap_glob(&dir);
     let clock = Clock::new(1000);
     let (mut scanner, sink) = new_scanner_with_sink(&clock);
     deploy_single_rule(&mut scanner, &glob, window).await;
@@ -225,15 +226,6 @@ pub(super) async fn deploy(scanner: &mut ScannerImpl, rules: Vec<FileRule>) {
     scanner.update_rules(deployment("d"), rules).await.unwrap();
 }
 
-pub(super) fn deployment(id: &str) -> Deployment {
-    Deployment {
-        id: id.to_string(),
-        activity_status: DplActivity::Deployed,
-        release_id: id.to_string(),
-        ..Default::default()
-    }
-}
-
 pub(super) async fn new_persisted(clock: &Clock, file: &File) -> ScannerImpl {
     ScannerImpl::new(ScannerArgs {
         now_fn: Arc::new(clock.now_fn()),
@@ -249,14 +241,6 @@ pub(super) async fn state_file(file: &File) -> ScanSnapshotFile {
         .unwrap()
 }
 
-pub(super) fn mcap_glob(dir: &Dir) -> String {
-    format!("{}/*.mcap", dir.path().display())
-}
-
-pub(super) fn upload_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
-    rule_in_collection(rule_id, &format!("{rule_id}-coll"), glob, window_secs)
-}
-
 pub(super) fn rule_in_collection(
     rule_id: &str,
     upload_collection_id: &str,
@@ -264,15 +248,10 @@ pub(super) fn rule_in_collection(
     window_secs: i64,
 ) -> FileRule {
     FileRule {
-        id: rule_id.to_string(),
         upload: Some(FileRuleUpload {
             upload_collection_id: upload_collection_id.to_string(),
             ..Default::default()
         }),
-        source: FileRuleSource {
-            glob: glob.to_string(),
-            stability_window_secs: window_secs,
-        },
-        ..Default::default()
+        ..upload_rule(rule_id, glob, window_secs)
     }
 }

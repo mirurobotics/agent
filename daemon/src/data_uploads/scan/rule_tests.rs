@@ -4,10 +4,10 @@ use std::time::SystemTime;
 // internal crates
 use crate::data_uploads::scan::{
     rule::*,
-    state::{Candidate, Config, Observation, RuleState, StableFile},
+    state::{Candidate, Observation, RuleState, StableFile},
+    state_fixtures::*,
 };
 use crate::filesys::{Dir, PathExt, WriteOptions};
-use crate::models::{Deployment, FileRule, FileRuleSource, FileRuleUpload};
 use crate::test_utils::filesys::{dirs as test_dirs, dirs::TempDir};
 
 #[path = "rule_evaluation_tests.rs"]
@@ -23,19 +23,6 @@ mod ledger;
 mod file_tracking;
 
 // ================================ FIXTURES =================================== //
-const HASH_AAAA: &str = "sha256:61be55a8e2f6b4e172338bddf184d6dbee29c98853e0a0485ecee7f27b9af0b4";
-
-fn bare_observation(file: File) -> Observation {
-    Observation {
-        file,
-        timestamp: ts(1000),
-        size: 4,
-        mtime: SystemTime::UNIX_EPOCH,
-        deployment_id: "d".to_string(),
-        file_rule_id: "r1".to_string(),
-    }
-}
-
 fn stable_from_obs(
     obs: &Observation,
     digest: &str,
@@ -60,20 +47,6 @@ fn ledger_entry_matching(obs: &Observation, first_observed_at: DateTime<Utc>) ->
     entry.size = obs.size;
     entry.mtime = DateTime::<Utc>::from(obs.mtime);
     entry
-}
-
-fn stable_file(file: File, first_observed_at: DateTime<Utc>) -> StableFile {
-    StableFile {
-        file,
-        size: 4,
-        digest: HASH_AAAA.to_string(),
-        mtime: ts(0),
-        mtime_aliases: vec![],
-        first_observed_at,
-        last_observed_at: first_observed_at,
-        deployment_id: "d".to_string(),
-        file_rule_id: "r1".to_string(),
-    }
 }
 
 fn seed_ledger(state: &mut RuleState, file: &File, entry: StableFile) {
@@ -102,7 +75,7 @@ struct Case {
 async fn case(name: &str, window: i64) -> Case {
     let dir = test_dirs::temp("testing").unwrap();
     let file = write(&dir, name, b"aaaa").await;
-    let state = RuleState::new(config("d", "r1", &glob_for(&dir), window));
+    let state = RuleState::new(config("d", "r1", &mcap_glob(&dir), window));
     let obs = observation(&state, file.clone(), ts(1000)).await;
     let cand = candidate(file.clone(), obs.clone());
     Case {
@@ -112,10 +85,6 @@ async fn case(name: &str, window: i64) -> Case {
         obs,
         cand,
     }
-}
-
-fn ts(secs: i64) -> DateTime<Utc> {
-    DateTime::from_timestamp(secs, 0).unwrap()
 }
 
 async fn write(dir: &Dir, name: &str, bytes: &[u8]) -> File {
@@ -143,43 +112,10 @@ async fn observation(state: &RuleState, file: File, timestamp: DateTime<Utc>) ->
 
 async fn scanner_new(dir: &Dir, window: i64, now: DateTime<Utc>) -> RuleScanner {
     RuleScanner::new(
-        config("d", "r1", &glob_for(dir), window),
+        config("d", "r1", &mcap_glob(dir), window),
         now,
         Options::default(),
     )
     .await
     .unwrap()
-}
-
-fn config(dpl_id: &str, rule_id: &str, glob: &str, window: i64) -> Config {
-    Config {
-        deployment: deployment(dpl_id),
-        rule: rule(rule_id, glob, window),
-    }
-}
-
-fn deployment(id: &str) -> Deployment {
-    Deployment {
-        id: id.to_string(),
-        ..Default::default()
-    }
-}
-
-fn rule(rule_id: &str, glob: &str, window: i64) -> FileRule {
-    FileRule {
-        id: rule_id.to_string(),
-        upload: Some(FileRuleUpload {
-            upload_collection_id: format!("{rule_id}-coll"),
-            ..Default::default()
-        }),
-        source: FileRuleSource {
-            glob: glob.to_string(),
-            stability_window_secs: window,
-        },
-        ..Default::default()
-    }
-}
-
-fn glob_for(dir: &Dir) -> String {
-    format!("{}/*.mcap", dir.path().display())
 }

@@ -75,7 +75,7 @@ mod is_latest_ledger_entry {
         let mut entry = stable_file(file.clone(), ts(900));
         entry.mtime = DateTime::<Utc>::from(SystemTime::UNIX_EPOCH);
         state.ledger.insert(file.clone(), vec![entry]);
-        assert!(state.is_latest_ledger_entry(&obs(file)));
+        assert!(state.is_latest_ledger_entry(&bare_observation(file)));
     }
 
     #[test]
@@ -86,11 +86,11 @@ mod is_latest_ledger_entry {
         entry.mtime = DateTime::<Utc>::from(SystemTime::UNIX_EPOCH);
         state.ledger.insert(file.clone(), vec![entry]);
 
-        let mut size_changed = obs(file.clone());
+        let mut size_changed = bare_observation(file.clone());
         size_changed.size += 1;
         assert!(!state.is_latest_ledger_entry(&size_changed));
 
-        let mut mtime_changed = obs(file);
+        let mut mtime_changed = bare_observation(file);
         mtime_changed.mtime = SystemTime::UNIX_EPOCH + Duration::from_secs(1);
         assert!(!state.is_latest_ledger_entry(&mtime_changed));
     }
@@ -99,18 +99,7 @@ mod is_latest_ledger_entry {
     fn absent() {
         let file = File::new("/none/l.mcap");
         let state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
-        assert!(!state.is_latest_ledger_entry(&obs(file)));
-    }
-
-    fn obs(file: File) -> Observation {
-        Observation {
-            file,
-            timestamp: ts(1000),
-            size: 4,
-            mtime: SystemTime::UNIX_EPOCH,
-            deployment_id: "d".to_string(),
-            file_rule_id: "r1".to_string(),
-        }
+        assert!(!state.is_latest_ledger_entry(&bare_observation(file)));
     }
 }
 
@@ -175,7 +164,7 @@ mod stable_file {
         let file = File::new("/none/s.mcap");
         let mut entry = stable_file(file.clone(), ts(900));
         entry.mtime = DateTime::<Utc>::from(SystemTime::UNIX_EPOCH);
-        let observation = obs(file);
+        let observation = bare_observation(file);
         assert!(entry.has_mtime(&observation));
         assert!(entry.equal_metadata(&observation));
     }
@@ -187,7 +176,7 @@ mod stable_file {
         let mut entry = stable_file(file.clone(), ts(900));
         entry.mtime = ts(0);
         entry.mtime_aliases = vec![DateTime::<Utc>::from(aliased)];
-        let mut observation = obs(file);
+        let mut observation = bare_observation(file);
         observation.mtime = aliased;
         assert!(entry.has_mtime(&observation));
         assert!(entry.equal_metadata(&observation));
@@ -198,7 +187,7 @@ mod stable_file {
         let file = File::new("/none/s.mcap");
         let mut entry = stable_file(file.clone(), ts(900));
         entry.mtime = DateTime::<Utc>::from(SystemTime::UNIX_EPOCH);
-        let mut observation = obs(file);
+        let mut observation = bare_observation(file);
         observation.size += 1;
         assert!(!entry.equal_metadata(&observation));
     }
@@ -208,20 +197,9 @@ mod stable_file {
         let file = File::new("/none/s.mcap");
         let mut entry = stable_file(file.clone(), ts(900));
         entry.mtime = ts(0);
-        let mut observation = obs(file);
+        let mut observation = bare_observation(file);
         observation.mtime = SystemTime::UNIX_EPOCH + Duration::from_secs(1);
         assert!(!entry.has_mtime(&observation));
         assert!(!entry.equal_metadata(&observation));
-    }
-
-    fn obs(file: File) -> Observation {
-        Observation {
-            file,
-            timestamp: ts(1000),
-            size: 4,
-            mtime: SystemTime::UNIX_EPOCH,
-            deployment_id: "d".to_string(),
-            file_rule_id: "r1".to_string(),
-        }
     }
 }

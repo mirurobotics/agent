@@ -6,7 +6,7 @@ use crate::data_uploads::scan::scanner_impl::tests::*;
 #[tokio::test]
 async fn sink_receives_stable_file_payload() {
     let dir = test_dirs::temp("testing").unwrap();
-    let glob = format!("{}/*.mcap", dir.path().display());
+    let glob = mcap_glob(&dir);
 
     let clock = Clock::new(1000);
     let (mut scanner, sink) = new_scanner_with_sink(&clock);
@@ -172,7 +172,7 @@ async fn scan_with_no_sinks_does_not_error() {
 #[tokio::test]
 async fn every_sink_receives_every_stable_file() {
     let dir = test_dirs::temp("testing").unwrap();
-    let glob = format!("{}/*.mcap", dir.path().display());
+    let glob = mcap_glob(&dir);
     let clock = Clock::new(1000);
     let first = RecordingSink::new();
     let second = RecordingSink::new();

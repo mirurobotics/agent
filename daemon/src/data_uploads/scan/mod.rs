@@ -5,6 +5,10 @@ mod scanner_impl;
 pub mod sink;
 pub(crate) mod state;
 
+#[cfg(test)]
+#[path = "state_fixtures_tests.rs"]
+mod state_fixtures;
+
 // internal crates
 pub use self::errors::ScanErr;
 pub use self::scanner::{Scanner, ScannerExt};
