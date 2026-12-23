@@ -1,5 +1,5 @@
 // internal crates
-use crate::data_uploads::scan::rule::tests::eval_candidate_method::*;
+use crate::data_uploads::scan::rule::tests::evaluation::*;
 
 // Re-evaluating a file already in the ledger with identical content emits
 // nothing, leaves the ledger history unchanged, retires the candidate, and
