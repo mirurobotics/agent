@@ -682,6 +682,11 @@ mod tests {
         }
     }
 
+    async fn assert_backoff(uploader: &mut TestUploader, secs: u64) {
+        let wait = Duration::from_secs(secs);
+        assert_eq!(uploader.next_attempt().await, NextAttempt::Backoff(wait));
+    }
+
     async fn run_next_attempt(uploader: &mut TestUploader) {
         let next = uploader.next_attempt().await;
         let NextAttempt::Ready(entry) = next else {

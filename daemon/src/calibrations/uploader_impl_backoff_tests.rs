@@ -182,8 +182,3 @@ async fn an_invalidation_ages_from_when_it_was_made() {
 
     assert_backoff(&mut uploader, 10).await;
 }
-
-async fn assert_backoff(uploader: &mut TestUploader, secs: u64) {
-    let wait = Duration::from_secs(secs);
-    assert_eq!(uploader.next_attempt().await, NextAttempt::Backoff(wait));
-}
