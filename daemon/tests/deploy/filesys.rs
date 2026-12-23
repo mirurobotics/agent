@@ -142,11 +142,11 @@ async fn detect_backup_files(dir: &filesys::Dir) -> Vec<filesys::File> {
         .collect()
 }
 
-#[path = "filesys_deploy_func_success.rs"]
-pub mod deploy_func_success;
+#[path = "filesys_deploy_success.rs"]
+pub mod deploy_success;
 
-#[path = "filesys_deploy_func_validation_errs.rs"]
-pub mod deploy_func_validation_errs;
+#[path = "filesys_deploy_validation_errs.rs"]
+pub mod deploy_validation_errs;
 
 #[path = "filesys_deploy_io_errs.rs"]
 pub mod deploy_io_errs;
