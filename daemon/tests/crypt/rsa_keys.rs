@@ -141,8 +141,8 @@ pub mod gen_key_pair {
 
 pub mod fingerprint {
     // internal crates
-    use miru_daemon::crypt::rsa::fingerprint;
     use super::*;
+    use miru_daemon::crypt::rsa::fingerprint;
 
     #[tokio::test]
     async fn success_deterministic_for_known_key() {
