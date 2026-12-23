@@ -1,6 +1,5 @@
 // internal crates
 use super::*;
-use device_api_v03::models as openapi;
 
 #[tokio::test]
 async fn malformed_last_event_id_returns_400() {
@@ -14,8 +13,8 @@ async fn malformed_last_event_id_returns_400() {
 
     let (status, bytes) = fixture.request(req).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(actual.error.code, "malformed_cursor");
+    let actual: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(actual["error"]["code"], "malformed_cursor");
 }
 
 #[tokio::test]
@@ -56,6 +55,6 @@ async fn non_utf8_last_event_id_returns_400() {
 
     let (status, bytes) = fixture.request(req).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(actual.error.code, "malformed_cursor");
+    let actual: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(actual["error"]["code"], "malformed_cursor");
 }
