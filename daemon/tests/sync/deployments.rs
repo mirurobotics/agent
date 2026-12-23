@@ -158,14 +158,11 @@ async fn empty_sync_returns_none() {
     assert_eq!(fixture.sync().await.unwrap(), None);
 }
 
-#[path = "deployments_pull_success.rs"]
-mod pull_success;
+#[path = "deployments_pull_phase.rs"]
+mod pull_phase;
 
-#[path = "deployments_pull_content.rs"]
-mod pull_content;
-
-#[path = "deployments_pull_retries.rs"]
-mod pull_retries;
+#[path = "deployments_pull_errors.rs"]
+mod pull_errors;
 
 mod pull_failure {
     use super::*;
@@ -264,9 +261,6 @@ mod pull_failure {
         );
     }
 }
-
-#[path = "deployments_pull_content_failure.rs"]
-mod pull_content_failure;
 
 #[path = "deployments_apply_success.rs"]
 pub mod apply_success;
