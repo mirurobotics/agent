@@ -227,4 +227,5 @@ fn not_found(report_id: Uuid) -> CalibrationsErr {
 }
 
 #[cfg(test)]
+#[path = "latest_impl_tests.rs"]
 mod tests;
