@@ -296,6 +296,57 @@ mod tests {
         }
     }
 
+    mod is_preexisting {
+        use super::*;
+
+        // external crates
+        use std::time::Duration;
+
+        #[test]
+        fn does_not_exist() {
+            let state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
+            let obs = observation(File::new("/none/p.mcap"));
+            assert!(!state.is_preexisting(&obs));
+        }
+
+        #[test]
+        fn metadata_not_equal() {
+            let file = File::new("/none/p.mcap");
+            let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
+            state
+                .preexisting
+                .insert(file.clone(), observation(file.clone()));
+
+            let mut size_changed = observation(file.clone());
+            size_changed.size += 1;
+            assert!(!state.is_preexisting(&size_changed));
+
+            let mut mtime_changed = observation(file);
+            mtime_changed.mtime = SystemTime::UNIX_EPOCH + Duration::from_secs(1);
+            assert!(!state.is_preexisting(&mtime_changed));
+        }
+
+        #[test]
+        fn is_preexisting() {
+            let file = File::new("/none/p.mcap");
+            let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
+            let obs = observation(file.clone());
+            state.preexisting.insert(file, obs.clone());
+            assert!(state.is_preexisting(&obs));
+        }
+
+        fn observation(file: File) -> Observation {
+            Observation {
+                file,
+                timestamp: ts(1000),
+                size: 4,
+                mtime: SystemTime::UNIX_EPOCH,
+                deployment_id: "d".to_string(),
+                file_rule_id: "r1".to_string(),
+            }
+        }
+    }
+
     mod observation {
         use super::*;
 
@@ -354,6 +405,30 @@ mod tests {
 
             assert_eq!(cand.file, file);
             assert_eq!(cand.first_obs, obs);
+        }
+    }
+
+    mod push_mtime_alias {
+        use super::*;
+
+        #[test]
+        fn dedups_against_primary_mtime() {
+            let file = File::new("/none/l.mcap");
+            let mut entry = stable_file(file, ts(900));
+            entry.mtime = ts(500);
+            entry.push_mtime_alias(ts(500));
+            assert!(entry.mtime_aliases.is_empty());
+        }
+
+        #[test]
+        fn dedups_repeated_alias() {
+            let file = File::new("/none/l.mcap");
+            let mut entry = stable_file(file, ts(900));
+            entry.push_mtime_alias(ts(1234));
+            entry.push_mtime_alias(ts(1234));
+            entry.push_mtime_alias(ts(5678));
+            entry.push_mtime_alias(ts(1234));
+            assert_eq!(entry.mtime_aliases, vec![ts(1234), ts(5678)]);
         }
     }
 
