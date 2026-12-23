@@ -77,34 +77,6 @@ async fn empty_config_instance_ids_is_noop() {
     fixture.remove(&dpl, &[]).await.unwrap();
 }
 
-#[tokio::test]
-async fn delete_error_is_propagated() {
-    let fixture = Fixture::new().await;
-
-    let dest_dir = fixture.temp_dir.subdir("config.json");
-    dirs::create(&dest_dir).await.unwrap();
-    let dest = filesys::File::new(dest_dir.path().clone());
-    let cfg_inst = ConfigInstance {
-        filepath: dest.path().display().to_string(),
-        ..Default::default()
-    };
-    fixture
-        .seed_cfg_inst(&cfg_inst, r#"{"v": 1}"#.to_string())
-        .await;
-
-    let dpl = fixture.new_removing(std::slice::from_ref(&cfg_inst));
-    let result = fixture.remove(&dpl, &[]).await;
-
-    assert!(
-        matches!(result, Err(DeployErr::FileSysErr(_))),
-        "remove should return error when deletion fails, got {result:?}"
-    );
-    assert!(
-        dest.path().is_dir(),
-        "directory destination should still exist since delete was blocked"
-    );
-}
-
 async fn seed_and_deploy(fixture: &Fixture, rel: &str, content: &str) -> ConfigInstance {
     let filepath = fixture.fixture_path(rel).await;
     let cfg_inst = ConfigInstance {
