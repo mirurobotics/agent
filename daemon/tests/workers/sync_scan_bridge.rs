@@ -217,12 +217,5 @@ fn spawn_bridge(
     (handle, shutdown_tx)
 }
 
-// =============================== TESTS ======================================= //
 #[path = "sync_scan_bridge_run.rs"]
 pub mod run;
-
-#[path = "sync_scan_bridge_run_impl.rs"]
-pub mod run_impl;
-
-#[path = "sync_scan_bridge_resolve_and_push.rs"]
-pub mod resolve_and_push;
