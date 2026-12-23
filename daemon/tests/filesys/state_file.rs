@@ -57,11 +57,96 @@ pub mod new {
 #[path = "state_file_new_with_default.rs"]
 pub mod new_with_default;
 
-#[path = "state_file_create.rs"]
-pub mod create;
+pub mod create {
+    use super::*;
 
-#[path = "state_file_read.rs"]
-pub mod read;
+    #[tokio::test]
+    async fn doesnt_exist_overwrite_false() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = dir.file("test-file");
+
+        let state_file = TokenFile::create(file, &Token::default(), Overwrite::Deny)
+            .await
+            .unwrap();
+        assert_eq!(state_file.read().as_ref(), &Token::default());
+    }
+
+    #[tokio::test]
+    async fn doesnt_exist_overwrite_true() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = dir.file("test-file");
+
+        let state_file = TokenFile::create(file, &Token::default(), Overwrite::Allow)
+            .await
+            .unwrap();
+        assert_eq!(state_file.read().as_ref(), &Token::default());
+    }
+
+    #[tokio::test]
+    async fn exists_overwrite_false() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = dir.file("test-file");
+
+        files::write_string(&file, "invalid-data", WriteOptions::default())
+            .await
+            .unwrap();
+
+        let result = TokenFile::create(file, &Token::default(), Overwrite::Deny).await;
+        assert!(matches!(
+            result,
+            Err(FileSysErr::InvalidFileOverwriteErr(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn exists_overwrite_true() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = dir.file("test-file");
+
+        files::write_string(&file, "invalid-data", WriteOptions::default())
+            .await
+            .unwrap();
+
+        let state_file = TokenFile::create(file, &Token::default(), Overwrite::Allow)
+            .await
+            .unwrap();
+        assert_eq!(state_file.read().as_ref(), &Token::default());
+    }
+}
+
+pub mod read {
+    use super::*;
+
+    #[tokio::test]
+    async fn exists() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = dir.file("test-file");
+
+        let state_file = TokenFile::create(file, &Token::default(), Overwrite::Deny)
+            .await
+            .unwrap();
+        assert_eq!(state_file.read().as_ref(), &Token::default());
+    }
+
+    #[tokio::test]
+    async fn file_deleted() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = dir.file("test-file");
+
+        let state_file = TokenFile::create(file.clone(), &Token::default(), Overwrite::Allow)
+            .await
+            .unwrap();
+
+        files::delete(&file).await.unwrap();
+        assert!(!file.exists());
+
+        assert_eq!(
+            state_file.read().as_ref(),
+            &Token::default(),
+            "a deleted file should still be read from memory"
+        );
+    }
+}
 
 pub mod write {
     use super::*;
