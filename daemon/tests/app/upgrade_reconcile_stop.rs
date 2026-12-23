@@ -136,12 +136,7 @@ async fn seed_upgrade_state(layout: &Layout) {
     .await;
 }
 
-async fn assert_disk_reset(
-    layout: &Layout,
-    version: &str,
-    device: &Device,
-    settings: &Settings,
-) {
+async fn assert_disk_reset(layout: &Layout, version: &str, device: &Device, settings: &Settings) {
     let actual_version = disk::agent_version::read(&layout.agent_version())
         .await
         .unwrap();
