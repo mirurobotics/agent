@@ -2,7 +2,7 @@
 use std::fmt::Write as _;
 
 // internal crates
-use crate::filesys::{errors::*, file::File};
+use crate::filesys::{errors::*, file::File, path::PathExt};
 use crate::trace;
 
 // external crates
