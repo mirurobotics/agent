@@ -64,9 +64,8 @@ pub mod url_with_query {
     #[test]
     fn special_chars_are_percent_encoded() {
         let params = Params::get("https://example.com/api");
-        let params = params.with_query(
-            miru_daemon::http::query::QueryParams::new().add("q", "hello world&more"),
-        );
+        let params = params
+            .with_query(miru_daemon::http::query::QueryParams::new().add("q", "hello world&more"));
         let url = params.url_with_query().unwrap();
         assert!(url.contains("hello+world"));
         assert!(url.contains("%26more"));
