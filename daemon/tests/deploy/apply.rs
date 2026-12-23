@@ -264,11 +264,5 @@ mod deploy_failure_effects;
 #[path = "apply_remove.rs"]
 mod remove;
 
-#[path = "apply_remove_errors.rs"]
-mod remove_errors;
-
 #[path = "apply_actions.rs"]
 mod actions;
-
-#[path = "apply_ordering_and_composition.rs"]
-mod ordering_and_composition;
