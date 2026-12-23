@@ -204,14 +204,14 @@ fn list_parts_xml(parts: &[(i32, &str, u64)], next_marker: Option<i32>) -> Strin
     );
     match next_marker {
         Some(marker) => body.push_str(&format!(
-        "<IsTruncated>true</IsTruncated><NextPartNumberMarker>{marker}</NextPartNumberMarker>"
-    )),
+            "<IsTruncated>true</IsTruncated><NextPartNumberMarker>{marker}</NextPartNumberMarker>"
+        )),
         None => body.push_str("<IsTruncated>false</IsTruncated>"),
     }
     for (number, etag, size) in parts {
         body.push_str(&format!(
-        "<Part><PartNumber>{number}</PartNumber><ETag>{etag}</ETag><Size>{size}</Size></Part>"
-    ));
+            "<Part><PartNumber>{number}</PartNumber><ETag>{etag}</ETag><Size>{size}</Size></Part>"
+        ));
     }
     body.push_str("</ListPartsResult>");
     body
