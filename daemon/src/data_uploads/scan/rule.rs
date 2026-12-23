@@ -892,6 +892,30 @@ mod tests {
             assert_eq!(scanner.state.ledger.get(&file), Some(&first));
         }
 
+        // A touched-but-unchanged file (mtime moved, size+digest identical) is
+        // evaluated once, retired, and its new mtime recorded as an alias on the
+        // latest ledger entry; a later discovery with that aliased mtime is skipped.
+        #[tokio::test]
+        async fn touched_file_records_mtime_alias_then_quiet() {
+            let mut case = case("touch.mcap", 0).await;
+            let mut entry = ledger_entry_matching(&case.obs, ts(900));
+            entry.mtime = ts(500);
+            let expected = with_mtime_alias(entry.clone(), case.obs.mtime);
+            seed_ledger(&mut case.state, &case.file, entry);
+            track(&mut case.state, &case.file, case.obs.clone());
+            let file = case.file.clone();
+            let base = case.obs.clone();
+            let mut scanner = RuleScanner::from_state(case.state, Options::default());
+
+            assert!(scanner
+                .evaluate_candidates(ts(1010))
+                .await
+                .unwrap()
+                .is_empty());
+            assert_retired_with_ledger(&scanner, &file, vec![expected]);
+            assert!(scanner.state.is_latest_ledger_entry(&base));
+        }
+
         // A candidate that vanished mid-tick does not abort evaluation of the
         // others: the surviving stable candidate is still emitted and ledgered,
         // and the vanished one is dropped. Guards the data-loss regression where
