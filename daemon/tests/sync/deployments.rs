@@ -333,8 +333,10 @@ mod pull_success {
     }
 }
 
+#[path = "deployments_pull_content.rs"]
 mod pull_content;
 
+#[path = "deployments_pull_retries.rs"]
 mod pull_retries;
 
 mod pull_failure {
@@ -410,20 +412,29 @@ mod pull_failure {
     }
 }
 
+#[path = "deployments_pull_content_failure.rs"]
 mod pull_content_failure;
 
+#[path = "deployments_apply_success.rs"]
 pub mod apply_success;
 
+#[path = "deployments_apply_failure.rs"]
 pub mod apply_failure;
 
+#[path = "deployments_apply_error_isolation.rs"]
 mod apply_error_isolation;
 
+#[path = "deployments_push_success.rs"]
 mod push_success;
 
+#[path = "deployments_push_failure.rs"]
 mod push_failure;
 
+#[path = "deployments_cross_phase.rs"]
 mod cross_phase;
 
+#[path = "deployments_idempotency.rs"]
 mod idempotency;
 
+#[path = "deployments_event_emission.rs"]
 mod event_emission;
