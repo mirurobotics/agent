@@ -22,24 +22,6 @@ macro_rules! shared_cache_tests {
             shutdown {
                 default: [shutdown],
             },
-            find_entries_where {
-                default: [find_entries_where],
-            },
-            find_where {
-                default: [find_where],
-            },
-            find_one_entry_optional {
-                default: [find_one_entry_optional],
-            },
-            find_one_optional {
-                default: [find_one_optional],
-            },
-            find_one_entry {
-                default: [find_one_entry],
-            },
-            find_one {
-                default: [find_one],
-            },
             contents {
                 default: [
                     size,
@@ -78,6 +60,16 @@ macro_rules! shared_cache_tests {
                     prune_empty_cache,
                     prune_cache_equal_to_max_size,
                     prune_remove_oldest_entries,
+                ],
+            },
+            find {
+                default: [
+                    find_where,
+                    find_entries_where,
+                    find_one,
+                    find_one_optional,
+                    find_one_entry,
+                    find_one_entry_optional,
                 ],
             },
         }
@@ -123,24 +115,6 @@ pub(crate) use cache_suite_emit;
 #[path = "shared_shutdown.rs"]
 pub mod shutdown;
 
-#[path = "shared_find_entries_where.rs"]
-pub mod find_entries_where;
-
-#[path = "shared_find_where.rs"]
-pub mod find_where;
-
-#[path = "shared_find_one_entry_optional.rs"]
-pub mod find_one_entry_optional;
-
-#[path = "shared_find_one_optional.rs"]
-pub mod find_one_optional;
-
-#[path = "shared_find_one_entry.rs"]
-pub mod find_one_entry;
-
-#[path = "shared_find_one.rs"]
-pub mod find_one;
-
 #[path = "shared_contents.rs"]
 pub mod contents;
 
@@ -149,3 +123,6 @@ pub mod read;
 
 #[path = "shared_write.rs"]
 pub mod write;
+
+#[path = "shared_find.rs"]
+pub mod find;
