@@ -104,8 +104,8 @@ fn serialize_round_trip() {
 #[test]
 fn new_or_returns_constructed_host_on_valid_input() {
     let fallback = MqttHost::default();
-    let host = MqttHost::new_or("mqtt.mirurobotics.com", fallback);
-    assert_eq!(host.as_str(), "mqtt.mirurobotics.com");
+    let host = MqttHost::new_or("mqtt.staging.mirurobotics.com", fallback);
+    assert_eq!(host.as_str(), "mqtt.staging.mirurobotics.com");
 }
 
 #[test]

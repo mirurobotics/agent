@@ -36,7 +36,7 @@ Give each `impl_status_enum!` enum a hand-written `StatusEnumFixture` table and 
 The test command is `cargo test`, with no feature flags or `RUST_LOG` needed. AI agents don't run it, the linter or the coverage gate locally: push and fix failures from the CI logs. One-off checks outside the regular suite, such as benchmarks or spikes, may run locally.
 
 - Test public behavior in `daemon/tests/`, which mirrors `daemon/src/`. Declare new test modules in their parent `mod.rs`, or they silently don't run.
-- When a test file in `daemon/tests/` goes over the `filelen` limit, move groups of its tests to `<file>_<topic>.rs` beside it, not to a folder. Declare each in `<file>.rs` with `#[path = "<file>_<topic>.rs"]`, so it can `use super::*` for shared fixtures.
+- When a test file in `daemon/tests/` goes over the `filelen` limit, move groups of its tests to `<file>_<topic>.rs` beside it, not to a folder. Declare each in `<file>.rs` with `#[path = "<file>_<topic>.rs"]`, so it can `use super::*` for shared fixtures. Inside an inline module, put `#[path = "."]` on that module too. Keep tests that belong together in one topic file, not one file per function ([agent#768](https://github.com/mirurobotics/agent/pull/768)).
 - Test private code in an inline `#[cfg(test)] mod tests` at the bottom of its source file. When that puts the file over the `filelen` limit, move the module to `<file>_tests.rs` beside it, declared with `#[path = "<file>_tests.rs"]`. If one file can't hold it, give each group of tests its own `<file>_<topic>_tests.rs` rather than a folder.
 - Tests that initialize global logging get their own process, as in the `logs_init_*` targets.
 - Production algorithms and client construction must be the same code in normal and test builds; tests control dependencies and time. Use `#[cfg(test)]` only to add inspection or state setup, private or `pub(crate)`.
@@ -53,7 +53,7 @@ CI gates each directory under `daemon/src` on the coverage of its own files. The
 
 ## Linting
 
-- `rusttools.toml` configures the linter. Each rule in its `exclude` list comes off in its own PR once its findings are fixed. [rusttools' README](https://github.com/mirurobotics/rusttools#usage) says what each rule checks and where its `// lint:allow(<rule>)` marker goes.
+- `rusttools.toml` configures the linter. [rusttools' README](https://github.com/mirurobotics/rusttools#usage) says what each rule checks and where its `// lint:allow(<rule>)` marker goes.
 
 ## Common tasks
 
