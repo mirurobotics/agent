@@ -5,6 +5,21 @@ use miru_daemon::models::{Deployment, DplActivity, DplErrStatus, DplTarget};
 // external crates
 use chrono::TimeDelta;
 
+fn with_error_status(error_status: DplErrStatus) -> Vec<Deployment> {
+    let mut deployments = Vec::new();
+    for activity in DplActivity::variants() {
+        for target in DplTarget::variants() {
+            deployments.push(Deployment {
+                activity_status: activity,
+                target_status: target,
+                error_status,
+                ..Default::default()
+            });
+        }
+    }
+    deployments
+}
+
 mod next_action_fn {
     use super::*;
 
@@ -172,3 +187,6 @@ mod next_action_fn {
         );
     }
 }
+
+#[path = "fsm_error.rs"]
+mod error;
