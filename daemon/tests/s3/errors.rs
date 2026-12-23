@@ -130,3 +130,6 @@ fn object() -> Object {
         key: "key".to_string(),
     }
 }
+
+#[path = "errors_sdk_mapping.rs"]
+mod sdk_mapping;
