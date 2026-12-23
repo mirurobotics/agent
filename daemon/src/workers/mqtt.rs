@@ -291,9 +291,10 @@ mod tests {
         let dir = test_dirs::temp("mqtt_streak").unwrap();
         let layout = disk::Layout::new(dir.to_dir());
         let device = models::Device::default();
-        let (device_stor, _) = disk::Device::spawn_with_default(64, layout.device(), device.clone())
-            .await
-            .unwrap();
+        let (device_stor, _) =
+            disk::Device::spawn_with_default(64, layout.device(), device.clone())
+                .await
+                .unwrap();
         let (client, eventloop) = mqtt::Client::new(&test_mqtt::options());
         let state = State {
             client,
