@@ -2,7 +2,8 @@
 use crate::cache::{
     dir_impl::DirCacheImpl,
     errors::CacheErr,
-    shared::{Cache, CacheKey, CacheValue, Command, Worker},
+    shared::{Cache, CacheKey, CacheValue, Command},
+    worker::Worker,
 };
 use crate::filesys::dir::Dir;
 

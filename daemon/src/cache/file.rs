@@ -2,7 +2,8 @@
 use crate::cache::{
     errors::CacheErr,
     file_impl::FileCacheImpl,
-    shared::{Cache, CacheKey, CacheValue, Command, Worker},
+    shared::{Cache, CacheKey, CacheValue, Command},
+    worker::Worker,
 };
 use crate::filesys::file::File;
 
