@@ -22,21 +22,6 @@ macro_rules! shared_cache_tests {
             shutdown {
                 default: [shutdown],
             },
-            size {
-                default: [size],
-            },
-            entry_map {
-                default: [entry_map],
-            },
-            value_map {
-                default: [value_map],
-            },
-            entries {
-                default: [entries],
-            },
-            values {
-                default: [values],
-            },
             read_entry_optional {
                 default: [doesnt_exist, exists],
             },
@@ -71,9 +56,6 @@ macro_rules! shared_cache_tests {
                     remove_oldest_entries,
                 ],
             },
-            get_dirty_entries {
-                default: [get_dirty_entries],
-            },
             find_entries_where {
                 default: [find_entries_where],
             },
@@ -91,6 +73,16 @@ macro_rules! shared_cache_tests {
             },
             find_one {
                 default: [find_one],
+            },
+            contents {
+                default: [
+                    size,
+                    entries,
+                    values,
+                    entry_map,
+                    value_map,
+                    get_dirty_entries,
+                ],
             },
         }
     };
@@ -135,21 +127,6 @@ pub(crate) use cache_suite_emit;
 #[path = "shared_shutdown.rs"]
 pub mod shutdown;
 
-#[path = "shared_size.rs"]
-pub mod size;
-
-#[path = "shared_entry_map.rs"]
-pub mod entry_map;
-
-#[path = "shared_value_map.rs"]
-pub mod value_map;
-
-#[path = "shared_entries.rs"]
-pub mod entries;
-
-#[path = "shared_values.rs"]
-pub mod values;
-
 #[path = "shared_read_entry_optional.rs"]
 pub mod read_entry_optional;
 
@@ -192,35 +169,5 @@ pub mod find_one_entry;
 #[path = "shared_find_one.rs"]
 pub mod find_one;
 
-pub mod get_dirty_entries {
-    use super::*;
-
-    pub async fn get_dirty_entries<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
-    where
-        ImplT: CacheImpl<String, String>,
-    {
-        for i in 0..10 {
-            let key = format!("key{i}");
-            let value = format!("value{i}");
-            cache
-                .write(key, value, |_, _| true, Overwrite::Deny)
-                .await
-                .unwrap();
-        }
-
-        let dirty_entries = cache.get_dirty_entries().await.unwrap();
-        assert_eq!(dirty_entries.len(), 10);
-
-        for i in 10..20 {
-            let key = format!("key{i}");
-            let value = format!("value{i}");
-            cache
-                .write(key, value, |_, _| false, Overwrite::Deny)
-                .await
-                .unwrap();
-        }
-
-        let dirty_entries = cache.get_dirty_entries().await.unwrap();
-        assert_eq!(dirty_entries.len(), 10);
-    }
-}
+#[path = "shared_contents.rs"]
+pub mod contents;
