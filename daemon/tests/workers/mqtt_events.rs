@@ -201,13 +201,6 @@ pub mod handle_connection_events {
 pub mod handle_sync_events {
     use super::*;
 
-    async fn handle_sync_request(fixture: &Fixture, is_synced: bool) {
-        let payload = serde_json::to_vec(&SyncDevice { is_synced }).unwrap();
-        fixture
-            .handle(&publish(topics::device_sync("device_id"), payload))
-            .await;
-    }
-
     #[tokio::test]
     async fn sync_request_unserializable() {
         let fixture = Fixture::new(Device::default()).await;
@@ -245,6 +238,13 @@ pub mod handle_sync_events {
         handle_sync_request(&fixture, false).await;
 
         assert_eq!(fixture.syncer.num_sync_calls(), 1);
+    }
+
+    async fn handle_sync_request(fixture: &Fixture, is_synced: bool) {
+        let payload = serde_json::to_vec(&SyncDevice { is_synced }).unwrap();
+        fixture
+            .handle(&publish(topics::device_sync("device_id"), payload))
+            .await;
     }
 }
 
