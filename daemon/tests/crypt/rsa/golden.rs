@@ -68,6 +68,21 @@ async fn verify_rs512_accepts_golden_and_rejects_tampered() {
 }
 
 #[tokio::test]
+async fn verify_rejects_other_algorithm() {
+    let message = fixture_bytes("message.txt").await;
+    let rs256_sig = fixture_bytes("message.sig.rs256").await;
+    let rs512_sig = fixture_bytes("message.sig.rs512").await;
+    let spki = fixture_file("rsa2048_spki.pem");
+
+    assert!(!rsa::verify_rs256(&spki, &message, &rs512_sig)
+        .await
+        .unwrap());
+    assert!(!rsa::verify_rs512(&spki, &message, &rs256_sig)
+        .await
+        .unwrap());
+}
+
+#[tokio::test]
 async fn fingerprint_matches_golden_spki_digest() {
     let public_key = rsa::read_public_key(&fixture_file("rsa2048_spki.pem"))
         .await

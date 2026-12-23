@@ -66,27 +66,3 @@ async fn invalid_file() {
     let result = rsa::verify_rs256(&public_key_file, b"hello world", &[4, 4]).await;
     assert!(result.is_err());
 }
-
-#[tokio::test]
-async fn rejects_other_algorithm() {
-    let crypt = crypt_testdata();
-    let spki = crypt.file("rsa2048_spki.pem");
-    let message = files::read_bytes(&crypt.file("message.txt")).await.unwrap();
-    let rs256_sig = files::read_bytes(&crypt.file("message.sig.rs256"))
-        .await
-        .unwrap();
-    let rs512_sig = files::read_bytes(&crypt.file("message.sig.rs512"))
-        .await
-        .unwrap();
-
-    assert!(!rsa::verify_rs256(&spki, &message, &rs512_sig)
-        .await
-        .unwrap());
-    assert!(!rsa::verify_rs512(&spki, &message, &rs256_sig)
-        .await
-        .unwrap());
-}
-
-fn crypt_testdata() -> filesys::Dir {
-    testdata_dir().subdir(PathBuf::from("crypt"))
-}
