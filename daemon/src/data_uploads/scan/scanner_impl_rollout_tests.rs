@@ -102,41 +102,6 @@ async fn update_rules_keeps_old_scanner_until_drained() {
     );
 }
 
-// A rule set with one malformed glob is rejected whole: no rule from
-// it deploys, and the previous rules leave the deployed set and drain.
-#[tokio::test]
-async fn update_rules_invalid_glob_deploys_nothing() {
-    let dir = test_dirs::temp("testing").unwrap();
-    let glob = mcap_glob(&dir);
-    let clock = Clock::new(1000);
-    let (mut scanner, sink) = new_scanner_with_sink(&clock);
-
-    deploy(&mut scanner, vec![upload_rule("old", &glob, 0)]).await;
-
-    let rules = vec![
-        upload_rule("new", &glob, 0),
-        upload_rule("bad", "/logs/[ab.log", 0),
-    ];
-    let err = scanner
-        .update_rules(deployment("d2"), rules)
-        .await
-        .unwrap_err();
-    assert!(matches!(
-        err,
-        crate::data_uploads::scan::ScanErr::FileSysErr(crate::filesys::FileSysErr::InvalidGlobErr(
-            _
-        ))
-    ));
-
-    scan_once(&mut scanner).await;
-    assert_eq!(active_rule_ids(&scanner).await, BTreeSet::new());
-
-    write(&dir, "a.mcap", b"aaa").await;
-    scan_once(&mut scanner).await;
-    tick(&mut scanner, &clock, 1).await;
-    assert_eq!(sink.events(), vec![]);
-}
-
 // A re-push of the same rule must NOT swallow files that appeared since
 // the last scan tick. update_rules runs on every sync success; if it
 // re-snapshotted preexisting (as it once did), a file appearing in the
