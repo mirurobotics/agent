@@ -1,5 +1,24 @@
+// standard crates
+use std::collections::HashMap;
+use std::time::Duration;
+
 // internal crates
 use crate::s3::store::tests::*;
+use crate::test_utils::filesys::missing_file;
+use miru_daemon::filesys::FileSysErr;
+use miru_daemon::s3::Source;
+
+// external crates
+use aws_sdk_s3::config::retry::RetryConfig;
+use aws_sdk_s3::config::StalledStreamProtectionConfig;
+use aws_smithy_http_client::test_util::NeverClient;
+use aws_smithy_runtime_api::client::http::{
+    HttpConnector, HttpConnectorFuture, HttpConnectorSettings, SharedHttpConnector,
+};
+use aws_smithy_runtime_api::client::orchestrator::HttpResponse;
+use aws_smithy_runtime_api::client::result::ConnectorError;
+use aws_smithy_runtime_api::client::runtime_components::RuntimeComponents;
+use tokio::time::Instant;
 
 pub mod single {
     use super::*;
