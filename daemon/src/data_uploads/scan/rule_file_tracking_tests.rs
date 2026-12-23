@@ -135,6 +135,10 @@ mod discovery {
 
         scanner.discover_candidates(ts(1002)).await.unwrap();
         assert_eq!(scanner.state.candidates.len(), 1);
+        assert_eq!(
+            scanner.state.candidates[&file].first_obs.timestamp,
+            ts(1001)
+        );
     }
 
     // A file whose on-disk size+mtime match the latest ledger entry is skipped
