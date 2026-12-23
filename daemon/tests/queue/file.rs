@@ -12,7 +12,7 @@
 //! in both states.
 //!
 //! This file itself contains no tests: only the fixtures, the macro,
-//! and the generic cases, most of them in `file_<topic>.rs`, several groups to a file.
+//! and the generic cases, most of them in `file_<topic>.rs`, one or more groups to a file.
 
 // standard crates
 use std::time::Duration;
@@ -168,55 +168,9 @@ pub mod cases {
         }
     }
 
-    // ----------------------------------- ack ------------------------------------- //
-    pub mod ack {
-        use super::*;
-
-        pub async fn persist_failure_still_acks<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-            let (_dir, path) = temp_path(tmp);
-            let mut queue = FileQueue::<J>::from_snapshot(
-                DEFAULT_CAPACITY,
-                open::<J>(&path).await,
-                Persistence::Durable,
-            );
-            enqueue(&mut queue, make("a.log")).await;
-            let id = queue.next_ready(now()).unwrap().id;
-
-            test_files::block_with_dir(&path).await;
-
-            assert!(queue.ack(id).await.is_some());
-            assert!(queue.is_empty());
-        }
-
-        pub async fn unknown_id_is_ignored<J: QueueJob>(make: fn(&str) -> J) {
-            let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
-            enqueue(&mut queue, make("a.log")).await;
-
-            assert!(queue.ack(Uuid::new_v4()).await.is_none());
-            assert_eq!(queue.len(), 1);
-        }
-
-        pub async fn one_duplicate_leaves_the_other<J: QueueJob>(make: fn(&str) -> J) {
-            let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
-            let job = make("a.log");
-            enqueue(&mut queue, job.clone()).await;
-            enqueue(&mut queue, job).await;
-
-            let entry = queue.next_ready(now()).unwrap();
-            queue.ack(entry.id).await.unwrap();
-
-            assert_eq!(queue.len(), 1);
-            assert_ne!(queue.next_ready(now()).unwrap().id, entry.id);
-        }
-    }
-
-    // ------------------------------- update_job ---------------------------------- //
-    #[path = "file_update_job.rs"]
-    pub mod update_job;
-
-    // --------------------------------- retry ------------------------------------- //
-    #[path = "file_retry.rs"]
-    pub mod retry;
+    #[path = "file_updates.rs"]
+    mod updates;
+    pub use updates::{ack, retry, update_job};
 
     // ------------------------------- count_ready --------------------------------- //
     #[path = "file_count_ready.rs"]
