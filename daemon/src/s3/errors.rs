@@ -148,7 +148,7 @@ pub fn is_precondition_failed<E: ProvideErrorMetadata>(err: &SdkError<E>) -> boo
 }
 
 /// The HTTP status of the response an `SdkError` carries, if any.
-pub fn status<E>(err: &SdkError<E>) -> Option<HTTPCode> {
+fn status<E>(err: &SdkError<E>) -> Option<HTTPCode> {
     let code = err.raw_response()?.status().as_u16();
     HTTPCode::from_u16(code).ok()
 }
