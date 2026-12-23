@@ -2,6 +2,12 @@
 use crate::data_uploads::scan::rule::tests::*;
 use crate::filesys::dirs;
 
+#[path = "rule_unchanged_file_tests.rs"]
+mod unchanged_file;
+
+#[path = "rule_new_version_tests.rs"]
+mod new_version;
+
 mod eval_candidate_fn {
     use super::*;
 
@@ -45,15 +51,8 @@ mod eval_candidate_fn {
     }
 }
 
-#[path = "."]
 mod eval_candidate_method {
     use super::*;
-
-    #[path = "rule_unchanged_file_tests.rs"]
-    mod unchanged_file;
-
-    #[path = "rule_new_version_tests.rs"]
-    mod new_version;
 
     // evaluate_candidates drops an Unstable (deleted) candidate: nothing
     // reported, the candidate removed, the ledger untouched.
