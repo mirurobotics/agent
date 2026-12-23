@@ -3,6 +3,7 @@ pub mod errors;
 mod join_handles;
 pub mod options;
 pub mod run;
+mod shutdown_manager;
 pub mod state;
 pub mod upgrade;
 
