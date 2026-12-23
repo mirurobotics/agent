@@ -171,15 +171,6 @@ fn required(ttl_secs: u64) -> Option<FileRuleRetention> {
     })
 }
 
-async fn await_drained(uploader: &Uploader) {
-    timed(async {
-        while uploader.len().await.unwrap() > 0 {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await;
-}
-
 fn expected_delete_job(job: &Job, confirmed_at: DateTime<Utc>) -> DeleteJob {
     DeleteJob {
         file: job.file.clone(),

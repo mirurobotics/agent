@@ -844,16 +844,6 @@ mod durability {
             .collect()
     }
 
-    // Shutting down before this races the completed upload, since the worker's select isn't biased.
-    async fn await_drained(uploader: &Uploader) {
-        timed(async {
-            while uploader.len().await.unwrap() > 0 {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await;
-    }
-
     fn spawn_persisted_with_clock(
         mock: Arc<MockUploadExecutor>,
         snapshot: QueueSnapshotFile,
@@ -976,6 +966,16 @@ fn spawn_uploader(mock: Arc<MockUploadExecutor>) -> (Uploader, JoinHandle<()>) {
         Utc::now,
     )
     .unwrap()
+}
+
+// Shutting down before this races the completed upload, since the worker's select isn't biased.
+async fn await_drained(uploader: &Uploader) {
+    timed(async {
+        while uploader.len().await.unwrap() > 0 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await;
 }
 
 async fn timed<T>(fut: impl Future<Output = T>) -> T {
