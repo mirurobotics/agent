@@ -14,6 +14,7 @@ use crate::models::harnesses::{
     StatusEnumFixture,
 };
 
+#[path = "file_rule_from_backend.rs"]
 mod from_backend;
 
 // ─── fixture ─────────────────────────────────────────────────────────────────

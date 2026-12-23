@@ -31,7 +31,9 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
+#[path = "uploader_invalidation.rs"]
 mod invalidation;
+#[path = "uploader_shutdown.rs"]
 mod shutdown;
 
 const HANG_GUARD: Duration = Duration::from_secs(60);

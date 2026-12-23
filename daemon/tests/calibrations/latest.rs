@@ -18,9 +18,13 @@ use futures::FutureExt;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
+#[path = "latest_get.rs"]
 mod get;
+#[path = "latest_list.rs"]
 mod list;
+#[path = "latest_put.rs"]
 mod put;
+#[path = "latest_put_if_newer.rs"]
 mod put_if_newer;
 
 const DATA: &str = "offset: 1\n";

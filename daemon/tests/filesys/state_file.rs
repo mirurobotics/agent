@@ -54,10 +54,13 @@ pub mod new {
     }
 }
 
+#[path = "state_file_new_with_default.rs"]
 pub mod new_with_default;
 
+#[path = "state_file_create.rs"]
 pub mod create;
 
+#[path = "state_file_read.rs"]
 pub mod read;
 
 pub mod write {

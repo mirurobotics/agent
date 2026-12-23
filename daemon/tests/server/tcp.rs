@@ -108,11 +108,14 @@ fn health_url(addr: SocketAddr) -> String {
     format!("http://{addr}/{}/health", ApiVersion::API_VERSION)
 }
 
+#[path = "tcp_bind.rs"]
 pub mod bind;
 
 #[cfg(windows)]
+#[path = "tcp_windows_bind.rs"]
 pub mod windows_bind;
 
+#[path = "tcp_serve.rs"]
 pub mod serve;
 
 pub mod redaction {

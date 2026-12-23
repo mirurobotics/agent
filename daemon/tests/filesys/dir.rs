@@ -260,6 +260,8 @@ pub mod valid_dir_name {
     }
 }
 
+#[path = "dir_subdir.rs"]
 mod subdir;
 
+#[path = "dir_file.rs"]
 mod file;

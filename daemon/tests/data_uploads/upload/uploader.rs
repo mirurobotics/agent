@@ -619,6 +619,7 @@ async fn len_reports_queued_jobs() {
     timed(handle).await.unwrap();
 }
 
+#[path = "uploader_retention_producer.rs"]
 mod retention_producer;
 
 mod durability {
@@ -801,6 +802,7 @@ mod durability {
     }
 }
 
+#[path = "uploader_durable_deadlines.rs"]
 mod durable_deadlines;
 
 #[test]

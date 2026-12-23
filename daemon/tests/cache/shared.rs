@@ -28,44 +28,64 @@ macro_rules! shared_cache_tests {
     };
 }
 
+#[path = "shared_shutdown.rs"]
 pub mod shutdown;
 
+#[path = "shared_size.rs"]
 pub mod size;
 
+#[path = "shared_entry_map.rs"]
 pub mod entry_map;
 
+#[path = "shared_value_map.rs"]
 pub mod value_map;
 
+#[path = "shared_entries.rs"]
 pub mod entries;
 
+#[path = "shared_values.rs"]
 pub mod values;
 
+#[path = "shared_read_entry_optional.rs"]
 pub mod read_entry_optional;
 
+#[path = "shared_read_entry.rs"]
 pub mod read_entry;
 
+#[path = "shared_read_optional.rs"]
 pub mod read_optional;
 
+#[path = "shared_read.rs"]
 pub mod read;
 
+#[path = "shared_write.rs"]
 pub mod write;
 
+#[path = "shared_write_if_absent.rs"]
 pub mod write_if_absent;
 
+#[path = "shared_delete.rs"]
 pub mod delete;
 
+#[path = "shared_prune.rs"]
 pub mod prune;
 
+#[path = "shared_find_entries_where.rs"]
 pub mod find_entries_where;
 
+#[path = "shared_find_where.rs"]
 pub mod find_where;
 
+#[path = "shared_find_one_entry_optional.rs"]
 pub mod find_one_entry_optional;
 
+#[path = "shared_find_one_optional.rs"]
 pub mod find_one_optional;
 
+#[path = "shared_find_one_entry.rs"]
 pub mod find_one_entry;
 
+#[path = "shared_find_one.rs"]
 pub mod find_one;
 
 pub mod get_dirty_entries {

@@ -12,7 +12,7 @@
 //! in both states.
 //!
 //! This file itself contains no tests: only the fixtures, the macro,
-//! and the generic cases, whose larger groups live in `file/cases/`.
+//! and the generic cases, whose larger groups live in `file_<group>.rs`.
 
 // standard crates
 use std::time::Duration;
@@ -95,17 +95,21 @@ fn temp_path(name: &str) -> (test_dirs::TempDir, File) {
 
 // ============================== GENERIC CASES ==================================== //
 /// Each case is named after its generated test; [`super::queue_suite`] lists them.
+#[path = "."]
 pub mod cases {
     use super::*;
 
     // ----------------------------- from_snapshot --------------------------------- //
+    #[path = "file_from_snapshot.rs"]
     pub mod from_snapshot;
 
     // -------------------------------- enqueue ------------------------------------ //
+    #[path = "file_enqueue.rs"]
     pub mod enqueue;
 
     // ------------------------------ durable --------------------------------------- //
     /// A durable queue's enqueue: the entry counts only once it is on disk.
+    #[path = "file_durable.rs"]
     pub mod durable;
 
     // --------------------------------- iter -------------------------------------- //
@@ -212,12 +216,15 @@ pub mod cases {
     }
 
     // ------------------------------- update_job ---------------------------------- //
+    #[path = "file_update_job.rs"]
     pub mod update_job;
 
     // --------------------------------- retry ------------------------------------- //
+    #[path = "file_retry.rs"]
     pub mod retry;
 
     // ------------------------------- count_ready --------------------------------- //
+    #[path = "file_count_ready.rs"]
     pub mod count_ready;
 
     // -------------------------- reset_invalid_deadlines -------------------------- //
@@ -310,6 +317,7 @@ pub mod cases {
     }
 
     // ------------------------------- next_attempt -------------------------------- //
+    #[path = "file_next_attempt.rs"]
     pub mod next_attempt;
 
     // -------------------------------- durability --------------------------------- //
