@@ -146,13 +146,6 @@ mod retention_producer;
 #[path = "uploader_durability.rs"]
 mod durability;
 
-#[test]
-fn default_options_retry_for_hours() {
-    let options = UploaderOptions::default();
-    assert_eq!(options.retry.attempts, 30);
-    assert_eq!(options.retry.backoff.max_secs, 3600);
-}
-
 fn spawn_frozen(
     mock: Arc<MockUploadExecutor>,
     options: UploaderOptions,

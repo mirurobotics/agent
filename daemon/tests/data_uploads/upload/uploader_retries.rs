@@ -1,6 +1,13 @@
 // internal crates
 use super::*;
 
+#[test]
+fn default_options_retry_for_hours() {
+    let options = UploaderOptions::default();
+    assert_eq!(options.retry.attempts, 30);
+    assert_eq!(options.retry.backoff.max_secs, 3600);
+}
+
 #[tokio::test]
 async fn failed_upload_moves_on_to_next_job() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
