@@ -129,23 +129,14 @@ pub mod sync_device_response {
     }
 }
 
-#[path = "response_deployment.rs"]
-pub mod deployment_response;
+#[path = "response_deployments.rs"]
+pub mod deployments;
 
-#[path = "response_release.rs"]
-pub mod release_response;
+#[path = "response_releases.rs"]
+pub mod releases;
 
-#[path = "response_file_rule.rs"]
-pub mod file_rule_response;
+#[path = "response_events.rs"]
+pub mod events;
 
-#[path = "response_git_commit.rs"]
-pub mod git_commit_response;
-
-#[path = "response_event.rs"]
-pub mod event_response;
-
-#[path = "response_create_calibration.rs"]
-pub mod create_calibration_response;
-
-#[path = "response_latest_calibrations.rs"]
-pub mod latest_calibrations_response;
+#[path = "response_calibrations.rs"]
+pub mod calibrations;
