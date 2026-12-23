@@ -283,7 +283,7 @@ pub mod dirty_flag_predicate {
             .write(
                 id.to_string(),
                 dpl,
-                |old, _| old.is_some_and(|e| e.is_dirty),
+                |old, _| old.is_some_and(|entry| entry.is_dirty),
                 Overwrite::Allow,
             )
             .await
