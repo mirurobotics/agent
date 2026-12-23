@@ -33,7 +33,7 @@ mod ledger_count {
         let dir = test_dirs::temp("testing").unwrap();
         let file1 = write(&dir, "one.mcap", b"aaaa").await;
         let file2 = write(&dir, "two.mcap", b"aaaa").await;
-        let mut state = RuleState::new(config("d", "r1", &glob_for(&dir), 10));
+        let mut state = RuleState::new(config("d", "r1", &mcap_glob(&dir), 10));
         let observation1 = observation(&state, file1.clone(), ts(1000)).await;
         let observation2 = observation(&state, file2.clone(), ts(1000)).await;
         track(&mut state, &file1, observation1);
@@ -60,7 +60,7 @@ mod prune_ledger {
         let dir = test_dirs::temp("testing").unwrap();
         let live_a = write(&dir, "a.mcap", b"aaaa").await;
         let live_b = write(&dir, "b.mcap", b"aaaa").await;
-        let mut state = RuleState::new(config("d", "r1", &glob_for(&dir), 0));
+        let mut state = RuleState::new(config("d", "r1", &mcap_glob(&dir), 0));
         let obs_a = observation(&state, live_a.clone(), ts(1000)).await;
         let obs_b = observation(&state, live_b.clone(), ts(1000)).await;
         seed_ledger(&mut state, &live_a, ledger_entry_matching(&obs_a, ts(900)));
@@ -88,7 +88,7 @@ mod prune_ledger {
     async fn discovery_below_threshold_keeps_stale_entries() {
         let dir = test_dirs::temp("testing").unwrap();
         let live = write(&dir, "a.mcap", b"aaaa").await;
-        let mut state = RuleState::new(config("d", "r1", &glob_for(&dir), 0));
+        let mut state = RuleState::new(config("d", "r1", &mcap_glob(&dir), 0));
         let obs = observation(&state, live.clone(), ts(1000)).await;
         seed_ledger(&mut state, &live, ledger_entry_matching(&obs, ts(900)));
         seed_stale(&mut state, &dir, LEDGER_PRUNE_THRESHOLD - 2);
@@ -112,7 +112,7 @@ mod prune_ledger {
     async fn discovery_prunes_existing_but_unmatched_file() {
         let dir = test_dirs::temp("testing").unwrap();
         let unmatched = write(&dir, "keep.txt", b"aaaa").await;
-        let mut state = RuleState::new(config("d", "r1", &glob_for(&dir), 0));
+        let mut state = RuleState::new(config("d", "r1", &mcap_glob(&dir), 0));
         seed_ledger(
             &mut state,
             &unmatched,

@@ -8,7 +8,7 @@ mod construction {
     async fn new_snapshots_present_file_as_preexisting() {
         let dir = test_dirs::temp("testing").unwrap();
         let file = write(&dir, "a.mcap", b"aaaa").await;
-        let cfg = config("d", "r1", &glob_for(&dir), 10);
+        let cfg = config("d", "r1", &mcap_glob(&dir), 10);
         let mut scanner = RuleScanner::new(cfg.clone(), ts(1000), Options::default())
             .await
             .unwrap();
@@ -101,7 +101,7 @@ mod discovery {
     #[tokio::test]
     async fn new_file_adds_to_candidates() {
         let dir = test_dirs::temp("testing").unwrap();
-        let cfg = config("d", "r1", &glob_for(&dir), 0);
+        let cfg = config("d", "r1", &mcap_glob(&dir), 0);
         let mut scanner = RuleScanner::new(cfg.clone(), ts(1000), Options::default())
             .await
             .unwrap();
@@ -147,7 +147,7 @@ mod discovery {
     async fn discovery_skips_latest_ledger_entry() {
         let dir = test_dirs::temp("testing").unwrap();
         let file = write(&dir, "led.mcap", b"aaaa").await;
-        let mut state = RuleState::new(config("d", "r1", &glob_for(&dir), 0));
+        let mut state = RuleState::new(config("d", "r1", &mcap_glob(&dir), 0));
         let obs = observation(&state, file.clone(), ts(1000)).await;
         seed_ledger(&mut state, &file, ledger_entry_matching(&obs, ts(900)));
         let mut scanner = RuleScanner::from_state(state, Options::default());
@@ -164,7 +164,7 @@ mod accessors {
     #[tokio::test]
     async fn rule_exposes_active_rule() {
         let dir = test_dirs::temp("testing").unwrap();
-        let glob = glob_for(&dir);
+        let glob = mcap_glob(&dir);
         let scanner = scanner_new(&dir, 7, ts(1000)).await;
         assert_eq!(scanner.rule().id, "r1");
         assert_eq!(scanner.rule().source.glob, glob);

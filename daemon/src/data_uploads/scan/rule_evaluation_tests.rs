@@ -38,7 +38,7 @@ mod eval_candidate_fn {
     async fn stable_payload_fields() {
         let dir = test_dirs::temp("testing").unwrap();
         let file = write(&dir, "e.mcap", b"aaaa").await;
-        let state = RuleState::new(config("dpl-1", "r1", &glob_for(&dir), 10));
+        let state = RuleState::new(config("dpl-1", "r1", &mcap_glob(&dir), 10));
         let obs = observation(&state, file.clone(), ts(1000)).await;
         let expected = stable_from_obs(&obs, HASH_AAAA, ts(1000), ts(1010));
         let cand = candidate(file, obs);
@@ -82,7 +82,7 @@ mod eval_candidate_method {
         let dir = test_dirs::temp("testing").unwrap();
         let gone = write(&dir, "gone.mcap", b"aaaa").await;
         let live = write(&dir, "live.mcap", b"aaaa").await;
-        let mut state = RuleState::new(config("d", "r1", &glob_for(&dir), 10));
+        let mut state = RuleState::new(config("d", "r1", &mcap_glob(&dir), 10));
         let gone_obs = observation(&state, gone.clone(), ts(1000)).await;
         let live_obs = observation(&state, live.clone(), ts(1000)).await;
         let expected = stable_from_obs(&live_obs, HASH_AAAA, ts(1000), ts(1010));
@@ -120,7 +120,7 @@ mod eval_candidate_method {
     async fn erroring_candidate_is_skipped_without_aborting() {
         let dir = test_dirs::temp("testing").unwrap();
         let good = write(&dir, "good.mcap", b"aaaa").await;
-        let mut state = RuleState::new(config("d", "r1", &glob_for(&dir), 0));
+        let mut state = RuleState::new(config("d", "r1", &mcap_glob(&dir), 0));
         let good_obs = observation(&state, good.clone(), ts(1000)).await;
         let expected = stable_from_obs(&good_obs, HASH_AAAA, ts(1000), ts(1010));
 
@@ -156,10 +156,10 @@ mod eval_candidate_method {
         let dir = test_dirs::temp("testing").unwrap();
         let file = write(&dir, "id.mcap", b"aaaa").await;
 
-        let state1 = RuleState::new(config("d1", "rule1", &glob_for(&dir), 0));
+        let state1 = RuleState::new(config("d1", "rule1", &mcap_glob(&dir), 0));
         let first_obs = observation(&state1, file.clone(), ts(1000)).await;
 
-        let mut state2 = RuleState::new(config("d2", "rule2", &glob_for(&dir), 0));
+        let mut state2 = RuleState::new(config("d2", "rule2", &mcap_glob(&dir), 0));
         let expected = stable_from_obs(&first_obs, HASH_AAAA, ts(1000), ts(1010));
         track(&mut state2, &file, first_obs);
         let mut scanner = RuleScanner::from_state(state2, Options::default());

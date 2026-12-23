@@ -6,6 +6,7 @@ use crate::data_uploads::scan::{
     rule::Options,
     scanner_impl::tests::*,
     state::{Candidate, Observation},
+    state_fixtures::config,
 };
 
 const LEDGER_PRUNE_THRESHOLD: usize = 1000;
@@ -137,11 +138,7 @@ async fn undeployed_collection_is_not_pruned() {
 }
 
 fn padded_state(dir: &Dir, live: &File, window: i64) -> (RuleState, Vec<File>) {
-    let cfg = Config {
-        deployment: deployment("d"),
-        rule: upload_rule(DEFAULT_RULE_ID, &mcap_glob(dir), window),
-    };
-    let mut state = RuleState::new(cfg);
+    let mut state = RuleState::new(config("d", DEFAULT_RULE_ID, &mcap_glob(dir), window));
     state.ledger.insert(live.clone(), ledger_entry(live));
     let stale = seed_stale(&mut state, dir, LEDGER_PRUNE_THRESHOLD);
     (state, stale)

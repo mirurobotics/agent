@@ -3,7 +3,7 @@ use std::time::SystemTime;
 
 // internal crates
 use crate::data_uploads::scan::state::{Config, Observation, StableFile};
-use crate::filesys::File;
+use crate::filesys::{Dir, File, PathExt};
 use crate::models::{Deployment, FileRule, FileRuleSource, FileRuleUpload};
 
 // external crates
@@ -39,6 +39,10 @@ pub(super) fn upload_rule(rule_id: &str, glob: &str, window: i64) -> FileRule {
         },
         ..Default::default()
     }
+}
+
+pub(super) fn mcap_glob(dir: &Dir) -> String {
+    format!("{}/*.mcap", dir.path().display())
 }
 
 pub(super) fn stable_file(file: File, first_observed_at: DateTime<Utc>) -> StableFile {

@@ -10,7 +10,7 @@ use crate::data_uploads::scan::{
     scanner_impl::{ScannerArgs, ScannerImpl},
     sink::StableFileSink,
     state::{ScanSnapshotFile, ScannerSnapshot, StableFile},
-    state_fixtures::{deployment, upload_rule},
+    state_fixtures::{deployment, mcap_glob, upload_rule},
 };
 use crate::filesys::{files, Dir, File, PathExt, WriteOptions};
 use crate::models::{FileRule, FileRuleUpload};
@@ -239,10 +239,6 @@ pub(super) async fn state_file(file: &File) -> ScanSnapshotFile {
     ScanSnapshotFile::new_with_default(file.clone(), ScannerSnapshot::default())
         .await
         .unwrap()
-}
-
-pub(super) fn mcap_glob(dir: &Dir) -> String {
-    format!("{}/*.mcap", dir.path().display())
 }
 
 pub(super) fn rule_in_collection(

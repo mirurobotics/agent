@@ -75,7 +75,7 @@ struct Case {
 async fn case(name: &str, window: i64) -> Case {
     let dir = test_dirs::temp("testing").unwrap();
     let file = write(&dir, name, b"aaaa").await;
-    let state = RuleState::new(config("d", "r1", &glob_for(&dir), window));
+    let state = RuleState::new(config("d", "r1", &mcap_glob(&dir), window));
     let obs = observation(&state, file.clone(), ts(1000)).await;
     let cand = candidate(file.clone(), obs.clone());
     Case {
@@ -112,14 +112,10 @@ async fn observation(state: &RuleState, file: File, timestamp: DateTime<Utc>) ->
 
 async fn scanner_new(dir: &Dir, window: i64, now: DateTime<Utc>) -> RuleScanner {
     RuleScanner::new(
-        config("d", "r1", &glob_for(dir), window),
+        config("d", "r1", &mcap_glob(dir), window),
         now,
         Options::default(),
     )
     .await
     .unwrap()
-}
-
-fn glob_for(dir: &Dir) -> String {
-    format!("{}/*.mcap", dir.path().display())
 }
