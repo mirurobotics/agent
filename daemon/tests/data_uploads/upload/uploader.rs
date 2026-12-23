@@ -29,6 +29,7 @@ use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
+#[path = "uploader_network_failure.rs"]
 mod network_failure;
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(5);
