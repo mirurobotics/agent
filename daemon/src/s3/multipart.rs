@@ -420,6 +420,10 @@ mod tests {
     #[path = "multipart_put_tests.rs"]
     mod put;
 
+    /// Stall protection uses the wall clock, so under paused time only time limits end these.
+    #[path = "multipart_stalls_tests.rs"]
+    mod stalls;
+
     /// Uploads only the parts that have not landed, and never aborts on failure.
     pub mod resume {
         use super::*;
