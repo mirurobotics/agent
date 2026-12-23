@@ -267,69 +267,6 @@ mod pull_success {
     }
 
     #[tokio::test]
-    async fn fetches_content_individually() {
-        let fixture = Fixture::new("sync_content_individual").await;
-        let cfg_inst_args = cfg_inst_args(&fixture, &["cfg_inst_1", "cfg_inst_2"]);
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args);
-        fixture
-            .http_client
-            .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        fixture.http_client.set_get_cfg_inst_content(|id| match id {
-            "cfg_inst_1" => Ok(r#"{"alpha": true}"#.to_string()),
-            "cfg_inst_2" => Ok("beta: yes".to_string()),
-            other => panic!("unexpected config instance id: {other}"),
-        });
-
-        fixture.sync().await.unwrap();
-
-        let content_1 = read_content(&fixture.cfg_inst_content_stor, "cfg_inst_1").await;
-        assert_eq!(content_1, r#"{"alpha": true}"#);
-
-        let content_2 = read_content(&fixture.cfg_inst_content_stor, "cfg_inst_2").await;
-        assert_eq!(content_2, "beta: yes");
-
-        assert_eq!(
-            fixture
-                .http_client
-                .call_count(Call::GetConfigInstanceContent),
-            2
-        );
-    }
-
-    #[tokio::test]
-    async fn content_already_cached_skips_fetch() {
-        let fixture = Fixture::new("sync_content_cached").await;
-        let cfg_inst_args = cfg_inst_args(&fixture, &["cfg_inst_1"]);
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args);
-        fixture
-            .http_client
-            .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-
-        fixture
-            .cfg_inst_content_stor
-            .write(
-                "cfg_inst_1".to_string(),
-                "old content".to_string(),
-                |_, _| false,
-                Overwrite::Allow,
-            )
-            .await
-            .unwrap();
-        fixture.sync().await.unwrap();
-
-        assert_eq!(
-            fixture
-                .http_client
-                .call_count(Call::GetConfigInstanceContent),
-            0,
-            "should skip HTTP fetch when content is already cached"
-        );
-
-        let content = read_content(&fixture.cfg_inst_content_stor, "cfg_inst_1").await;
-        assert_eq!(content, "old content");
-    }
-
-    #[tokio::test]
     async fn merge_preserves_agent_fields() {
         let fixture = Fixture::new("sync_merge").await;
 
@@ -394,86 +331,11 @@ mod pull_success {
             "a Staged/Staged deployment is pushed only if the pull keeps its dirty flag"
         );
     }
-
-    #[tokio::test]
-    async fn shared_config_instance_across_deployments() {
-        let fixture = Fixture::new("sync_shared_cfg_inst").await;
-
-        let cfg_inst_args = cfg_inst_args(&fixture, &["shared_cfg_inst"]);
-        let dpl_1 = make_deployment("dpl_1", cfg_inst_args.clone());
-        let dpl_2 = make_archived_dpl("dpl_2", cfg_inst_args);
-        fixture
-            .http_client
-            .set_list_all_deployments(move || Ok(vec![dpl_1.clone(), dpl_2.clone()]));
-        fixture
-            .http_client
-            .set_get_cfg_inst_content(|_id| Ok("shared content".to_string()));
-        fixture.sync().await.unwrap();
-
-        assert_eq!(
-            fixture
-                .http_client
-                .call_count(Call::GetConfigInstanceContent),
-            1,
-            "shared config instance content should be fetched only once"
-        );
-
-        let content = read_content(&fixture.cfg_inst_content_stor, "shared_cfg_inst").await;
-        assert_eq!(content, "shared content");
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn pull_deployments_retries_on_network_error() {
-        let fixture = Fixture::new("sync_retry_pull").await;
-        let call_count = AtomicUsize::new(0);
-        let cfg_inst_args = cfg_inst_args(&fixture, &["cfg_inst_1"]);
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args);
-        fixture.http_client.set_list_all_deployments(move || {
-            let call_index = call_count.fetch_add(1, Ordering::SeqCst);
-            if call_index < 2 {
-                Err(network_err())
-            } else {
-                Ok(vec![backend_dep.clone()])
-            }
-        });
-
-        fixture.sync().await.unwrap();
-
-        assert_eq!(fixture.http_client.call_count(Call::ListDeployments), 3);
-
-        assert_deployment_stored(&fixture.deployment_stor, "dpl_1").await;
-    }
-
-    #[tokio::test]
-    async fn pull_deployments_no_retry_on_app_error() {
-        let fixture = Fixture::new("sync_retry_no_app").await;
-        fixture
-            .http_client
-            .set_list_all_deployments(|| Err(app_err()));
-
-        fixture.sync().await.unwrap_err();
-        assert_eq!(fixture.http_client.call_count(Call::ListDeployments), 1);
-
-        assert_deployment_not_stored(&fixture.deployment_stor, "dpl_1").await;
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn pull_deployments_exhausts_retries() {
-        let fixture = Fixture::new("sync_retry_exhaust").await;
-        fixture
-            .http_client
-            .set_list_all_deployments(|| Err(network_err()));
-
-        let result = fixture.sync().await;
-        assert!(result.is_err());
-
-        assert_eq!(
-            fixture.http_client.call_count(Call::ListDeployments),
-            3,
-            "should make 3 total attempts before giving up"
-        );
-    }
 }
+
+mod pull_content;
+
+mod pull_retries;
 
 mod pull_failure {
     use super::*;
