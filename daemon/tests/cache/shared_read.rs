@@ -1,7 +1,7 @@
 // internal crates
 use super::*;
 
-pub async fn read_doesnt_exist<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn read_missing<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -33,7 +33,7 @@ where
     assert!(entry.last_accessed < after_read);
 }
 
-pub async fn read_optional_doesnt_exist<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn read_optional_missing<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -63,7 +63,7 @@ where
     assert!(entry.last_accessed < after_read);
 }
 
-pub async fn read_entry_doesnt_exist<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn read_entry_missing<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -105,7 +105,7 @@ where
     assert_eq!(read_entry, expected_entry);
 }
 
-pub async fn read_entry_optional_doesnt_exist<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn read_entry_optional_missing<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {

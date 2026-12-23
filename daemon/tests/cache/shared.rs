@@ -74,13 +74,13 @@ macro_rules! shared_cache_tests {
             },
             read {
                 default: [
-                    read_doesnt_exist,
+                    read_missing,
                     read_exists,
-                    read_optional_doesnt_exist,
+                    read_optional_missing,
                     read_optional_exists,
-                    read_entry_doesnt_exist,
+                    read_entry_missing,
                     read_entry_exists,
-                    read_entry_optional_doesnt_exist,
+                    read_entry_optional_missing,
                     read_entry_optional_exists,
                 ],
             },
