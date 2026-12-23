@@ -278,8 +278,8 @@ mod tests {
     use chrono::{DateTime, TimeDelta, Utc};
     use uuid::Uuid;
 
-    #[path = "uploader_impl_backoff_tests.rs"]
-    mod backoff;
+    #[path = "uploader_impl_retry_tests.rs"]
+    mod retry;
 
     type Clock = Box<dyn Fn() -> DateTime<Utc> + Send + Sync>;
     type TestUploader = UploaderImpl<MockCalibrationSender, Clock>;
