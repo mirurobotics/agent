@@ -1,9 +1,7 @@
 // internal crates
 use crate::data_uploads::upload::transfer::tests::*;
 use crate::s3::store::PART_SIZE;
-use miru_daemon::data_uploads::upload::{
-    MultipartCheckpoint, TransferMethod, UploadCheckpoint,
-};
+use miru_daemon::data_uploads::upload::{MultipartCheckpoint, TransferMethod, UploadCheckpoint};
 
 #[path = "transfer_new_upload_tests.rs"]
 mod new_upload;
@@ -172,7 +170,9 @@ fn list_resp(landed: &[(i32, &str)]) -> http::Response<SdkBody> {
     let parts: String = landed
         .iter()
         .map(|(number, etag)| {
-            format!("<Part><PartNumber>{number}</PartNumber><ETag>{etag}</ETag><Size>1</Size></Part>")
+            format!(
+                "<Part><PartNumber>{number}</PartNumber><ETag>{etag}</ETag><Size>1</Size></Part>"
+            )
         })
         .collect();
     xml(
