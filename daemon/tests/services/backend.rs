@@ -13,8 +13,8 @@ use miru_daemon::http::request::Params as HttpParams;
 use miru_daemon::services::{BackendFetcher, HttpBackend, ServiceErr};
 use miru_daemon::sync::SyncErr;
 
-#[path = "backend_fetches.rs"]
-mod fetches;
+#[path = "backend_releases.rs"]
+mod releases;
 
 #[tokio::test]
 async fn fetch_deployment_constructs_url_and_expand_param() {
