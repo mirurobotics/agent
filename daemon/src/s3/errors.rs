@@ -271,7 +271,7 @@ mod tests {
     use super::*;
     use crate::errors::Error as _;
     use crate::test_utils::filesys::missing_file;
-    use aws_sdk_s3::error::ConnectorError;
+    use aws_sdk_s3::error::{ConnectorError, ErrorMetadata};
     use aws_smithy_types::body::SdkBody;
 
     // A stand-in service error `E` for the mapper's generic parameter. The
@@ -384,6 +384,19 @@ mod tests {
         let timeout: SdkError<DummyErr> =
             SdkError::timeout_error(Box::<dyn std::error::Error + Send + Sync>::from("slow"));
         assert!(!is_not_found(&timeout));
+    }
+
+    #[test]
+    fn is_precondition_failed_detects_412_without_a_parsed_code() {
+        let unparseable: SdkError<ErrorMetadata> = SdkError::response_error(
+            Box::<dyn std::error::Error + Send + Sync>::from("unparseable"),
+            raw_response(412),
+        );
+        assert!(is_precondition_failed(&unparseable));
+
+        let timeout: SdkError<ErrorMetadata> =
+            SdkError::timeout_error(Box::<dyn std::error::Error + Send + Sync>::from("slow"));
+        assert!(!is_precondition_failed(&timeout));
     }
 
     #[test]
