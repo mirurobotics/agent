@@ -91,24 +91,21 @@ mod tests {
     use super::*;
     use crate::authn::errors::{AuthnErr, MockError};
     use crate::errors::{Error as _, HTTPCode};
-    use crate::http::errors::{HTTPErr, MockErr, RequestFailed};
+    use crate::http::errors::{HTTPErr, RequestFailed};
     use crate::http::request::Params;
     use crate::s3;
+    use crate::test_utils::http_client::{app_err, network_err};
 
     #[test]
     fn classified_network_source_sets_flag() {
-        let err = classified_executor_err(HTTPErr::MockErr(MockErr {
-            is_network_conn_err: true,
-        }));
+        let err = classified_executor_err(network_err());
         assert!(err.is_network_conn_err());
         assert!(!err.is_terminal());
     }
 
     #[test]
     fn classified_non_network_source_clears_flag() {
-        let err = classified_executor_err(HTTPErr::MockErr(MockErr {
-            is_network_conn_err: false,
-        }));
+        let err = classified_executor_err(app_err());
         assert!(!err.is_network_conn_err());
     }
 

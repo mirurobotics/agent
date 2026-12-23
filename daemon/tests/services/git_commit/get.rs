@@ -2,12 +2,15 @@
 use std::sync::Arc;
 
 // internal crates
-use crate::mocks::backend::{PanicBackend, StubBackend};
+use crate::mocks::{
+    backend::{PanicBackend, StubBackend},
+    http_client,
+};
 use crate::test_utils::filesys::dirs as test_dirs;
 use backend_api::models as backend_client;
 use miru_daemon::authn::errors::{AuthnErr, MockError as AuthnMockError};
 use miru_daemon::disk::GitCommits;
-use miru_daemon::http::errors::{HTTPErr, MockErr as HttpMockErr, RequestFailed};
+use miru_daemon::http::errors::{HTTPErr, RequestFailed};
 use miru_daemon::http::request::Params as HttpParams;
 use miru_daemon::models::GitCommit;
 use miru_daemon::services::git_commit as git_cmt_svc;
@@ -48,9 +51,7 @@ fn backend_errors() -> Vec<ErrCase> {
         ),
         (
             "network",
-            ServiceErr::HTTPErr(HTTPErr::MockErr(HttpMockErr {
-                is_network_conn_err: true,
-            })),
+            ServiceErr::HTTPErr(http_client::network_err()),
             |err| matches!(err, ServiceErr::HTTPErr(HTTPErr::MockErr(_))),
         ),
         (

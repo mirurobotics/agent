@@ -1,4 +1,5 @@
 // internal crates
+use crate::mocks::http_client::{app_err, network_err};
 use miru_daemon::authn::errors::MockError as AuthnMockError;
 use miru_daemon::authn::AuthnErr;
 use miru_daemon::cache::errors::CacheElementNotFound;
@@ -9,7 +10,6 @@ use miru_daemon::disk::DiskErr;
 use miru_daemon::errors::Error;
 use miru_daemon::filesys::errors::InvalidDirNameErr;
 use miru_daemon::filesys::FileSysErr;
-use miru_daemon::http::errors::{HTTPErr, MockErr as HTTPMockErr};
 use miru_daemon::sync::errors::{
     CfgInstsNotExpandedErr, FileRulesNotExpandedErr, SyncErrors, SyncerInCooldownErr,
 };
@@ -33,12 +33,6 @@ fn filesys_err() -> FileSysErr {
     FileSysErr::InvalidDirNameErr(InvalidDirNameErr {
         name: "bad/dir".to_string(),
         trace: miru_daemon::trace!(),
-    })
-}
-
-fn http_err() -> HTTPErr {
-    HTTPErr::MockErr(HTTPMockErr {
-        is_network_conn_err: false,
     })
 }
 
@@ -82,7 +76,7 @@ mod from_conversions {
 
     #[test]
     fn http_err_maps_to_sync_http_client_err() {
-        let err: SyncErr = http_err().into();
+        let err: SyncErr = app_err().into();
         assert!(matches!(err, SyncErr::HTTPClientErr(_)));
     }
 
@@ -142,15 +136,11 @@ mod is_network_conn_err {
     }
 
     fn network_sync_err() -> SyncErr {
-        SyncErr::HTTPClientErr(HTTPErr::MockErr(HTTPMockErr {
-            is_network_conn_err: true,
-        }))
+        SyncErr::HTTPClientErr(network_err())
     }
 
     fn non_network_sync_err() -> SyncErr {
-        SyncErr::HTTPClientErr(HTTPErr::MockErr(HTTPMockErr {
-            is_network_conn_err: false,
-        }))
+        SyncErr::HTTPClientErr(app_err())
     }
 }
 

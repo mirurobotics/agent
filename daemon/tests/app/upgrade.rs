@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration as StdDuration;
 
 // internal crates
-use crate::mocks::http_client::{Call, MockClient};
+use crate::mocks::http_client::{network_err, Call, MockClient};
 use crate::test_utils::filesys::{dirs as test_dirs, files as test_files};
 use backend_api::models as backend_client;
 use miru_daemon::app::upgrade::{needs_upgrade, reconcile, reconcile_impl, Outcome, Reconcile};
@@ -12,7 +12,6 @@ use miru_daemon::app::UpgradeErr;
 use miru_daemon::crypt::rsa;
 use miru_daemon::disk::{self, Backend, BackendHost, Layout, MQTTBroker, MqttHost, Settings};
 use miru_daemon::filesys::{dirs, files, FileSysErr, Overwrite, PathExt, WriteOptions};
-use miru_daemon::http::errors::{HTTPErr, MockErr as HTTPMockErr};
 use miru_daemon::models::Device;
 use miru_daemon::shutdown::Latch;
 
@@ -197,9 +196,7 @@ mod reconcile {
             let mut call_count = counter_clone.lock().unwrap();
             *call_count += 1;
             if *call_count < 3 {
-                Err(HTTPErr::MockErr(HTTPMockErr {
-                    is_network_conn_err: true,
-                }))
+                Err(network_err())
             } else {
                 Ok(device_clone.clone())
             }
@@ -233,9 +230,7 @@ mod reconcile {
             let mut call_count = counter_clone.lock().unwrap();
             *call_count += 1;
             if *call_count <= 4 {
-                Err(HTTPErr::MockErr(HTTPMockErr {
-                    is_network_conn_err: true,
-                }))
+                Err(network_err())
             } else {
                 Ok(device_clone.clone())
             }
@@ -256,11 +251,7 @@ mod reconcile {
         let state_before = read_upgrade_state(&layout).await;
         let keys_before = read_keys(&layout).await;
         let mock = make_mock_client(backend_device("dvc_new", "new"));
-        mock.set_get_device(|| {
-            Err(HTTPErr::MockErr(HTTPMockErr {
-                is_network_conn_err: true,
-            }))
-        });
+        mock.set_get_device(|| Err(network_err()));
 
         let outcome = stop_during_retry_wait(&layout, &mock).await;
 
@@ -474,11 +465,7 @@ mod reconcile_impl {
     async fn returns_http_err_when_get_device_fails() {
         let (layout, _tmp) = prepare_layout("reconcile_impl_get_fail").await;
         let mock = make_mock_client(backend_device("dvc_ri3", "get_fail"));
-        mock.set_get_device(|| {
-            Err(HTTPErr::MockErr(HTTPMockErr {
-                is_network_conn_err: true,
-            }))
-        });
+        mock.set_get_device(|| Err(network_err()));
 
         let err = reconcile_impl(mock.as_ref(), &layout, "v1.0.0")
             .await
@@ -508,11 +495,7 @@ mod reconcile_impl {
     async fn returns_http_err_when_update_device_fails() {
         let (layout, _tmp) = prepare_layout("reconcile_impl_update_fail").await;
         let mock = make_mock_client(backend_device("dvc_ri5", "update_fail"));
-        mock.set_update_device(|| {
-            Err(HTTPErr::MockErr(HTTPMockErr {
-                is_network_conn_err: true,
-            }))
-        });
+        mock.set_update_device(|| Err(network_err()));
 
         let version = "v7.8.9";
         let err = reconcile_impl(mock.as_ref(), &layout, version)

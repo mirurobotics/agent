@@ -90,6 +90,7 @@ mod tests {
 
     mod from_conversions {
         use super::*;
+        use crate::test_utils::http_client::app_err;
 
         #[test]
         fn from_crypt_err() {
@@ -114,9 +115,7 @@ mod tests {
 
         #[test]
         fn from_http_err() {
-            let err = http::HTTPErr::MockErr(crate::http::errors::MockErr {
-                is_network_conn_err: false,
-            });
+            let err = app_err();
             let install_err = ProvisionErr::from(err);
             assert!(matches!(install_err, ProvisionErr::HTTPErr(_)));
         }
