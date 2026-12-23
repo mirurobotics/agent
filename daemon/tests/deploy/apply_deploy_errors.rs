@@ -2,6 +2,29 @@
 use super::*;
 
 #[tokio::test]
+async fn conflicting_deployments() {
+    let fixture = Fixture::new().await;
+
+    let ci1 = make_cfg_inst(fixture.fixture_path("a.json"));
+    let ci2 = make_cfg_inst(fixture.fixture_path("b.json"));
+    fixture.seed_cfg_inst(&ci1, "{}".into()).await;
+    fixture.seed_cfg_inst(&ci2, "{}".into()).await;
+
+    fixture.seed_for_deploy("dpl-1", &[&ci1]).await;
+    fixture.seed_for_deploy("dpl-2", &[&ci2]).await;
+
+    match fixture.apply().await {
+        Ok(_) => panic!("expected ConflictingDeployments error, got Ok"),
+        Err(DeployErr::ConflictingDeployments(err)) => {
+            assert_eq!(err.ids.len(), 2);
+            assert!(err.ids.contains(&"dpl-1".to_string()));
+            assert!(err.ids.contains(&"dpl-2".to_string()));
+        }
+        Err(other) => panic!("expected ConflictingDeployments, got: {other:?}"),
+    }
+}
+
+#[tokio::test]
 async fn empty_config_instances() {
     let fixture = Fixture::new().await;
 
