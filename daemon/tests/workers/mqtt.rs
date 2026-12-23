@@ -11,7 +11,8 @@ use miru_daemon::mqtt::{topics, MQTTError};
 use miru_daemon::sync::errors::MockErr as SyncMockErr;
 use miru_daemon::sync::syncer::{CooldownEnd, SyncEvent, SyncFailure};
 use miru_daemon::sync::SyncErr;
-use miru_daemon::workers::mqtt::{self, handle_error, handle_event, handle_syncer_event};
+use miru_daemon::workers::mqtt::{self, handle_error};
+use miru_daemon::workers::mqtt_events::{handle_event, handle_syncer_event};
 
 // external crates
 use chrono::Utc;
