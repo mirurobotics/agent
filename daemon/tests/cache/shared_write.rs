@@ -115,3 +115,124 @@ where
         assert_eq!(cache.size().await.unwrap(), PRUNE_CAPACITY + 1);
     }
 }
+
+pub async fn write_if_absent_when_absent<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+where
+    ImplT: CacheImpl<String, String>,
+{
+    let key = "key1".to_string();
+    let value = "value1".to_string();
+    cache
+        .write_if_absent(key.clone(), value.clone(), |_, _| false)
+        .await
+        .unwrap();
+
+    let entries = cache.entry_map().await.unwrap();
+    let entry = entries.get(&key).unwrap();
+    assert_eq!(entry.value, value);
+}
+
+pub async fn write_if_absent_when_present<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+where
+    ImplT: CacheImpl<String, String>,
+{
+    let key = "key1".to_string();
+    cache
+        .write(
+            key.clone(),
+            "original".to_string(),
+            |_, _| false,
+            Overwrite::Allow,
+        )
+        .await
+        .unwrap();
+
+    cache
+        .write_if_absent(key.clone(), "replacement".to_string(), |_, _| false)
+        .await
+        .unwrap();
+
+    let entries = cache.entry_map().await.unwrap();
+    let entry = entries.get(&key).unwrap();
+    assert_eq!(entry.value, "original");
+}
+
+pub async fn delete_missing<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+where
+    ImplT: CacheImpl<String, String>,
+{
+    let key = "1234567890".to_string();
+    cache.delete(key.clone()).await.unwrap();
+}
+
+pub async fn delete_exists<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+where
+    ImplT: CacheImpl<String, String>,
+{
+    let key = "1234567890".to_string();
+    let value = "value".to_string();
+    cache
+        .write(key.clone(), value.clone(), |_, _| false, Overwrite::Deny)
+        .await
+        .unwrap();
+
+    cache.delete(key.clone()).await.unwrap();
+    let error = cache.read(key.clone()).await.unwrap_err();
+    assert!(matches!(error, CacheErr::CacheElementNotFound(_)));
+}
+
+pub async fn prune_empty_cache<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+where
+    ImplT: CacheImpl<String, String>,
+{
+    cache.prune().await.unwrap();
+}
+
+pub async fn prune_cache_equal_to_max_size<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+where
+    ImplT: CacheImpl<String, String>,
+{
+    for i in 0..PRUNE_CAPACITY {
+        let key = format!("key{i}");
+        let value = format!("value{i}");
+        cache
+            .write(key, value, |_, _| true, Overwrite::Deny)
+            .await
+            .unwrap();
+    }
+
+    cache.prune().await.unwrap();
+
+    for i in 0..PRUNE_CAPACITY {
+        let key = format!("key{i}");
+        let value = cache.read(key).await.unwrap();
+        assert_eq!(value, format!("value{i}"));
+    }
+}
+
+pub async fn prune_remove_oldest_entries<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+where
+    ImplT: CacheImpl<String, String>,
+{
+    for i in 0..2 * PRUNE_CAPACITY {
+        let key = format!("key{i}");
+        let value = format!("value{i}");
+        cache
+            .write(key, value, |_, _| true, Overwrite::Deny)
+            .await
+            .unwrap();
+    }
+
+    cache.prune().await.unwrap();
+
+    for i in 0..PRUNE_CAPACITY {
+        let key = format!("key{i}");
+        cache.read(key).await.unwrap_err();
+    }
+
+    for i in PRUNE_CAPACITY..2 * PRUNE_CAPACITY {
+        let key = format!("key{i}");
+        let value = cache.read(key).await.unwrap();
+        assert_eq!(value, format!("value{i}"));
+    }
+}
