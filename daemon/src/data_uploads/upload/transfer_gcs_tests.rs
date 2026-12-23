@@ -1,6 +1,17 @@
 // internal crates
 use crate::data_uploads::upload::transfer::tests::*;
 
+// external crates
+use aws_smithy_runtime_api::client::http::{
+    HttpClient, HttpConnector, HttpConnectorFuture, HttpConnectorSettings, SharedHttpConnector,
+};
+use aws_smithy_runtime_api::client::orchestrator::HttpRequest;
+use aws_smithy_runtime_api::client::result::ConnectorError;
+use aws_smithy_runtime_api::client::runtime_components::RuntimeComponents;
+use http_body_util::BodyExt;
+
+const GCS_PUT_URI: &str = "https://storage.googleapis.com/my-bucket/logs/a.log?x-id=PutObject";
+
 #[tokio::test]
 async fn gcs_scheme_without_credentials_errs() {
     let creds = credentials("gcs", Value::Null, Value::Null);
