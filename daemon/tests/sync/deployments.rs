@@ -164,26 +164,14 @@ mod pull_success;
 #[path = "deployments_pull_failure.rs"]
 mod pull_failure;
 
-#[path = "deployments_apply_success.rs"]
-pub mod apply_success;
+#[path = "deployments_apply_phase.rs"]
+pub mod apply_phase;
 
-#[path = "deployments_apply_failure.rs"]
-pub mod apply_failure;
+#[path = "deployments_push_phase.rs"]
+mod push_phase;
 
-#[path = "deployments_apply_error_isolation.rs"]
-mod apply_error_isolation;
-
-#[path = "deployments_push_success.rs"]
-mod push_success;
-
-#[path = "deployments_push_failure.rs"]
-mod push_failure;
-
-#[path = "deployments_cross_phase.rs"]
-mod cross_phase;
-
-#[path = "deployments_idempotency.rs"]
-mod idempotency;
+#[path = "deployments_across_phases.rs"]
+mod across_phases;
 
 #[path = "deployments_event_emission.rs"]
 mod event_emission;
