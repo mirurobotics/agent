@@ -2,7 +2,6 @@
 use std::ops::Range;
 
 // internal crates
-use crate::cache::harnesses::PRUNE_CAPACITY;
 use crate::test_utils::filesys::dirs::TempDir;
 use miru_daemon::cache::{cache_impl::CacheImpl, shared::Cache, CacheEntry, CacheErr};
 use miru_daemon::filesys::Overwrite;
@@ -11,12 +10,14 @@ use miru_daemon::filesys::Overwrite;
 use chrono::Utc;
 use tokio::task::JoinHandle;
 
+pub const PRUNE_CAPACITY: usize = 10;
+
 type SpawnedCache<ImplT> = (TempDir, Cache<ImplT, String, String>, JoinHandle<()>);
 
 #[macro_export]
 macro_rules! shared_cache_tests {
     ($spawn_cache:expr, $spawn_cache_with_capacity:expr) => {
-        $crate::cache::harnesses::cache_suite_emit! {
+        $crate::cache::shared::cache_suite_emit! {
             $spawn_cache, $spawn_cache_with_capacity,
             shutdown {
                 default: [shutdown],
@@ -94,6 +95,42 @@ macro_rules! shared_cache_tests {
         }
     };
 }
+
+macro_rules! cache_suite_emit {
+    (
+        $spawn_cache:expr, $spawn_cache_with_capacity:expr,
+        $(
+            $group:ident {
+                $(default: [$($default:ident),+ $(,)?] $(,)?)?
+                $(small: [$($small:ident),+ $(,)?] $(,)?)?
+            }
+        ),* $(,)?
+    ) => {
+        $(
+            pub mod $group {
+                use super::*;
+
+                $($(
+                    #[tokio::test]
+                    async fn $default() {
+                        $crate::cache::shared::$group::$default($spawn_cache().await).await;
+                    }
+                )+)?
+                $($(
+                    #[tokio::test]
+                    async fn $small() {
+                        $crate::cache::shared::$group::$small(
+                            $spawn_cache_with_capacity($crate::cache::shared::PRUNE_CAPACITY)
+                                .await,
+                        )
+                        .await;
+                    }
+                )+)?
+            }
+        )*
+    };
+}
+pub(crate) use cache_suite_emit;
 
 #[path = "shared_shutdown.rs"]
 pub mod shutdown;
