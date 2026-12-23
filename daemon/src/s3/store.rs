@@ -2,13 +2,12 @@
 use std::collections::HashMap;
 
 // internal crates
-use crate::errors::HTTPCode;
 use crate::filesys::{file::File, path::PathExt};
 use crate::s3::{errors, errors::ObjectNotFoundErr, sdk, S3Err, Source};
 use crate::trace;
 
 // external crates
-use aws_sdk_s3::error::SdkError;
+use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_s3::primitives::ByteStream;
 use aws_sdk_s3::Client;
 use tokio::io::AsyncWriteExt;
@@ -113,18 +112,19 @@ impl Store {
         Ok((body, content_md5))
     }
 
-    // A 412 counts as done only because the control plane gives each object key to one upload.
+    // A failed precondition counts as done only because the control plane gives each object key to
+    // one upload.
     pub(super) fn finish_write<E>(
         operation: &str,
         dst: &Object,
         result: Result<(), SdkError<E>>,
     ) -> Result<WriteOutcome, S3Err>
     where
-        E: std::error::Error + 'static,
+        E: ProvideErrorMetadata + std::error::Error + 'static,
     {
         match result {
             Ok(()) => Ok(WriteOutcome::Created),
-            Err(err) if errors::status(&err) == Some(HTTPCode::PRECONDITION_FAILED) => {
+            Err(err) if errors::is_precondition_failed(&err) => {
                 tracing::info!("upload: {dst} already exists, so an earlier {operation} landed");
                 Ok(WriteOutcome::AlreadyExists)
             }

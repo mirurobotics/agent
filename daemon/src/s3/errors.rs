@@ -5,7 +5,7 @@ use crate::s3::Object;
 
 // external crates
 use aws_sdk_s3::config::http::HttpResponse;
-use aws_sdk_s3::error::SdkError;
+use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_s3::primitives::ByteStreamError;
 
 #[derive(Debug, thiserror::Error)]
@@ -141,6 +141,10 @@ crate::impl_error!(S3Err {
 /// Checks the raw response status, so it works for any operation's error enum `E`.
 pub fn is_not_found<E>(err: &SdkError<E>) -> bool {
     status(err) == Some(HTTPCode::NOT_FOUND)
+}
+
+pub fn is_precondition_failed<E: ProvideErrorMetadata>(err: &SdkError<E>) -> bool {
+    status(err) == Some(HTTPCode::PRECONDITION_FAILED) || err.code() == Some("PreconditionFailed")
 }
 
 /// The HTTP status of the response an `SdkError` carries, if any.
