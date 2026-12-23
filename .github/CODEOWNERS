@@ -1,3 +1,4 @@
-# A code owner must approve every PR to main. Branch protection is set in
-# mirurobotics/infra: github/terraform/repos.tf.
+# A code owner must approve every PR to main, except those the review gate
+# says need no human. Branch protection is set in mirurobotics/infra:
+# github/terraform/repos.tf and review-gate.tf.
 * @ben-miru
