@@ -6,7 +6,6 @@ use crate::data_uploads::scan::{
     rule::Options,
     scanner_impl::tests::*,
     state::{Candidate, Observation},
-    state_fixtures::config,
 };
 
 const LEDGER_PRUNE_THRESHOLD: usize = 1000;

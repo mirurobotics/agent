@@ -97,7 +97,7 @@ pub(super) const DEFAULT_RULE_ID: &str = "r";
 
 pub(super) async fn single_rule(window: i64) -> (test_dirs::TempDir, Clock, ScannerImpl) {
     let dir = test_dirs::temp("testing").unwrap();
-    let glob = format!("{}/*.mcap", dir.path().display());
+    let glob = mcap_glob(&dir);
     let clock = Clock::new(1000);
     let mut scanner = new_scanner(&clock);
     deploy_single_rule(&mut scanner, &glob, window).await;
@@ -113,7 +113,7 @@ pub(super) async fn single_rule_with_sink(
     window: i64,
 ) -> (test_dirs::TempDir, Clock, ScannerImpl, RecordingSink) {
     let dir = test_dirs::temp("testing").unwrap();
-    let glob = format!("{}/*.mcap", dir.path().display());
+    let glob = mcap_glob(&dir);
     let clock = Clock::new(1000);
     let (mut scanner, sink) = new_scanner_with_sink(&clock);
     deploy_single_rule(&mut scanner, &glob, window).await;

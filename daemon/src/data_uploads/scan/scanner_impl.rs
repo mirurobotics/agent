@@ -270,8 +270,8 @@ mod tests {
     use crate::data_uploads::scan::rule::RuleScanner;
     use crate::data_uploads::scan::scanner_impl::tests::fixtures::*;
     use crate::data_uploads::scan::sink::StableFileSink;
-    use crate::data_uploads::scan::state::{Config, RuleState, ScannerSnapshot, StableFile};
-    use crate::data_uploads::scan::state_fixtures::{deployment, mcap_glob, upload_rule};
+    use crate::data_uploads::scan::state::{RuleState, ScannerSnapshot, StableFile};
+    use crate::data_uploads::scan::state_fixtures::{config, deployment, mcap_glob, upload_rule};
     use crate::filesys::{files, Dir, File, PathExt};
     use crate::models::FileRule;
     use crate::test_utils::filesys::dirs as test_dirs;
@@ -513,7 +513,7 @@ mod tests {
         #[tokio::test]
         async fn update_rules_refreshes_deployment_carrying_state() {
             let dir = test_dirs::temp("testing").unwrap();
-            let glob = format!("{}/*.mcap", dir.path().display());
+            let glob = mcap_glob(&dir);
 
             let clock = Clock::new(1000);
             let (mut scanner, sink) = new_scanner_with_sink(&clock);
@@ -575,7 +575,7 @@ mod tests {
         #[tokio::test]
         async fn update_rules_keeps_old_scanner_until_drained() {
             let dir = test_dirs::temp("testing").unwrap();
-            let glob = format!("{}/*.mcap", dir.path().display());
+            let glob = mcap_glob(&dir);
             let clock = Clock::new(1000);
             let (mut scanner, sink) = new_scanner_with_sink(&clock);
 
@@ -650,7 +650,7 @@ mod tests {
         #[tokio::test]
         async fn update_rules_repush_does_not_swallow_new_files() {
             let (dir, clock, mut scanner) = single_rule(0).await;
-            let glob = format!("{}/*.mcap", dir.path().display());
+            let glob = mcap_glob(&dir);
 
             write(&dir, "late.mcap", b"aaa").await;
 
