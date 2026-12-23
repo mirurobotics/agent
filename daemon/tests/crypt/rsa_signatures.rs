@@ -1,6 +1,56 @@
 // internal crates
 use super::*;
 
+pub mod sign {
+    use super::*;
+
+    #[tokio::test]
+    async fn round_trip_rs256() {
+        let keys = super::temp_key_pair().await;
+        let data = b"hello world";
+        let signature = rsa::sign_rs256(&keys.private_key, data).await.unwrap();
+        assert!(rsa::verify_rs256(&keys.public_key, data, &signature)
+            .await
+            .unwrap());
+    }
+
+    #[tokio::test]
+    async fn round_trip_rs512() {
+        let keys = super::temp_key_pair().await;
+        let data = b"hello world";
+        let signature = rsa::sign_rs512(&keys.private_key, data).await.unwrap();
+        assert!(rsa::verify_rs512(&keys.public_key, data, &signature)
+            .await
+            .unwrap());
+    }
+
+    #[tokio::test]
+    async fn missing_file() {
+        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
+        let private_key_file = crypt_dir.file("private_key.pem");
+        files::delete(&private_key_file).await.unwrap();
+
+        let result = rsa::sign_rs256(&private_key_file, b"hello world").await;
+        assert!(result.is_err());
+    }
+
+    #[tokio::test]
+    async fn invalid_file() {
+        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
+        let private_key_file = crypt_dir.file("private_key.pem");
+        files::write_bytes(
+            &private_key_file,
+            &[4, 4],
+            WriteOptions::OVERWRITE_NONATOMIC,
+        )
+        .await
+        .unwrap();
+
+        let result = rsa::sign_rs256(&private_key_file, b"hello world").await;
+        assert!(result.is_err());
+    }
+}
+
 pub mod verify {
     use super::*;
 
