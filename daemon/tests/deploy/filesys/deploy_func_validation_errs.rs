@@ -1,6 +1,5 @@
 // internal crates
 use super::*;
-use miru_daemon::filesys::PathExt;
 
 #[tokio::test]
 async fn wrong_target_status_returns_error() {
