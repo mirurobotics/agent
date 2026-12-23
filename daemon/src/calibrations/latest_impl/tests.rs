@@ -1,5 +1,7 @@
 // internal crates
-use super::{check_capacity, matches, not_found, removed_duplicates, take_entry, Index};
+use crate::calibrations::latest_impl::{
+    check_capacity, matches, not_found, removed_duplicates, take_entry, Index,
+};
 use crate::test_utils::calibrations::reported;
 use miru_daemon::calibrations::ReportMetadata;
 use miru_daemon::models::InstanceFormat;
