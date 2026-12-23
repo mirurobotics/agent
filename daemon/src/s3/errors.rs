@@ -5,7 +5,7 @@ use crate::s3::Object;
 
 // external crates
 use aws_sdk_s3::config::http::HttpResponse;
-use aws_sdk_s3::error::SdkError;
+use aws_sdk_s3::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_s3::primitives::ByteStreamError;
 
 #[derive(Debug, thiserror::Error)]
@@ -143,8 +143,11 @@ pub fn is_not_found<E>(err: &SdkError<E>) -> bool {
     status(err) == Some(HTTPCode::NOT_FOUND)
 }
 
-/// The HTTP status of the response an `SdkError` carries, if any.
-pub fn status<E>(err: &SdkError<E>) -> Option<HTTPCode> {
+pub fn is_precondition_failed<E: ProvideErrorMetadata>(err: &SdkError<E>) -> bool {
+    status(err) == Some(HTTPCode::PRECONDITION_FAILED) || err.code() == Some("PreconditionFailed")
+}
+
+fn status<E>(err: &SdkError<E>) -> Option<HTTPCode> {
     let code = err.raw_response()?.status().as_u16();
     HTTPCode::from_u16(code).ok()
 }
@@ -267,7 +270,7 @@ mod tests {
     use super::*;
     use crate::errors::Error as _;
     use crate::test_utils::filesys::missing_file;
-    use aws_sdk_s3::error::ConnectorError;
+    use aws_sdk_s3::error::{ConnectorError, ErrorMetadata};
     use aws_smithy_types::body::SdkBody;
 
     // A stand-in service error `E` for the mapper's generic parameter. The
@@ -380,6 +383,19 @@ mod tests {
         let timeout: SdkError<DummyErr> =
             SdkError::timeout_error(Box::<dyn std::error::Error + Send + Sync>::from("slow"));
         assert!(!is_not_found(&timeout));
+    }
+
+    #[test]
+    fn is_precondition_failed_detects_412_without_code() {
+        let unparseable: SdkError<ErrorMetadata> = SdkError::response_error(
+            Box::<dyn std::error::Error + Send + Sync>::from("unparseable"),
+            raw_response(412),
+        );
+        assert!(is_precondition_failed(&unparseable));
+
+        let timeout: SdkError<ErrorMetadata> =
+            SdkError::timeout_error(Box::<dyn std::error::Error + Send + Sync>::from("slow"));
+        assert!(!is_precondition_failed(&timeout));
     }
 
     #[test]
