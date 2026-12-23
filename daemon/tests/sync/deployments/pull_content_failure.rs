@@ -1,22 +1,6 @@
 // internal crates
 use super::*;
 
-fn assert_num_content_errs(err: SyncErr, expected: usize) {
-    match err {
-        SyncErr::SyncErrors(sync_errs) => {
-            let content_err = sync_errs
-                .errors
-                .iter()
-                .find(|err| matches!(err, SyncErr::SyncErrors(_)));
-            assert!(content_err.is_some(), "should contain content pull error");
-            if let Some(SyncErr::SyncErrors(inner)) = content_err {
-                assert_eq!(inner.errors.len(), expected, "content fetch errors");
-            }
-        }
-        other => panic!("expected SyncErrors, got: {other:?}"),
-    }
-}
-
 #[tokio::test]
 async fn content_partial_failure_fetches_remaining() {
     let fixture = Fixture::new("sync_content_partial").await;
@@ -74,6 +58,22 @@ async fn content_all_fetches_fail() {
     );
 
     assert_num_content_errs(err, 2);
+}
+
+fn assert_num_content_errs(err: SyncErr, expected: usize) {
+    match err {
+        SyncErr::SyncErrors(sync_errs) => {
+            let content_err = sync_errs
+                .errors
+                .iter()
+                .find(|err| matches!(err, SyncErr::SyncErrors(_)));
+            assert!(content_err.is_some(), "should contain content pull error");
+            if let Some(SyncErr::SyncErrors(inner)) = content_err {
+                assert_eq!(inner.errors.len(), expected, "content fetch errors");
+            }
+        }
+        other => panic!("expected SyncErrors, got: {other:?}"),
+    }
 }
 
 #[tokio::test(start_paused = true)]
