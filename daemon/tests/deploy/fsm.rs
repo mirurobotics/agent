@@ -1,5 +1,9 @@
 // internal crates
-use crate::deploy::fsm::tests::*;
+use miru_daemon::deploy::fsm::{next_action, NextAction};
+use miru_daemon::models::{Deployment, DplActivity, DplErrStatus, DplTarget};
+
+// external crates
+use chrono::TimeDelta;
 
 mod next_action_fn {
     use super::*;

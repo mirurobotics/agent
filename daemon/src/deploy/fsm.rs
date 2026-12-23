@@ -225,14 +225,10 @@ fn get_error_updates(
 }
 
 #[cfg(test)]
-#[path = "."]
 mod tests {
     use super::*;
     use crate::cooldown;
     use models::{Deployment, DplActivity, DplErrStatus, DplTarget};
-
-    #[path = "fsm_decisions_tests.rs"]
-    mod decisions;
 
     // ================================ MOCK ERROR ================================= //
     #[derive(Debug, thiserror::Error)]
