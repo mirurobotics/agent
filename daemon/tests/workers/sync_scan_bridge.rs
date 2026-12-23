@@ -139,9 +139,9 @@ fn rule_id_set<const N: usize>(ids: [&str; N]) -> BTreeSet<String> {
     ids.iter().map(|id| id.to_string()).collect()
 }
 
-async fn await_nth_update_rules(scanner: &MockScanner, count: usize) -> Vec<FileRule> {
-    wait_until(|| scanner.update_rules_calls().len() == count).await;
-    scanner.update_rules_calls()[count - 1].1.clone()
+async fn await_nth_update_rules(scanner: &MockScanner, nth: usize) -> Vec<FileRule> {
+    wait_until(|| scanner.update_rules_calls().len() == nth).await;
+    scanner.update_rules_calls()[nth - 1].1.clone()
 }
 
 async fn wait_until<F>(cond: F)

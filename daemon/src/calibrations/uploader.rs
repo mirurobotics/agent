@@ -103,7 +103,6 @@ where
         loop {
             tokio::select! {
                 result = &mut fut => return Some(result),
-                // recv is cancel-safe: losing the race never drops a command
                 cmd = self.receiver.recv() => {
                     if let Flow::Shutdown = self.handle(cmd).await {
                         return None;

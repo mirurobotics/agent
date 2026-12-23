@@ -62,17 +62,6 @@ impl Fixture {
         ids
     }
 
-    fn content_file(&self, report_id: Uuid) -> File {
-        self.layout.contents().file(&report_id.to_string())
-    }
-
-    async fn write_orphan(&self, report_id: Uuid) {
-        let file = self.content_file(report_id);
-        files::write_string(&file, DATA, WriteOptions::OVERWRITE_ATOMIC)
-            .await
-            .unwrap();
-    }
-
     async fn block_content(&self, report_id: Uuid) {
         test_files::block_with_dir(&self.content_file(report_id)).await;
     }
@@ -100,18 +89,16 @@ impl Fixture {
         }
         (split, joined)
     }
-}
 
-fn newer(metadata: &ReportMetadata) -> ReportMetadata {
-    ReportMetadata {
-        report_id: Uuid::new_v4(),
-        ..metadata.clone()
+    async fn write_orphan(&self, report_id: Uuid) {
+        let file = self.content_file(report_id);
+        files::write_string(&file, DATA, WriteOptions::OVERWRITE_ATOMIC)
+            .await
+            .unwrap();
     }
-}
 
-async fn put_all(store: &LatestStore, reports: &[&ReportMetadata]) {
-    for &metadata in reports {
-        store.put(metadata.clone(), DATA).await.unwrap();
+    fn content_file(&self, report_id: Uuid) -> File {
+        self.layout.contents().file(&report_id.to_string())
     }
 }
 
@@ -315,13 +302,6 @@ async fn put_succeeds_if_replaced_content_is_undeletable() {
 }
 
 // ============================= PUT IF NEWER ============================= //
-fn reported_after(metadata: &ReportMetadata, secs: i64) -> ReportMetadata {
-    ReportMetadata {
-        reported_at: metadata.reported_at + TimeDelta::seconds(secs),
-        ..newer(metadata)
-    }
-}
-
 #[tokio::test]
 async fn put_if_newer_puts_a_new_key_or_a_later_report() {
     let fixture = Fixture::new().await;
@@ -761,4 +741,25 @@ async fn dropping_every_handle_stops_the_store() {
     drop(store);
 
     handle.await.unwrap();
+}
+
+// =============================== HELPERS ================================ //
+fn reported_after(metadata: &ReportMetadata, secs: i64) -> ReportMetadata {
+    ReportMetadata {
+        reported_at: metadata.reported_at + TimeDelta::seconds(secs),
+        ..newer(metadata)
+    }
+}
+
+async fn put_all(store: &LatestStore, reports: &[&ReportMetadata]) {
+    for &metadata in reports {
+        store.put(metadata.clone(), DATA).await.unwrap();
+    }
+}
+
+fn newer(metadata: &ReportMetadata) -> ReportMetadata {
+    ReportMetadata {
+        report_id: Uuid::new_v4(),
+        ..metadata.clone()
+    }
 }

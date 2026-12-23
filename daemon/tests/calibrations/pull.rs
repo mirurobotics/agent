@@ -57,16 +57,6 @@ impl Fixture {
     }
 }
 
-fn content(id: &str) -> String {
-    format!("content of {id}")
-}
-
-fn mock_err() -> HTTPErr {
-    HTTPErr::MockErr(MockErr {
-        is_network_conn_err: false,
-    })
-}
-
 #[tokio::test]
 async fn writes_the_control_planes_latest_into_the_store() {
     let fixture = Fixture::new();
@@ -92,23 +82,6 @@ async fn writes_the_control_planes_latest_into_the_store() {
     assert!(requests[0].query.contains(&expand));
 }
 
-async fn seed(fixture: &Fixture, entries: &[ReportMetadata]) {
-    let store = latest_store(&fixture.dir, latest::DEFAULT_CAPACITY).await;
-    for entry in entries {
-        let data = format!("device's {}", entry.component);
-        store.put(entry.clone(), &data).await.unwrap();
-    }
-    store.shutdown().await.unwrap();
-}
-
-fn reported_after(component: &str, secs: i64) -> ReportMetadata {
-    let metadata = reported(component, None, None);
-    ReportMetadata {
-        reported_at: metadata.reported_at + TimeDelta::seconds(secs),
-        ..metadata
-    }
-}
-
 #[tokio::test]
 async fn replaces_an_older_entry_for_a_key() {
     let fixture = Fixture::new();
@@ -131,13 +104,6 @@ async fn keeps_an_entry_as_new_or_newer_without_downloading() {
 
     assert_eq!(fixture.entries().await, stored);
     assert_eq!(fixture.client.call_count(Call::GetCalibrationContent), 0);
-}
-
-fn left_arm_after(secs: i64) -> ReportMetadata {
-    ReportMetadata {
-        role: Some("left".to_string()),
-        ..reported_after("arm", secs)
-    }
 }
 
 #[tokio::test]
@@ -246,42 +212,6 @@ async fn a_failed_download_fails_the_call() {
 const NETWORK: bool = true;
 const OTHER: bool = false;
 
-fn fail_lists(fixture: &Fixture, failures: &[bool]) -> Arc<Mutex<Vec<Instant>>> {
-    let failures = failures.to_vec();
-    let list = CalibrationList {
-        data: vec![miru_calibration("arm")],
-        ..CalibrationList::default()
-    };
-    let times = Arc::new(Mutex::new(Vec::new()));
-    let listed = times.clone();
-    fixture.client.set_list_latest_calibrations(move || {
-        let mut listed = listed.lock().unwrap();
-        listed.push(Instant::now());
-        match failures.get(listed.len() - 1) {
-            Some(&is_network_conn_err) => Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err,
-            })),
-            None => Ok(list.clone()),
-        }
-    });
-    fixture
-        .client
-        .set_get_calibration_content(|id| Ok(content(id)));
-    times
-}
-
-fn gaps(times: &Mutex<Vec<Instant>>) -> Vec<Duration> {
-    let times = times.lock().unwrap();
-    times.windows(2).map(|pair| pair[1] - pair[0]).collect()
-}
-
-async fn pull_until_success(fixture: &Fixture) -> Vec<ReportMetadata> {
-    let store = latest_store(&fixture.dir, latest::DEFAULT_CAPACITY).await;
-    calibrations::pull_latest_until_success(&store, &fixture.client, token_manager().as_ref())
-        .await;
-    store.list(&Filter::default()).await.unwrap()
-}
-
 #[tokio::test(start_paused = true)]
 async fn pull_until_success_doubles_wait_after_each_failure() {
     let fixture = Fixture::new();
@@ -347,4 +277,74 @@ async fn pull_until_success_retries_after_a_token_failure() {
     let entries = store.list(&Filter::default()).await.unwrap();
     assert_eq!(entries, vec![report("arm").metadata]);
     assert_eq!(token_mngr.num_get_token_calls(), 2);
+}
+
+async fn seed(fixture: &Fixture, entries: &[ReportMetadata]) {
+    let store = latest_store(&fixture.dir, latest::DEFAULT_CAPACITY).await;
+    for entry in entries {
+        let data = format!("device's {}", entry.component);
+        store.put(entry.clone(), &data).await.unwrap();
+    }
+    store.shutdown().await.unwrap();
+}
+
+fn left_arm_after(secs: i64) -> ReportMetadata {
+    ReportMetadata {
+        role: Some("left".to_string()),
+        ..reported_after("arm", secs)
+    }
+}
+
+fn reported_after(component: &str, secs: i64) -> ReportMetadata {
+    let metadata = reported(component, None, None);
+    ReportMetadata {
+        reported_at: metadata.reported_at + TimeDelta::seconds(secs),
+        ..metadata
+    }
+}
+
+fn mock_err() -> HTTPErr {
+    HTTPErr::MockErr(MockErr {
+        is_network_conn_err: false,
+    })
+}
+
+fn fail_lists(fixture: &Fixture, failures: &[bool]) -> Arc<Mutex<Vec<Instant>>> {
+    let failures = failures.to_vec();
+    let list = CalibrationList {
+        data: vec![miru_calibration("arm")],
+        ..CalibrationList::default()
+    };
+    let times = Arc::new(Mutex::new(Vec::new()));
+    let listed = times.clone();
+    fixture.client.set_list_latest_calibrations(move || {
+        let mut listed = listed.lock().unwrap();
+        listed.push(Instant::now());
+        match failures.get(listed.len() - 1) {
+            Some(&is_network_conn_err) => Err(HTTPErr::MockErr(MockErr {
+                is_network_conn_err,
+            })),
+            None => Ok(list.clone()),
+        }
+    });
+    fixture
+        .client
+        .set_get_calibration_content(|id| Ok(content(id)));
+    times
+}
+
+async fn pull_until_success(fixture: &Fixture) -> Vec<ReportMetadata> {
+    let store = latest_store(&fixture.dir, latest::DEFAULT_CAPACITY).await;
+    calibrations::pull_latest_until_success(&store, &fixture.client, token_manager().as_ref())
+        .await;
+    store.list(&Filter::default()).await.unwrap()
+}
+
+fn gaps(times: &Mutex<Vec<Instant>>) -> Vec<Duration> {
+    let times = times.lock().unwrap();
+    times.windows(2).map(|pair| pair[1] - pair[0]).collect()
+}
+
+fn content(id: &str) -> String {
+    format!("content of {id}")
 }

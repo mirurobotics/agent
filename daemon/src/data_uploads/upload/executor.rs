@@ -61,6 +61,47 @@ pub struct LiveExecutor<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> {
     transfer: X,
 }
 
+impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> UploadExecutor for LiveExecutor<C, T, X> {
+    async fn prepare(&self, job: &Job) -> Result<PrepareOutcome, UploadErr> {
+        let mut prepared = match self.reuse_or_create_upload(job).await? {
+            PrepareOutcome::Ready(prepared) => prepared,
+            PrepareOutcome::AlreadyUploaded => return Ok(PrepareOutcome::AlreadyUploaded),
+        };
+        match self
+            .transfer
+            .reuse_or_create_multipart(&prepared.credentials, &prepared.checkpoint, &job.file)
+            .await
+        {
+            Ok(TransferMethod::Multipart(multipart)) => {
+                prepared.checkpoint.multipart = Some(multipart);
+            }
+            Ok(TransferMethod::SinglePart) => prepared.checkpoint.multipart = None,
+            Err(err) => warn!(
+                "upload: can't prepare multipart upload for {}: {err:?}",
+                job.file
+            ),
+        }
+        Ok(PrepareOutcome::Ready(prepared))
+    }
+
+    async fn upload(&self, job: &Job, prepared: &PreparedUpload) -> Result<(), UploadErr> {
+        let checkpoint = &prepared.checkpoint;
+        info!(
+            "upload: transferring file {} to bucket {} key {}",
+            job.file, checkpoint.bucket_name, checkpoint.object_key
+        );
+        self.transfer
+            .transfer(&prepared.credentials, checkpoint, &job.file)
+            .await?;
+
+        info!(
+            "upload: confirming upload {} for file {}",
+            checkpoint.miru_upload_id, job.file
+        );
+        self.confirm_upload(&checkpoint.miru_upload_id).await
+    }
+}
+
 impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> LiveExecutor<C, T, X> {
     pub fn new(http_client: Arc<C>, token_mngr: Arc<T>, transfer: X) -> Self {
         Self {
@@ -68,13 +109,6 @@ impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> LiveExecutor<C, T, X> {
             token_mngr,
             transfer,
         }
-    }
-
-    async fn token(&self) -> Result<Arc<Token>, UploadErr> {
-        self.token_mngr
-            .get_token()
-            .await
-            .map_err(classified_executor_err)
     }
 
     async fn reuse_or_create_upload(&self, job: &Job) -> Result<PrepareOutcome, UploadErr> {
@@ -88,8 +122,6 @@ impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> LiveExecutor<C, T, X> {
                 credentials,
             }));
         }
-        // A gone upload isn't pending, so confirm accepts it only if an earlier
-        // attempt confirmed it, and rejects a deleted or failed one.
         match self.confirm_upload(id).await {
             Ok(()) => {
                 info!("upload: upload {id} was already confirmed");
@@ -167,47 +199,12 @@ impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> LiveExecutor<C, T, X> {
         .map(|_| ())
         .map_err(classified_executor_err)
     }
-}
 
-impl<C: ClientI, T: TokenManagerExt, X: ObjectTransfer> UploadExecutor for LiveExecutor<C, T, X> {
-    async fn prepare(&self, job: &Job) -> Result<PrepareOutcome, UploadErr> {
-        let mut prepared = match self.reuse_or_create_upload(job).await? {
-            PrepareOutcome::Ready(prepared) => prepared,
-            PrepareOutcome::AlreadyUploaded => return Ok(PrepareOutcome::AlreadyUploaded),
-        };
-        // Best effort: on failure, the transfer rechecks the saved multipart upload.
-        match self
-            .transfer
-            .reuse_or_create_multipart(&prepared.credentials, &prepared.checkpoint, &job.file)
+    async fn token(&self) -> Result<Arc<Token>, UploadErr> {
+        self.token_mngr
+            .get_token()
             .await
-        {
-            Ok(TransferMethod::Multipart(multipart)) => {
-                prepared.checkpoint.multipart = Some(multipart);
-            }
-            Ok(TransferMethod::SinglePart) => prepared.checkpoint.multipart = None,
-            Err(err) => warn!(
-                "upload: can't prepare multipart upload for {}: {err:?}",
-                job.file
-            ),
-        }
-        Ok(PrepareOutcome::Ready(prepared))
-    }
-
-    async fn upload(&self, job: &Job, prepared: &PreparedUpload) -> Result<(), UploadErr> {
-        let checkpoint = &prepared.checkpoint;
-        info!(
-            "upload: transferring file {} to bucket {} key {}",
-            job.file, checkpoint.bucket_name, checkpoint.object_key
-        );
-        self.transfer
-            .transfer(&prepared.credentials, checkpoint, &job.file)
-            .await?;
-
-        info!(
-            "upload: confirming upload {} for file {}",
-            checkpoint.miru_upload_id, job.file
-        );
-        self.confirm_upload(&checkpoint.miru_upload_id).await
+            .map_err(classified_executor_err)
     }
 }
 
@@ -254,8 +251,6 @@ mod tests {
 
     #[tokio::test]
     async fn end_to_end_with_sdk_transfer_over_replayed_s3() {
-        // Same composition as production — LiveExecutor over the real
-        // SdkTransfer — with the S3 exchange replayed offline.
         let replay = replayed_put();
         let client = Arc::new(MockClient::default());
         client.set_create_upload(|| Ok(pending_response()));
@@ -274,9 +269,6 @@ mod tests {
         };
         executor.upload(&job, &prepared).await.unwrap();
 
-        // The replay client saw exactly one PUT at the expected URI — the create
-        // response's credentials and destination drove the production transfer —
-        // stamped with the create response's metadata map.
         let requests = replay.actual_requests().collect::<Vec<_>>();
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].method(), "PUT");

@@ -101,9 +101,6 @@ pub async fn is_empty(dir: &Dir) -> Result<bool, FileSysErr> {
 }
 
 pub async fn delete_if_empty_recursive(dir: &Dir) -> Result<(), FileSysErr> {
-    // a recursive implementation would be much simpler but recursion with rust
-    // async is not fun and it's still pretty simple to do with a loop
-
     struct Item {
         dir: Dir,
         seen_before: bool,
@@ -115,7 +112,6 @@ pub async fn delete_if_empty_recursive(dir: &Dir) -> Result<(), FileSysErr> {
     }];
 
     while let Some(item) = queue.pop() {
-        // attempt to remove the directory (only succeeds if empty).
         match tokio::fs::remove_dir(item.dir.path()).await {
             Ok(()) => continue,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
@@ -123,13 +119,10 @@ pub async fn delete_if_empty_recursive(dir: &Dir) -> Result<(), FileSysErr> {
             Err(err) => return Err(delete_dir_err(item.dir.clone(), err)),
         }
 
-        // not empty, but we've already seen it — skip
         if item.seen_before {
             continue;
         }
 
-        // we add the parent first so that if its children are deleted and leave it
-        // empty, it will be deleted
         queue.push(Item {
             dir: item.dir.clone(),
             seen_before: true,
@@ -142,7 +135,6 @@ pub async fn delete_if_empty_recursive(dir: &Dir) -> Result<(), FileSysErr> {
         }
     }
 
-    // final attempt on self after children have been processed
     match tokio::fs::remove_dir(dir.path()).await {
         Ok(()) => {}
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
@@ -220,13 +212,11 @@ async fn metadata(dir: &Dir) -> Result<std::fs::Metadata, FileSysErr> {
 
 /// Move this directory to a new directory.
 pub async fn move_to(dir: &Dir, dest_dir: &Dir, overwrite: Overwrite) -> Result<(), FileSysErr> {
-    // if same path, nothing to do (but still verify the source exists)
     if dir.path() == dest_dir.path() {
         dir.assert_exists()?;
         return Ok(());
     }
 
-    // ensure the parent directory of the new directory exists and create it if not
     create_if_absent(&dest_dir.parent()?).await?;
 
     if overwrite == Overwrite::Deny || !dest_dir.exists() {
@@ -242,8 +232,6 @@ pub async fn create_if_absent(dir: &Dir) -> Result<(), FileSysErr> {
 }
 
 async fn move_to_no_overwrite(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysErr> {
-    // TOCTOU note: rename() has no O_EXCL equivalent, so this pre-check is the
-    // best we can do for Overwrite::Deny. The race window is unavoidable.
     dest_dir.assert_doesnt_exist()?;
     rename_to(dir, dest_dir).await
 }
@@ -264,28 +252,22 @@ async fn rename_to(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysErr> {
 }
 
 async fn move_to_with_overwrite(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysErr> {
-    // Place the trash directory as a sibling of self (in self's parent) so
-    // its path remains valid after self is renamed in step 2.
     let trash_name = format!(".rename_trash_{}", uuid::Uuid::new_v4());
     let trash_dir = dir.parent()?.subdir(trash_name);
     delete(&trash_dir).await?;
 
-    // step 1: atomically move dest -> trash
     tokio::fs::rename(dest_dir.path(), trash_dir.path())
         .await
         .map_err(|err| move_dir_err(dest_dir.clone(), trash_dir.clone(), err))?;
 
-    // step 2: atomically move self -> dest
     match tokio::fs::rename(dir.path(), dest_dir.path()).await {
         Ok(()) => {
-            // step 3: clean up trash (best-effort)
             if let Err(err) = delete(&trash_dir).await {
                 debug_assert!(false, "failed to delete trash directory: {err}");
                 warn!("failed to delete trash directory: {err}");
             }
             Ok(())
         }
-        // rollback: restore dest from trash and report rollback failures explicitly
         Err(err) => Err(rollback_move(dir, dest_dir, trash_dir, err).await),
     }
 }
@@ -297,9 +279,7 @@ async fn rollback_move(
     move_err: std::io::Error,
 ) -> FileSysErr {
     match tokio::fs::rename(trash_dir.path(), dest_dir.path()).await {
-        // rollback succeeded — dest is restored, trash no longer exists
         Ok(()) => move_dir_err(src_dir.clone(), dest_dir.clone(), move_err),
-        // rollback failed — trash still holds the original dest contents
         Err(rollback_err) => {
             let cleanup_source = match delete(&trash_dir).await {
                 Err(FileSysErr::DeleteDirErr(err)) => Some(err.source),
@@ -378,20 +358,16 @@ mod tests {
     fn temp_dir_exists_until_guard_drops() {
         let tmp = temp("testing").unwrap();
 
-        // the directory exists while the guard is alive
         let path = tmp.path().clone();
         assert!(path.exists());
 
-        // `path()` and `subdir()` are reachable via `Deref<Target = Dir>`
         assert_eq!(tmp.path(), &path);
         let subdir = tmp.subdir("child");
         assert_eq!(subdir.path(), &path.join("child"));
 
-        // `dir()`/`to_dir()` return the same underlying path
         assert_eq!(tmp.dir().path(), &path);
         assert_eq!(tmp.to_dir().path(), &path);
 
-        // dropping the guard deletes the directory
         drop(tmp);
         assert!(!path.exists());
     }

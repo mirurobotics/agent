@@ -45,9 +45,11 @@ mod tests {
             DateTime::from_timestamp(1300, 0).unwrap()
         );
 
-        // a TTL beyond what chrono can represent saturates to "never due"
-        // instead of panicking.
-        assert_eq!(job(1000, u64::MAX).ready_at(), DateTime::<Utc>::MAX_UTC);
+        assert_eq!(
+            job(1000, u64::MAX).ready_at(),
+            DateTime::<Utc>::MAX_UTC,
+            "a TTL chrono can't represent should never come due"
+        );
     }
 
     fn job(observed_secs: i64, ttl_secs: u64) -> Job {

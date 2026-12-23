@@ -6,21 +6,6 @@ use crate::cooldown;
 
 const MAX_RETRIES: u32 = 2; // up to 3 total attempts
 
-// Subsecond nanos avoid a rand dependency; this only has to spread retries.
-fn retry_delay_ms() -> u64 {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .subsec_nanos() as u64;
-    retry_delay_from_nanos(nanos)
-}
-
-fn retry_delay_from_nanos(nanos: u64) -> u64 {
-    const BASE_MS: u64 = 500;
-    const JITTER_MS: u64 = 500; // delay = base + [0, jitter)
-    BASE_MS + (nanos % JITTER_MS)
-}
-
 /// Tries up to 3 times on network connection errors; any other error fails immediately.
 pub async fn with_retry<F, Fut, T, E>(operation: F) -> Result<T, E>
 where
@@ -35,6 +20,21 @@ where
         operation,
     )
     .await
+}
+
+// Subsecond nanos avoid a rand dependency; this only has to spread retries.
+fn retry_delay_ms() -> u64 {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .subsec_nanos() as u64;
+    retry_delay_from_nanos(nanos)
+}
+
+fn retry_delay_from_nanos(nanos: u64) -> u64 {
+    const BASE_MS: u64 = 500;
+    const JITTER_MS: u64 = 500;
+    BASE_MS + (nanos % JITTER_MS)
 }
 
 #[cfg(test)]

@@ -53,8 +53,6 @@ impl<C: ClientI, T: TokenManagerExt> Sender for HttpSender<C, T> {
         };
         match http::calibrations::create(self.http_client.as_ref(), params).await {
             Ok(_) => Ok(()),
-            // only a 2xx response body is parsed, so Miru has stored the
-            // report and there is nothing to retry
             Err(HTTPErr::UnmarshalJSONErr(err)) => {
                 warn!("calibrations: Miru accepted a report but its response could not be parsed: {err}");
                 Ok(())
@@ -77,8 +75,6 @@ impl<C: ClientI, T: TokenManagerExt> Sender for HttpSender<C, T> {
         };
         match http::calibrations::invalidate(self.http_client.as_ref(), params).await {
             Ok(_) => Ok(()),
-            // the control plane hasn't recorded the report yet, so this is
-            // retried rather than dropped like other client errors
             Err(HTTPErr::RequestFailed(err)) if err.status == StatusCode::NOT_FOUND => {
                 Err(ReportNotRecordedErr {
                     report_id,
