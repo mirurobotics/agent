@@ -3,7 +3,6 @@ use std::sync::{Arc, Mutex};
 
 // internal crates
 pub use super::http_requests::{Call, CapturedRequest};
-pub use super::http_server::*;
 use backend_api::models::{
     BaseFileRule as BackendFileRule, Calibration, CalibrationList, Deployment as BackendDeployment,
     DeploymentList, Device, GitCommit as BackendGitCommit, Release as BackendRelease,
