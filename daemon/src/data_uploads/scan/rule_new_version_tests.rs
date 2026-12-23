@@ -1,8 +1,7 @@
 // internal crates
 use crate::data_uploads::scan::rule::tests::eval_candidate_method::*;
 
-const HASH_BBBB: &str =
-    "sha256:81cc5b17018674b401b42f35ba07bb79e211239c23bffe658da1577e3e646877";
+const HASH_BBBB: &str = "sha256:81cc5b17018674b401b42f35ba07bb79e211239c23bffe658da1577e3e646877";
 
 // A new Stable version appends onto existing ledger history: the prior
 // entry is preserved, the candidate is retired, and history is [prior, new].
