@@ -15,7 +15,7 @@ pub(super) const HASH_AAAA: &str =
 pub(super) fn config(dpl_id: &str, rule_id: &str, glob: &str, window: i64) -> Config {
     Config {
         deployment: deployment(dpl_id),
-        rule: rule(rule_id, glob, window),
+        rule: upload_rule(rule_id, glob, window),
     }
 }
 
@@ -26,7 +26,7 @@ pub(super) fn deployment(id: &str) -> Deployment {
     }
 }
 
-pub(super) fn rule(rule_id: &str, glob: &str, window: i64) -> FileRule {
+pub(super) fn upload_rule(rule_id: &str, glob: &str, window: i64) -> FileRule {
     FileRule {
         id: rule_id.to_string(),
         upload: Some(FileRuleUpload {

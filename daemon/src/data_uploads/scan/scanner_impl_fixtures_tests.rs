@@ -10,6 +10,7 @@ use crate::data_uploads::scan::{
     scanner_impl::{ScannerArgs, ScannerImpl},
     sink::StableFileSink,
     state::{ScanSnapshotFile, ScannerSnapshot, StableFile},
+    state_fixtures::upload_rule,
 };
 use crate::filesys::{files, Dir, File, PathExt, WriteOptions};
 use crate::models::{Deployment, DplActivity, FileRule, FileRuleSource, FileRuleUpload};
@@ -253,10 +254,6 @@ pub(super) fn mcap_glob(dir: &Dir) -> String {
     format!("{}/*.mcap", dir.path().display())
 }
 
-pub(super) fn upload_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
-    rule_in_collection(rule_id, &format!("{rule_id}-coll"), glob, window_secs)
-}
-
 pub(super) fn rule_in_collection(
     rule_id: &str,
     upload_collection_id: &str,
@@ -264,15 +261,10 @@ pub(super) fn rule_in_collection(
     window_secs: i64,
 ) -> FileRule {
     FileRule {
-        id: rule_id.to_string(),
         upload: Some(FileRuleUpload {
             upload_collection_id: upload_collection_id.to_string(),
             ..Default::default()
         }),
-        source: FileRuleSource {
-            glob: glob.to_string(),
-            stability_window_secs: window_secs,
-        },
-        ..Default::default()
+        ..upload_rule(rule_id, glob, window_secs)
     }
 }

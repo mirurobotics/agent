@@ -271,6 +271,7 @@ mod tests {
     use crate::data_uploads::scan::scanner_impl::tests::fixtures::*;
     use crate::data_uploads::scan::sink::StableFileSink;
     use crate::data_uploads::scan::state::{Config, RuleState, ScannerSnapshot, StableFile};
+    use crate::data_uploads::scan::state_fixtures::upload_rule;
     use crate::filesys::{files, Dir, File, PathExt};
     use crate::models::FileRule;
     use crate::test_utils::filesys::dirs as test_dirs;
