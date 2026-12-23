@@ -1,6 +1,5 @@
 // internal crates
-use crate::s3::gcs::tests::*;
-use crate::s3::{S3Err, Source};
+use crate::s3::{gcs::tests::*, S3Err, Source};
 
 mod interceptor {
     use super::*;
