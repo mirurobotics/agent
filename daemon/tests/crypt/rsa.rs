@@ -251,9 +251,5 @@ pub mod sign {
     }
 }
 
-#[path = "rsa_verify.rs"]
-pub mod verify;
-
-/// OpenSSL-generated fixtures pin formats provisioned devices rely on; these must keep passing.
-#[path = "rsa_golden.rs"]
-pub mod golden;
+#[path = "rsa_signatures.rs"]
+pub mod signatures;
