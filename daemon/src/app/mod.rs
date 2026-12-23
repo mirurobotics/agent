@@ -1,4 +1,5 @@
 pub mod await_activation;
+mod data_uploads;
 pub mod errors;
 mod join_handles;
 pub mod options;
