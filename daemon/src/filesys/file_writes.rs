@@ -2,10 +2,7 @@
 use std::io::Write;
 
 // internal crates
-use crate::filesys::{
-    dirs, errors::*, file::File, files::map_io_err_for_open, path::PathExt, Atomic, Overwrite,
-    WriteOptions,
-};
+use crate::filesys::{dirs, errors::*, file::File, path::PathExt, Atomic, Overwrite, WriteOptions};
 use crate::trace;
 
 // external crates

@@ -345,21 +345,6 @@ pub async fn metadata(file: &File) -> Result<Metadata, FileSysErr> {
     })
 }
 
-pub(crate) fn map_io_err_for_open(err: std::io::Error, file: &File) -> FileSysErr {
-    if err.kind() == std::io::ErrorKind::NotFound {
-        FileSysErr::PathDoesNotExistErr(PathDoesNotExistErr {
-            path: file.path().clone(),
-            trace: trace!(),
-        })
-    } else {
-        FileSysErr::OpenFileErr(OpenFileErr {
-            source: Box::new(err),
-            file: file.clone(),
-            trace: trace!(),
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     // internal crates
