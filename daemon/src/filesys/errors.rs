@@ -3,34 +3,9 @@ use std::path::PathBuf;
 
 // internal crates
 use crate::errors::Trace;
-use crate::filesys::{dir::Dir, file::File, path::PathExt, Overwrite};
+pub use crate::filesys::dir_errors::*;
+use crate::filesys::{file::File, path::PathExt, Overwrite};
 use crate::trace;
-
-#[derive(Debug, thiserror::Error)]
-#[error("unable to find home directory")]
-pub struct UnknownHomeDirErr {
-    pub trace: Box<Trace>,
-}
-
-impl crate::errors::Error for UnknownHomeDirErr {}
-
-#[derive(Debug, thiserror::Error)]
-#[error("invalid directory name: {name}")]
-pub struct InvalidDirNameErr {
-    pub name: String,
-    pub trace: Box<Trace>,
-}
-
-impl crate::errors::Error for InvalidDirNameErr {}
-
-#[derive(Debug, thiserror::Error)]
-#[error("unable to determine directory name for directory path: {dir}")]
-pub struct UnknownDirNameErr {
-    pub dir: Dir,
-    pub trace: Box<Trace>,
-}
-
-impl crate::errors::Error for UnknownDirNameErr {}
 
 #[derive(Debug, thiserror::Error)]
 #[error("unable to determine file name for file path: {file}")]
@@ -82,15 +57,6 @@ pub struct InvalidGlobErr {
 impl crate::errors::Error for InvalidGlobErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("unable to determine parent directory for directory: {dir}")]
-pub struct UnknownParentDirForDirErr {
-    pub dir: Dir,
-    pub trace: Box<Trace>,
-}
-
-impl crate::errors::Error for UnknownParentDirForDirErr {}
-
-#[derive(Debug, thiserror::Error)]
 #[error("unable to determine parent directory for file: {file}")]
 pub struct UnknownParentDirForFileErr {
     pub file: File,
@@ -98,16 +64,6 @@ pub struct UnknownParentDirForFileErr {
 }
 
 impl crate::errors::Error for UnknownParentDirForFileErr {}
-
-#[derive(Debug, thiserror::Error)]
-#[error("failed to read directory: {dir}")]
-pub struct ReadDirErr {
-    pub dir: Dir,
-    pub source: Box<std::io::Error>,
-    pub trace: Box<Trace>,
-}
-
-impl crate::errors::Error for ReadDirErr {}
 
 #[derive(Debug, thiserror::Error)]
 #[error("failed to write file atomically: {file}")]
@@ -129,25 +85,6 @@ pub struct ConvertUTF8Err {
 impl crate::errors::Error for ConvertUTF8Err {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("failed to create directory '{dir}': {source}")]
-pub struct CreateDirErr {
-    pub source: Box<std::io::Error>,
-    pub dir: Dir,
-    pub trace: Box<Trace>,
-}
-
-impl crate::errors::Error for CreateDirErr {}
-
-#[derive(Debug, thiserror::Error)]
-#[error("failed to create temporary directory: {source}")]
-pub struct CreateTmpDirErr {
-    pub source: Box<std::io::Error>,
-    pub trace: Box<Trace>,
-}
-
-impl crate::errors::Error for CreateTmpDirErr {}
-
-#[derive(Debug, thiserror::Error)]
 #[error("failed to create temporary file: {source}")]
 pub struct CreateTmpFileErr {
     pub source: Box<std::io::Error>,
@@ -155,16 +92,6 @@ pub struct CreateTmpFileErr {
 }
 
 impl crate::errors::Error for CreateTmpFileErr {}
-
-#[derive(Debug, thiserror::Error)]
-#[error("failed to delete directory '{dir}': {source}")]
-pub struct DeleteDirErr {
-    pub source: Box<std::io::Error>,
-    pub dir: Dir,
-    pub trace: Box<Trace>,
-}
-
-impl crate::errors::Error for DeleteDirErr {}
 
 #[derive(Debug, thiserror::Error)]
 #[error("failed to delete file '{file}': {source}")]
@@ -185,26 +112,6 @@ pub struct FileMetadataErr {
 }
 
 impl crate::errors::Error for FileMetadataErr {}
-
-#[derive(Debug, thiserror::Error)]
-#[error("failed to extract metadata for directory '{dir}': {source}")]
-pub struct DirMetadataErr {
-    pub dir: Dir,
-    pub source: Box<std::io::Error>,
-    pub trace: Box<Trace>,
-}
-
-impl crate::errors::Error for DirMetadataErr {}
-
-#[derive(Debug, thiserror::Error)]
-#[error("failed to set permissions on directory '{dir}': {source}")]
-pub struct SetDirPermissionsErr {
-    pub dir: Dir,
-    pub source: Box<std::io::Error>,
-    pub trace: Box<Trace>,
-}
-
-impl crate::errors::Error for SetDirPermissionsErr {}
 
 #[derive(Debug, thiserror::Error)]
 #[error("failed to copy file '{src_file}' to '{dest_file}': {source}")]
@@ -257,15 +164,6 @@ pub struct ReadFileErr {
 }
 
 impl crate::errors::Error for ReadFileErr {}
-
-#[derive(Debug, thiserror::Error)]
-#[error("failed to determine current directory: {source}")]
-pub struct UnknownCurrentDirErr {
-    pub source: Box<std::io::Error>,
-    pub trace: Box<Trace>,
-}
-
-impl crate::errors::Error for UnknownCurrentDirErr {}
 
 #[derive(Debug, thiserror::Error)]
 #[error("failed to write to file '{file}': {source}")]
