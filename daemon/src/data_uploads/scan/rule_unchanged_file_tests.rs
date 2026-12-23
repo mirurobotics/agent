@@ -95,3 +95,8 @@ async fn touched_file_records_mtime_alias_then_quiet() {
     assert_retired_with_ledger(&scanner, &file, vec![expected]);
     assert!(scanner.state.is_latest_ledger_entry(&base));
 }
+
+fn with_mtime_alias(mut entry: StableFile, mtime: SystemTime) -> StableFile {
+    entry.mtime_aliases.push(DateTime::<Utc>::from(mtime));
+    entry
+}

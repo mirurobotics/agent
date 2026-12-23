@@ -62,12 +62,6 @@ fn ledger_entry_matching(obs: &Observation, first_observed_at: DateTime<Utc>) ->
     entry
 }
 
-fn prior_with_digest(file: File, digest: &str) -> StableFile {
-    let mut prev = stable_file(file, ts(900));
-    prev.digest = digest.to_string();
-    prev
-}
-
 fn stable_file(file: File, first_observed_at: DateTime<Utc>) -> StableFile {
     StableFile {
         file,
@@ -80,11 +74,6 @@ fn stable_file(file: File, first_observed_at: DateTime<Utc>) -> StableFile {
         deployment_id: "d".to_string(),
         file_rule_id: "r1".to_string(),
     }
-}
-
-fn with_mtime_alias(mut entry: StableFile, mtime: SystemTime) -> StableFile {
-    entry.mtime_aliases.push(DateTime::<Utc>::from(mtime));
-    entry
 }
 
 fn seed_ledger(state: &mut RuleState, file: &File, entry: StableFile) {
@@ -100,18 +89,6 @@ fn track(state: &mut RuleState, file: &File, obs: Observation) {
 fn assert_retired_with_ledger(scanner: &RuleScanner, file: &File, history: Vec<StableFile>) {
     assert!(!scanner.state.candidates.contains_key(file));
     assert_eq!(scanner.state.ledger.get(file), Some(&history));
-}
-
-fn assert_stable(outcome: Outcome) {
-    assert!(matches!(outcome, Outcome::Stable(sf) if sf.digest == HASH_AAAA));
-}
-
-fn assert_already_in_ledger(outcome: Outcome) {
-    assert!(matches!(outcome, Outcome::AlreadyInLedger { .. }));
-}
-
-fn assert_unstable(outcome: Outcome) {
-    assert!(matches!(outcome, Outcome::Unstable));
 }
 
 struct Case {
@@ -158,13 +135,6 @@ fn candidate(file: File, obs: Observation) -> Candidate {
         file,
         first_obs: obs,
     }
-}
-
-async fn state_with_preexisting(cfg: Config, file: File, now: DateTime<Utc>) -> RuleState {
-    let mut state = RuleState::new(cfg);
-    let obs = observation(&state, file.clone(), now).await;
-    state.preexisting.insert(file, obs);
-    state
 }
 
 async fn observation(state: &RuleState, file: File, timestamp: DateTime<Utc>) -> Observation {

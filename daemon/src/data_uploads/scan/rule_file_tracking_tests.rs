@@ -185,3 +185,10 @@ mod accessors {
         assert!(scanner.has_candidates());
     }
 }
+
+async fn state_with_preexisting(cfg: Config, file: File, now: DateTime<Utc>) -> RuleState {
+    let mut state = RuleState::new(cfg);
+    let obs = observation(&state, file.clone(), now).await;
+    state.preexisting.insert(file, obs);
+    state
+}
