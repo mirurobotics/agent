@@ -21,6 +21,33 @@ macro_rules! shared_cache_tests {
             shutdown {
                 default: [shutdown],
             },
+            size {
+                default: [size],
+            },
+            entry_map {
+                default: [entry_map],
+            },
+            value_map {
+                default: [value_map],
+            },
+            entries {
+                default: [entries],
+            },
+            values {
+                default: [values],
+            },
+            read_entry_optional {
+                default: [doesnt_exist, exists],
+            },
+            read_entry {
+                default: [doesnt_exist, exists],
+            },
+            read_optional {
+                default: [doesnt_exist, exists],
+            },
+            read {
+                default: [doesnt_exist, exists],
+            },
         }
         $crate::cache::harnesses::cache_suite_tests! {
             shared, $spawn_cache, $spawn_cache_with_capacity
@@ -66,6 +93,9 @@ pub mod write_if_absent;
 
 #[path = "shared_delete.rs"]
 pub mod delete;
+
+#[path = "shared_prune.rs"]
+pub mod prune;
 
 #[path = "shared_find_entries_where.rs"]
 pub mod find_entries_where;

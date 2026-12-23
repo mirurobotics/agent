@@ -6,4 +6,3 @@ pub mod file;
 pub mod file_impl;
 pub mod harnesses;
 pub mod shared;
-pub mod suite;

@@ -3,44 +3,7 @@ pub const PRUNE_CAPACITY: usize = 10;
 macro_rules! cache_suite_tests {
     ($suite:ident, $spawn_cache:expr, $spawn_cache_with_capacity:expr) => {
         $crate::cache::harnesses::cache_suite_emit! {
-            suite, $spawn_cache, $spawn_cache_with_capacity,
-            prune {
-                small: [
-                    empty_cache,
-                    cache_equal_to_max_size,
-                    remove_oldest_entries,
-                ],
-            },
-        }
-        $crate::cache::harnesses::cache_suite_emit! {
             $suite, $spawn_cache, $spawn_cache_with_capacity,
-            size {
-                default: [size],
-            },
-            entry_map {
-                default: [entry_map],
-            },
-            value_map {
-                default: [value_map],
-            },
-            entries {
-                default: [entries],
-            },
-            values {
-                default: [values],
-            },
-            read_entry_optional {
-                default: [doesnt_exist, exists],
-            },
-            read_entry {
-                default: [doesnt_exist, exists],
-            },
-            read_optional {
-                default: [doesnt_exist, exists],
-            },
-            read {
-                default: [doesnt_exist, exists],
-            },
             write {
                 default: [
                     absent_overwrite_false,
@@ -55,6 +18,13 @@ macro_rules! cache_suite_tests {
             },
             delete {
                 default: [doesnt_exist, exists],
+            },
+            prune {
+                small: [
+                    empty_cache,
+                    cache_equal_to_max_size,
+                    remove_oldest_entries,
+                ],
             },
             find_entries_where {
                 default: [find_entries_where],
