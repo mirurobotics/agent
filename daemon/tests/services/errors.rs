@@ -1,5 +1,6 @@
 // internal crates
 use crate::errors::harnesses::{assert_error, Expected};
+use crate::mocks::http_client::app_err;
 use miru_daemon::cache::errors::CacheElementNotFound;
 use miru_daemon::cache::CacheErr;
 use miru_daemon::calibrations::{CalibrationTooLargeErr, CalibrationsErr};
@@ -7,8 +8,6 @@ use miru_daemon::disk::DiskErr;
 use miru_daemon::errors::{Code, HTTPCode};
 use miru_daemon::filesys::errors::InvalidDirNameErr;
 use miru_daemon::filesys::FileSysErr;
-use miru_daemon::http::errors::MockErr as HTTPMockErr;
-use miru_daemon::http::HTTPErr;
 use miru_daemon::models::errors::DateTimeParseErr;
 use miru_daemon::models::ModelsErr;
 use miru_daemon::services::errors::{
@@ -74,12 +73,6 @@ fn storage_err() -> DiskErr {
     DiskErr::CacheErr(cache_err())
 }
 
-fn http_err() -> HTTPErr {
-    HTTPErr::MockErr(HTTPMockErr {
-        is_network_conn_err: false,
-    })
-}
-
 fn sync_err() -> SyncErr {
     SyncErr::MockErr(SyncMockErr {
         is_network_conn_err: false,
@@ -136,7 +129,7 @@ mod from_conversions {
 
     #[test]
     fn http_err_maps_to_its_variant() {
-        let err: ServiceErr = http_err().into();
+        let err: ServiceErr = app_err().into();
         assert!(matches!(err, ServiceErr::HTTPErr(_)));
     }
 

@@ -1,9 +1,8 @@
 // internal crates
-use crate::mocks::http_client::MockClient;
+use crate::mocks::http_client::{network_err, MockClient};
 use crate::test_utils::filesys::dirs as test_dirs;
 use miru_daemon::disk;
 use miru_daemon::filesys::{dirs, Dir, File, PathExt};
-use miru_daemon::http::errors::{HTTPErr, MockErr as HTTPMockErr};
 use miru_daemon::models::{self, Device, SystemMetadata};
 use miru_daemon::sync::system_metadata::{sync, SyncArgs, Synced};
 use miru_daemon::sync::SyncErr;
@@ -114,10 +113,4 @@ async fn treats_unreadable_cache_as_absent_and_updates() {
 
     assert!(matches!(err, SyncErr::HTTPClientErr(_)));
     assert_eq!(fixture.http_client.num_update_device_calls(), 1);
-}
-
-fn network_err() -> HTTPErr {
-    HTTPErr::MockErr(HTTPMockErr {
-        is_network_conn_err: true,
-    })
 }

@@ -1,5 +1,5 @@
 // internal crates
-use crate::mocks::http_client::{Call, MockClient};
+use crate::mocks::http_client::{app_err, Call, MockClient};
 use crate::test_utils::filesys::dirs as test_dirs;
 use backend_api::models::TokenResponse;
 use miru_daemon::authn::errors::AuthnErr;
@@ -7,8 +7,6 @@ use miru_daemon::authn::issue::{encode_part, issue_token, mint_jwt};
 use miru_daemon::authn::Token;
 use miru_daemon::crypt::{base64, rsa};
 use miru_daemon::filesys::{self, files, Overwrite};
-use miru_daemon::http::errors::MockErr;
-use miru_daemon::http::HTTPErr;
 
 // external crates
 use chrono::{Duration, Utc};
@@ -106,11 +104,7 @@ mod issue_token {
     async fn bubbles_http_err_from_backend() {
         let (_dir, private_key_file, public_key_file) = generate_keys().await;
         let mock_client = MockClient {
-            issue_device_token_fn: Box::new(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                }))
-            }),
+            issue_device_token_fn: Box::new(|| Err(app_err())),
             ..Default::default()
         };
 

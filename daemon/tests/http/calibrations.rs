@@ -2,7 +2,9 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 // internal crates
-use crate::mocks::http_client::{self as mock, Call, CapturedRequest, MockClient};
+use crate::mocks::http_client::{
+    self as mock, app_err, network_err, Call, CapturedRequest, MockClient,
+};
 use backend_api::models::{
     Calibration, CalibrationList, CreateCalibrationRequest, InstanceContent, InstanceFormat,
     InvalidateCalibrationRequest,
@@ -12,7 +14,6 @@ use miru_daemon::http::calibrations::{
     self, CreateParams, GetContentParams, InvalidateParams, ListAllLatestParams, ListLatestParams,
     CONTENT_TIMEOUT,
 };
-use miru_daemon::http::errors::MockErr;
 use miru_daemon::http::query::Page;
 use miru_daemon::http::{self, HTTPErr};
 
@@ -20,12 +21,6 @@ use miru_daemon::http::{self, HTTPErr};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use uuid::Uuid;
-
-fn mock_err() -> HTTPErr {
-    HTTPErr::MockErr(MockErr {
-        is_network_conn_err: false,
-    })
-}
 
 fn calibration() -> Calibration {
     Calibration {
@@ -103,11 +98,7 @@ pub mod create {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient {
-            create_calibration_fn: std::sync::Mutex::new(Box::new(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: true,
-                }))
-            })),
+            create_calibration_fn: std::sync::Mutex::new(Box::new(|| Err(network_err()))),
             ..MockClient::default()
         };
 
@@ -216,7 +207,7 @@ pub mod list_latest {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient::default();
-        mock.set_list_latest_calibrations(|| Err(mock_err()));
+        mock.set_list_latest_calibrations(|| Err(app_err()));
 
         let result = calibrations::list_latest(
             &mock,
@@ -324,7 +315,7 @@ pub mod list_all_latest {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient::default();
-        mock.set_list_latest_calibrations(|| Err(mock_err()));
+        mock.set_list_latest_calibrations(|| Err(app_err()));
 
         let result = list_all_latest(&mock).await;
 
@@ -381,7 +372,7 @@ pub mod get_content {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient::default();
-        mock.set_get_calibration_content(|_| Err(mock_err()));
+        mock.set_get_calibration_content(|_| Err(app_err()));
 
         let result = get_content(&mock).await;
 
@@ -448,7 +439,7 @@ pub mod invalidate {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient::default();
-        mock.set_invalidate_calibration(|| Err(mock_err()));
+        mock.set_invalidate_calibration(|| Err(app_err()));
 
         let result = invalidate(&mock).await;
 

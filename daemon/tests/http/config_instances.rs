@@ -1,14 +1,7 @@
 // internal crates
-use crate::mocks::http_client::{Call, CapturedRequest, MockClient};
+use crate::mocks::http_client::{app_err, Call, CapturedRequest, MockClient};
 use miru_daemon::http::config_instances::{self, GetContentParams};
-use miru_daemon::http::errors::MockErr;
 use miru_daemon::http::HTTPErr;
-
-fn mock_err() -> HTTPErr {
-    HTTPErr::MockErr(MockErr {
-        is_network_conn_err: false,
-    })
-}
 
 pub mod get_content {
     use super::*;
@@ -50,7 +43,7 @@ pub mod get_content {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient::default();
-        mock.set_get_cfg_inst_content(|_| Err(mock_err()));
+        mock.set_get_cfg_inst_content(|_| Err(app_err()));
 
         let result = config_instances::get_content(
             &mock,
