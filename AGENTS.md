@@ -36,7 +36,7 @@ Give each `impl_status_enum!` enum a hand-written `StatusEnumFixture` table and 
 The test command is `cargo test`, with no feature flags or `RUST_LOG` needed. AI agents don't run it, the linter or the coverage gate locally: push and fix failures from the CI logs. One-off checks outside the regular suite, such as benchmarks or spikes, may run locally.
 
 - Test public behavior in `daemon/tests/`, which mirrors `daemon/src/`. Declare new test modules in their parent `mod.rs`, or they silently don't run.
-- Test private code in an inline `#[cfg(test)] mod tests` at the bottom of its source file, not in separate files.
+- Test private code in an inline `#[cfg(test)] mod tests` at the bottom of its source file. When that puts the file over the `filelen` limit, move the module to `<file>_tests.rs` beside it, declared with `#[path = "<file>_tests.rs"]`. If one file can't hold it, give each group of tests its own `<file>_<topic>_tests.rs` rather than a folder.
 - Tests that initialize global logging get their own process, as in the `logs_init_*` targets.
 - Production algorithms and client construction must be the same code in normal and test builds; tests control dependencies and time. Use `#[cfg(test)]` only to add inspection or state setup, private or `pub(crate)`.
 - Put reusable fixtures in `daemon/tests/test_utils/`. Unit tests see only the subset in its `unit.rs`, whose header has the path rules shared fixtures must follow.
