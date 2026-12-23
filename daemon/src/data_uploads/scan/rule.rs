@@ -323,15 +323,15 @@ mod tests {
     // external crates
     use std::time::SystemTime;
 
+    #[path = "rule_ledger_tests.rs"]
+    mod ledger;
+
     #[path = "rule_file_tracking_tests.rs"]
     mod file_tracking;
 
     // ================================ FIXTURES =================================== //
     const HASH_AAAA: &str =
         "sha256:61be55a8e2f6b4e172338bddf184d6dbee29c98853e0a0485ecee7f27b9af0b4";
-
-    const HASH_BBBB: &str =
-        "sha256:81cc5b17018674b401b42f35ba07bb79e211239c23bffe658da1577e3e646877";
 
     fn bare_observation(file: File) -> Observation {
         Observation {
@@ -592,30 +592,6 @@ mod tests {
         }
     }
 
-    // ===================== M5: find_previous_stable_file ====================== //
-    mod find_previous_stable_file {
-        use super::*;
-
-        #[test]
-        fn absent() {
-            let file = File::new("/none/s.mcap");
-            let state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
-            let cand = candidate(file.clone(), bare_observation(file));
-            assert_eq!(super::find_previous_stable_file(&state, &cand), None);
-        }
-
-        #[test]
-        fn returns_last_ledger_entry() {
-            let file = File::new("/none/s.mcap");
-            let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
-            let first = stable_file(file.clone(), ts(900));
-            let last = stable_file(file.clone(), ts(1000));
-            state.ledger.insert(file.clone(), vec![first, last.clone()]);
-            let cand = candidate(file.clone(), bare_observation(file));
-            assert_eq!(super::find_previous_stable_file(&state, &cand), Some(&last));
-        }
-    }
-
     // ======================= M6: differs_from_previous ======================== //
     mod differs_from_previous {
         use super::*;
@@ -819,8 +795,12 @@ mod tests {
         }
     }
 
+    #[path = "."]
     mod eval_candidate_method {
         use super::*;
+
+        #[path = "rule_new_version_tests.rs"]
+        mod new_version;
 
         // Re-evaluating a file already in the ledger with identical content emits
         // nothing, leaves the ledger history unchanged, retires the candidate, and
@@ -841,28 +821,6 @@ mod tests {
                 .unwrap()
                 .is_empty());
             assert_retired_with_ledger(&scanner, &file, vec![expected]);
-        }
-
-        // A new Stable version appends onto existing ledger history: the prior
-        // entry is preserved, the candidate is retired, and history is [prior, new].
-        #[tokio::test]
-        async fn evaluate_appends_new_version_preserving_prior() {
-            let mut case = case("ver.mcap", 10).await;
-            let prior = stable_file(case.file.clone(), ts(900));
-            seed_ledger(&mut case.state, &case.file, prior.clone());
-
-            write_file(&case.file, b"bbbb").await;
-            let changed = observation(&case.state, case.file.clone(), ts(1000)).await;
-            let expected = stable_from_obs(&changed, HASH_BBBB, ts(1000), ts(1010));
-            track(&mut case.state, &case.file, changed);
-            let file = case.file.clone();
-            let mut scanner = RuleScanner::from_state(case.state, Options::default());
-
-            assert_eq!(
-                scanner.evaluate_candidates(ts(1010)).await.unwrap(),
-                vec![expected.clone()]
-            );
-            assert_retired_with_ledger(&scanner, &file, vec![prior, expected]);
         }
 
         // evaluate_candidates drops an Unstable (deleted) candidate: nothing
@@ -956,55 +914,6 @@ mod tests {
                 .is_empty());
             assert_retired_with_ledger(&scanner, &file, vec![expected]);
             assert!(scanner.state.is_latest_ledger_entry(&base));
-        }
-
-        // Changed content at a DIFFERENT size is reported as a new version.
-        #[tokio::test]
-        async fn changed_content_different_size_reports_new_version() {
-            let mut case = case("grow.mcap", 0).await;
-            let prior = ledger_entry_matching(&case.obs, ts(900));
-            seed_ledger(&mut case.state, &case.file, prior.clone());
-
-            write_file(&case.file, b"bbbbbbbb").await;
-            let changed = observation(&case.state, case.file.clone(), ts(1001)).await;
-            let expected = stable_from_obs(
-                &changed,
-                &files::sha256(&case.file).await.unwrap(),
-                ts(1001),
-                ts(1011),
-            );
-            track(&mut case.state, &case.file, changed);
-            let file = case.file.clone();
-            let mut scanner = RuleScanner::from_state(case.state, Options::default());
-
-            assert_eq!(
-                scanner.evaluate_candidates(ts(1011)).await.unwrap(),
-                vec![expected.clone()]
-            );
-            assert_retired_with_ledger(&scanner, &file, vec![prior, expected]);
-        }
-
-        // Changed content at the SAME size (different digest) is reported as a new
-        // version.
-        #[tokio::test]
-        async fn changed_content_same_size_reports_new_version() {
-            let mut case = case("same.mcap", 0).await;
-            let prior = ledger_entry_matching(&case.obs, ts(900));
-            seed_ledger(&mut case.state, &case.file, prior.clone());
-
-            write_file(&case.file, b"bbbb").await;
-            let changed = observation(&case.state, case.file.clone(), ts(1001)).await;
-            assert_eq!(changed.size, case.obs.size);
-            let expected = stable_from_obs(&changed, HASH_BBBB, ts(1001), ts(1011));
-            track(&mut case.state, &case.file, changed);
-            let file = case.file.clone();
-            let mut scanner = RuleScanner::from_state(case.state, Options::default());
-
-            assert_eq!(
-                scanner.evaluate_candidates(ts(1011)).await.unwrap(),
-                vec![expected.clone()]
-            );
-            assert_retired_with_ledger(&scanner, &file, vec![prior, expected]);
         }
 
         // A candidate that vanished mid-tick does not abort evaluation of the
@@ -1101,127 +1010,6 @@ mod tests {
             let emitted = scanner.evaluate_candidates(ts(1010)).await.unwrap();
 
             assert_eq!(emitted, vec![expected]);
-        }
-    }
-
-    // =============================== M9: LEDGER =============================== //
-    mod ledger {
-        use super::*;
-
-        // Two distinct stable files yield a ledger count of two.
-        #[tokio::test]
-        async fn ledger_count_two_distinct() {
-            let dir = test_dirs::temp("testing").unwrap();
-            let file1 = write(&dir, "one.mcap", b"aaaa").await;
-            let file2 = write(&dir, "two.mcap", b"aaaa").await;
-            let mut state = RuleState::new(config("d", "r1", &glob_for(&dir), 10));
-            let observation1 = observation(&state, file1.clone(), ts(1000)).await;
-            let observation2 = observation(&state, file2.clone(), ts(1000)).await;
-            track(&mut state, &file1, observation1);
-            track(&mut state, &file2, observation2);
-            let mut scanner = RuleScanner::from_state(state, Options::default());
-
-            scanner.evaluate_candidates(ts(1010)).await.unwrap();
-            assert_eq!(scanner.ledger_count(), 2);
-        }
-    }
-
-    // Ledger pruning runs inside the periodic discovery pass, keyed off the
-    // pass's glob set and the threshold supplied by the scanner.
-    mod prune_ledger {
-        use super::*;
-
-        const LEDGER_PRUNE_THRESHOLD: usize = 4;
-
-        // At/above the threshold, a discovery pass drops entries absent from
-        // the glob set, keeps entries for still-globbed files, and does not
-        // re-promote the (already reported, unchanged) live files.
-        #[tokio::test]
-        async fn discovery_prunes_stale_entries_at_threshold() {
-            let dir = test_dirs::temp("testing").unwrap();
-            let live_a = write(&dir, "a.mcap", b"aaaa").await;
-            let live_b = write(&dir, "b.mcap", b"aaaa").await;
-            let mut state = RuleState::new(config("d", "r1", &glob_for(&dir), 0));
-            let obs_a = observation(&state, live_a.clone(), ts(1000)).await;
-            let obs_b = observation(&state, live_b.clone(), ts(1000)).await;
-            seed_ledger(&mut state, &live_a, ledger_entry_matching(&obs_a, ts(900)));
-            seed_ledger(&mut state, &live_b, ledger_entry_matching(&obs_b, ts(900)));
-            let stale = seed_stale(&mut state, &dir, LEDGER_PRUNE_THRESHOLD);
-            let mut scanner = RuleScanner::from_state(
-                state,
-                Options {
-                    prune_threshold: LEDGER_PRUNE_THRESHOLD,
-                },
-            );
-
-            scanner.discover_candidates(ts(1001)).await.unwrap();
-
-            assert_eq!(scanner.ledger_count(), 2);
-            assert!(scanner.state.ledger.contains_key(&live_a));
-            assert!(scanner.state.ledger.contains_key(&live_b));
-            assert!(!scanner.state.ledger.contains_key(&stale[0]));
-            assert!(scanner.state.candidates.is_empty());
-        }
-
-        // Below the threshold a discovery pass prunes nothing: stale entries
-        // stay as reviewable audit history.
-        #[tokio::test]
-        async fn discovery_below_threshold_keeps_stale_entries() {
-            let dir = test_dirs::temp("testing").unwrap();
-            let live = write(&dir, "a.mcap", b"aaaa").await;
-            let mut state = RuleState::new(config("d", "r1", &glob_for(&dir), 0));
-            let obs = observation(&state, live.clone(), ts(1000)).await;
-            seed_ledger(&mut state, &live, ledger_entry_matching(&obs, ts(900)));
-            seed_stale(&mut state, &dir, LEDGER_PRUNE_THRESHOLD - 2);
-            let mut scanner = RuleScanner::from_state(
-                state,
-                Options {
-                    prune_threshold: LEDGER_PRUNE_THRESHOLD,
-                },
-            );
-
-            scanner.discover_candidates(ts(1001)).await.unwrap();
-
-            assert_eq!(scanner.ledger_count(), LEDGER_PRUNE_THRESHOLD - 1);
-        }
-
-        // The behavioral delta vs. existence-based pruning: a file that still
-        // EXISTS but no longer matches the glob is pruned — while outside the
-        // glob it can never be re-discovered, so its entry serves no dedup
-        // purpose.
-        #[tokio::test]
-        async fn discovery_prunes_existing_but_unmatched_file() {
-            let dir = test_dirs::temp("testing").unwrap();
-            let unmatched = write(&dir, "keep.txt", b"aaaa").await;
-            let mut state = RuleState::new(config("d", "r1", &glob_for(&dir), 0));
-            seed_ledger(
-                &mut state,
-                &unmatched,
-                stable_file(unmatched.clone(), ts(1000)),
-            );
-            seed_stale(&mut state, &dir, LEDGER_PRUNE_THRESHOLD);
-            let mut scanner = RuleScanner::from_state(
-                state,
-                Options {
-                    prune_threshold: LEDGER_PRUNE_THRESHOLD,
-                },
-            );
-
-            scanner.discover_candidates(ts(1001)).await.unwrap();
-
-            assert!(unmatched.exists());
-            assert!(!scanner.state.ledger.contains_key(&unmatched));
-            assert_eq!(scanner.ledger_count(), 0);
-        }
-
-        fn seed_stale(state: &mut RuleState, dir: &Dir, count: usize) -> Vec<File> {
-            let mut files = Vec::with_capacity(count);
-            for i in 0..count {
-                let file = dir.file(&format!("gone{i}.mcap"));
-                seed_ledger(state, &file, stable_file(file.clone(), ts(1000)));
-                files.push(file);
-            }
-            files
         }
     }
 }
