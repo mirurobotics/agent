@@ -218,7 +218,7 @@ mod tests {
     use tokio::sync::mpsc;
 
     // Scanner logic (rules, scanning, snapshots, sinks) is tested against
-    // ScannerImpl directly in scanner_impl.rs. These tests cover the actor:
+    // ScannerImpl directly in its unit tests. These tests cover the actor:
     // the handle, the worker loop, and shutdown.
     fn deployment(id: &str) -> Deployment {
         Deployment {
