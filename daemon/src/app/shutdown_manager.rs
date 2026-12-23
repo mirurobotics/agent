@@ -20,7 +20,7 @@ use tokio::sync::broadcast;
 use tokio::task::JoinHandle;
 use tracing::{error, info};
 
-pub(super) struct AppStateShutdownParams {
+struct AppStateShutdownParams {
     state: Arc<AppState>,
     state_handle: Pin<Box<dyn Future<Output = ()> + Send>>,
 }
