@@ -270,7 +270,8 @@ mod tests {
     use crate::data_uploads::scan::rule::RuleScanner;
     use crate::data_uploads::scan::scanner_impl::tests::fixtures::*;
     use crate::data_uploads::scan::sink::StableFileSink;
-    use crate::data_uploads::scan::state::{Config, RuleState, ScannerSnapshot, StableFile};
+    use crate::data_uploads::scan::state::{RuleState, ScannerSnapshot, StableFile};
+    use crate::data_uploads::scan::state_fixtures::{config, deployment, mcap_glob, upload_rule};
     use crate::filesys::{files, Dir, File, PathExt};
     use crate::models::FileRule;
     use crate::test_utils::filesys::dirs as test_dirs;
@@ -280,6 +281,9 @@ mod tests {
 
     #[path = "scanner_impl_rules_tests.rs"]
     mod rules;
+
+    #[path = "scanner_impl_rollout_tests.rs"]
+    mod rollout;
 
     #[path = "scanner_impl_fixtures_tests.rs"]
     mod fixtures;
@@ -333,12 +337,8 @@ mod tests {
         }
     }
 
-    #[path = "."]
     mod update_rules {
         use super::*;
-
-        #[path = "scanner_impl_rollout_tests.rs"]
-        mod rollout;
 
         // A rule set with two rules sharing one rule id is rejected whole, and
         // the previous rules leave the deployed set.

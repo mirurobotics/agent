@@ -211,8 +211,8 @@ impl Scanner {
 mod tests {
     // internal crates
     use super::{Scanner, ScannerArgs, ScannerExt, ScannerImpl, Worker};
-    use crate::data_uploads::scan::ScanErr;
-    use crate::models::{Deployment, DplActivity, FileRule, FileRuleSource};
+    use crate::data_uploads::scan::{state_fixtures::deployment, ScanErr};
+    use crate::models::{FileRule, FileRuleSource};
 
     // external crates
     use tokio::sync::mpsc;
@@ -220,15 +220,6 @@ mod tests {
     // Scanner logic (rules, scanning, snapshots, sinks) is tested against
     // ScannerImpl directly in its unit tests. These tests cover the actor:
     // the handle, the worker loop, and shutdown.
-    fn deployment(id: &str) -> Deployment {
-        Deployment {
-            id: id.to_string(),
-            activity_status: DplActivity::Deployed,
-            release_id: id.to_string(),
-            ..Default::default()
-        }
-    }
-
     fn rule(rule_id: &str) -> FileRule {
         FileRule {
             id: rule_id.to_string(),

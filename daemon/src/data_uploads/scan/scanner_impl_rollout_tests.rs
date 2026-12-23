@@ -1,5 +1,5 @@
 // internal crates
-use crate::data_uploads::scan::scanner_impl::tests::update_rules::*;
+use crate::data_uploads::scan::scanner_impl::tests::*;
 
 // Re-pushing the SAME rule id keeps the existing scanner and its ledger
 // (no re-report of an already-reported file) while refreshing the
@@ -8,7 +8,7 @@ use crate::data_uploads::scan::scanner_impl::tests::update_rules::*;
 #[tokio::test]
 async fn update_rules_refreshes_deployment_carrying_state() {
     let dir = test_dirs::temp("testing").unwrap();
-    let glob = format!("{}/*.mcap", dir.path().display());
+    let glob = mcap_glob(&dir);
 
     let clock = Clock::new(1000);
     let (mut scanner, sink) = new_scanner_with_sink(&clock);
@@ -70,7 +70,7 @@ async fn update_rules_replaces_deployed_set() {
 #[tokio::test]
 async fn update_rules_keeps_old_scanner_until_drained() {
     let dir = test_dirs::temp("testing").unwrap();
-    let glob = format!("{}/*.mcap", dir.path().display());
+    let glob = mcap_glob(&dir);
     let clock = Clock::new(1000);
     let (mut scanner, sink) = new_scanner_with_sink(&clock);
 
@@ -145,7 +145,7 @@ async fn update_rules_invalid_glob_deploys_nothing() {
 #[tokio::test]
 async fn update_rules_repush_does_not_swallow_new_files() {
     let (dir, clock, mut scanner) = single_rule(0).await;
-    let glob = format!("{}/*.mcap", dir.path().display());
+    let glob = mcap_glob(&dir);
 
     write(&dir, "late.mcap", b"aaa").await;
 

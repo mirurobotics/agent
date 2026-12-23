@@ -71,7 +71,7 @@ async fn inactive_empty_scanner_is_pruned() {
 #[tokio::test]
 async fn distinct_rules_do_not_share_dedup() {
     let dir = test_dirs::temp("testing").unwrap();
-    let glob = format!("{}/*.mcap", dir.path().display());
+    let glob = mcap_glob(&dir);
 
     let clock = Clock::new(1000);
     let (mut scanner, sink) = new_scanner_with_sink(&clock);
@@ -109,19 +109,13 @@ async fn scan_isolates_bad_glob_rule_from_emitting_sibling() {
     .unwrap();
 
     let good_dir = test_dirs::temp("testing").unwrap();
-    let good_glob = format!("{}/*.mcap", good_dir.path().display());
-    let good_cfg = Config {
-        deployment: deployment("d"),
-        rule: upload_rule("r-good", &good_glob, 0),
-    };
+    let good_glob = mcap_glob(&good_dir);
+    let good_cfg = config("d", "r-good", &good_glob, 0);
     let mut good = RuleScanner::from_state(RuleState::new(good_cfg), Options::default());
     write(&good_dir, "good.mcap", b"aaaa").await;
     good.discover_candidates(clock.now_fn()()).await.unwrap();
 
-    let bad_cfg = Config {
-        deployment: deployment("d"),
-        rule: upload_rule("r-bad", "[", 0),
-    };
+    let bad_cfg = config("d", "r-bad", "[", 0);
     let bad = RuleScanner::from_state(RuleState::new(bad_cfg), Options::default());
 
     scanner.scanners.insert("good".to_string(), good);
