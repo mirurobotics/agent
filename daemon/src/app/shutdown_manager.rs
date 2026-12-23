@@ -235,3 +235,7 @@ impl ShutdownManager {
         app_state.state_handle.await;
     }
 }
+
+#[cfg(test)]
+#[path = "shutdown_manager_tests.rs"]
+pub(super) mod tests;
