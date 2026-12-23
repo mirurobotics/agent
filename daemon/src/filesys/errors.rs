@@ -61,15 +61,6 @@ pub struct PathExistenceErr {
 impl crate::errors::Error for PathExistenceErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("path exists: {path}")]
-pub struct PathExistsErr {
-    pub path: PathBuf,
-    pub trace: Box<Trace>,
-}
-
-impl crate::errors::Error for PathExistsErr {}
-
-#[derive(Debug, thiserror::Error)]
 #[error("cannot overwrite existing file (overwrite is {overwrite:?}): {file}")]
 pub struct InvalidFileOverwriteErr {
     pub file: File,
@@ -237,33 +228,6 @@ pub struct MoveFileErr {
 impl crate::errors::Error for MoveFileErr {}
 
 #[derive(Debug, thiserror::Error)]
-#[error("failed to move directory '{src_dir}' to '{dest_dir}': {source}")]
-pub struct MoveDirErr {
-    pub source: Box<std::io::Error>,
-    pub src_dir: Dir,
-    pub dest_dir: Dir,
-    pub trace: Box<Trace>,
-}
-
-impl crate::errors::Error for MoveDirErr {}
-
-#[derive(Debug, thiserror::Error)]
-#[error(
-    "failed to move directory '{src_dir}' to '{dest_dir}' and rollback failed (trash: '{trash_dir}'): primary={primary_source}; rollback={rollback_source}; cleanup={cleanup_source:?}"
-)]
-pub struct MoveDirRollbackErr {
-    pub primary_source: Box<std::io::Error>,
-    pub rollback_source: Box<std::io::Error>,
-    pub cleanup_source: Option<Box<std::io::Error>>,
-    pub src_dir: Dir,
-    pub dest_dir: Dir,
-    pub trash_dir: Dir,
-    pub trace: Box<Trace>,
-}
-
-impl crate::errors::Error for MoveDirRollbackErr {}
-
-#[derive(Debug, thiserror::Error)]
 #[error("failed to open file '{file}': {source}")]
 pub struct OpenFileErr {
     pub source: Box<std::io::Error>,
@@ -349,8 +313,6 @@ pub enum FileSysErr {
     #[error(transparent)]
     PathExistenceErr(PathExistenceErr),
     #[error(transparent)]
-    PathExistsErr(PathExistsErr),
-    #[error(transparent)]
     UnknownParentDirForDirErr(UnknownParentDirForDirErr),
     #[error(transparent)]
     UnknownParentDirForFileErr(UnknownParentDirForFileErr),
@@ -379,10 +341,6 @@ pub enum FileSysErr {
     #[error(transparent)]
     MoveFileErr(MoveFileErr),
     #[error(transparent)]
-    MoveDirErr(MoveDirErr),
-    #[error(transparent)]
-    MoveDirRollbackErr(MoveDirRollbackErr),
-    #[error(transparent)]
     OpenFileErr(OpenFileErr),
     #[error(transparent)]
     ParseJSONErr(ParseJSONErr),
@@ -410,7 +368,6 @@ crate::impl_error!(FileSysErr {
     UnknownFileNameErr,
     PathDoesNotExistErr,
     PathExistenceErr,
-    PathExistsErr,
     UnknownParentDirForDirErr,
     UnknownParentDirForFileErr,
     AtomicWriteFileErr,
@@ -425,8 +382,6 @@ crate::impl_error!(FileSysErr {
     SetDirPermissionsErr,
     CopyFileErr,
     MoveFileErr,
-    MoveDirErr,
-    MoveDirRollbackErr,
     OpenFileErr,
     ParseJSONErr,
     ReadDirErr,

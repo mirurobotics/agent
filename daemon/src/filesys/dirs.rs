@@ -5,13 +5,12 @@ use std::collections::HashSet;
 use crate::filesys::{
     dir::Dir,
     errors::{
-        CreateDirErr, CreateTmpDirErr, DeleteDirErr, DirMetadataErr, FileSysErr, MoveDirErr,
-        MoveDirRollbackErr, PathDoesNotExistErr, ReadDirErr, SetDirPermissionsErr,
-        UnknownCurrentDirErr, UnknownHomeDirErr,
+        CreateDirErr, CreateTmpDirErr, DeleteDirErr, DirMetadataErr, FileSysErr,
+        PathDoesNotExistErr, ReadDirErr, SetDirPermissionsErr, UnknownCurrentDirErr,
+        UnknownHomeDirErr,
     },
     file::File,
     path::PathExt,
-    Overwrite,
 };
 use crate::trace;
 
@@ -210,30 +209,9 @@ async fn metadata(dir: &Dir) -> Result<std::fs::Metadata, FileSysErr> {
     })
 }
 
-/// Move this directory to a new directory.
-pub async fn move_to(dir: &Dir, dest_dir: &Dir, overwrite: Overwrite) -> Result<(), FileSysErr> {
-    if dir.path() == dest_dir.path() {
-        dir.assert_exists()?;
-        return Ok(());
-    }
-
-    create_if_absent(&dest_dir.parent()?).await?;
-
-    if overwrite == Overwrite::Deny || !dest_dir.exists() {
-        move_to_no_overwrite(dir, dest_dir).await
-    } else {
-        move_to_with_overwrite(dir, dest_dir).await
-    }
-}
-
 /// Alias for [`create`].
 pub async fn create_if_absent(dir: &Dir) -> Result<(), FileSysErr> {
     create(dir).await
-}
-
-async fn move_to_no_overwrite(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysErr> {
-    dest_dir.assert_doesnt_exist()?;
-    rename_to(dir, dest_dir).await
 }
 
 /// Creates missing parents too; an existing directory is a no-op.
@@ -242,60 +220,6 @@ pub async fn create(dir: &Dir) -> Result<(), FileSysErr> {
         .await
         .map_err(|err| create_dir_err(dir.clone(), err))?;
     Ok(())
-}
-
-async fn rename_to(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysErr> {
-    tokio::fs::rename(dir.path(), dest_dir.path())
-        .await
-        .map_err(|err| move_dir_err(dir.clone(), dest_dir.clone(), err))?;
-    Ok(())
-}
-
-async fn move_to_with_overwrite(dir: &Dir, dest_dir: &Dir) -> Result<(), FileSysErr> {
-    let trash_name = format!(".rename_trash_{}", uuid::Uuid::new_v4());
-    let trash_dir = dir.parent()?.subdir(trash_name);
-    delete(&trash_dir).await?;
-
-    tokio::fs::rename(dest_dir.path(), trash_dir.path())
-        .await
-        .map_err(|err| move_dir_err(dest_dir.clone(), trash_dir.clone(), err))?;
-
-    match tokio::fs::rename(dir.path(), dest_dir.path()).await {
-        Ok(()) => {
-            if let Err(err) = delete(&trash_dir).await {
-                debug_assert!(false, "failed to delete trash directory: {err}");
-                warn!("failed to delete trash directory: {err}");
-            }
-            Ok(())
-        }
-        Err(err) => Err(rollback_move(dir, dest_dir, trash_dir, err).await),
-    }
-}
-
-async fn rollback_move(
-    src_dir: &Dir,
-    dest_dir: &Dir,
-    trash_dir: Dir,
-    move_err: std::io::Error,
-) -> FileSysErr {
-    match tokio::fs::rename(trash_dir.path(), dest_dir.path()).await {
-        Ok(()) => move_dir_err(src_dir.clone(), dest_dir.clone(), move_err),
-        Err(rollback_err) => {
-            let cleanup_source = match delete(&trash_dir).await {
-                Err(FileSysErr::DeleteDirErr(err)) => Some(err.source),
-                _ => None,
-            };
-            FileSysErr::MoveDirRollbackErr(MoveDirRollbackErr {
-                primary_source: Box::new(move_err),
-                rollback_source: Box::new(rollback_err),
-                cleanup_source,
-                src_dir: src_dir.clone(),
-                dest_dir: dest_dir.clone(),
-                trash_dir,
-                trace: trace!(),
-            })
-        }
-    }
 }
 
 /// Delete a directory and all its contents
@@ -329,22 +253,6 @@ fn delete_dir_err(dir: Dir, err: std::io::Error) -> FileSysErr {
         dir,
         trace: trace!(),
     })
-}
-
-fn move_dir_err(src_dir: Dir, dest_dir: Dir, err: std::io::Error) -> FileSysErr {
-    if err.kind() == std::io::ErrorKind::NotFound {
-        FileSysErr::PathDoesNotExistErr(PathDoesNotExistErr {
-            path: src_dir.path().clone(),
-            trace: trace!(),
-        })
-    } else {
-        FileSysErr::MoveDirErr(MoveDirErr {
-            source: Box::new(err),
-            src_dir,
-            dest_dir,
-            trace: trace!(),
-        })
-    }
 }
 
 #[cfg(test)]
