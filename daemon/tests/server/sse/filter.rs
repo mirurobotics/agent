@@ -9,7 +9,7 @@ async fn filters_events_by_type() {
     fixture.event_hub().publish(removed()).await.unwrap();
     fixture.event_hub().publish(deployed()).await.unwrap();
 
-    let req = events_request("/v0.2/events?after=0&types=deployment.deployed");
+    let req = events_request("/v0.3/events?after=0&types=deployment.deployed");
 
     let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
     assert_eq!(status, StatusCode::OK);
@@ -32,7 +32,7 @@ async fn multiple_filter() {
     fixture.event_hub().publish(removed()).await.unwrap();
 
     let req = Request::builder()
-        .uri("/v0.2/events?after=0&types=deployment.deployed,other.type")
+        .uri("/v0.3/events?after=0&types=deployment.deployed,other.type")
         .header("Accept", "text/event-stream")
         .body(Body::empty())
         .unwrap();
@@ -56,7 +56,7 @@ async fn empty_types_param_returns_all_events() {
 
     fixture.event_hub().publish(deployed()).await.unwrap();
 
-    let req = events_request("/v0.2/events?after=0&types=");
+    let req = events_request("/v0.3/events?after=0&types=");
 
     let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
     assert_eq!(status, StatusCode::OK);
@@ -73,7 +73,7 @@ async fn only_commas_types_param_returns_all_events() {
 
     fixture.event_hub().publish(deployed()).await.unwrap();
 
-    let req = events_request("/v0.2/events?after=0&types=,,,");
+    let req = events_request("/v0.3/events?after=0&types=,,,");
 
     let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
     assert_eq!(status, StatusCode::OK);
@@ -92,7 +92,7 @@ async fn types_with_whitespace_are_trimmed() {
     fixture.event_hub().publish(removed()).await.unwrap();
 
     let req = Request::builder()
-        .uri("/v0.2/events?after=0&types=%20deployment.deployed%20,%20deployment.removed%20")
+        .uri("/v0.3/events?after=0&types=%20deployment.deployed%20,%20deployment.removed%20")
         .header("Accept", "text/event-stream")
         .body(Body::empty())
         .unwrap();

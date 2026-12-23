@@ -24,6 +24,9 @@ use http_body_util::BodyExt;
 use tokio::sync::{broadcast, mpsc};
 use tower::ServiceExt;
 
+mod cursor;
+mod filter;
+
 pub struct Fixture {
     state: Arc<State>,
     pub app: Router,

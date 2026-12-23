@@ -14,7 +14,42 @@ use http_body_util::BodyExt;
 use tower::ServiceExt;
 
 // ========================= CURSOR HANDLING ========================= //
-mod cursor;
+mod cursor {
+    use super::*;
+    use device_api_v02::models as openapi;
+
+    #[tokio::test]
+    async fn malformed_after_param_returns_400() {
+        let fixture = Fixture::new("sse_bad_cursor").await;
+
+        let req = events_request("/v0.2/events?after=notanumber");
+
+        let (status, bytes) = fixture.request(req).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(actual.error.code, "malformed_cursor");
+    }
+
+    #[tokio::test]
+    async fn expired_cursor_returns_410() {
+        let opts = SpawnOptions {
+            max_retained: 4,
+            ..SpawnOptions::default()
+        };
+        let fixture = Fixture::with_hub_opts("sse_expired_cursor", opts).await;
+
+        for _ in 0..6 {
+            fixture.event_hub().publish(deployed()).await.unwrap();
+        }
+
+        let req = events_request("/v0.2/events?after=1");
+
+        let (status, bytes) = fixture.request(req).await;
+        assert_eq!(status, StatusCode::GONE);
+        let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(actual.error.code, "cursor_expired");
+    }
+}
 
 // ========================= SSE STREAM ========================= //
 mod stream {
@@ -274,6 +309,3 @@ mod stream {
         );
     }
 }
-
-// =========================== FILTER =========================== //
-mod filter;
