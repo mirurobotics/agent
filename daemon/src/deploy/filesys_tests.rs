@@ -5,9 +5,7 @@ use std::path::PathBuf;
 // internal crates
 use crate::deploy::filesys::*;
 use crate::filesys;
-use crate::test_utils::filesys::{
-    access::make_read_only, dirs as test_dirs, files as test_files,
-};
+use crate::test_utils::filesys::{access::make_read_only, dirs as test_dirs, files as test_files};
 
 #[path = "filesys_map_err_tests.rs"]
 mod map_err;
