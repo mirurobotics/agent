@@ -1,13 +1,10 @@
 // internal crates
 use super::*;
 
-pub async fn size_impl<F, Fut, ImplT>(new_cache: F)
+pub async fn size_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
 where
-    F: Fn() -> Fut + Clone,
-    Fut: Future<Output = (crate::test_utils::filesys::dirs::TempDir, ImplT)>,
     ImplT: CacheImpl<String, String>,
 {
-    let (_tmp, mut cache) = new_cache().await;
     assert_eq!(cache.size().await.unwrap(), 0);
 
     for i in 0..10 {
