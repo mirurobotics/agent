@@ -6,6 +6,7 @@ pub mod errors;
 pub mod file;
 pub mod file_impl;
 pub mod shared;
+mod worker;
 
 pub use self::cache_impl::CacheImpl;
 pub use self::dir::DirCache;
