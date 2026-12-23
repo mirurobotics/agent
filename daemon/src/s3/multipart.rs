@@ -429,8 +429,8 @@ mod tests {
     pub mod resume {
         use super::*;
 
-        #[path = "multipart_resume_lookup_tests.rs"]
-        mod resume_lookup;
+        #[path = "multipart_resume_failure_tests.rs"]
+        mod resume_failure;
 
         const NO_SUCH_UPLOAD_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Error><Code>NoSuchUpload</Code><Message>The specified upload does not exist.</Message></Error>"#;
@@ -460,6 +460,38 @@ mod tests {
             );
 
             assert_complete_manifest(&replay, &[(1, "landed-1"), (2, "fresh-2")]);
+        }
+
+        #[tokio::test]
+        async fn open_upload_is_found() {
+            let (store, replay) = store_with(vec![ReplayEvent::new(
+                list_parts_req(),
+                list_parts_resp(&[], None),
+            )]);
+
+            let found = store
+                .has_multipart_upload(&obj("big.bin"), UPLOAD_ID)
+                .await
+                .unwrap();
+
+            assert!(found);
+            assert_eq!(actual_shapes(&replay), vec![list_parts_shape()]);
+        }
+
+        #[tokio::test]
+        async fn completed_or_aborted_upload_is_not_found() {
+            let (store, replay) = store_with(vec![ReplayEvent::new(
+                list_parts_req(),
+                resp_xml(404, NO_SUCH_UPLOAD_XML),
+            )]);
+
+            let found = store
+                .has_multipart_upload(&obj("big.bin"), UPLOAD_ID)
+                .await
+                .unwrap();
+
+            assert!(!found);
+            assert_eq!(actual_shapes(&replay), vec![list_parts_shape()]);
         }
 
         #[tokio::test]
