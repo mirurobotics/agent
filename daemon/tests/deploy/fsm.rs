@@ -20,6 +20,40 @@ fn with_error_status(error_status: DplErrStatus) -> Vec<Deployment> {
     deployments
 }
 
+fn assert_success_cooldown(actual: &Deployment, deployment: &Deployment, recovered: bool) {
+    if recovered {
+        assert!(
+            !actual.is_in_cooldown(),
+            "cooldown should be cleared on recovery"
+        );
+    } else {
+        assert_eq!(
+            actual.cooldown_ends_at, deployment.cooldown_ends_at,
+            "cooldown should be unchanged when not recovering"
+        );
+    }
+}
+
+fn with_cooldown(deployments: Vec<Deployment>, cooldown: TimeDelta) -> Vec<Deployment> {
+    deployments
+        .into_iter()
+        .map(|mut deployment| {
+            deployment.set_cooldown(cooldown);
+            deployment
+        })
+        .collect()
+}
+
+fn with_attempts(deployments: Vec<Deployment>, attempts: u32) -> Vec<Deployment> {
+    deployments
+        .into_iter()
+        .map(|mut deployment| {
+            deployment.attempts = attempts;
+            deployment
+        })
+        .collect()
+}
+
 mod next_action_fn {
     use super::*;
 
@@ -190,3 +224,6 @@ mod next_action_fn {
 
 #[path = "fsm_error.rs"]
 mod error;
+
+#[path = "fsm_removal.rs"]
+mod removal;
