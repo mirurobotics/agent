@@ -22,28 +22,6 @@ macro_rules! shared_cache_tests {
             shutdown {
                 default: [shutdown],
             },
-            write {
-                default: [
-                    absent_overwrite_false,
-                    absent_overwrite_true,
-                    exists_overwrite_false,
-                    exists_overwrite_true,
-                ],
-                small: [trigger_prune],
-            },
-            write_if_absent {
-                default: [inserts_when_absent, noop_when_present],
-            },
-            delete {
-                default: [doesnt_exist, exists],
-            },
-            prune {
-                small: [
-                    empty_cache,
-                    cache_equal_to_max_size,
-                    remove_oldest_entries,
-                ],
-            },
             find_entries_where {
                 default: [find_entries_where],
             },
@@ -82,6 +60,24 @@ macro_rules! shared_cache_tests {
                     read_entry_exists,
                     read_entry_optional_missing,
                     read_entry_optional_exists,
+                ],
+            },
+            write {
+                default: [
+                    absent_overwrite_false,
+                    absent_overwrite_true,
+                    exists_overwrite_false,
+                    exists_overwrite_true,
+                    write_if_absent_when_absent,
+                    write_if_absent_when_present,
+                    delete_missing,
+                    delete_exists,
+                ],
+                small: [
+                    trigger_prune,
+                    prune_empty_cache,
+                    prune_cache_equal_to_max_size,
+                    prune_remove_oldest_entries,
                 ],
             },
         }
@@ -127,18 +123,6 @@ pub(crate) use cache_suite_emit;
 #[path = "shared_shutdown.rs"]
 pub mod shutdown;
 
-#[path = "shared_write.rs"]
-pub mod write;
-
-#[path = "shared_write_if_absent.rs"]
-pub mod write_if_absent;
-
-#[path = "shared_delete.rs"]
-pub mod delete;
-
-#[path = "shared_prune.rs"]
-pub mod prune;
-
 #[path = "shared_find_entries_where.rs"]
 pub mod find_entries_where;
 
@@ -162,3 +146,6 @@ pub mod contents;
 
 #[path = "shared_read.rs"]
 pub mod read;
+
+#[path = "shared_write.rs"]
+pub mod write;
