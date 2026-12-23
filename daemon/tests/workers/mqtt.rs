@@ -164,7 +164,7 @@ pub mod handle_connection_events {
     }
 
     #[tokio::test]
-    async fn connack_subscribe_error_still_marks_device_connected() {
+    async fn connack_subscribe_error_still_marks_connected() {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
 
