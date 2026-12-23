@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 // internal crates
-use crate::mocks::http_client::{Call, MockClient};
+use crate::mocks::http_client::{app_err, network_err, Call, MockClient};
 use crate::test_utils::calibrations::{
     latest_cals_layout, latest_store, miru_calibration, report, report_id, reported,
 };
@@ -16,7 +16,7 @@ use backend_api::models::CalibrationList;
 use miru_daemon::authn::errors::{AuthnErr, MockError as AuthnMockError};
 use miru_daemon::calibrations::{self, latest, CalibrationsErr, Filter, Report, ReportMetadata};
 use miru_daemon::filesys::{files, WriteOptions};
-use miru_daemon::http::{errors::MockErr, HTTPErr};
+use miru_daemon::http::HTTPErr;
 
 // external crates
 use chrono::TimeDelta;
@@ -187,7 +187,7 @@ async fn a_failed_list_fails_the_call() {
     let fixture = Fixture::new();
     fixture
         .client
-        .set_list_latest_calibrations(|| Err(mock_err()));
+        .set_list_latest_calibrations(|| Err(app_err()));
 
     let result = fixture.pull(latest::DEFAULT_CAPACITY).await;
 
@@ -200,7 +200,7 @@ async fn a_failed_download_fails_the_call() {
     let fixture = Fixture::new();
     fixture.serve(&["arm", "leg"]);
     fixture.client.set_get_calibration_content(|id| match id {
-        "cal_leg" => Err(mock_err()),
+        "cal_leg" => Err(app_err()),
         _ => Ok(content(id)),
     });
 
@@ -209,13 +209,10 @@ async fn a_failed_download_fails_the_call() {
     assert!(matches!(result, Err(CalibrationsErr::HTTPErr(_))));
 }
 
-const NETWORK: bool = true;
-const OTHER: bool = false;
-
 #[tokio::test(start_paused = true)]
 async fn pull_until_success_doubles_wait_after_each_failure() {
     let fixture = Fixture::new();
-    let times = fail_lists(&fixture, &[OTHER; 3]);
+    let times = fail_lists(&fixture, &[app_err; 3]);
 
     let entries = pull_until_success(&fixture).await;
 
@@ -226,7 +223,7 @@ async fn pull_until_success_doubles_wait_after_each_failure() {
 #[tokio::test(start_paused = true)]
 async fn pull_until_success_waits_at_most_an_hour() {
     let fixture = Fixture::new();
-    let times = fail_lists(&fixture, &[OTHER; 11]);
+    let times = fail_lists(&fixture, &[app_err; 11]);
 
     pull_until_success(&fixture).await;
 
@@ -237,7 +234,7 @@ async fn pull_until_success_waits_at_most_an_hour() {
 #[tokio::test(start_paused = true)]
 async fn pull_until_success_waits_flat_10s_on_network_err() {
     let fixture = Fixture::new();
-    let times = fail_lists(&fixture, &[NETWORK; 9]);
+    let times = fail_lists(&fixture, &[network_err; 9]);
 
     let entries = pull_until_success(&fixture).await;
 
@@ -249,7 +246,7 @@ async fn pull_until_success_waits_flat_10s_on_network_err() {
 #[tokio::test(start_paused = true)]
 async fn pull_until_success_does_not_count_network_errors() {
     let fixture = Fixture::new();
-    let times = fail_lists(&fixture, &[NETWORK, NETWORK, NETWORK, OTHER]);
+    let times = fail_lists(&fixture, &[network_err, network_err, network_err, app_err]);
 
     pull_until_success(&fixture).await;
 
@@ -302,13 +299,7 @@ fn reported_after(component: &str, secs: i64) -> ReportMetadata {
     }
 }
 
-fn mock_err() -> HTTPErr {
-    HTTPErr::MockErr(MockErr {
-        is_network_conn_err: false,
-    })
-}
-
-fn fail_lists(fixture: &Fixture, failures: &[bool]) -> Arc<Mutex<Vec<Instant>>> {
+fn fail_lists(fixture: &Fixture, failures: &[fn() -> HTTPErr]) -> Arc<Mutex<Vec<Instant>>> {
     let failures = failures.to_vec();
     let list = CalibrationList {
         data: vec![miru_calibration("arm")],
@@ -320,9 +311,7 @@ fn fail_lists(fixture: &Fixture, failures: &[bool]) -> Arc<Mutex<Vec<Instant>>> 
         let mut listed = listed.lock().unwrap();
         listed.push(Instant::now());
         match failures.get(listed.len() - 1) {
-            Some(&is_network_conn_err) => Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err,
-            })),
+            Some(failure) => Err(failure()),
             None => Ok(list.clone()),
         }
     });

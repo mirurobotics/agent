@@ -1,15 +1,8 @@
 // internal crates
-use crate::mocks::http_client::{Call, CapturedRequest, MockClient};
+use crate::mocks::http_client::{app_err, Call, CapturedRequest, MockClient};
 use backend_api::models::{CreateUploadRequest, Upload, UploadCredentials, UploadWithCredentials};
-use miru_daemon::http::errors::MockErr;
 use miru_daemon::http::uploads::{self, ConfirmParams, CreateParams, VendCredentialsParams};
 use miru_daemon::http::HTTPErr;
-
-fn mock_err() -> HTTPErr {
-    HTTPErr::MockErr(MockErr {
-        is_network_conn_err: false,
-    })
-}
 
 pub mod create {
     use super::*;
@@ -55,7 +48,7 @@ pub mod create {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient {
-            create_upload_fn: std::sync::Mutex::new(Box::new(|| Err(mock_err()))),
+            create_upload_fn: std::sync::Mutex::new(Box::new(|| Err(app_err()))),
             ..MockClient::default()
         };
 
@@ -109,7 +102,7 @@ pub mod vend_credentials {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient {
-            vend_upload_credentials_fn: std::sync::Mutex::new(Box::new(|| Err(mock_err()))),
+            vend_upload_credentials_fn: std::sync::Mutex::new(Box::new(|| Err(app_err()))),
             ..MockClient::default()
         };
 
@@ -162,7 +155,7 @@ pub mod confirm {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient {
-            confirm_upload_fn: std::sync::Mutex::new(Box::new(|| Err(mock_err()))),
+            confirm_upload_fn: std::sync::Mutex::new(Box::new(|| Err(app_err()))),
             ..MockClient::default()
         };
 

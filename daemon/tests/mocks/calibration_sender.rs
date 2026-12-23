@@ -3,10 +3,11 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 // internal crates
+use super::http_client::network_err;
 use miru_daemon::calibrations::{
     CalibrationsErr, Invalidation, Report, ReportNotRecordedErr, Sender,
 };
-use miru_daemon::http::errors::{HTTPErr, MockErr, RequestFailed};
+use miru_daemon::http::errors::{HTTPErr, RequestFailed};
 use miru_daemon::http::request::Params;
 
 // external crates
@@ -102,9 +103,7 @@ impl MockCalibrationSender {
                 source: failed_request(404),
             })),
             Some(Step::Server) => Err(request_failed(500)),
-            Some(Step::Network) => Err(CalibrationsErr::HTTPErr(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: true,
-            }))),
+            Some(Step::Network) => Err(CalibrationsErr::HTTPErr(network_err())),
             Some(Step::Hang(rx)) => {
                 let _ = rx.await;
                 Ok(())

@@ -1,11 +1,12 @@
 // internal crates
 use crate::mocks::backend::{PanicBackend, StubBackend};
+use crate::mocks::http_client::network_err;
 use crate::test_utils::filesys::dirs as test_dirs;
 use backend_api::models as backend_client;
 use miru_daemon::authn::errors::{AuthnErr, MockError as AuthnMockError};
 use miru_daemon::disk::{FileRules, Releases};
 use miru_daemon::filesys::Overwrite;
-use miru_daemon::http::errors::{HTTPErr, MockErr as HttpMockErr, RequestFailed};
+use miru_daemon::http::errors::{HTTPErr, RequestFailed};
 use miru_daemon::http::request::Params as HttpParams;
 use miru_daemon::models::{FileRule, Release};
 use miru_daemon::services::errors::FileRulesNotExpandedErr;
@@ -174,9 +175,7 @@ pub mod get_release_fallback {
     #[tokio::test]
     async fn cache_miss_backend_network_err_returns_error() {
         let (_dir, rls_stor, fr_stor) = setup("fb_rls_network").await;
-        let err = ServiceErr::HTTPErr(HTTPErr::MockErr(HttpMockErr {
-            is_network_conn_err: true,
-        }));
+        let err = ServiceErr::HTTPErr(network_err());
         let stub = StubBackend::new().with_release(Err(err));
 
         let result = rls_svc::get(&rls_stor, &fr_stor, &stub, "rls_1".to_string()).await;
