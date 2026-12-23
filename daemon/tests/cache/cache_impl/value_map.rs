@@ -1,7 +1,7 @@
 // internal crates
 use super::*;
 
-pub async fn value_map_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+pub async fn value_map<ImplT>((_tmp, mut cache): (TempDir, ImplT))
 where
     ImplT: CacheImpl<String, String>,
 {

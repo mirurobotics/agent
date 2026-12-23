@@ -2,12 +2,13 @@ pub const PRUNE_CAPACITY: usize = 10;
 
 macro_rules! cache_suite_emit {
     (
-        $suite:ident,
+        $suite:ident, $spawn_cache:expr, $spawn_cache_with_capacity:expr,
         $(
             $group:ident {
-                $($test:ident => $case:ident($spawned_cache:expr)),+ $(,)?
+                default: [$($default:ident),* $(,)?],
+                small: [$($small:ident),* $(,)?] $(,)?
             }
-        ),+ $(,)?
+        ),* $(,)?
     ) => {
         $(
             pub mod $group {
@@ -15,12 +16,22 @@ macro_rules! cache_suite_emit {
 
                 $(
                     #[tokio::test]
-                    async fn $test() {
-                        $crate::cache::$suite::$group::$case($spawned_cache.await).await;
+                    async fn $default() {
+                        $crate::cache::$suite::$group::$default($spawn_cache().await).await;
                     }
-                )+
+                )*
+                $(
+                    #[tokio::test]
+                    async fn $small() {
+                        $crate::cache::$suite::$group::$small(
+                            $spawn_cache_with_capacity($crate::cache::harnesses::PRUNE_CAPACITY)
+                                .await,
+                        )
+                        .await;
+                    }
+                )*
             }
-        )+
+        )*
     };
 }
 pub(crate) use cache_suite_emit;

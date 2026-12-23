@@ -11,86 +11,95 @@ use chrono::Utc;
 macro_rules! cache_impl_tests {
     ($spawn_cache:expr, $spawn_cache_with_capacity:expr) => {
         $crate::cache::harnesses::cache_suite_emit! {
-            cache_impl,
+            cache_impl, $spawn_cache, $spawn_cache_with_capacity,
             size {
-                size => size_impl($spawn_cache()),
+                default: [size],
+                small: [],
             },
             entry_map {
-                entry_map => entry_map_impl($spawn_cache()),
+                default: [entry_map],
+                small: [],
             },
             value_map {
-                value_map => value_map_impl($spawn_cache()),
+                default: [value_map],
+                small: [],
             },
             entries {
-                entries => entries_impl($spawn_cache()),
+                default: [entries],
+                small: [],
             },
             values {
-                values => values_impl($spawn_cache()),
+                default: [values],
+                small: [],
             },
             read_entry_optional {
-                doesnt_exist => doesnt_exist_impl($spawn_cache()),
-                exists => exists_impl($spawn_cache()),
+                default: [doesnt_exist, exists],
+                small: [],
             },
             read_entry {
-                doesnt_exist => doesnt_exist_impl($spawn_cache()),
-                exists => exists_impl($spawn_cache()),
+                default: [doesnt_exist, exists],
+                small: [],
             },
             read_optional {
-                doesnt_exist => doesnt_exist_impl($spawn_cache()),
-                exists => exists_impl($spawn_cache()),
+                default: [doesnt_exist, exists],
+                small: [],
             },
             read {
-                doesnt_exist => doesnt_exist_impl($spawn_cache()),
-                exists => exists_impl($spawn_cache()),
+                default: [doesnt_exist, exists],
+                small: [],
             },
             write {
-                absent_overwrite_false => absent_overwrite_false_impl($spawn_cache()),
-                absent_overwrite_true => absent_overwrite_true_impl($spawn_cache()),
-                exists_overwrite_false => exists_overwrite_false_impl($spawn_cache()),
-                exists_overwrite_true => exists_overwrite_true_impl($spawn_cache()),
-                trigger_prune => trigger_prune_impl(
-                    $spawn_cache_with_capacity($crate::cache::harnesses::PRUNE_CAPACITY)
-                ),
+                default: [
+                    absent_overwrite_false,
+                    absent_overwrite_true,
+                    exists_overwrite_false,
+                    exists_overwrite_true,
+                ],
+                small: [trigger_prune],
             },
             write_if_absent {
-                inserts_when_absent => inserts_when_absent_impl($spawn_cache()),
-                noop_when_present => noop_when_present_impl($spawn_cache()),
+                default: [inserts_when_absent, noop_when_present],
+                small: [],
             },
             delete {
-                doesnt_exist => doesnt_exist_impl($spawn_cache()),
-                exists => exists_impl($spawn_cache()),
+                default: [doesnt_exist, exists],
+                small: [],
             },
             prune {
-                empty_cache => empty_cache_impl(
-                    $spawn_cache_with_capacity($crate::cache::harnesses::PRUNE_CAPACITY)
-                ),
-                cache_equal_to_max_size => cache_equal_to_max_size_impl(
-                    $spawn_cache_with_capacity($crate::cache::harnesses::PRUNE_CAPACITY)
-                ),
-                remove_oldest_entries => remove_oldest_entries_impl(
-                    $spawn_cache_with_capacity($crate::cache::harnesses::PRUNE_CAPACITY)
-                ),
+                default: [],
+                small: [
+                    empty_cache,
+                    cache_equal_to_max_size,
+                    remove_oldest_entries,
+                ],
             },
             find_entries_where {
-                find_entries_where => find_entries_where_impl($spawn_cache()),
+                default: [find_entries_where],
+                small: [],
             },
             find_where {
-                find_where => find_where_impl($spawn_cache()),
+                default: [find_where],
+                small: [],
             },
             find_one_entry_optional {
-                find_one_entry_optional => find_one_entry_optional_impl($spawn_cache()),
+                default: [find_one_entry_optional],
+                small: [],
             },
             find_one_optional {
-                find_one_optional => find_one_optional_impl($spawn_cache()),
+                default: [find_one_optional],
+                small: [],
             },
             find_one_entry {
-                find_one_entry => find_one_entry_impl($spawn_cache()),
+                default: [find_one_entry],
+                small: [],
             },
             find_one {
-                find_one => find_one_impl($spawn_cache()),
+                default: [find_one],
+                small: [],
             },
             get_dirty_entries {
-                get_dirty_entries => get_dirty_entries_impl($spawn_cache()),
+                default: [get_dirty_entries],
+                small: [],
             },
         }
     };
@@ -111,7 +120,7 @@ pub mod read_entry_optional;
 pub mod read_entry {
     use super::*;
 
-    pub async fn doesnt_exist_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn doesnt_exist<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -124,7 +133,7 @@ pub mod read_entry {
         ));
     }
 
-    pub async fn exists_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn exists<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -157,7 +166,7 @@ pub mod read_entry {
 pub mod read_optional {
     use super::*;
 
-    pub async fn doesnt_exist_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn doesnt_exist<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -166,7 +175,7 @@ pub mod read_optional {
         assert_eq!(read_value, None);
     }
 
-    pub async fn exists_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn exists<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -191,7 +200,7 @@ pub mod read_optional {
 pub mod read {
     use super::*;
 
-    pub async fn doesnt_exist_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn doesnt_exist<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -201,7 +210,7 @@ pub mod read {
         ));
     }
 
-    pub async fn exists_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn exists<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -226,7 +235,7 @@ pub mod read {
 pub mod write {
     use super::*;
 
-    pub async fn absent_overwrite_false_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn absent_overwrite_false<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -248,7 +257,7 @@ pub mod write {
         assert_eq!(read_entry.last_accessed, read_entry.created_at);
     }
 
-    pub async fn absent_overwrite_true_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn absent_overwrite_true<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -270,7 +279,7 @@ pub mod write {
         assert_eq!(read_entry.last_accessed, read_entry.created_at);
     }
 
-    pub async fn exists_overwrite_false_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn exists_overwrite_false<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -290,7 +299,7 @@ pub mod write {
         ));
     }
 
-    pub async fn exists_overwrite_true_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn exists_overwrite_true<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -317,7 +326,7 @@ pub mod write {
         assert!(read_entry.last_accessed > read_entry.created_at);
     }
 
-    pub async fn trigger_prune_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn trigger_prune<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -345,7 +354,7 @@ pub mod write {
 pub mod write_if_absent {
     use super::*;
 
-    pub async fn inserts_when_absent_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn inserts_when_absent<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -361,7 +370,7 @@ pub mod write_if_absent {
         assert_eq!(entry.value, value);
     }
 
-    pub async fn noop_when_present_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn noop_when_present<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -390,7 +399,7 @@ pub mod write_if_absent {
 pub mod delete {
     use super::*;
 
-    pub async fn doesnt_exist_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn doesnt_exist<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -398,7 +407,7 @@ pub mod delete {
         cache.delete(&key).await.unwrap();
     }
 
-    pub async fn exists_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn exists<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -421,14 +430,14 @@ pub mod delete {
 pub mod prune {
     use super::*;
 
-    pub async fn empty_cache_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn empty_cache<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
         cache.prune().await.unwrap();
     }
 
-    pub async fn cache_equal_to_max_size_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn cache_equal_to_max_size<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -450,7 +459,7 @@ pub mod prune {
         }
     }
 
-    pub async fn remove_oldest_entries_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn remove_oldest_entries<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -481,7 +490,7 @@ pub mod prune {
 pub mod find_entries_where {
     use super::*;
 
-    pub async fn find_entries_where_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn find_entries_where<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -522,7 +531,7 @@ pub mod find_entries_where {
 pub mod find_where {
     use super::*;
 
-    pub async fn find_where_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn find_where<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -555,7 +564,7 @@ pub mod find_where {
 pub mod find_one_entry_optional {
     use super::*;
 
-    pub async fn find_one_entry_optional_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn find_one_entry_optional<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -596,7 +605,7 @@ pub mod find_one_entry_optional {
 pub mod find_one_optional {
     use super::*;
 
-    pub async fn find_one_optional_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn find_one_optional<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -638,7 +647,7 @@ pub mod find_one_optional {
 pub mod find_one_entry {
     use super::*;
 
-    pub async fn find_one_entry_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn find_one_entry<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -678,7 +687,7 @@ pub mod find_one_entry {
 pub mod find_one {
     use super::*;
 
-    pub async fn find_one_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn find_one<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
@@ -719,7 +728,7 @@ pub mod find_one {
 pub mod get_dirty_entries {
     use super::*;
 
-    pub async fn get_dirty_entries_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
+    pub async fn get_dirty_entries<ImplT>((_tmp, mut cache): (TempDir, ImplT))
     where
         ImplT: CacheImpl<String, String>,
     {
