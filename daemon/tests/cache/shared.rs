@@ -112,7 +112,7 @@ macro_rules! cache_suite_emit {
 }
 pub(crate) use cache_suite_emit;
 
-pub async fn write_entries<ImplT>(
+async fn write_entries<ImplT>(
     cache: &Cache<ImplT, String, String>,
     ids: Range<usize>,
     overwrite: Overwrite,
