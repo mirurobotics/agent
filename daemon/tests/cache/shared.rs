@@ -1,5 +1,4 @@
 // standard crates
-use std::future::Future;
 use std::ops::Range;
 
 // internal crates
@@ -21,7 +20,7 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn test_shutdown() {
-                $crate::cache::shared::shutdown::shutdown_impl($spawn_cache).await;
+                $crate::cache::shared::shutdown::shutdown_impl($spawn_cache().await).await;
             }
         }
 
@@ -30,7 +29,7 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn test_size() {
-                $crate::cache::shared::size::size_impl($spawn_cache).await;
+                $crate::cache::shared::size::size_impl($spawn_cache().await).await;
             }
         }
 
@@ -39,7 +38,7 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn test_entry_map() {
-                $crate::cache::shared::entry_map::entry_map_impl($spawn_cache).await;
+                $crate::cache::shared::entry_map::entry_map_impl($spawn_cache().await).await;
             }
         }
 
@@ -48,7 +47,7 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn test_value_map() {
-                $crate::cache::shared::value_map::value_map_impl($spawn_cache).await;
+                $crate::cache::shared::value_map::value_map_impl($spawn_cache().await).await;
             }
         }
 
@@ -57,7 +56,7 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn test_entries() {
-                $crate::cache::shared::entries::entries_impl($spawn_cache).await;
+                $crate::cache::shared::entries::entries_impl($spawn_cache().await).await;
             }
         }
 
@@ -66,7 +65,7 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn test_values() {
-                $crate::cache::shared::values::values_impl($spawn_cache).await;
+                $crate::cache::shared::values::values_impl($spawn_cache().await).await;
             }
         }
 
@@ -75,12 +74,13 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn doesnt_exist() {
-                $crate::cache::shared::read_entry_optional::doesnt_exist_impl($spawn_cache).await;
+                $crate::cache::shared::read_entry_optional::doesnt_exist_impl($spawn_cache().await)
+                    .await;
             }
 
             #[tokio::test]
             async fn exists() {
-                $crate::cache::shared::read_entry_optional::exists_impl($spawn_cache).await;
+                $crate::cache::shared::read_entry_optional::exists_impl($spawn_cache().await).await;
             }
         }
 
@@ -89,12 +89,12 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn doesnt_exist() {
-                $crate::cache::shared::read_entry::doesnt_exist_impl($spawn_cache).await;
+                $crate::cache::shared::read_entry::doesnt_exist_impl($spawn_cache().await).await;
             }
 
             #[tokio::test]
             async fn exists() {
-                $crate::cache::shared::read_entry::exists_impl($spawn_cache).await;
+                $crate::cache::shared::read_entry::exists_impl($spawn_cache().await).await;
             }
         }
 
@@ -103,12 +103,12 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn doesnt_exist() {
-                $crate::cache::shared::read_optional::doesnt_exist_impl($spawn_cache).await;
+                $crate::cache::shared::read_optional::doesnt_exist_impl($spawn_cache().await).await;
             }
 
             #[tokio::test]
             async fn exists() {
-                $crate::cache::shared::read_optional::exists_impl($spawn_cache).await;
+                $crate::cache::shared::read_optional::exists_impl($spawn_cache().await).await;
             }
         }
 
@@ -117,12 +117,12 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn doesnt_exist() {
-                $crate::cache::shared::read::doesnt_exist_impl($spawn_cache).await;
+                $crate::cache::shared::read::doesnt_exist_impl($spawn_cache().await).await;
             }
 
             #[tokio::test]
             async fn exists() {
-                $crate::cache::shared::read::exists_impl($spawn_cache).await;
+                $crate::cache::shared::read::exists_impl($spawn_cache().await).await;
             }
         }
 
@@ -131,27 +131,34 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn absent_overwrite_false() {
-                $crate::cache::shared::write::absent_overwrite_false_impl($spawn_cache).await;
+                $crate::cache::shared::write::absent_overwrite_false_impl($spawn_cache().await)
+                    .await;
             }
 
             #[tokio::test]
             async fn absent_overwrite_true() {
-                $crate::cache::shared::write::absent_overwrite_true_impl($spawn_cache).await;
+                $crate::cache::shared::write::absent_overwrite_true_impl($spawn_cache().await)
+                    .await;
             }
 
             #[tokio::test]
             async fn exists_overwrite_false() {
-                $crate::cache::shared::write::exists_overwrite_false_impl($spawn_cache).await;
+                $crate::cache::shared::write::exists_overwrite_false_impl($spawn_cache().await)
+                    .await;
             }
 
             #[tokio::test]
             async fn exists_overwrite_true() {
-                $crate::cache::shared::write::exists_overwrite_true_impl($spawn_cache).await;
+                $crate::cache::shared::write::exists_overwrite_true_impl($spawn_cache().await)
+                    .await;
             }
 
             #[tokio::test]
             async fn trigger_prune() {
-                $crate::cache::shared::write::trigger_prune_impl($spawn_cache_with_capacity).await;
+                $crate::cache::shared::write::trigger_prune_impl(
+                    $spawn_cache_with_capacity(10).await,
+                )
+                .await;
             }
         }
 
@@ -160,13 +167,16 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn inserts_when_absent() {
-                $crate::cache::shared::write_if_absent::inserts_when_absent_impl($spawn_cache)
-                    .await;
+                $crate::cache::shared::write_if_absent::inserts_when_absent_impl(
+                    $spawn_cache().await,
+                )
+                .await;
             }
 
             #[tokio::test]
             async fn noop_when_present() {
-                $crate::cache::shared::write_if_absent::noop_when_present_impl($spawn_cache).await;
+                $crate::cache::shared::write_if_absent::noop_when_present_impl($spawn_cache().await)
+                    .await;
             }
         }
 
@@ -175,12 +185,12 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn doesnt_exist() {
-                $crate::cache::shared::delete::doesnt_exist_impl($spawn_cache).await;
+                $crate::cache::shared::delete::doesnt_exist_impl($spawn_cache().await).await;
             }
 
             #[tokio::test]
             async fn exists() {
-                $crate::cache::shared::delete::exists_impl($spawn_cache).await;
+                $crate::cache::shared::delete::exists_impl($spawn_cache().await).await;
             }
         }
 
@@ -189,13 +199,14 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn empty_cache() {
-                $crate::cache::shared::prune::empty_cache_impl($spawn_cache_with_capacity).await;
+                $crate::cache::shared::prune::empty_cache_impl($spawn_cache_with_capacity(10).await)
+                    .await;
             }
 
             #[tokio::test]
             async fn cache_equal_to_max_size() {
                 $crate::cache::shared::prune::cache_equal_to_max_size_impl(
-                    $spawn_cache_with_capacity,
+                    $spawn_cache_with_capacity(10).await,
                 )
                 .await;
             }
@@ -203,7 +214,7 @@ macro_rules! shared_cache_tests {
             #[tokio::test]
             async fn remove_oldest_entries() {
                 $crate::cache::shared::prune::remove_oldest_entries_impl(
-                    $spawn_cache_with_capacity,
+                    $spawn_cache_with_capacity(10).await,
                 )
                 .await;
             }
@@ -214,8 +225,10 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn find_entries_where() {
-                $crate::cache::shared::find_entries_where::find_entries_where_impl($spawn_cache)
-                    .await;
+                $crate::cache::shared::find_entries_where::find_entries_where_impl(
+                    $spawn_cache().await,
+                )
+                .await;
             }
         }
 
@@ -224,7 +237,7 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn find_where() {
-                $crate::cache::shared::find_where::find_where_impl($spawn_cache).await;
+                $crate::cache::shared::find_where::find_where_impl($spawn_cache().await).await;
             }
         }
 
@@ -234,7 +247,7 @@ macro_rules! shared_cache_tests {
             #[tokio::test]
             async fn find_one_entry_optional() {
                 $crate::cache::shared::find_one_entry_optional::find_one_entry_optional_impl(
-                    $spawn_cache,
+                    $spawn_cache().await,
                 )
                 .await;
             }
@@ -245,8 +258,10 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn find_one_optional() {
-                $crate::cache::shared::find_one_optional::find_one_optional_impl($spawn_cache)
-                    .await;
+                $crate::cache::shared::find_one_optional::find_one_optional_impl(
+                    $spawn_cache().await,
+                )
+                .await;
             }
         }
 
@@ -255,7 +270,8 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn find_one_entry() {
-                $crate::cache::shared::find_one_entry::find_one_entry_impl($spawn_cache).await;
+                $crate::cache::shared::find_one_entry::find_one_entry_impl($spawn_cache().await)
+                    .await;
             }
         }
 
@@ -264,7 +280,7 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn find_one() {
-                $crate::cache::shared::find_one::find_one_impl($spawn_cache).await;
+                $crate::cache::shared::find_one::find_one_impl($spawn_cache().await).await;
             }
         }
 
@@ -273,8 +289,10 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn get_dirty_entries() {
-                $crate::cache::shared::get_dirty_entries::get_dirty_entries_impl($spawn_cache)
-                    .await;
+                $crate::cache::shared::get_dirty_entries::get_dirty_entries_impl(
+                    $spawn_cache().await,
+                )
+                .await;
             }
         }
     };
@@ -295,13 +313,10 @@ pub mod values;
 pub mod read_entry_optional {
     use super::*;
 
-    pub async fn doesnt_exist_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn doesnt_exist_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
         let result = cache
             .read_entry_optional("1234567890".to_string())
             .await
@@ -309,14 +324,10 @@ pub mod read_entry_optional {
         assert!(result.is_none());
     }
 
-    pub async fn exists_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn exists_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
-
         let key = "key".to_string();
         let value = "value".to_string();
         let before_write = Utc::now();
@@ -350,13 +361,10 @@ pub mod read_entry_optional {
 pub mod read_entry {
     use super::*;
 
-    pub async fn doesnt_exist_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn doesnt_exist_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
         assert!(matches!(
             cache
                 .read_entry("1234567890".to_string())
@@ -366,14 +374,10 @@ pub mod read_entry {
         ));
     }
 
-    pub async fn exists_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn exists_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
-
         let key = "key".to_string();
         let value = "value".to_string();
         let before_write = Utc::now();
@@ -403,25 +407,19 @@ pub mod read_entry {
 pub mod read_optional {
     use super::*;
 
-    pub async fn doesnt_exist_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn doesnt_exist_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
         let key = "1234567890".to_string();
         let read_value = cache.read_optional(key.clone()).await.unwrap();
         assert_eq!(read_value, None);
     }
 
-    pub async fn exists_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn exists_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
         let key = "1234567890".to_string();
         let value = "value".to_string();
         cache
@@ -443,26 +441,20 @@ pub mod read_optional {
 pub mod read {
     use super::*;
 
-    pub async fn doesnt_exist_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn doesnt_exist_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
         assert!(matches!(
             cache.read("1234567890".to_string()).await.unwrap_err(),
             CacheErr::CacheElementNotFound(_)
         ));
     }
 
-    pub async fn exists_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn exists_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
         let key = "1234567890".to_string();
         let value = "value".to_string();
         cache
@@ -485,13 +477,10 @@ pub mod read {
 pub mod write {
     use super::*;
 
-    pub async fn absent_overwrite_false_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn absent_overwrite_false_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
         let before_write = Utc::now();
         let key = "1234567890".to_string();
         let value = "value".to_string();
@@ -510,13 +499,10 @@ pub mod write {
         assert_eq!(read_entry.last_accessed, read_entry.created_at);
     }
 
-    pub async fn absent_overwrite_true_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn absent_overwrite_true_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
         let key = "1234567890".to_string();
         let value = "value".to_string();
         let before_write = Utc::now();
@@ -535,13 +521,10 @@ pub mod write {
         assert_eq!(read_entry.last_accessed, read_entry.created_at);
     }
 
-    pub async fn exists_overwrite_false_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn exists_overwrite_false_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
         let key = "1234567890".to_string();
         let value = "value".to_string();
         cache
@@ -558,13 +541,10 @@ pub mod write {
         ));
     }
 
-    pub async fn exists_overwrite_true_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn exists_overwrite_true_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
         let key = "1234567890".to_string();
         let value = "value".to_string();
         let before_creation = Utc::now();
@@ -588,14 +568,10 @@ pub mod write {
         assert!(read_entry.last_accessed > read_entry.created_at);
     }
 
-    pub async fn trigger_prune_impl<F, Fut, ImplT>(new_cache: F)
+    pub async fn trigger_prune_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn(usize) -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = new_cache(10).await;
-
         for i in 0..11 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -620,13 +596,10 @@ pub mod write {
 pub mod write_if_absent {
     use super::*;
 
-    pub async fn inserts_when_absent_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn inserts_when_absent_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
         let key = "key1".to_string();
         let value = "value1".to_string();
         cache
@@ -639,13 +612,10 @@ pub mod write_if_absent {
         assert_eq!(entry.value, value);
     }
 
-    pub async fn noop_when_present_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn noop_when_present_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
         let key = "key1".to_string();
         cache
             .write(
@@ -671,24 +641,18 @@ pub mod write_if_absent {
 pub mod delete {
     use super::*;
 
-    pub async fn doesnt_exist_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn doesnt_exist_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
         let key = "1234567890".to_string();
         cache.delete(key.clone()).await.unwrap();
     }
 
-    pub async fn exists_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn exists_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
         let key = "1234567890".to_string();
         let value = "value".to_string();
         cache
@@ -705,24 +669,17 @@ pub mod delete {
 pub mod prune {
     use super::*;
 
-    pub async fn empty_cache_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn empty_cache_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn(usize) -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache(10).await;
         cache.prune().await.unwrap();
     }
 
-    pub async fn cache_equal_to_max_size_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn cache_equal_to_max_size_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn(usize) -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache(10).await;
-
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -741,14 +698,10 @@ pub mod prune {
         }
     }
 
-    pub async fn remove_oldest_entries_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn remove_oldest_entries_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn(usize) -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache(10).await;
-
         for i in 0..20 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -776,14 +729,10 @@ pub mod prune {
 pub mod find_entries_where {
     use super::*;
 
-    pub async fn find_entries_where_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn find_entries_where_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
-
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -821,14 +770,10 @@ pub mod find_entries_where {
 pub mod find_where {
     use super::*;
 
-    pub async fn find_where_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn find_where_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
-
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -859,14 +804,10 @@ pub mod find_where {
 pub mod find_one_entry_optional {
     use super::*;
 
-    pub async fn find_one_entry_optional_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn find_one_entry_optional_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
-
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -904,14 +845,10 @@ pub mod find_one_entry_optional {
 pub mod find_one_optional {
     use super::*;
 
-    pub async fn find_one_optional_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn find_one_optional_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
-
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -951,14 +888,10 @@ pub mod find_one_optional {
 pub mod find_one_entry {
     use super::*;
 
-    pub async fn find_one_entry_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn find_one_entry_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
-
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -995,14 +928,10 @@ pub mod find_one_entry {
 pub mod find_one {
     use super::*;
 
-    pub async fn find_one_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn find_one_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
-
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");
@@ -1041,14 +970,10 @@ pub mod find_one {
 pub mod get_dirty_entries {
     use super::*;
 
-    pub async fn get_dirty_entries_impl<F, Fut, ImplT>(spawn_cache: F)
+    pub async fn get_dirty_entries_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
     where
-        F: Fn() -> Fut + Clone,
-        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
-        let (_tmp, cache, _) = spawn_cache().await;
-
         for i in 0..10 {
             let key = format!("key{i}");
             let value = format!("value{i}");

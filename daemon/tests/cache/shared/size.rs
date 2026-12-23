@@ -1,13 +1,10 @@
 // internal crates
 use super::*;
 
-pub async fn size_impl<F, Fut, ImplT>(new_cache: F)
+pub async fn size_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
-    F: Fn() -> Fut + Clone,
-    Fut: Future<Output = SpawnedCache<ImplT>>,
     ImplT: CacheImpl<String, String>,
 {
-    let (_tmp, cache, _) = new_cache().await;
     assert_eq!(cache.size().await.unwrap(), 0);
 
     write_entries(&cache, 0..10, Overwrite::Deny).await;
