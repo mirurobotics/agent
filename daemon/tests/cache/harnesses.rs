@@ -4,28 +4,6 @@ macro_rules! cache_suite_tests {
     ($suite:ident, $spawn_cache:expr, $spawn_cache_with_capacity:expr) => {
         $crate::cache::harnesses::cache_suite_emit! {
             $suite, $spawn_cache, $spawn_cache_with_capacity,
-            write {
-                default: [
-                    absent_overwrite_false,
-                    absent_overwrite_true,
-                    exists_overwrite_false,
-                    exists_overwrite_true,
-                ],
-                small: [trigger_prune],
-            },
-            write_if_absent {
-                default: [inserts_when_absent, noop_when_present],
-            },
-            delete {
-                default: [doesnt_exist, exists],
-            },
-            prune {
-                small: [
-                    empty_cache,
-                    cache_equal_to_max_size,
-                    remove_oldest_entries,
-                ],
-            },
             find_entries_where {
                 default: [find_entries_where],
             },
@@ -43,9 +21,6 @@ macro_rules! cache_suite_tests {
             },
             find_one {
                 default: [find_one],
-            },
-            get_dirty_entries {
-                default: [get_dirty_entries],
             },
         }
     };

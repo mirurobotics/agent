@@ -48,6 +48,31 @@ macro_rules! shared_cache_tests {
             read {
                 default: [doesnt_exist, exists],
             },
+            write {
+                default: [
+                    absent_overwrite_false,
+                    absent_overwrite_true,
+                    exists_overwrite_false,
+                    exists_overwrite_true,
+                ],
+                small: [trigger_prune],
+            },
+            write_if_absent {
+                default: [inserts_when_absent, noop_when_present],
+            },
+            delete {
+                default: [doesnt_exist, exists],
+            },
+            prune {
+                small: [
+                    empty_cache,
+                    cache_equal_to_max_size,
+                    remove_oldest_entries,
+                ],
+            },
+            get_dirty_entries {
+                default: [get_dirty_entries],
+            },
         }
         $crate::cache::harnesses::cache_suite_tests! {
             shared, $spawn_cache, $spawn_cache_with_capacity

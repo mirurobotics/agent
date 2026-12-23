@@ -1,5 +1,4 @@
 // internal crates
-use crate::cache::harnesses::PRUNE_CAPACITY;
 use crate::test_utils::filesys::dirs::TempDir;
 use miru_daemon::cache::{cache_impl::CacheImpl, CacheErr};
 use miru_daemon::filesys::Overwrite;
@@ -15,18 +14,6 @@ macro_rules! cache_impl_tests {
         }
     };
 }
-
-#[path = "cache_impl_write.rs"]
-pub mod write;
-
-#[path = "cache_impl_write_if_absent.rs"]
-pub mod write_if_absent;
-
-#[path = "cache_impl_delete.rs"]
-pub mod delete;
-
-#[path = "cache_impl_prune.rs"]
-pub mod prune;
 
 #[path = "cache_impl_find_entries_where.rs"]
 pub mod find_entries_where;
@@ -45,6 +32,3 @@ pub mod find_one_entry;
 
 #[path = "cache_impl_find_one.rs"]
 pub mod find_one;
-
-#[path = "cache_impl_get_dirty_entries.rs"]
-pub mod get_dirty_entries;
