@@ -1,7 +1,8 @@
 // internal crates
 use crate::cache::{
     cache_impl::CacheImpl,
-    shared::{CacheKey, CacheValue, Command},
+    command::Command,
+    shared::{CacheKey, CacheValue},
 };
 
 // external crates

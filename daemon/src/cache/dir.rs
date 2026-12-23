@@ -1,8 +1,9 @@
 // internal crates
 use crate::cache::{
+    command::Command,
     dir_impl::DirCacheImpl,
     errors::CacheErr,
-    shared::{Cache, CacheKey, CacheValue, Command},
+    shared::{Cache, CacheKey, CacheValue},
     worker::Worker,
 };
 use crate::filesys::dir::Dir;

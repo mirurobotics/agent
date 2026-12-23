@@ -1,8 +1,9 @@
 // internal crates
 use crate::cache::{
+    command::Command,
     errors::CacheErr,
     file_impl::FileCacheImpl,
-    shared::{Cache, CacheKey, CacheValue, Command},
+    shared::{Cache, CacheKey, CacheValue},
     worker::Worker,
 };
 use crate::filesys::file::File;
