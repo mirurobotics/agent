@@ -1,31 +1,27 @@
-// standard crates
-use std::collections::HashMap;
-use std::time::Duration;
-
 // internal crates
 use crate::test_utils::{
     error_harnesses::{assert_error, Expected},
-    filesys::{files as test_files, missing_file},
+    filesys::files as test_files,
 };
 use miru_daemon::errors::{Code, Error, HTTPCode};
 use miru_daemon::filesys::file::File;
 use miru_daemon::filesys::path::PathExt;
-use miru_daemon::filesys::{files, FileSysErr, WriteOptions};
-use miru_daemon::s3::{aws, sdk, Config, Credentials, Object, Options, S3Err, Source, Store};
+use miru_daemon::filesys::{files, WriteOptions};
+use miru_daemon::s3::{aws, sdk, Config, Credentials, Object, Options, S3Err, Store};
 
 // external crates
-use aws_sdk_s3::config::retry::RetryConfig;
-use aws_sdk_s3::config::{SharedHttpClient, StalledStreamProtectionConfig};
-use aws_smithy_http_client::test_util::{NeverClient, ReplayEvent, StaticReplayClient};
-use aws_smithy_runtime_api::client::http::{
-    HttpClient, HttpConnector, HttpConnectorFuture, HttpConnectorSettings, SharedHttpConnector,
-};
-use aws_smithy_runtime_api::client::orchestrator::{HttpRequest, HttpResponse};
-use aws_smithy_runtime_api::client::result::ConnectorError;
-use aws_smithy_runtime_api::client::runtime_components::RuntimeComponents;
+use aws_sdk_s3::config::SharedHttpClient;
+use aws_smithy_http_client::test_util::{ReplayEvent, StaticReplayClient};
+use aws_smithy_runtime_api::client::http::HttpClient;
+use aws_smithy_runtime_api::client::orchestrator::HttpRequest;
 use aws_smithy_types::body::SdkBody;
 use http_body_util::BodyExt;
-use tokio::time::Instant;
+
+#[path = "store_put_tests.rs"]
+mod put;
+
+#[path = "store_get_tests.rs"]
+mod get;
 
 #[path = "store_delete_and_exists_tests.rs"]
 mod delete_and_exists;
@@ -204,9 +200,3 @@ pub mod construction {
         let _store = Store::new(Options { config, gcs: false });
     }
 }
-
-#[path = "store_put_tests.rs"]
-mod put;
-
-#[path = "store_get_tests.rs"]
-mod get;
