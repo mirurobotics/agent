@@ -1,12 +1,15 @@
 // standard crates
 use std::cell::{Cell, RefCell};
+use std::time::Duration;
 
 // internal crates
 use crate::shutdown::{Latch, RunOutcome};
 use crate::windows::{errors::ScmErr, scm::StatusSink};
 
 // external crates
-use windows_service::service::{ServiceControl, ServiceExitCode, ServiceState, ServiceStatus};
+use windows_service::service::{
+    ServiceControl, ServiceControlAccept, ServiceExitCode, ServiceState, ServiceStatus, ServiceType,
+};
 use windows_service::service_control_handler::ServiceControlHandlerResult;
 
 #[derive(Default)]
@@ -48,7 +51,7 @@ impl StatusSink for RecordingSink {
     }
 }
 
-pub(super) fn stop_pending() -> ServiceStatus {
+fn stop_pending() -> ServiceStatus {
     super::status(ServiceState::StopPending, ServiceExitCode::NO_ERROR)
 }
 
@@ -188,6 +191,98 @@ mod run_lifecycle {
                 ServiceState::Running,
                 ServiceState::Stopped,
             ],
+        );
+    }
+}
+
+mod status {
+    use super::*;
+    use crate::windows::scm::status;
+
+    #[test]
+    fn running_accepts_stop_and_shutdown_without_hint() {
+        assert_eq!(
+            status(ServiceState::Running, ServiceExitCode::NO_ERROR),
+            expected(
+                ServiceState::Running,
+                ServiceControlAccept::STOP | ServiceControlAccept::SHUTDOWN,
+                ServiceExitCode::NO_ERROR,
+                Duration::ZERO,
+            ),
+        );
+    }
+
+    #[test]
+    fn start_pending_accepts_nothing_with_30s_hint() {
+        assert_eq!(
+            status(ServiceState::StartPending, ServiceExitCode::NO_ERROR),
+            expected(
+                ServiceState::StartPending,
+                ServiceControlAccept::empty(),
+                ServiceExitCode::NO_ERROR,
+                Duration::from_secs(30),
+            ),
+        );
+    }
+
+    #[test]
+    fn stop_pending_accepts_nothing_with_30s_hint() {
+        assert_eq!(
+            stop_pending(),
+            expected(
+                ServiceState::StopPending,
+                ServiceControlAccept::empty(),
+                ServiceExitCode::NO_ERROR,
+                Duration::from_secs(30),
+            ),
+        );
+    }
+
+    #[test]
+    fn stopped_carries_the_exit_code() {
+        assert_eq!(
+            status(ServiceState::Stopped, ServiceExitCode::ServiceSpecific(1)),
+            expected(
+                ServiceState::Stopped,
+                ServiceControlAccept::empty(),
+                ServiceExitCode::ServiceSpecific(1),
+                Duration::ZERO,
+            ),
+        );
+    }
+
+    fn expected(
+        state: ServiceState,
+        controls_accepted: ServiceControlAccept,
+        exit_code: ServiceExitCode,
+        wait_hint: Duration,
+    ) -> ServiceStatus {
+        ServiceStatus {
+            service_type: ServiceType::OWN_PROCESS,
+            current_state: state,
+            controls_accepted,
+            exit_code,
+            checkpoint: 0,
+            wait_hint,
+            process_id: None,
+        }
+    }
+}
+
+mod exit_code {
+    use super::*;
+    use crate::windows::scm::exit_code;
+
+    #[test]
+    fn completed_is_no_error() {
+        assert_eq!(exit_code(RunOutcome::Completed), ServiceExitCode::NO_ERROR);
+    }
+
+    #[test]
+    fn failed_is_service_specific_one() {
+        assert_eq!(
+            exit_code(RunOutcome::Failed),
+            ServiceExitCode::ServiceSpecific(1)
         );
     }
 }
