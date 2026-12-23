@@ -279,7 +279,6 @@ pub mod run {
 
         let scanner = Arc::new(MockScanner::default());
         let syncer = Arc::new(MockSyncer::default());
-        // lint:allow(funccomment) — dropping `stores` would delete the worker's temp dir
         let (mut handle, shutdown_tx) =
             spawn_bridge(scanner.clone(), syncer.clone(), stores.clone());
 
@@ -411,7 +410,6 @@ pub mod resolve_and_push {
 
         bridge.stores.put_rule("r1", "/none/*.mcap").await;
         bridge.stores.set_release_rules("absent", &["r1"]).await;
-        // lint:allow(funccomment) — an event sent before the worker subscribes is never seen
         wait_until(|| {
             fire_sync_success(&bridge.syncer);
             !bridge.scanner.update_rules_calls().is_empty()

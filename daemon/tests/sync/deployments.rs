@@ -850,7 +850,6 @@ pub mod apply_success {
         fixture.seed_cfg_inst_content("cfg_inst_a").await;
         fixture.seed_cfg_inst_content("cfg_inst_b").await;
 
-        // lint:allow(funccomment) — different targets avoid ConflictingDeployments
         let backend_a = make_deployment("dpl_a", cfg_inst_args(&fixture, &["cfg_inst_a"]));
         let backend_b = make_archived_dpl("dpl_b", cfg_inst_args(&fixture, &["cfg_inst_b"]));
         fixture

@@ -31,13 +31,6 @@ pub async fn gen_key_pair(
     public_key_file: &filesys::File,
     overwrite: Overwrite,
 ) -> Result<(), CryptErr> {
-    // Generate the RSA key pair on a blocking thread so the 4096-bit keygen
-    // (hundreds of ms of pure CPU) does not pin an async worker thread and stall
-    // concurrent tasks (MQTT loop, poller, local socket server). Only the raw
-    // `RsaKeyPair::generate` moves into the closure; the error mapping stays in
-    // the async body so its `trace!()`/`?` machinery runs in the async context. A
-    // JoinError only occurs if the blocking task panics, which would have
-    // propagated inline before this change too, so we let it propagate.
     let key_pair = tokio::task::spawn_blocking(move || RsaKeyPair::generate(size))
         .await
         .expect("rsa keygen task panicked");
@@ -48,9 +41,6 @@ pub async fn gen_key_pair(
         })
     })?;
 
-    // Extract and write the private key (PKCS#8; keys written before the
-    // aws-lc-rs migration are PKCS#1 and stay readable via `read_private_key`'s
-    // label dispatch)
     let private_key_pem = private_key_to_pem(&key_pair)?;
     files::write_bytes(
         private_key_file,
@@ -63,7 +53,6 @@ pub async fn gen_key_pair(
     )
     .await?;
 
-    // Extract and write the public key
     let public_key_pem = public_key_to_pem(&key_pair)?;
     files::write_bytes(
         public_key_file,
@@ -116,9 +105,7 @@ fn parse_public_key_pem(pem: &[u8]) -> Result<PublicKey, CryptErr> {
 
 /// Lowercase hex SHA-256 over the DER-encoded SubjectPublicKeyInfo.
 pub fn fingerprint(key: &PublicKey) -> Result<String, CryptErr> {
-    // Must hash the SPKI DER (`PublicKeyX509Der`) — the fingerprint is the JWT
-    // `kid` the backend looks up devices by, so it must stay byte-stable.
-    // (`key.as_ref()` would yield PKCS#1 `RSAPublicKey` DER: a different hash.)
+    // lint:allow(funccomment) — the control plane finds devices by this hash of the SPKI DER
     let der = public_key_spki_der(key)?;
     let digest = digest::digest(&digest::SHA256, der.as_ref());
     let digest = digest.as_ref();
@@ -151,9 +138,7 @@ async fn sign(
     padding: &'static dyn signature::RsaEncoding,
 ) -> Result<Vec<u8>, CryptErr> {
     let key_pair = read_private_key(private_key_file).await?;
-    // The buffer must be exactly `public_modulus_len()` bytes: `sign` panics on a
-    // wrong-sized buffer rather than returning an error. The RNG argument is
-    // required by the signature but unused (PKCS#1 v1.5 is deterministic).
+    // lint:allow(funccomment) — `sign` panics unless the buffer is exactly this long
     let mut sig = vec![0u8; key_pair.public_modulus_len()];
     key_pair
         .sign(padding, &SystemRandom::new(), data, &mut sig)
@@ -229,7 +214,7 @@ async fn verify(
 ) -> Result<bool, CryptErr> {
     let pem = files::read_bytes(public_key_file).await?;
     let der = decode_spki_pem(&pem)?;
-    // Reject unparseable keys as Err (key problem), not Ok(false) (bad signature).
+    // lint:allow(funccomment) — an unparseable key is an error, not a bad signature
     public_key_from_spki_der(&der)?;
     let unparsed = UnparsedPublicKey::new(alg, &der);
     Ok(unparsed.verify(data, signature_bytes).is_ok())

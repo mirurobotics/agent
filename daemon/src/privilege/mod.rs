@@ -38,7 +38,6 @@ fn lookup_user(name: &str) -> Result<User, PrivilegeErr> {
     match User::from_name(name) {
         Ok(Some(user)) => Ok(user),
         Ok(None) => Err(not_found()),
-        // lint:allow(funccomment) — some libcs report a missing entry as ENOENT or ESRCH
         Err(Errno::ENOENT | Errno::ESRCH) => Err(not_found()),
         Err(err) => Err(PrivilegeErr::Syscall {
             call: "getpwnam_r",

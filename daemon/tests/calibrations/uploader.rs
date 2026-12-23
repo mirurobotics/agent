@@ -229,7 +229,6 @@ async fn intake_is_served_during_an_upload() {
 #[tokio::test]
 async fn a_failed_store_write_queues_nothing() {
     let mut harness = Harness::new();
-    // lint:allow(funccomment) — a report left queued would hang here
     let (_hold, hang) = oneshot::channel();
     harness.sender.push(Step::Hang(hang));
     harness.spawn().await;

@@ -96,26 +96,20 @@ impl Storage {
         capacities: Capacities,
         device_id: String,
     ) -> Result<(Storage, impl Future<Output = ()>), StorErr> {
-        // device storage
         let (device, device_handle) = init_device_storage(layout, device_id).await?;
 
-        // config instances (index + content)
         let (cfg_insts, cfg_inst_handles) = init_cfg_inst_storage(layout, capacities).await?;
 
-        // deployments
         let (deployments, deployment_handle) = init_deployment_storage(layout, capacities).await?;
 
-        // releases
         let (release_stor, release_handle) =
             Releases::spawn(64, layout.releases(), capacities.releases).await?;
         let releases = Arc::new(release_stor);
 
-        // file rules
         let (file_rule_stor, file_rule_handle) =
             FileRules::spawn(64, layout.file_rules(), capacities.file_rules).await?;
         let file_rules = Arc::new(file_rule_stor);
 
-        // git commits
         let (git_commit_stor, git_commit_handle) =
             GitCommits::spawn(64, layout.git_commits(), capacities.git_commits).await?;
         let git_commits = Arc::new(git_commit_stor);
@@ -147,7 +141,6 @@ impl Storage {
     }
 
     pub async fn shutdown(&self) -> Result<(), StorErr> {
-        // best-effort: attempt every step, return the first error at the end
         let mut first_err: Option<StorErr> = None;
 
         self.mark_device_offline(&mut first_err).await;
@@ -252,11 +245,9 @@ async fn init_cfg_inst_storage(
     layout: &StorLayout,
     capacities: Capacities,
 ) -> Result<(CfgInstStor, [JoinHandle<()>; 2]), StorErr> {
-    // config instance index
     let (cfg_inst_stor, cfg_inst_stor_handle) =
         CfgInsts::spawn(64, layout.config_instance_index(), capacities.cfg_insts).await?;
 
-    // config instance content
     let (content_stor, content_stor_handle) = CfgInstContent::spawn(
         64,
         layout.config_instance_content(),

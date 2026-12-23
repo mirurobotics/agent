@@ -358,7 +358,6 @@ pub mod reqwest_err_to_http_client_err_fn {
 
         let result = reqwest_err_to_http_client_err(err, meta(), trace());
         match result {
-            // lint:allow(funccomment) — reqwest's message doesn't say "timed out" on every platform
             HTTPErr::TimeoutErr(err) => assert!(!err.msg.is_empty()),
             other => panic!("expected TimeoutErr, got: {other}"),
         }

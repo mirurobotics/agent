@@ -151,7 +151,6 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         })) {
             error!("failed to send sync failed event: {:?}", err);
         }
-        // lint:allow(funccomment) — network errors are expected: retry at the base cooldown
         if err.is_network_conn_err() {
             debug!(
                 "unable to sync with backend due to a network connection error: {:?}",

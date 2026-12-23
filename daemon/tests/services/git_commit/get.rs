@@ -148,7 +148,6 @@ pub mod get_git_commit {
     async fn cache_write_failure_still_returns_value() {
         let (dir, stor) = setup("gc_cache_write_failure").await;
         let stor = Arc::new(stor);
-        // lint:allow(funccomment) — shutting down mid-fetch lets the cache read succeed and the write fail
         let stub = StubBackend::new()
             .with_git_commit(Ok(backend_value("gc_1")))
             .before_fetch({

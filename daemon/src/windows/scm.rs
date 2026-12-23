@@ -61,7 +61,6 @@ pub fn run(body: impl FnOnce(Latch) -> RunOutcome) {
         }
     };
     if let Err(err) = run_lifecycle(&handle, || body(latch)) {
-        // lint:allow(funccomment) — a failure before `body` installs tracing only reaches stderr
         eprintln!("miru-agent: failed to report service status: {err}");
         error!("failed to report service status: {err}");
     }

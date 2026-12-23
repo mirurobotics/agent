@@ -167,7 +167,6 @@ fn launch_agent(console: bool) {
         run_agent_as_windows_service();
         return;
     }
-    // lint:allow(funccomment) — only Windows reads the flag
     let _ = console;
     if runtime().block_on(run_agent_in_foreground()) == RunOutcome::Failed {
         std::process::exit(1);
@@ -228,7 +227,6 @@ async fn run_agent(log_options: logs::Options, latch: Latch) -> RunOutcome {
     let log_guard = match logs::init(log_options) {
         Ok(guard) => guard,
         Err(err) => {
-            // lint:allow(funccomment) — tracing isn't installed if init failed
             eprintln!("Failed to initialize logging: {err}");
             return RunOutcome::Failed;
         }
@@ -333,7 +331,6 @@ async fn get_bootstrap_backend_host() -> BackendHost {
 
 #[cfg(windows)]
 async fn await_shutdown_signal() {
-    // lint:allow(funccomment) — a Windows service stops through the SCM handler instead
     let _ = tokio::signal::ctrl_c().await;
     info!("received ctrl-c, shutting down...");
 }
