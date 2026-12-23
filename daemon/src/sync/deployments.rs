@@ -5,19 +5,14 @@ use crate::events;
 use crate::filesys::Overwrite;
 use crate::http;
 use crate::models::{self, DplActivity};
-use crate::sync::errors::*;
+use crate::sync::{bounded_requests::run_bounded, deployment_push::push_deployments, errors::*};
 use crate::trace;
 use backend_api::models::{
     self as backend_client, DeploymentActivityStatus as BackendActivityStatus,
-    UpdateDeploymentRequest,
 };
 
 // external crates
-use futures::stream::{self, StreamExt};
 use tracing::{debug, error};
-
-// Bounds in-flight backend requests per sync phase on a constrained device.
-const MAX_CONCURRENT_REQUESTS: usize = 4;
 
 // =================================== SYNC ======================================== //
 pub struct SyncArgs<'a, HTTPClientT> {
@@ -354,88 +349,5 @@ async fn emit_deployment_event(event_hub: &events::EventHub, deployment: &models
             Err(err) => error!("failed to build removed event: {err}"),
         },
         _ => {}
-    }
-}
-
-// =================================== PUSH ======================================== //
-async fn push_deployments<HTTPClientT: http::ClientI>(
-    http_client: &HTTPClientT,
-    storage: &disk::Deployments,
-    token: &str,
-) -> Result<(), SyncErr> {
-    let dirty_entries = storage.get_dirty_entries().await?;
-    debug!("found {} dirty deployments to push", dirty_entries.len(),);
-
-    run_bounded(dirty_entries, |entry| {
-        push_deployment(http_client, storage, entry.value, token)
-    })
-    .await
-}
-
-async fn push_deployment<HTTPClientT: http::ClientI>(
-    http_client: &HTTPClientT,
-    storage: &disk::Deployments,
-    deployment: models::Deployment,
-    token: &str,
-) -> Result<(), SyncErr> {
-    let activity = Some((&deployment.activity_status).into());
-    let error_status = Some((&deployment.error_status).into());
-    let payload = UpdateDeploymentRequest {
-        activity_status: activity,
-        error_status,
-        deployed_at: deployment
-            .deployed_at
-            .map(|timestamp| timestamp.to_rfc3339()),
-        archived_at: deployment
-            .archived_at
-            .map(|timestamp| timestamp.to_rfc3339()),
-    };
-
-    debug!(
-        "pushing deployment '{}' updates to server: {:?}",
-        deployment.id, payload
-    );
-
-    http::with_retry(|| {
-        let params = http::deployments::UpdateParams {
-            id: &deployment.id,
-            updates: &payload,
-            token,
-        };
-        http::deployments::update(http_client, params)
-    })
-    .await?;
-
-    storage
-        .write(
-            deployment.id.clone(),
-            deployment,
-            |_, _| false,
-            Overwrite::Allow,
-        )
-        .await
-        .map_err(SyncErr::from)
-}
-
-// ================================== HELPERS ====================================== //
-async fn run_bounded<T, F, Fut>(items: Vec<T>, operation: F) -> Result<(), SyncErr>
-where
-    F: FnMut(T) -> Fut,
-    Fut: std::future::Future<Output = Result<(), SyncErr>>,
-{
-    let errors: Vec<SyncErr> = stream::iter(items)
-        .map(operation)
-        .buffer_unordered(MAX_CONCURRENT_REQUESTS)
-        .filter_map(|result| async move { result.err() })
-        .collect()
-        .await;
-
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(SyncErr::SyncErrors(SyncErrors {
-            errors,
-            trace: trace!(),
-        }))
     }
 }
