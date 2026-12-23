@@ -88,7 +88,7 @@ async fn recovery_clears_error_status_and_pushes() {
 }
 
 #[tokio::test]
-async fn apply_error_pushes_retrying_status() {
+async fn content_fetch_error_pushes_retrying_status() {
     let fixture = Fixture::new("cross_error_retrying_push").await;
 
     let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
@@ -121,7 +121,7 @@ async fn apply_error_pushes_retrying_status() {
 }
 
 #[tokio::test]
-async fn apply_error_still_pushes_retrying_status() {
+async fn file_write_error_pushes_retrying_status() {
     let fixture = Fixture::new("apply_err_push_status").await;
 
     let bad_cfg = vec![CfgInstArgs {
