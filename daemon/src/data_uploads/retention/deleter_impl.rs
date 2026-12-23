@@ -811,19 +811,6 @@ mod tests {
             max_secs: 40,
         };
 
-        async fn backoff_deleter(clock: &Clock, state_path: Option<&File>) -> DeleterImpl {
-            let snapshot_file = match state_path {
-                Some(path) => Some(snapshot_file(path).await),
-                None => None,
-            };
-            DeleterImpl::new(DeleterArgs {
-                now_fn: Arc::new(clock.now_fn()),
-                backoff: BACKOFF,
-                snapshot_file,
-                ..DeleterArgs::default()
-            })
-        }
-
         #[tokio::test]
         async fn failure_defers_the_next_attempt() {
             let dir = test_dirs::temp("delete-backoff-defer").unwrap();
@@ -913,6 +900,19 @@ mod tests {
             let due = DateTime::from_timestamp(1010, 0).unwrap();
             assert_eq!(deleter.queue.count_ready(due), 1);
             assert!(deleter.queue.next_ready(due).is_some());
+        }
+
+        async fn backoff_deleter(clock: &Clock, state_path: Option<&File>) -> DeleterImpl {
+            let snapshot_file = match state_path {
+                Some(path) => Some(snapshot_file(path).await),
+                None => None,
+            };
+            DeleterImpl::new(DeleterArgs {
+                now_fn: Arc::new(clock.now_fn()),
+                backoff: BACKOFF,
+                snapshot_file,
+                ..DeleterArgs::default()
+            })
         }
     }
 

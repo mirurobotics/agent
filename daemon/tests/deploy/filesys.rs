@@ -43,6 +43,15 @@ impl Fixture {
         self.temp_dir.path().join(rel).display().to_string()
     }
 
+    async fn seed_new_cfg_inst(&self, filepath: &str, content: &str) -> ConfigInstance {
+        let cfg_inst = ConfigInstance {
+            filepath: filepath.to_string(),
+            ..Default::default()
+        };
+        self.seed_cfg_inst(&cfg_inst, content.to_string()).await;
+        cfg_inst
+    }
+
     async fn seed_cfg_inst(&self, cfg_inst: &ConfigInstance, content: String) {
         self.cfg_inst_index
             .write(
@@ -62,15 +71,6 @@ impl Fixture {
             )
             .await
             .unwrap();
-    }
-
-    async fn seed_new_cfg_inst(&self, filepath: &str, content: &str) -> ConfigInstance {
-        let cfg_inst = ConfigInstance {
-            filepath: filepath.to_string(),
-            ..Default::default()
-        };
-        self.seed_cfg_inst(&cfg_inst, content.to_string()).await;
-        cfg_inst
     }
 
     fn new_queued(&self, cfg_insts: &[ConfigInstance]) -> Deployment {
@@ -101,13 +101,6 @@ impl Fixture {
         }
     }
 
-    fn storage_ref(&self) -> disk::CfgInstRef<'_> {
-        disk::CfgInstRef {
-            index: &self.cfg_inst_index,
-            content: &self.cfg_inst_content,
-        }
-    }
-
     async fn deploy(&self, deployment: &Deployment) -> Result<(), DeployErr> {
         deploy(&self.storage_ref(), deployment).await
     }
@@ -118,6 +111,13 @@ impl Fixture {
         keeps: &[filesys::File],
     ) -> Result<(), DeployErr> {
         remove(&self.storage_ref(), deployment, keeps).await
+    }
+
+    fn storage_ref(&self) -> disk::CfgInstRef<'_> {
+        disk::CfgInstRef {
+            index: &self.cfg_inst_index,
+            content: &self.cfg_inst_content,
+        }
     }
 }
 
@@ -575,24 +575,6 @@ pub mod deploy_func_validation_errs {
 pub mod deploy_func_backup_errs {
     use super::*;
 
-    async fn create_subdir(fixture: &Fixture, name: &str) -> (filesys::Dir, String) {
-        let dir = fixture.temp_dir.subdir(name);
-        dirs::create(&dir).await.unwrap();
-        let path = dir.path().display().to_string();
-        (dir, path)
-    }
-
-    // Windows reports `PermissionDenied` for this open, so the error differs by platform.
-    #[cfg(unix)]
-    fn is_backup_copy_failure(result: &Result<(), DeployErr>) -> bool {
-        matches!(result, Err(DeployErr::FileSysErr(_)))
-    }
-
-    #[cfg(windows)]
-    fn is_backup_copy_failure(result: &Result<(), DeployErr>) -> bool {
-        matches!(result, Err(DeployErr::BackupAccessDenied(_)))
-    }
-
     #[tokio::test]
     async fn directory_destination_fails_the_backup_copy() {
         let fixture = Fixture::new().await;
@@ -655,17 +637,29 @@ pub mod deploy_func_backup_errs {
 
         assert_no_backup_files(fixture.temp_dir.dir()).await;
     }
+
+    // Windows reports `PermissionDenied` for this open, so the error differs by platform.
+    #[cfg(unix)]
+    fn is_backup_copy_failure(result: &Result<(), DeployErr>) -> bool {
+        matches!(result, Err(DeployErr::FileSysErr(_)))
+    }
+
+    #[cfg(windows)]
+    fn is_backup_copy_failure(result: &Result<(), DeployErr>) -> bool {
+        matches!(result, Err(DeployErr::BackupAccessDenied(_)))
+    }
+
+    async fn create_subdir(fixture: &Fixture, name: &str) -> (filesys::Dir, String) {
+        let dir = fixture.temp_dir.subdir(name);
+        dirs::create(&dir).await.unwrap();
+        let path = dir.path().display().to_string();
+        (dir, path)
+    }
 }
 
 pub mod deploy_func_write_errs {
     use super::*;
     use miru_daemon::filesys::PathExt;
-
-    async fn create_parent_as_file(fixture: &Fixture, parent: &str, name: &str) -> String {
-        let blocker = fixture.temp_dir.file(parent);
-        test_files::seed(&blocker, "not-a-dir").await;
-        blocker.path().join(name).display().to_string()
-    }
 
     #[tokio::test]
     async fn write_fails_when_parent_is_a_file() {
@@ -806,23 +800,17 @@ pub mod deploy_func_write_errs {
 
         assert_no_backup_files(fixture.temp_dir.dir()).await;
     }
+
+    async fn create_parent_as_file(fixture: &Fixture, parent: &str, name: &str) -> String {
+        let blocker = fixture.temp_dir.file(parent);
+        test_files::seed(&blocker, "not-a-dir").await;
+        blocker.path().join(name).display().to_string()
+    }
 }
 
 pub mod remove_func_success {
     use super::*;
     use miru_daemon::filesys::PathExt;
-
-    async fn seed_and_deploy(fixture: &Fixture, rel: &str, content: &str) -> ConfigInstance {
-        let filepath = fixture.fixture_path(rel).await;
-        let cfg_inst = ConfigInstance {
-            filepath,
-            ..Default::default()
-        };
-        fixture.seed_cfg_inst(&cfg_inst, content.to_string()).await;
-        let deploy_dpl = fixture.new_queued(std::slice::from_ref(&cfg_inst));
-        fixture.deploy(&deploy_dpl).await.unwrap();
-        cfg_inst
-    }
 
     #[tokio::test]
     async fn remove_one_file() {
@@ -927,6 +915,18 @@ pub mod remove_func_success {
             dest.path().is_dir(),
             "directory destination should still exist since delete was blocked"
         );
+    }
+
+    async fn seed_and_deploy(fixture: &Fixture, rel: &str, content: &str) -> ConfigInstance {
+        let filepath = fixture.fixture_path(rel).await;
+        let cfg_inst = ConfigInstance {
+            filepath,
+            ..Default::default()
+        };
+        fixture.seed_cfg_inst(&cfg_inst, content.to_string()).await;
+        let deploy_dpl = fixture.new_queued(std::slice::from_ref(&cfg_inst));
+        fixture.deploy(&deploy_dpl).await.unwrap();
+        cfg_inst
     }
 }
 
