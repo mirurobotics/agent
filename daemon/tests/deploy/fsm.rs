@@ -227,3 +227,6 @@ mod error;
 
 #[path = "fsm_removal.rs"]
 mod removal;
+
+#[path = "fsm_deploy.rs"]
+mod deploy;
