@@ -20,42 +20,6 @@ use tokio::time::timeout;
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(5);
 
-async fn within<T>(fut: impl Future<Output = T>) -> T {
-    timeout(TEST_TIMEOUT, fut).await.expect("test timed out")
-}
-
-fn stable_file(name: &str, deployment_id: &str, rule_id: &str) -> StableFile {
-    StableFile {
-        file: File::new(format!("/data/{name}")),
-        size: 128,
-        digest: format!("sha256:{name}"),
-        mtime: DateTime::from_timestamp(1000, 0).unwrap(),
-        mtime_aliases: Vec::new(),
-        first_observed_at: DateTime::from_timestamp(900, 0).unwrap(),
-        last_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),
-        deployment_id: deployment_id.to_string(),
-        file_rule_id: rule_id.to_string(),
-    }
-}
-
-fn upload_rule() -> FileRule {
-    FileRule {
-        upload: Some(FileRuleUpload::default()),
-        retention: Some(FileRuleRetention {
-            require_upload: Some(true),
-            ttl_secs: 60,
-        }),
-        ..FileRule::default()
-    }
-}
-
-fn retention_only_rule() -> FileRule {
-    FileRule {
-        upload: None,
-        ..FileRule::default()
-    }
-}
-
 struct Harness {
     executor: Arc<MockUploadExecutor>,
     started_rx: UnboundedReceiver<()>,
@@ -182,4 +146,40 @@ async fn enqueue_failure_is_swallowed() {
 
     assert!(harness.executor.recorded_calls().is_empty());
     within(harness.uploader_handle).await.unwrap();
+}
+
+async fn within<T>(fut: impl Future<Output = T>) -> T {
+    timeout(TEST_TIMEOUT, fut).await.expect("test timed out")
+}
+
+fn stable_file(name: &str, deployment_id: &str, rule_id: &str) -> StableFile {
+    StableFile {
+        file: File::new(format!("/data/{name}")),
+        size: 128,
+        digest: format!("sha256:{name}"),
+        mtime: DateTime::from_timestamp(1000, 0).unwrap(),
+        mtime_aliases: Vec::new(),
+        first_observed_at: DateTime::from_timestamp(900, 0).unwrap(),
+        last_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),
+        deployment_id: deployment_id.to_string(),
+        file_rule_id: rule_id.to_string(),
+    }
+}
+
+fn upload_rule() -> FileRule {
+    FileRule {
+        upload: Some(FileRuleUpload::default()),
+        retention: Some(FileRuleRetention {
+            require_upload: Some(true),
+            ttl_secs: 60,
+        }),
+        ..FileRule::default()
+    }
+}
+
+fn retention_only_rule() -> FileRule {
+    FileRule {
+        upload: None,
+        ..FileRule::default()
+    }
 }
