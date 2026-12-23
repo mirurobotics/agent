@@ -13,4 +13,4 @@ permissions:
 
 jobs:
   pr-metadata:
-    uses: mirurobotics/workflows/.github/workflows/pr-metadata.yml@9f2dcbb6d2dd42cf188222286c66fdb19f7e3f41
+    uses: mirurobotics/workflows/.github/workflows/pr-metadata.yml@0b0afc6661b94156584946dfe34180143039a721
