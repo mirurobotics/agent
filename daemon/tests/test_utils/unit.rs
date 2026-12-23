@@ -16,12 +16,16 @@ pub mod error_harnesses;
 pub mod filesys;
 #[path = "../mocks/http_client.rs"]
 pub mod http_client;
+#[path = "mqtt.rs"]
+pub mod mqtt;
 #[path = "retention.rs"]
 pub mod retention;
 #[path = "sync.rs"]
 pub mod sync;
 #[path = "../sync/sync_fixtures.rs"]
 pub mod sync_fixtures;
+#[path = "../mocks/syncer.rs"]
+pub mod syncer;
 #[path = "../mocks/token_manager.rs"]
 pub mod token_manager;
 #[path = "upload.rs"]
