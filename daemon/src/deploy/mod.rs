@@ -1,4 +1,5 @@
 pub mod apply;
+mod categorized;
 pub mod errors;
 pub mod filesys;
 pub mod fsm;
