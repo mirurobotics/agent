@@ -1,5 +1,6 @@
 // internal crates
 use crate::sync::syncer::tests::*;
+use crate::test_utils::http_client::Call;
 use miru_daemon::disk::system_metadata as cache;
 use miru_daemon::models;
 

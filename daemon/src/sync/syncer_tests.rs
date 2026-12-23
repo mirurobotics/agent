@@ -5,7 +5,7 @@ use std::time::Duration;
 // internal crates
 use crate::test_utils::{
     filesys::dirs as test_dirs,
-    http_client::{app_err, network_err, Call, MockClient},
+    http_client::{app_err, network_err, MockClient},
     sync::{create_storage, create_token_manager},
     sync_fixtures::*,
 };
@@ -17,13 +17,13 @@ use miru_daemon::errors::*;
 use miru_daemon::events::hub::{EventHub, SpawnOptions};
 use miru_daemon::filesys::File;
 use miru_daemon::http;
-use miru_daemon::sync::syncer::{CooldownEnd, State, SyncEvent, SyncerArgs, Worker};
+use miru_daemon::sync::syncer::{State, SyncerArgs, Worker};
 use miru_daemon::sync::syncer_impl::SyncerImpl;
 use miru_daemon::sync::{SyncErr, Syncer, SyncerExt};
 
 // external crates
 use chrono::{DateTime, TimeDelta, Utc};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 #[path = "syncer_sync_state_tests.rs"]
