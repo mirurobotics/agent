@@ -246,6 +246,9 @@ pub(super) mod tests {
     use http_body_util::BodyExt;
     use tokio::time::Instant;
 
+    #[path = "store_delete_and_exists_tests.rs"]
+    mod delete_and_exists;
+
     const REGION: &str = "us-east-1";
     const BUCKET: &str = "test-bucket";
 
@@ -421,173 +424,9 @@ pub(super) mod tests {
         }
     }
 
-    pub mod stalls {
-        use super::*;
-
-        #[derive(Clone, Debug)]
-        struct HangAfterFirstFrame;
-
-        impl HttpConnector for HangAfterFirstFrame {
-            fn call(&self, request: HttpRequest) -> HttpConnectorFuture {
-                let mut body = request.into_body();
-                HttpConnectorFuture::new(async move {
-                    let _ = body.frame().await;
-                    std::future::pending::<Result<HttpResponse, ConnectorError>>().await
-                })
-            }
-        }
-
-        impl HttpClient for HangAfterFirstFrame {
-            fn http_connector(
-                &self,
-                _: &HttpConnectorSettings,
-                _: &RuntimeComponents,
-            ) -> SharedHttpConnector {
-                SharedHttpConnector::new(self.clone())
-            }
-        }
-
-        #[tokio::test(start_paused = true)]
-        async fn stalled_put_maps_to_connection_err() {
-            let len = 1024 * 1024;
-            let temp_file = temp_file_with(&vec![0u8; len]).await;
-            let src = Source::open(temp_file.to_file(), &obj("k")).await.unwrap();
-            let store = store_on(NeverClient::new());
-            let start = Instant::now();
-
-            let err = store
-                .put_singlepart(src, &obj("k"), &HashMap::new())
-                .await
-                .unwrap_err();
-
-            assert!(matches!(err, S3Err::ConnectionErr(_)), "got {err:?}");
-            assert_eq!(start.elapsed(), sdk::upload_timeout(len as u64));
-        }
-
-        #[tokio::test]
-        async fn put_that_stops_sending_trips_stall_protection() {
-            let dst = obj("k");
-            let temp_file = temp_file_with(&vec![0u8; 256 * 1024]).await;
-            let src = Source::open(temp_file.to_file(), &dst).await.unwrap();
-            let fast_stall = StalledStreamProtectionConfig::enabled()
-                .grace_period(Duration::from_secs(1))
-                .build();
-            let http_client = SharedHttpClient::new(HangAfterFirstFrame);
-            let config = aws::config(test_config(), http_client, true)
-                .to_builder()
-                .stalled_stream_protection(fast_stall)
-                .retry_config(RetryConfig::disabled())
-                .build();
-            let store = Store::new(Options { config, gcs: false });
-
-            let metadata = HashMap::new();
-            let put = store.put_singlepart(src, &dst, &metadata);
-            let result = tokio::time::timeout(Duration::from_secs(30), put)
-                .await
-                .expect("stall protection ends the call");
-
-            assert!(
-                matches!(result, Err(S3Err::ConnectionErr(_))),
-                "got {result:?}"
-            );
-        }
-    }
-
     #[path = "store_put_tests.rs"]
     mod put;
 
     #[path = "store_get_tests.rs"]
     mod get;
-
-    pub mod delete {
-        use super::*;
-
-        pub mod success {
-            use super::*;
-
-            #[tokio::test]
-            async fn delete_removes_object() {
-                let key = "blobs/data.bin";
-                let (store, replay) = store_expecting(
-                    req("DELETE", "blobs/data.bin?x-id=DeleteObject"),
-                    resp(204, &[]),
-                );
-
-                store.delete(&obj(key)).await.unwrap();
-
-                replay.assert_requests_match(IGNORED_HEADERS);
-            }
-
-            #[tokio::test]
-            async fn delete_missing_key_is_idempotent() {
-                let key = "blobs/never-existed.bin";
-                let (store, replay) = store_expecting(
-                    req("DELETE", "blobs/never-existed.bin?x-id=DeleteObject"),
-                    resp(204, &[]),
-                );
-
-                store.delete(&obj(key)).await.unwrap();
-
-                replay.assert_requests_match(IGNORED_HEADERS);
-            }
-        }
-
-        pub mod access_denied {
-            use super::*;
-
-            #[tokio::test]
-            async fn delete_403_maps_to_request_failed() {
-                let (store, _replay) = store_expecting(
-                    req("DELETE", "denied.txt?x-id=DeleteObject"),
-                    access_denied_resp(),
-                );
-
-                let err = store.delete(&obj("denied.txt")).await.unwrap_err();
-
-                assert!(matches!(err, S3Err::RequestFailedErr(_)));
-            }
-        }
-    }
-
-    pub mod exists {
-        use super::*;
-
-        pub mod present {
-            use super::*;
-
-            #[tokio::test]
-            async fn head_200_returns_true() {
-                let key = "blobs/data.bin";
-                let (store, _replay) =
-                    store_expecting(req("HEAD", "blobs/data.bin"), resp(200, &[]));
-
-                assert!(store.exists(&obj(key)).await.unwrap());
-            }
-        }
-
-        pub mod absent {
-            use super::*;
-
-            #[tokio::test]
-            async fn head_404_returns_false() {
-                let key = "missing.txt";
-                let (store, _replay) = store_expecting(req("HEAD", "missing.txt"), resp(404, &[]));
-
-                assert!(!store.exists(&obj(key)).await.unwrap());
-            }
-        }
-
-        pub mod access_denied {
-            use super::*;
-
-            #[tokio::test]
-            async fn head_403_propagates_as_request_failed() {
-                let (store, _replay) = store_expecting(req("HEAD", "denied.txt"), resp(403, &[]));
-
-                let err = store.exists(&obj("denied.txt")).await.unwrap_err();
-
-                assert!(matches!(err, S3Err::RequestFailedErr(_)));
-            }
-        }
-    }
 }

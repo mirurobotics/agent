@@ -195,3 +195,75 @@ pub mod source_missing {
         assert_eq!(actual_shapes(&replay), vec![]);
     }
 }
+
+pub mod stalls {
+    use super::*;
+
+    #[derive(Clone, Debug)]
+    struct HangAfterFirstFrame;
+
+    impl HttpConnector for HangAfterFirstFrame {
+        fn call(&self, request: HttpRequest) -> HttpConnectorFuture {
+            let mut body = request.into_body();
+            HttpConnectorFuture::new(async move {
+                let _ = body.frame().await;
+                std::future::pending::<Result<HttpResponse, ConnectorError>>().await
+            })
+        }
+    }
+
+    impl HttpClient for HangAfterFirstFrame {
+        fn http_connector(
+            &self,
+            _: &HttpConnectorSettings,
+            _: &RuntimeComponents,
+        ) -> SharedHttpConnector {
+            SharedHttpConnector::new(self.clone())
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn stalled_put_maps_to_connection_err() {
+        let len = 1024 * 1024;
+        let temp_file = temp_file_with(&vec![0u8; len]).await;
+        let src = Source::open(temp_file.to_file(), &obj("k")).await.unwrap();
+        let store = store_on(NeverClient::new());
+        let start = Instant::now();
+
+        let err = store
+            .put_singlepart(src, &obj("k"), &HashMap::new())
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, S3Err::ConnectionErr(_)), "got {err:?}");
+        assert_eq!(start.elapsed(), sdk::upload_timeout(len as u64));
+    }
+
+    #[tokio::test]
+    async fn put_that_stops_sending_trips_stall_protection() {
+        let dst = obj("k");
+        let temp_file = temp_file_with(&vec![0u8; 256 * 1024]).await;
+        let src = Source::open(temp_file.to_file(), &dst).await.unwrap();
+        let fast_stall = StalledStreamProtectionConfig::enabled()
+            .grace_period(Duration::from_secs(1))
+            .build();
+        let http_client = SharedHttpClient::new(HangAfterFirstFrame);
+        let config = aws::config(test_config(), http_client, true)
+            .to_builder()
+            .stalled_stream_protection(fast_stall)
+            .retry_config(RetryConfig::disabled())
+            .build();
+        let store = Store::new(Options { config, gcs: false });
+
+        let metadata = HashMap::new();
+        let put = store.put_singlepart(src, &dst, &metadata);
+        let result = tokio::time::timeout(Duration::from_secs(30), put)
+            .await
+            .expect("stall protection ends the call");
+
+        assert!(
+            matches!(result, Err(S3Err::ConnectionErr(_))),
+            "got {result:?}"
+        );
+    }
+}
