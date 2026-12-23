@@ -4,25 +4,21 @@ use std::sync::Arc;
 
 // internal crates
 use crate::app::{
+    init_servers::init_local_api_servers,
     init_workers::{
-        init_calibration_pull_task, init_mqtt_worker, init_poller_worker, init_token_refresh_worker,
+        init_calibration_pull_task, init_data_upload_workers, init_mqtt_worker, init_poller_worker,
+        init_token_refresh_worker,
     },
     options::AppOptions,
     shutdown_manager::ShutdownManager,
     state::AppState,
 };
-use crate::data_uploads::scan;
 use crate::disk::{self, Layout};
-use crate::filesys;
 use crate::http;
-#[cfg(unix)]
-use crate::server::unix::serve;
-use crate::server::{self, auth::BearerToken, errors::*, tcp};
-use crate::workers::sync_scan_bridge;
+use crate::server::errors::ServerErr;
 
 // external crates
 use tokio::sync::broadcast;
-use tokio::task::JoinHandle;
 use tracing::{error, info};
 
 pub async fn run(
@@ -115,37 +111,6 @@ async fn remove_stale_discovery_file(layout: &Layout) {
     }
 }
 
-async fn init_data_upload_workers(
-    options: &AppOptions,
-    app_state: &Arc<AppState>,
-    shutdown_manager: &mut ShutdownManager,
-    shutdown_tx: &broadcast::Sender<()>,
-) -> Result<(), ServerErr> {
-    init_scan_worker(
-        options.scanner.clone(),
-        app_state.scanner.clone(),
-        shutdown_manager,
-        shutdown_tx.subscribe(),
-    )
-    .await?;
-    init_sync_scan_bridge_worker(
-        app_state.scanner.clone(),
-        app_state.clone(),
-        shutdown_manager,
-        shutdown_tx.subscribe(),
-    )
-    .await?;
-    init_delete_worker(
-        options.delete_worker.clone(),
-        app_state.deleter.clone(),
-        shutdown_manager,
-        shutdown_tx.subscribe(),
-    )
-    .await?;
-
-    Ok(())
-}
-
 async fn init_app_state(
     options: &AppOptions,
     shutdown_manager: &mut ShutdownManager,
@@ -163,185 +128,6 @@ async fn init_app_state(
     Ok(app_state)
 }
 
-async fn init_scan_worker(
-    options: crate::workers::scan::Options,
-    scanner: Arc<scan::Scanner>,
-    shutdown_manager: &mut ShutdownManager,
-    mut shutdown_rx: broadcast::Receiver<()>,
-) -> Result<(), ServerErr> {
-    info!("Initializing scan driver worker...");
-    let scan_handle = tokio::spawn(async move {
-        crate::workers::scan::run(
-            &options,
-            scanner.as_ref(),
-            tokio::time::sleep,
-            Box::pin(async move {
-                let _ = shutdown_rx.recv().await;
-            }),
-        )
-        .await;
-    });
-    shutdown_manager.register_handle(
-        |mgr| &mut mgr.scan_worker_handle,
-        "scan_handle",
-        scan_handle,
-    )?;
-    Ok(())
-}
-
-async fn init_sync_scan_bridge_worker(
-    scanner: Arc<scan::Scanner>,
-    app_state: Arc<AppState>,
-    shutdown_manager: &mut ShutdownManager,
-    mut shutdown_rx: broadcast::Receiver<()>,
-) -> Result<(), ServerErr> {
-    info!("Initializing sync-scan bridge worker...");
-    let syncer = app_state.syncer.clone();
-    let storage = sync_scan_bridge::Storage {
-        deployments: app_state.storage.deployments.clone(),
-        releases: app_state.storage.releases.clone(),
-        file_rules: app_state.storage.file_rules.clone(),
-    };
-    let bridge_handle = tokio::spawn(async move {
-        sync_scan_bridge::run(
-            scanner.as_ref(),
-            syncer.as_ref(),
-            &storage,
-            Box::pin(async move {
-                let _ = shutdown_rx.recv().await;
-            }),
-        )
-        .await;
-    });
-    shutdown_manager.register_handle(
-        |mgr| &mut mgr.sync_scan_bridge_worker_handle,
-        "sync_scan_bridge_handle",
-        bridge_handle,
-    )?;
-    Ok(())
-}
-
-async fn init_delete_worker(
-    options: crate::workers::delete::Options,
-    deleter: Arc<crate::data_uploads::retention::Deleter>,
-    shutdown_manager: &mut ShutdownManager,
-    mut shutdown_rx: broadcast::Receiver<()>,
-) -> Result<(), ServerErr> {
-    info!("Initializing delete driver worker...");
-    let delete_handle = tokio::spawn(async move {
-        crate::workers::delete::run(
-            &options,
-            deleter.as_ref(),
-            tokio::time::sleep,
-            Box::pin(async move {
-                let _ = shutdown_rx.recv().await;
-            }),
-        )
-        .await;
-    });
-    shutdown_manager.register_handle(
-        |mgr| &mut mgr.delete_worker_handle,
-        "delete_worker_handle",
-        delete_handle,
-    )?;
-    Ok(())
-}
-
-// the local device API is served over a unix socket (unix only) and, when
-// enabled, over loopback tcp (all platforms)
-async fn init_local_api_servers(
-    options: &AppOptions,
-    app_state: Arc<AppState>,
-    shutdown_manager: &mut ShutdownManager,
-    shutdown_tx: &broadcast::Sender<()>,
-) -> Result<(), ServerErr> {
-    #[cfg(windows)]
-    if options.enable_socket_server {
-        tracing::warn!("enable_socket_server is ignored on windows, which has no unix socket");
-    }
-
-    #[cfg(windows)]
-    if !options.enable_tcp_server {
-        tracing::warn!("tcp server is disabled; the local device API has no transport on windows");
-        return Ok(());
-    }
-
-    let server_state = Arc::new(server::State {
-        storage: app_state.storage.clone(),
-        http_client: app_state.http_client.clone(),
-        syncer: app_state.syncer.clone(),
-        token_mngr: app_state.token_mngr.clone(),
-        event_hub: app_state.event_hub.clone(),
-        cal_uploader: app_state.cal_uploader.clone(),
-        latest_cals: app_state.latest_cals.clone(),
-        shutdown_tx: shutdown_tx.clone(),
-    });
-
-    #[cfg(unix)]
-    if options.enable_socket_server {
-        init_socket_server(options, server_state.clone(), shutdown_manager, shutdown_tx).await?;
-    }
-
-    if options.enable_tcp_server {
-        init_tcp_server(options, server_state, shutdown_manager, shutdown_tx).await?;
-    }
-    Ok(())
-}
-
-#[cfg(unix)]
-async fn init_socket_server(
-    options: &AppOptions,
-    server_state: Arc<server::State>,
-    shutdown_manager: &mut ShutdownManager,
-    shutdown_tx: &broadcast::Sender<()>,
-) -> Result<(), ServerErr> {
-    info!("Initializing socket server...");
-    let mut shutdown_rx = shutdown_tx.subscribe();
-    let handle = serve(&options.server.socket_file, server_state, async move {
-        let _ = shutdown_rx.recv().await;
-    })
-    .await?;
-    shutdown_manager.with_socket_server_handle(handle)
-}
-
-async fn init_tcp_server(
-    options: &AppOptions,
-    server_state: Arc<server::State>,
-    shutdown_manager: &mut ShutdownManager,
-    shutdown_tx: &broadcast::Sender<()>,
-) -> Result<(), ServerErr> {
-    info!("Initializing tcp server...");
-    match start_tcp_server(options, server_state, shutdown_tx).await {
-        Ok((handle, discovery_file)) => {
-            shutdown_manager.with_tcp_server_handle(handle, discovery_file)
-        }
-        Err(err) => {
-            error!("Failed to start tcp server, continuing without it: {err}");
-            Ok(())
-        }
-    }
-}
-
-// bind, mint this run's bearer token, and publish the port and token in the
-// discovery file before serving, so clients never read a port that isn't
-// being served
-async fn start_tcp_server(
-    options: &AppOptions,
-    server_state: Arc<server::State>,
-    shutdown_tx: &broadcast::Sender<()>,
-) -> Result<(JoinHandle<Result<(), ServerErr>>, filesys::File), ServerErr> {
-    let (listener, port) = tcp::bind(options.server.tcp_port).await?;
-    let token = BearerToken::generate()?;
-    let discovery_file = options.storage.layout.device_api();
-    disk::device_api::write(&discovery_file, port, token.secret()).await?;
-
-    let mut shutdown_rx = shutdown_tx.subscribe();
-    let handle = tcp::serve(listener, port, server_state, Arc::new(token), async move {
-        let _ = shutdown_rx.recv().await;
-    });
-    Ok((handle, discovery_file))
-}
-
 #[cfg(test)]
 mod tests {
     // standard crates
@@ -352,10 +138,14 @@ mod tests {
     use crate::app::options::LifecycleOptions;
     use crate::deploy::fsm;
     use crate::disk::{Capacities, Layout};
-    use crate::filesys::{dirs, files, PathExt, WriteOptions};
+    use crate::filesys::{self, dirs, files, PathExt, WriteOptions};
     use crate::models::Device;
+    use crate::server::errors::ShutdownMngrDuplicateArgErr;
     use crate::test_utils::filesys::dirs as test_dirs;
     use crate::trace;
+
+    // external crates
+    use tokio::task::JoinHandle;
 
     #[tokio::test]
     async fn register_handle_rejects_token_refresh_duplicates() {

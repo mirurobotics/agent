@@ -2,12 +2,13 @@
 use std::sync::Arc;
 
 // internal crates
-use crate::app::{shutdown_manager::ShutdownManager, state::AppState};
+use crate::app::{options::AppOptions, shutdown_manager::ShutdownManager, state::AppState};
 use crate::authn::{self, TokenManagerExt};
 use crate::calibrations;
+use crate::data_uploads::scan;
 use crate::server::errors::ServerErr;
 use crate::workers::{
-    mqtt, poller,
+    mqtt, poller, sync_scan_bridge,
     token_refresh::{run_token_refresh_worker, TokenRefreshWorkerOptions},
 };
 
@@ -140,6 +141,121 @@ pub(super) async fn init_mqtt_worker(
         |mgr| &mut mgr.mqtt_worker_handle,
         "mqtt_handle",
         mqtt_handle,
+    )?;
+    Ok(())
+}
+
+pub(super) async fn init_data_upload_workers(
+    options: &AppOptions,
+    app_state: &Arc<AppState>,
+    shutdown_manager: &mut ShutdownManager,
+    shutdown_tx: &broadcast::Sender<()>,
+) -> Result<(), ServerErr> {
+    init_scan_worker(
+        options.scanner.clone(),
+        app_state.scanner.clone(),
+        shutdown_manager,
+        shutdown_tx.subscribe(),
+    )
+    .await?;
+    init_sync_scan_bridge_worker(
+        app_state.scanner.clone(),
+        app_state.clone(),
+        shutdown_manager,
+        shutdown_tx.subscribe(),
+    )
+    .await?;
+    init_delete_worker(
+        options.delete_worker.clone(),
+        app_state.deleter.clone(),
+        shutdown_manager,
+        shutdown_tx.subscribe(),
+    )
+    .await?;
+
+    Ok(())
+}
+
+async fn init_scan_worker(
+    options: crate::workers::scan::Options,
+    scanner: Arc<scan::Scanner>,
+    shutdown_manager: &mut ShutdownManager,
+    mut shutdown_rx: broadcast::Receiver<()>,
+) -> Result<(), ServerErr> {
+    info!("Initializing scan driver worker...");
+    let scan_handle = tokio::spawn(async move {
+        crate::workers::scan::run(
+            &options,
+            scanner.as_ref(),
+            tokio::time::sleep,
+            Box::pin(async move {
+                let _ = shutdown_rx.recv().await;
+            }),
+        )
+        .await;
+    });
+    shutdown_manager.register_handle(
+        |mgr| &mut mgr.scan_worker_handle,
+        "scan_handle",
+        scan_handle,
+    )?;
+    Ok(())
+}
+
+async fn init_sync_scan_bridge_worker(
+    scanner: Arc<scan::Scanner>,
+    app_state: Arc<AppState>,
+    shutdown_manager: &mut ShutdownManager,
+    mut shutdown_rx: broadcast::Receiver<()>,
+) -> Result<(), ServerErr> {
+    info!("Initializing sync-scan bridge worker...");
+    let syncer = app_state.syncer.clone();
+    let storage = sync_scan_bridge::Storage {
+        deployments: app_state.storage.deployments.clone(),
+        releases: app_state.storage.releases.clone(),
+        file_rules: app_state.storage.file_rules.clone(),
+    };
+    let bridge_handle = tokio::spawn(async move {
+        sync_scan_bridge::run(
+            scanner.as_ref(),
+            syncer.as_ref(),
+            &storage,
+            Box::pin(async move {
+                let _ = shutdown_rx.recv().await;
+            }),
+        )
+        .await;
+    });
+    shutdown_manager.register_handle(
+        |mgr| &mut mgr.sync_scan_bridge_worker_handle,
+        "sync_scan_bridge_handle",
+        bridge_handle,
+    )?;
+    Ok(())
+}
+
+async fn init_delete_worker(
+    options: crate::workers::delete::Options,
+    deleter: Arc<crate::data_uploads::retention::Deleter>,
+    shutdown_manager: &mut ShutdownManager,
+    mut shutdown_rx: broadcast::Receiver<()>,
+) -> Result<(), ServerErr> {
+    info!("Initializing delete driver worker...");
+    let delete_handle = tokio::spawn(async move {
+        crate::workers::delete::run(
+            &options,
+            deleter.as_ref(),
+            tokio::time::sleep,
+            Box::pin(async move {
+                let _ = shutdown_rx.recv().await;
+            }),
+        )
+        .await;
+    });
+    shutdown_manager.register_handle(
+        |mgr| &mut mgr.delete_worker_handle,
+        "delete_worker_handle",
+        delete_handle,
     )?;
     Ok(())
 }
