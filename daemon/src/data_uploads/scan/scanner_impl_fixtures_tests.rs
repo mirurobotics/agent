@@ -92,30 +92,6 @@ impl StableFileSink for RecordingSink {
     }
 }
 
-pub(super) fn upload_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
-    rule_in_collection(rule_id, &format!("{rule_id}-coll"), glob, window_secs)
-}
-
-pub(super) fn rule_in_collection(
-    rule_id: &str,
-    upload_collection_id: &str,
-    glob: &str,
-    window_secs: i64,
-) -> FileRule {
-    FileRule {
-        id: rule_id.to_string(),
-        upload: Some(FileRuleUpload {
-            upload_collection_id: upload_collection_id.to_string(),
-            ..Default::default()
-        }),
-        source: FileRuleSource {
-            glob: glob.to_string(),
-            stability_window_secs: window_secs,
-        },
-        ..Default::default()
-    }
-}
-
 pub(super) const DEFAULT_RULE_ID: &str = "r";
 
 pub(super) async fn single_rule(window: i64) -> (test_dirs::TempDir, Clock, ScannerImpl) {
@@ -275,4 +251,28 @@ pub(super) async fn state_file(file: &File) -> ScanSnapshotFile {
 
 pub(super) fn mcap_glob(dir: &Dir) -> String {
     format!("{}/*.mcap", dir.path().display())
+}
+
+pub(super) fn upload_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
+    rule_in_collection(rule_id, &format!("{rule_id}-coll"), glob, window_secs)
+}
+
+pub(super) fn rule_in_collection(
+    rule_id: &str,
+    upload_collection_id: &str,
+    glob: &str,
+    window_secs: i64,
+) -> FileRule {
+    FileRule {
+        id: rule_id.to_string(),
+        upload: Some(FileRuleUpload {
+            upload_collection_id: upload_collection_id.to_string(),
+            ..Default::default()
+        }),
+        source: FileRuleSource {
+            glob: glob.to_string(),
+            stability_window_secs: window_secs,
+        },
+        ..Default::default()
+    }
 }
