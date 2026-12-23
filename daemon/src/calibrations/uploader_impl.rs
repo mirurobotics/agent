@@ -281,6 +281,9 @@ mod tests {
     #[path = "uploader_impl_delivery_tests.rs"]
     mod delivery;
 
+    #[path = "uploader_impl_enqueue_tests.rs"]
+    mod enqueue;
+
     #[path = "uploader_impl_retry_tests.rs"]
     mod retry;
 
