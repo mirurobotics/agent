@@ -67,9 +67,6 @@ pub mod write_if_absent;
 #[path = "shared_delete.rs"]
 pub mod delete;
 
-#[path = "shared_prune.rs"]
-pub mod prune;
-
 #[path = "shared_find_entries_where.rs"]
 pub mod find_entries_where;
 

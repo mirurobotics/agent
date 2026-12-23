@@ -52,9 +52,6 @@ pub mod write_if_absent;
 #[path = "cache_impl_delete.rs"]
 pub mod delete;
 
-#[path = "cache_impl_prune.rs"]
-pub mod prune;
-
 #[path = "cache_impl_find_entries_where.rs"]
 pub mod find_entries_where;
 
