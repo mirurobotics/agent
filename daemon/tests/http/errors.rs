@@ -16,6 +16,7 @@ fn trace() -> Box<miru_daemon::errors::Trace> {
     miru_daemon::trace!()
 }
 
+#[path = "errors_request_failed.rs"]
 pub mod request_failed;
 
 pub mod timeout_err {
@@ -200,4 +201,5 @@ pub mod mock_err {
     }
 }
 
+#[path = "errors_reqwest_err_to_http_client_err_fn.rs"]
 pub mod reqwest_err_to_http_client_err_fn;

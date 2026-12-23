@@ -110,6 +110,8 @@ async fn set_device_online(state: &AppState) {
         .unwrap();
 }
 
+#[path = "state_init.rs"]
 pub mod init;
 
+#[path = "state_shutdown.rs"]
 pub mod shutdown;

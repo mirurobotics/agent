@@ -253,12 +253,16 @@ impl From<&Outcome> for ComparableOutcome {
 }
 
 // ================================= TESTS ======================================= //
+#[path = "apply_find_target_deployed.rs"]
 mod find_target_deployed;
 
+#[path = "apply_deploy_success.rs"]
 mod deploy_success;
 
+#[path = "apply_deploy_errors.rs"]
 mod deploy_errors;
 
+#[path = "apply_deploy_failure_effects.rs"]
 mod deploy_failure_effects;
 
 mod remove_action {
@@ -476,14 +480,20 @@ mod remove_action {
     }
 }
 
+#[path = "apply_remove_errors.rs"]
 mod remove_errors;
 
+#[path = "apply_archive_action.rs"]
 mod archive_action;
 
+#[path = "apply_no_action.rs"]
 mod no_action;
 
+#[path = "apply_wait_action.rs"]
 mod wait_action;
 
+#[path = "apply_ordering_and_composition.rs"]
 mod ordering_and_composition;
 
+#[path = "apply_file_rule_validation.rs"]
 mod file_rule_validation;

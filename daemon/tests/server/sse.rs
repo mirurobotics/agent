@@ -24,7 +24,9 @@ use http_body_util::BodyExt;
 use tokio::sync::{broadcast, mpsc};
 use tower::ServiceExt;
 
+#[path = "sse_cursor.rs"]
 mod cursor;
+#[path = "sse_filter.rs"]
 mod filter;
 
 pub struct Fixture {

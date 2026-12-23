@@ -36,6 +36,7 @@ Give each `impl_status_enum!` enum a hand-written `StatusEnumFixture` table and 
 The test command is `cargo test`, with no feature flags or `RUST_LOG` needed. AI agents don't run it, the linter or the coverage gate locally: push and fix failures from the CI logs. One-off checks outside the regular suite, such as benchmarks or spikes, may run locally.
 
 - Test public behavior in `daemon/tests/`, which mirrors `daemon/src/`. Declare new test modules in their parent `mod.rs`, or they silently don't run.
+- When a test file in `daemon/tests/` goes over the `filelen` limit, move groups of its tests to `<file>_<topic>.rs` beside it, not to a folder. Declare each in `<file>.rs` with `#[path = "<file>_<topic>.rs"]`, so it can `use super::*` for shared fixtures.
 - Test private code in an inline `#[cfg(test)] mod tests` at the bottom of its source file. When that puts the file over the `filelen` limit, move the module to `<file>_tests.rs` beside it, declared with `#[path = "<file>_tests.rs"]`. If one file can't hold it, give each group of tests its own `<file>_<topic>_tests.rs` rather than a folder.
 - Tests that initialize global logging get their own process, as in the `logs_init_*` targets.
 - Production algorithms and client construction must be the same code in normal and test builds; tests control dependencies and time. Use `#[cfg(test)]` only to add inspection or state setup, private or `pub(crate)`.
@@ -43,7 +44,7 @@ The test command is `cargo test`, with no feature flags or `RUST_LOG` needed. AI
 - Add `#[serial]` to a test that uses a fixed path or other global state, since tests run in parallel.
 - Gate a test with `#[cfg(unix)]` only when it asserts Unix semantics such as mode bits or symlinks, so the rest also run in the `windows-check` CI job. To deny access, use `make_unreadable` or `make_read_only` from `test_utils::filesys::access`.
 - `/`-rooted literals are portable in `File::new` and `Dir::new`. Build a raw `PathBuf` that will be compared or displayed with `test_utils::filesys::abs_path`.
-- Route tests in `daemon/tests/server/vNN/handlers.rs` check the API contract only: status codes and response or error bodies. What a service does with a request, such as how a report is stored, belongs in the service tests ([agent#383](https://github.com/mirurobotics/agent/pull/383#discussion_r4364316671)).
+- Route tests in `daemon/tests/server/vNN/handlers*.rs` check the API contract only: status codes and response or error bodies. What a service does with a request, such as how a report is stored, belongs in the service tests ([agent#383](https://github.com/mirurobotics/agent/pull/383#discussion_r4364316671)).
 - The real-GCS and real-S3 upload tests fail without the cloud credentials CI sets. CI skips them on Dependabot and fork PRs, which can't get credentials, but runs them in the merge queue.
 
 ### Coverage gates

@@ -87,6 +87,7 @@ pub mod write_options {
     }
 }
 
+#[path = "path_abs.rs"]
 pub mod abs_path;
 
 pub mod clean {

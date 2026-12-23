@@ -285,4 +285,5 @@ pub mod bootstrap {
     }
 }
 
+#[path = "setup_reset.rs"]
 pub mod reset;

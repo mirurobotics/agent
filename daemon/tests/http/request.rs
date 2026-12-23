@@ -5,6 +5,7 @@ use std::time::Duration;
 use miru_daemon::http::request::{self, Headers, Params};
 use miru_daemon::http::HTTPErr;
 
+#[path = "request_params.rs"]
 pub mod params;
 
 pub mod meta {

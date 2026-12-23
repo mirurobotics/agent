@@ -62,6 +62,7 @@ pub mod version_tests {
     }
 }
 
+#[path = "."]
 pub mod routes {
     use std::sync::Arc;
 
@@ -251,8 +252,10 @@ pub mod routes {
         }
     }
 
+    #[path = "handlers_deployments.rs"]
     mod deployments;
 
+    #[path = "handlers_releases.rs"]
     mod releases;
 
     mod git_commits {
@@ -368,5 +371,6 @@ pub mod routes {
         }
     }
 
+    #[path = "handlers_calibrations.rs"]
     mod calibrations;
 }

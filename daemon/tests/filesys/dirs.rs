@@ -262,6 +262,7 @@ mod is_empty {
     }
 }
 
+#[path = "dirs_delete_if_empty_recursive.rs"]
 mod delete_if_empty_recursive;
 
 pub mod set_permissions {

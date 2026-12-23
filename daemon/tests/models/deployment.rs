@@ -11,6 +11,7 @@ use serde_json::json;
 // harness
 use crate::models::harnesses::{serde_tests, ModelFixture, OptionalField, RequiredField};
 
+#[path = "deployment_updates.rs"]
 mod updates;
 
 // ─── model tests ───────────────────────────────────────────────────────────
