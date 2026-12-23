@@ -21,8 +21,8 @@ where
         .await
         .unwrap();
     let before_read = Utc::now();
-    let read_value = cache.read(key.clone()).await.unwrap();
-    assert_eq!(read_value, value);
+    let read_value = cache.read_optional(key.clone()).await.unwrap();
+    assert_eq!(read_value, Some(value));
 
     let after_read = Utc::now();
     let entries = cache.entries().await.unwrap();
