@@ -1,5 +1,6 @@
 // internal crates
 use crate::errors::harnesses::{assert_error, Expected};
+use crate::mocks::http_client::app_err;
 use miru_daemon::authn::errors::MockError as AuthnMockError;
 use miru_daemon::authn::AuthnErr;
 use miru_daemon::cache::errors::CacheElementNotFound;
@@ -14,8 +15,6 @@ use miru_daemon::errors::{Code, HTTPCode};
 use miru_daemon::events::errors::{EventsErr, MalformedCursorErr};
 use miru_daemon::filesys::errors::InvalidDirNameErr;
 use miru_daemon::filesys::FileSysErr;
-use miru_daemon::http::errors::MockErr as HTTPMockErr;
-use miru_daemon::http::HTTPErr;
 use miru_daemon::server::errors::{CalibrationRequestTooLargeErr, InvalidRequestErr};
 use miru_daemon::server::ServerErr;
 use miru_daemon::services::ServiceErr;
@@ -51,12 +50,6 @@ fn filesys_err() -> FileSysErr {
     FileSysErr::InvalidDirNameErr(InvalidDirNameErr {
         name: "bad/dir".to_string(),
         trace: miru_daemon::trace!(),
-    })
-}
-
-fn http_err() -> HTTPErr {
-    HTTPErr::MockErr(HTTPMockErr {
-        is_network_conn_err: false,
     })
 }
 
@@ -131,7 +124,7 @@ mod from_conversions {
 
     #[test]
     fn http_err_maps_to_server_http_err() {
-        let err: ServerErr = http_err().into();
+        let err: ServerErr = app_err().into();
         assert!(matches!(err, ServerErr::HTTPErr(_)));
     }
 

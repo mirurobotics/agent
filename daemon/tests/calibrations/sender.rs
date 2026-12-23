@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 // internal crates
-use crate::mocks::http_client::{Call, MockClient};
+use crate::mocks::http_client::{network_err, Call, MockClient};
 use crate::mocks::stub_token_manager::StubTokenManager;
 use crate::test_utils::calibrations::{received_at, report, report_id};
 use backend_api::models::{
@@ -16,7 +16,7 @@ use miru_daemon::calibrations::{
     sender::new_request, CalibrationsErr, HttpSender, Invalidation, Report, Sender,
 };
 use miru_daemon::errors::Error;
-use miru_daemon::http::errors::{HTTPErr, MockErr, RequestFailed, UnmarshalJSONErr};
+use miru_daemon::http::errors::{HTTPErr, RequestFailed, UnmarshalJSONErr};
 use miru_daemon::http::request::Params;
 use miru_daemon::models::InstanceFormat;
 
@@ -149,11 +149,7 @@ pub mod send {
     #[tokio::test]
     async fn reports_a_network_error() {
         let client = Arc::new(MockClient::default());
-        client.set_create_calibration(|| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: true,
-            }))
-        });
+        client.set_create_calibration(|| Err(network_err()));
 
         let err = sender(&client, StubTokenManager::ok("tok"))
             .send(report("arm"))

@@ -3,12 +3,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 // internal crates
 use crate::mocks::{
-    http_client::{Call, CapturedRequest, MockClient},
+    http_client::{network_err, Call, CapturedRequest, MockClient},
     stub_token_manager::StubTokenManager,
 };
 use backend_api::models as backend_client;
 use miru_daemon::authn::errors::{AuthnErr, MockError as AuthnMockError};
-use miru_daemon::http::errors::{HTTPErr, MockErr as HttpMockErr, RequestFailed};
+use miru_daemon::http::errors::{HTTPErr, RequestFailed};
 use miru_daemon::http::request::Params as HttpParams;
 use miru_daemon::services::{BackendFetcher, HttpBackend, ServiceErr};
 use miru_daemon::sync::SyncErr;
@@ -212,9 +212,7 @@ async fn fetch_deployment_retry_recovers_from_network_error() {
     mock.set_get_deployment(move || {
         let call_index = counter.fetch_add(1, Ordering::SeqCst);
         if call_index < 2 {
-            Err(HTTPErr::MockErr(HttpMockErr {
-                is_network_conn_err: true,
-            }))
+            Err(network_err())
         } else {
             Ok(backend_client::Deployment {
                 id: "dpl_1".to_string(),
@@ -283,9 +281,7 @@ async fn fetch_release_retry_recovers_from_network_error() {
     mock.set_get_release(move || {
         let call_index = counter.fetch_add(1, Ordering::SeqCst);
         if call_index < 2 {
-            Err(HTTPErr::MockErr(HttpMockErr {
-                is_network_conn_err: true,
-            }))
+            Err(network_err())
         } else {
             Ok(backend_client::Release {
                 id: "rls_1".to_string(),
@@ -354,9 +350,7 @@ async fn fetch_git_commit_retry_recovers_from_network_error() {
     mock.set_get_git_commit(move || {
         let call_index = counter.fetch_add(1, Ordering::SeqCst);
         if call_index < 2 {
-            Err(HTTPErr::MockErr(HttpMockErr {
-                is_network_conn_err: true,
-            }))
+            Err(network_err())
         } else {
             Ok(backend_client::GitCommit {
                 id: "gc_1".to_string(),

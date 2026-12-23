@@ -1,5 +1,5 @@
 // internal crates
-use crate::mocks::http_client::{Call, CapturedRequest, MockClient};
+use crate::mocks::http_client::{app_err, Call, CapturedRequest, MockClient};
 use backend_api::models::{
     Device, ProvisionDeviceRequest, ReprovisionDeviceRequest, TokenResponse,
     UpdateDeviceFromAgentRequest,
@@ -7,14 +7,7 @@ use backend_api::models::{
 use miru_daemon::http::devices::{
     self, IssueTokenParams, ProvisionParams, ReprovisionParams, UpdateParams,
 };
-use miru_daemon::http::errors::MockErr;
 use miru_daemon::http::HTTPErr;
-
-fn mock_err() -> HTTPErr {
-    HTTPErr::MockErr(MockErr {
-        is_network_conn_err: false,
-    })
-}
 
 pub mod provision {
     use super::*;
@@ -59,7 +52,7 @@ pub mod provision {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient {
-            provision_device_fn: Box::new(|| Err(mock_err())),
+            provision_device_fn: Box::new(|| Err(app_err())),
             ..MockClient::default()
         };
 
@@ -120,7 +113,7 @@ pub mod reprovision {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient {
-            reprovision_device_fn: Box::new(|| Err(mock_err())),
+            reprovision_device_fn: Box::new(|| Err(app_err())),
             ..MockClient::default()
         };
 
@@ -173,7 +166,7 @@ pub mod issue_token {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient {
-            issue_device_token_fn: Box::new(|| Err(mock_err())),
+            issue_device_token_fn: Box::new(|| Err(app_err())),
             ..MockClient::default()
         };
 
@@ -232,7 +225,7 @@ pub mod update {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient {
-            update_device_fn: std::sync::Mutex::new(Box::new(|| Err(mock_err()))),
+            update_device_fn: std::sync::Mutex::new(Box::new(|| Err(app_err()))),
             ..MockClient::default()
         };
 

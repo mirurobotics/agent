@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 // internal crates
 use crate::mocks::{
-    http_client::{Call, MockClient},
+    http_client::{app_err, Call, MockClient},
     object_transfer::MockObjectTransfer,
     stub_token_manager::StubTokenManager,
     upload_executor::{MockStep, MockUploadExecutor},
@@ -22,7 +22,7 @@ use miru_daemon::data_uploads::upload::{
 };
 use miru_daemon::errors::Error;
 use miru_daemon::filesys::File;
-use miru_daemon::http::errors::{HTTPErr, MockErr as HttpMockErr, RequestFailed};
+use miru_daemon::http::errors::{HTTPErr, RequestFailed};
 use miru_daemon::http::request::Params;
 
 // external crates
@@ -140,7 +140,7 @@ async fn token_network_failure_is_network_classified() {
 #[tokio::test]
 async fn create_failure_maps_to_executor_err() {
     let client = Arc::new(MockClient::default());
-    client.set_create_upload(|| Err(non_network_http_err()));
+    client.set_create_upload(|| Err(app_err()));
     let transfer = MockObjectTransfer::new();
     let executor = LiveExecutor::new(client.clone(), token_manager(), transfer.clone());
 
@@ -174,7 +174,7 @@ async fn transfer_failure_propagates_and_skips_confirm() {
 async fn confirm_failure_maps_to_executor_err() {
     let client = Arc::new(MockClient::default());
     client.set_create_upload(|| Ok(pending_response()));
-    client.set_confirm_upload(|| Err(non_network_http_err()));
+    client.set_confirm_upload(|| Err(app_err()));
     let transfer = MockObjectTransfer::new();
     let executor = LiveExecutor::new(client.clone(), token_manager(), transfer.clone());
 
@@ -185,12 +185,6 @@ async fn confirm_failure_maps_to_executor_err() {
         "expected ExecutorErr, got: {result:?}"
     );
     assert_eq!(transfer.recorded_calls().len(), 1);
-}
-
-fn non_network_http_err() -> HTTPErr {
-    HTTPErr::MockErr(HttpMockErr {
-        is_network_conn_err: false,
-    })
 }
 
 // ===== terminal classification =====

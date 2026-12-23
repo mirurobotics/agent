@@ -1,11 +1,10 @@
 // internal crates
-use crate::mocks::http_client::MockClient;
+use crate::mocks::http_client::{network_err, MockClient};
 use crate::test_utils::filesys::dirs as test_dirs;
 use backend_api::models::{Device, TokenResponse};
 use miru_daemon::crypt::base64;
 use miru_daemon::disk::{Layout, Settings};
 use miru_daemon::filesys::{dirs, files, PathExt};
-use miru_daemon::http::{errors::MockErr, HTTPErr};
 use miru_daemon::provisioning::provision;
 
 // external crates
@@ -82,11 +81,7 @@ pub(super) fn mock_ok_provision(name: impl Into<String>) -> MockClient {
 
 pub(super) fn mock_failing_provision() -> MockClient {
     MockClient {
-        provision_device_fn: Box::new(|| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: true,
-            }))
-        }),
+        provision_device_fn: Box::new(|| Err(network_err())),
         ..MockClient::default()
     }
 }
@@ -116,11 +111,7 @@ pub(super) fn new_device(id: &str, name: &str) -> Device {
 
 pub(super) fn mock_failing_reprovision() -> MockClient {
     MockClient {
-        reprovision_device_fn: Box::new(|| {
-            Err(HTTPErr::MockErr(MockErr {
-                is_network_conn_err: true,
-            }))
-        }),
+        reprovision_device_fn: Box::new(|| Err(network_err())),
         ..MockClient::default()
     }
 }

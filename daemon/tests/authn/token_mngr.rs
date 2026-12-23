@@ -2,14 +2,13 @@
 use std::sync::Arc;
 
 // internal crates
-use crate::mocks::http_client::MockClient;
+use crate::mocks::http_client::{app_err, MockClient};
 use crate::test_utils::filesys::dirs as test_dirs;
 use backend_api::models::TokenResponse;
 use miru_daemon::authn::{token_mngr::TokenFile, AuthnErr, Token, TokenManager, TokenManagerExt};
 use miru_daemon::crypt::rsa;
 use miru_daemon::filesys::{files, Overwrite, WriteOptions};
-use miru_daemon::http::errors::MockErr;
-use miru_daemon::http::{self, HTTPErr};
+use miru_daemon::http;
 
 // external crates
 use chrono::{Duration, Utc};
@@ -250,11 +249,7 @@ pub mod refresh_token {
     #[tokio::test]
     async fn http_client_error() {
         let mock_client = MockClient {
-            issue_device_token_fn: Box::new(|| {
-                Err(HTTPErr::MockErr(MockErr {
-                    is_network_conn_err: false,
-                }))
-            }),
+            issue_device_token_fn: Box::new(|| Err(app_err())),
             ..Default::default()
         };
         let (_dir, token_mngr, worker_handle) = setup_with_rsa(mock_client).await;

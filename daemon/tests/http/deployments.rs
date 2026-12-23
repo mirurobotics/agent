@@ -2,21 +2,14 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 // internal crates
-use crate::mocks::http_client::{Call, CapturedRequest, MockClient};
+use crate::mocks::http_client::{app_err, Call, CapturedRequest, MockClient};
 use backend_api::models::{
     Deployment as BackendDeployment, DeploymentActivityStatus, DeploymentList,
     UpdateDeploymentRequest,
 };
 use miru_daemon::http::deployments::{self, ListAllParams, ListParams, UpdateParams};
-use miru_daemon::http::errors::MockErr;
 use miru_daemon::http::query::Page;
 use miru_daemon::http::HTTPErr;
-
-fn mock_err() -> HTTPErr {
-    HTTPErr::MockErr(MockErr {
-        is_network_conn_err: false,
-    })
-}
 
 pub mod list {
     use super::*;
@@ -142,7 +135,7 @@ pub mod list {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient::default();
-        mock.set_list_all_deployments(|| Err(mock_err()));
+        mock.set_list_all_deployments(|| Err(app_err()));
 
         let result = deployments::list(
             &mock,
@@ -307,7 +300,7 @@ pub mod list_all {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient::default();
-        mock.set_list_all_deployments(|| Err(mock_err()));
+        mock.set_list_all_deployments(|| Err(app_err()));
 
         let result = deployments::list_all(
             &mock,
@@ -376,7 +369,7 @@ pub mod update {
     #[tokio::test]
     async fn error_propagates() {
         let mock = MockClient::default();
-        mock.set_update_deployment(|| Err(mock_err()));
+        mock.set_update_deployment(|| Err(app_err()));
 
         let updates = UpdateDeploymentRequest::default();
         let result = deployments::update(
