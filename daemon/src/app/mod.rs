@@ -1,5 +1,6 @@
 pub mod await_activation;
 pub mod errors;
+mod init_workers;
 mod join_handles;
 pub mod options;
 pub mod run;
