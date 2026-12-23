@@ -2,6 +2,7 @@ pub mod dir;
 pub mod dirs;
 pub mod errors;
 pub mod file;
+mod file_digests;
 mod file_writes;
 pub mod files;
 pub mod path;
