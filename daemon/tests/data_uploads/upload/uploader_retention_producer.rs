@@ -7,7 +7,7 @@ async fn confirmed_required_upload_enqueues_a_delete_job() {
     mock.push_step(MockStep::Ok);
     let deleter = MockDeleter::new();
     let (uploader, handle, _sleeps, clock) =
-        spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default());
+        spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default(), None);
     let mut job = make_job("a.log");
     job.retention = required(300);
 
@@ -47,6 +47,7 @@ async fn retried_upload_enqueues_once_at_confirm_time() {
             },
             ..UploaderOptions::default()
         },
+        None,
     );
     let mut job = make_job("a.log");
     job.retention = required(300);
@@ -75,7 +76,7 @@ async fn unrequired_retention_enqueues_nothing() {
     mock.push_step(MockStep::Ok);
     let deleter = MockDeleter::new();
     let (uploader, handle, _sleeps, _clock) =
-        spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default());
+        spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default(), None);
     let mut job = make_job("a.log");
     job.retention = Some(FileRuleRetention {
         require_upload: Some(false),
@@ -97,7 +98,7 @@ async fn absent_retention_enqueues_nothing() {
     mock.push_step(MockStep::Ok);
     let deleter = MockDeleter::new();
     let (uploader, handle, _sleeps, _clock) =
-        spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default());
+        spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default(), None);
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
@@ -116,7 +117,7 @@ async fn terminal_failure_enqueues_nothing() {
     mock.push_step(MockStep::TerminalErr);
     let deleter = MockDeleter::new();
     let (uploader, handle, _sleeps, _clock) =
-        spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default());
+        spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default(), None);
     let mut job = make_job("a.log");
     job.retention = required(0);
 
@@ -139,7 +140,7 @@ async fn enqueue_failure_is_swallowed_and_worker_continues() {
     let deleter = MockDeleter::new();
     deleter.push_step(DeleterStep::Err);
     let (uploader, handle, _sleeps, clock) =
-        spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default());
+        spawn_with_deleter(mock.clone(), deleter.clone(), UploaderOptions::default(), None);
     let mut job_a = make_job("a.log");
     job_a.retention = required(60);
     let mut job_b = make_job("b.log");

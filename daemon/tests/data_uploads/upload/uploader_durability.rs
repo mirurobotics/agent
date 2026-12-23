@@ -1,5 +1,9 @@
 // internal crates
 use super::*;
+use crate::test_utils::filesys::dirs as test_dirs;
+use crate::test_utils::upload::upload_checkpoint;
+use miru_daemon::data_uploads::upload::{QueueEntry, QueueSnapshot};
+use miru_daemon::filesys::File;
 
 #[tokio::test]
 async fn job_stays_on_disk_during_attempt() {
@@ -210,7 +214,7 @@ async fn a_deadline_inside_the_max_backoff_is_left_alone() {
     timed(started_rx.recv()).await.unwrap();
     let waited = sleeps.lock().unwrap().first().copied().unwrap();
     assert!(
-        waited <= Duration::from_secs(60),
+        waited > Duration::from_secs(30) && waited <= Duration::from_secs(60),
         "an in-range backoff must be honored, waited {waited:?}"
     );
 
@@ -233,4 +237,23 @@ async fn seed(path: &File, deadline: DateTime<Utc>) -> Job {
         .await
         .unwrap();
     job
+}
+
+fn spawn_persisted_with_clock(
+    mock: Arc<MockUploadExecutor>,
+    snapshot: QueueSnapshotFile,
+) -> (Uploader, JoinHandle<()>, Arc<Mutex<Vec<Duration>>>) {
+    let (uploader, handle, sleeps, _clock) = spawn_with_deleter(
+        mock,
+        MockDeleter::new(),
+        UploaderOptions::default(),
+        Some(snapshot),
+    );
+    (uploader, handle, sleeps)
+}
+
+async fn open(path: &File) -> QueueSnapshotFile {
+    QueueSnapshotFile::new_with_default(path.clone(), QueueSnapshot::default())
+        .await
+        .unwrap()
 }
