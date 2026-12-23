@@ -146,33 +146,6 @@ impl Storage {
         ))
     }
 
-    // if the device is online, set it to offline before shutting down
-    async fn mark_device_offline(&self, first_err: &mut Option<StorErr>) {
-        let device_data = match self.device.read().await {
-            Ok(device_data) => device_data,
-            Err(err) => {
-                error!("failed to read device data during shutdown: {err}");
-                first_err.get_or_insert(err.into());
-                return;
-            }
-        };
-
-        match device_data.status {
-            models::DeviceStatus::Online => {
-                info!("Shutting down device storage, setting device to offline");
-                let patch = models::device::Updates::disconnected();
-                record_shutdown(
-                    first_err,
-                    "device offline patch",
-                    self.device.patch(patch).await,
-                );
-            }
-            models::DeviceStatus::Offline => {
-                info!("Shutting down device storage, device is already offline");
-            }
-        }
-    }
-
     pub async fn shutdown(&self) -> Result<(), StorErr> {
         // best-effort: attempt every step, return the first error at the end
         let mut first_err: Option<StorErr> = None;
@@ -205,6 +178,33 @@ impl Storage {
         match first_err {
             Some(err) => Err(err),
             None => Ok(()),
+        }
+    }
+
+    // if the device is online, set it to offline before shutting down
+    async fn mark_device_offline(&self, first_err: &mut Option<StorErr>) {
+        let device_data = match self.device.read().await {
+            Ok(device_data) => device_data,
+            Err(err) => {
+                error!("failed to read device data during shutdown: {err}");
+                first_err.get_or_insert(err.into());
+                return;
+            }
+        };
+
+        match device_data.status {
+            models::DeviceStatus::Online => {
+                info!("Shutting down device storage, setting device to offline");
+                let patch = models::device::Updates::disconnected();
+                record_shutdown(
+                    first_err,
+                    "device offline patch",
+                    self.device.patch(patch).await,
+                );
+            }
+            models::DeviceStatus::Offline => {
+                info!("Shutting down device storage, device is already offline");
+            }
         }
     }
 

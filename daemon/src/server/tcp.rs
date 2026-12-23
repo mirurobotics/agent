@@ -147,26 +147,6 @@ mod tests {
 
     const PORT: u16 = 6478;
 
-    fn request(uri: &str, host: Option<&str>, origin: Option<&str>) -> Request {
-        let mut builder = Request::builder().uri(uri);
-        if let Some(host) = host {
-            builder = builder.header(header::HOST, host);
-        }
-        if let Some(origin) = origin {
-            builder = builder.header(header::ORIGIN, origin);
-        }
-        builder.body(Body::empty()).unwrap()
-    }
-
-    async fn status(request: Request) -> StatusCode {
-        let app = Router::new()
-            .route("/health", get(|| async { StatusCode::OK }))
-            .layer(middleware::from_fn(move |req, next| {
-                check_loopback(PORT, req, next)
-            }));
-        app.oneshot(request).await.unwrap().status()
-    }
-
     #[tokio::test]
     async fn allows_localhost_host() {
         let status = status(request("/health", Some("localhost:6478"), None)).await;
@@ -262,5 +242,25 @@ mod tests {
         ))
         .await;
         assert_eq!(status, StatusCode::FORBIDDEN);
+    }
+
+    async fn status(request: Request) -> StatusCode {
+        let app = Router::new()
+            .route("/health", get(|| async { StatusCode::OK }))
+            .layer(middleware::from_fn(move |req, next| {
+                check_loopback(PORT, req, next)
+            }));
+        app.oneshot(request).await.unwrap().status()
+    }
+
+    fn request(uri: &str, host: Option<&str>, origin: Option<&str>) -> Request {
+        let mut builder = Request::builder().uri(uri);
+        if let Some(host) = host {
+            builder = builder.header(header::HOST, host);
+        }
+        if let Some(origin) = origin {
+            builder = builder.header(header::ORIGIN, origin);
+        }
+        builder.body(Body::empty()).unwrap()
     }
 }

@@ -36,16 +36,6 @@ mod tests {
     use crate::models::{Deployment, DplActivity};
     use crate::test_utils::filesys::dirs as test_dirs;
 
-    // =============================== TEST HELPERS ================================= //
-    async fn deployments() -> (test_dirs::TempDir, disk::Deployments) {
-        let dir = test_dirs::temp("testing").unwrap();
-        let layout = Layout::new(dir.to_dir());
-        let (deployments, _) = disk::Deployments::spawn(64, layout.deployments(), 1000)
-            .await
-            .unwrap();
-        (dir, deployments)
-    }
-
     // A Deployed deployment is returned by find_deployed.
     #[tokio::test]
     async fn find_deployed_returns_deployed() {
@@ -100,5 +90,15 @@ mod tests {
 
         let err = super::find_deployed(&deployments).await.unwrap_err();
         assert!(matches!(err, crate::disk::DiskErr::CacheErr(_)));
+    }
+
+    // =============================== TEST HELPERS ================================= //
+    async fn deployments() -> (test_dirs::TempDir, disk::Deployments) {
+        let dir = test_dirs::temp("testing").unwrap();
+        let layout = Layout::new(dir.to_dir());
+        let (deployments, _) = disk::Deployments::spawn(64, layout.deployments(), 1000)
+            .await
+            .unwrap();
+        (dir, deployments)
     }
 }

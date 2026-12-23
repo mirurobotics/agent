@@ -48,10 +48,6 @@ mod tests {
     // external crates
     use chrono::{Duration, TimeZone};
 
-    fn now() -> DateTime<Utc> {
-        Utc.with_ymd_and_hms(2026, 11, 17, 12, 0, 0).unwrap()
-    }
-
     #[test]
     fn secs_ago_if_set_is_none_at_the_epoch() {
         assert_eq!(secs_ago_if_set(DateTime::<Utc>::UNIX_EPOCH, now()), None);
@@ -96,5 +92,9 @@ mod tests {
     fn secs_until_is_0_for_a_time_before_now() {
         let timestamp = now() - Duration::seconds(5);
         assert_eq!(secs_until(timestamp, now()), 0);
+    }
+
+    fn now() -> DateTime<Utc> {
+        Utc.with_ymd_and_hms(2026, 11, 17, 12, 0, 0).unwrap()
     }
 }

@@ -7,13 +7,15 @@ pub struct Layout {
     pub filesystem_root: filesys::Dir,
 }
 
+impl Default for Layout {
+    fn default() -> Self {
+        Self::new(filesys::Dir::new(platform::data_root_base()))
+    }
+}
+
 impl Layout {
     pub fn new(filesystem_root: filesys::Dir) -> Self {
         Self { filesystem_root }
-    }
-
-    pub fn root(&self) -> filesys::Dir {
-        self.filesystem_root.subdir(platform::data_root_suffix())
     }
 
     pub fn temp_dir(&self) -> filesys::Dir {
@@ -26,10 +28,6 @@ impl Layout {
 
     pub fn settings(&self) -> filesys::File {
         self.root().file("settings.json")
-    }
-
-    pub fn resources(&self) -> filesys::Dir {
-        self.root().subdir("resources")
     }
 
     pub fn device(&self) -> filesys::File {
@@ -60,16 +58,16 @@ impl Layout {
         CalibrationsLayout::new(self.root().subdir("calibrations"))
     }
 
-    fn config_instances(&self) -> filesys::Dir {
-        self.resources().subdir("config_instances")
-    }
-
     pub fn config_instance_index(&self) -> filesys::File {
         self.config_instances().file("metadata.json")
     }
 
     pub fn config_instance_content(&self) -> filesys::Dir {
         self.config_instances().subdir("contents")
+    }
+
+    fn config_instances(&self) -> filesys::Dir {
+        self.resources().subdir("config_instances")
     }
 
     pub fn deployments(&self) -> filesys::File {
@@ -88,12 +86,20 @@ impl Layout {
         self.resources().file("git_commits.json")
     }
 
-    pub fn events_dir(&self) -> filesys::Dir {
-        self.root().subdir("events")
+    pub fn resources(&self) -> filesys::Dir {
+        self.root().subdir("resources")
     }
 
     pub fn events_log_file(&self) -> filesys::File {
         self.events_dir().file("events.jsonl")
+    }
+
+    pub fn events_dir(&self) -> filesys::Dir {
+        self.root().subdir("events")
+    }
+
+    pub fn root(&self) -> filesys::Dir {
+        self.filesystem_root.subdir(platform::data_root_suffix())
     }
 
     /// Sits outside the private data root, so clients can read it without a grant on that root.
@@ -112,12 +118,6 @@ impl Layout {
                 .subdir("device-api")
                 .file("device-api.json")
         }
-    }
-}
-
-impl Default for Layout {
-    fn default() -> Self {
-        Self::new(filesys::Dir::new(platform::data_root_base()))
     }
 }
 

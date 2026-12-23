@@ -84,30 +84,6 @@ mod tests {
     use axum::Router;
     use tower::ServiceExt;
 
-    async fn call(token: Arc<BearerToken>, auth: Option<HeaderValue>) -> Response {
-        let app = Router::new()
-            .route("/health", get(|| async { StatusCode::OK }))
-            .layer(from_fn(move |req, next| {
-                check_bearer(token.clone(), req, next)
-            }));
-        let mut builder = Request::builder().uri("/health");
-        if let Some(auth) = auth {
-            builder = builder.header(header::AUTHORIZATION, auth);
-        }
-        app.oneshot(builder.body(Body::empty()).unwrap())
-            .await
-            .unwrap()
-    }
-
-    async fn status_for(token: Arc<BearerToken>, auth: &str) -> StatusCode {
-        let auth = HeaderValue::from_str(auth).unwrap();
-        call(token, Some(auth)).await.status()
-    }
-
-    fn token() -> Arc<BearerToken> {
-        Arc::new(BearerToken::generate().unwrap())
-    }
-
     #[test]
     fn generate_yields_43_char_base64url() {
         let token = BearerToken::generate().unwrap();
@@ -205,5 +181,29 @@ mod tests {
         let token = token();
         let auth = format!("bearer {}", token.expose());
         assert_eq!(status_for(token, &auth).await, StatusCode::OK);
+    }
+
+    async fn status_for(token: Arc<BearerToken>, auth: &str) -> StatusCode {
+        let auth = HeaderValue::from_str(auth).unwrap();
+        call(token, Some(auth)).await.status()
+    }
+
+    fn token() -> Arc<BearerToken> {
+        Arc::new(BearerToken::generate().unwrap())
+    }
+
+    async fn call(token: Arc<BearerToken>, auth: Option<HeaderValue>) -> Response {
+        let app = Router::new()
+            .route("/health", get(|| async { StatusCode::OK }))
+            .layer(from_fn(move |req, next| {
+                check_bearer(token.clone(), req, next)
+            }));
+        let mut builder = Request::builder().uri("/health");
+        if let Some(auth) = auth {
+            builder = builder.header(header::AUTHORIZATION, auth);
+        }
+        app.oneshot(builder.body(Body::empty()).unwrap())
+            .await
+            .unwrap()
     }
 }

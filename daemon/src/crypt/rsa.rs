@@ -104,31 +104,6 @@ fn public_key_to_pem(key_pair: &RsaKeyPair) -> Result<String, CryptErr> {
     })
 }
 
-/// Read an RSA private key from the specified file.
-pub async fn read_private_key(private_key_file: &filesys::File) -> Result<RsaKeyPair, CryptErr> {
-    let private_key_pem = files::read_secret_bytes(private_key_file).await?;
-    parse_private_key_pem(private_key_pem.expose_secret())
-}
-
-fn parse_private_key_pem(pem: &[u8]) -> Result<RsaKeyPair, CryptErr> {
-    let (label, der) = decode_pem(pem)?;
-    private_key_from_der(label, &der)
-}
-
-fn private_key_from_der(label: &str, der: &[u8]) -> Result<RsaKeyPair, CryptErr> {
-    let parse = match label {
-        PKCS1_LABEL => RsaKeyPair::from_der(der),
-        PKCS8_LABEL => RsaKeyPair::from_pkcs8(der),
-        other => return Err(unsupported_pem_label(other)),
-    };
-    parse.map_err(|err| {
-        CryptErr::ParsePrivateKeyErr(ParsePrivateKeyErr {
-            source: err,
-            trace: trace!(),
-        })
-    })
-}
-
 /// Read an RSA public key from the specified file.
 pub async fn read_public_key(public_key_file: &filesys::File) -> Result<PublicKey, CryptErr> {
     let public_key_pem = files::read_bytes(public_key_file).await?;
@@ -189,6 +164,31 @@ async fn sign(
             })
         })?;
     Ok(sig)
+}
+
+/// Read an RSA private key from the specified file.
+pub async fn read_private_key(private_key_file: &filesys::File) -> Result<RsaKeyPair, CryptErr> {
+    let private_key_pem = files::read_secret_bytes(private_key_file).await?;
+    parse_private_key_pem(private_key_pem.expose_secret())
+}
+
+fn parse_private_key_pem(pem: &[u8]) -> Result<RsaKeyPair, CryptErr> {
+    let (label, der) = decode_pem(pem)?;
+    private_key_from_der(label, &der)
+}
+
+fn private_key_from_der(label: &str, der: &[u8]) -> Result<RsaKeyPair, CryptErr> {
+    let parse = match label {
+        PKCS1_LABEL => RsaKeyPair::from_der(der),
+        PKCS8_LABEL => RsaKeyPair::from_pkcs8(der),
+        other => return Err(unsupported_pem_label(other)),
+    };
+    parse.map_err(|err| {
+        CryptErr::ParsePrivateKeyErr(ParsePrivateKeyErr {
+            source: err,
+            trace: trace!(),
+        })
+    })
 }
 
 /// Verify an RSASSA-PKCS1-v1_5 (RFC 7518 §3.2) SHA-256 signature.
