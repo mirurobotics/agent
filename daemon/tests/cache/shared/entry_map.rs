@@ -1,7 +1,7 @@
 // internal crates
 use super::*;
 
-pub async fn entry_map_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn entry_map<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {

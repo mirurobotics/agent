@@ -1,7 +1,7 @@
 // internal crates
 use super::*;
 
-pub async fn doesnt_exist_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn doesnt_exist<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -10,7 +10,7 @@ where
     assert_eq!(read_value, None);
 }
 
-pub async fn exists_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn exists<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
