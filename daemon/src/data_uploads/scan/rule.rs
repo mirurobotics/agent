@@ -323,6 +323,9 @@ mod tests {
     // external crates
     use std::time::SystemTime;
 
+    #[path = "rule_ledger_tests.rs"]
+    mod ledger;
+
     #[path = "rule_file_tracking_tests.rs"]
     mod file_tracking;
 
