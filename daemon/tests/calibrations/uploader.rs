@@ -1,7 +1,7 @@
 //! The calibration uploader actor: drain order, serving intake while busy
 //! or backing off, keeping the latest store in step with the queue for
 //! reports and invalidations, and shutdown. `UploaderImpl`'s queue, storage
-//! and retry rules are unit-tested in `uploader_impl.rs`.
+//! and retry rules are unit-tested beside `uploader_impl.rs`.
 
 // standard crates
 use std::future::Future;
