@@ -37,11 +37,8 @@ fn key_files() -> KeyFiles {
     }
 }
 
-#[path = "rsa_fingerprint.rs"]
-pub mod fingerprint;
-
-#[path = "rsa_gen_key_pair.rs"]
-pub mod gen_key_pair;
+#[path = "rsa_keys.rs"]
+pub mod keys;
 
 pub mod read_private_key {
     use super::*;
