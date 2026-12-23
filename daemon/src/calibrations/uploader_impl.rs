@@ -436,8 +436,6 @@ mod tests {
         assert_eq!(left, vec![fixture.report_file(ids[0])]);
     }
 
-    // ============================ FINISH ATTEMPT ============================ //
-
     fn invalidation_at(invalidated_at: DateTime<Utc>) -> Invalidation {
         Invalidation {
             report_id: report_id("a"),
