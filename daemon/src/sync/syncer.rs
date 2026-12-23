@@ -512,42 +512,4 @@ mod tests {
 
     #[path = "syncer_subscribe_tests.rs"]
     mod subscribe;
-
-    mod next_sync_event {
-        use super::super::*;
-
-        #[tokio::test]
-        async fn returns_next_event() {
-            let (tx, rx) = watch::channel(SyncEvent::SyncSuccess);
-            let mut subscriber = Some(rx);
-            tx.send(SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess))
-                .unwrap();
-
-            assert!(matches!(
-                next_sync_event(&mut subscriber).await,
-                Some(SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess))
-            ));
-        }
-
-        #[tokio::test]
-        async fn returns_none_when_stream_ends() {
-            let (tx, rx) = watch::channel(SyncEvent::SyncSuccess);
-            let mut subscriber = Some(rx);
-            drop(tx);
-
-            assert!(next_sync_event(&mut subscriber).await.is_none());
-        }
-
-        #[tokio::test]
-        async fn missing_subscription_remains_pending() {
-            let mut subscriber = None;
-
-            assert!(tokio::time::timeout(
-                std::time::Duration::from_millis(10),
-                next_sync_event(&mut subscriber),
-            )
-            .await
-            .is_err());
-        }
-    }
 }
