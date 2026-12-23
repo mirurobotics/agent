@@ -799,12 +799,6 @@ mod durability {
             .map(|entry| entry.job.digest.clone())
             .collect()
     }
-
-    async fn open(path: &File) -> QueueSnapshotFile {
-        QueueSnapshotFile::new_with_default(path.clone(), QueueSnapshot::default())
-            .await
-            .unwrap()
-    }
 }
 
 mod durable_deadlines;
@@ -880,6 +874,39 @@ fn spawn_uploader(mock: Arc<MockUploadExecutor>) -> (Uploader, JoinHandle<()>) {
         Utc::now,
     )
     .unwrap()
+}
+
+fn spawn_persisted_with_clock(
+    mock: Arc<MockUploadExecutor>,
+    snapshot: QueueSnapshotFile,
+) -> (Uploader, JoinHandle<()>, Arc<Mutex<Vec<Duration>>>) {
+    let clock = Arc::new(Mutex::new(Utc::now()));
+    let sleeps: Arc<Mutex<Vec<Duration>>> = Arc::new(Mutex::new(Vec::new()));
+    let now_clock = clock.clone();
+    let now_fn = move || *now_clock.lock().unwrap();
+    let recorded = sleeps.clone();
+    let sleep_fn = move |duration: Duration| {
+        recorded.lock().unwrap().push(duration);
+        *clock.lock().unwrap() += TimeDelta::from_std(duration).unwrap();
+        async {}
+    };
+    let (uploader, handle) = Uploader::spawn(
+        16,
+        mock,
+        MockDeleter::new(),
+        UploaderOptions::default(),
+        Some(snapshot),
+        sleep_fn,
+        now_fn,
+    )
+    .unwrap();
+    (uploader, handle, sleeps)
+}
+
+async fn open(path: &File) -> QueueSnapshotFile {
+    QueueSnapshotFile::new_with_default(path.clone(), QueueSnapshot::default())
+        .await
+        .unwrap()
 }
 
 // Shutting down before this races the completed upload, since the worker's select isn't biased.
