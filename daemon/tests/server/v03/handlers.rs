@@ -84,7 +84,8 @@ pub mod routes {
     use miru_daemon::sync::Syncer;
 
     use crate::mocks::calibration_sender::MockCalibrationSender;
-    use crate::mocks::http_client::{self as mock, MockClient};
+    use crate::mocks::http_client::MockClient;
+    use crate::mocks::http_server as mock;
     use crate::test_utils::calibrations::{cal_uploader, latest_store};
     use crate::test_utils::filesys::dirs as test_dirs;
     use crate::test_utils::sync::{create_storage, create_token_manager};

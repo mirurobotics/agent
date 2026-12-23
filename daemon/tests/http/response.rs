@@ -1,5 +1,5 @@
 // internal crates
-use crate::mocks::http_client as mock;
+use crate::mocks::http_server as mock;
 use miru_daemon::http::request::Params;
 use miru_daemon::http::response;
 use miru_daemon::http::{self, HTTPErr};
