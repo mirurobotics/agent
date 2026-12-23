@@ -1,7 +1,6 @@
 // internal crates
 use super::*;
-use crate::test_utils::filesys::dirs as test_dirs;
-use crate::test_utils::upload::upload_checkpoint;
+use crate::test_utils::{filesys::dirs as test_dirs, upload::upload_checkpoint};
 use miru_daemon::data_uploads::upload::{QueueEntry, QueueSnapshot};
 use miru_daemon::filesys::File;
 
