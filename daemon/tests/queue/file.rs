@@ -31,25 +31,6 @@ use uuid::Uuid;
 
 pub const DEFAULT_CAPACITY: usize = 4096;
 
-/// Both job factories produce jobs that are due at this instant.
-pub fn now() -> DateTime<Utc> {
-    DateTime::from_timestamp(2000, 0).unwrap()
-}
-
-async fn open<J: QueueJob>(path: &File) -> QueueSnapshotFile<J> {
-    QueueSnapshotFile::<J>::new_with_default(path.clone(), QueueSnapshot::<J>::default())
-        .await
-        .unwrap()
-}
-
-/// `enqueue` without requiring the error to be `Debug`. Returns the new id.
-pub async fn enqueue<J: QueueJob>(queue: &mut FileQueue<J>, job: J) -> Uuid {
-    let Ok(id) = queue.enqueue(job).await else {
-        panic!("enqueue was rejected");
-    };
-    id
-}
-
 async fn enqueue_waiting<J: QueueJob>(
     queue: &mut FileQueue<J>,
     job: J,
@@ -58,6 +39,14 @@ async fn enqueue_waiting<J: QueueJob>(
 ) {
     let id = enqueue(queue, job).await;
     assert!(queue.retry(id, attempts, next_attempt_at).await);
+}
+
+/// `enqueue` without requiring the error to be `Debug`. Returns the new id.
+pub async fn enqueue<J: QueueJob>(queue: &mut FileQueue<J>, job: J) -> Uuid {
+    let Ok(id) = queue.enqueue(job).await else {
+        panic!("enqueue was rejected");
+    };
+    id
 }
 
 async fn drain<J: QueueJob>(queue: &mut FileQueue<J>) -> Vec<J> {
@@ -69,6 +58,11 @@ async fn drain<J: QueueJob>(queue: &mut FileQueue<J>) -> Vec<J> {
     out
 }
 
+/// Both job factories produce jobs that are due at this instant.
+pub fn now() -> DateTime<Utc> {
+    DateTime::from_timestamp(2000, 0).unwrap()
+}
+
 async fn on_disk<J: QueueJob>(path: &File) -> Vec<J> {
     open::<J>(path)
         .await
@@ -77,6 +71,12 @@ async fn on_disk<J: QueueJob>(path: &File) -> Vec<J> {
         .iter()
         .map(|entry| entry.job.clone())
         .collect()
+}
+
+async fn open<J: QueueJob>(path: &File) -> QueueSnapshotFile<J> {
+    QueueSnapshotFile::<J>::new_with_default(path.clone(), QueueSnapshot::<J>::default())
+        .await
+        .unwrap()
 }
 
 fn queued<J: QueueJob>(queue: &FileQueue<J>) -> Vec<J> {
@@ -698,10 +698,6 @@ pub mod cases {
     pub mod next_attempt {
         use super::*;
 
-        fn horizon() -> DateTime<Utc> {
-            now() + TimeDelta::hours(1)
-        }
-
         pub async fn is_empty_when_empty<J: QueueJob>(_make: fn(&str) -> J) {
             let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
 
@@ -742,6 +738,10 @@ pub mod cases {
 
             assert_eq!(next, NextAttempt::Backoff(Duration::from_secs(3600)));
             assert_eq!(queue.earliest_next_attempt(), Some(horizon()));
+        }
+
+        fn horizon() -> DateTime<Utc> {
+            now() + TimeDelta::hours(1)
         }
     }
 
