@@ -14,7 +14,7 @@ mod sweep_failure;
 async fn due_entry_behind_a_not_due_entry_is_still_swept() {
     let waiting = temp_file(b"aaaa").await;
     let due = temp_file(b"bbbb").await;
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     let waiting_job = make_job(waiting.file(), 1000, 500).await;
     deleter.enqueue(waiting_job.clone()).await.unwrap();
@@ -37,7 +37,7 @@ async fn due_entry_behind_a_not_due_entry_is_still_swept() {
 #[tokio::test]
 async fn same_path_duplicate_resolves_in_one_sweep() {
     let tmp = temp_file(b"aaaa").await;
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     deleter
         .enqueue(make_job(tmp.file(), 900, 0).await)
@@ -57,7 +57,7 @@ async fn same_path_duplicate_resolves_in_one_sweep() {
 #[tokio::test]
 async fn positive_delay_entry_waits_for_ready_at() {
     let tmp = temp_file(b"aaaa").await;
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     let record = make_job(tmp.file(), 1000, 500).await;
     deleter.enqueue(record.clone()).await.unwrap();
@@ -77,7 +77,7 @@ async fn positive_delay_entry_waits_for_ready_at() {
 #[tokio::test]
 async fn zero_delay_entry_is_deleted_on_first_sweep() {
     let tmp = temp_file(b"aaaa").await;
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     deleter
         .enqueue(make_job(tmp.file(), 1000, 0).await)
@@ -96,7 +96,7 @@ async fn sweep_persists_the_drop_and_keeps_the_waiting_job() {
     let state_path = dir.file("delete_queue.json");
     let due = temp_file(b"aaaa").await;
     let waiting = temp_file(b"bbbb").await;
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = DeleterImpl::new(DeleterArgs {
         now_fn: Arc::new(clock.now_fn()),
         snapshot_file: Some(snapshot_file(&state_path).await),
@@ -131,7 +131,7 @@ async fn not_due_entries_are_left_untouched() {
     let waiting_a = temp_file(b"aaaa").await;
     let waiting_b = temp_file(b"bbbb").await;
     let due = temp_file(b"cccc").await;
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = DeleterImpl::new(DeleterArgs {
         now_fn: Arc::new(clock.now_fn()),
         snapshot_file: Some(snapshot_file(&state_path).await),
@@ -160,7 +160,7 @@ async fn successful_delete_clears_the_entry() {
     let dir = test_dirs::temp("delete-success-clears").unwrap();
     let state_path = dir.file("delete_queue.json");
     let tmp = temp_file(b"aaaa").await;
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = DeleterImpl::new(DeleterArgs {
         now_fn: Arc::new(clock.now_fn()),
         snapshot_file: Some(snapshot_file(&state_path).await),

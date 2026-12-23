@@ -13,7 +13,7 @@ const LEDGER_PRUNE_THRESHOLD: usize = 1000;
 // entry survives.
 #[tokio::test]
 async fn scan_prunes_ledger_via_discovery() {
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut scanner = ScannerImpl::new(ScannerArgs {
         now_fn: Arc::new(clock.now_fn()),
         sinks: vec![Arc::new(RecordingSink::new())],
@@ -64,7 +64,7 @@ async fn scan_prune_is_persisted() {
     let mut snapshot_file = state_file(&state_path).await;
     snapshot_file.patch(padded).await.unwrap();
 
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut scanner = ScannerImpl::new(ScannerArgs {
         now_fn: Arc::new(clock.now_fn()),
         sinks: Vec::new(),
@@ -86,7 +86,7 @@ async fn scan_prune_is_persisted() {
 // and is then removed wholesale, a stronger prune than the glob-set one.
 #[tokio::test]
 async fn undeployed_collection_is_not_pruned() {
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut scanner = ScannerImpl::new(ScannerArgs {
         now_fn: Arc::new(clock.now_fn()),
         sinks: vec![Arc::new(RecordingSink::new())],

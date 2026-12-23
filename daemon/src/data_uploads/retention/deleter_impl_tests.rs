@@ -11,7 +11,7 @@ use crate::data_uploads::retention::{
 use crate::filesys::{files, File, PathExt, WriteOptions};
 use crate::test_utils::{
     filesys::dirs as test_dirs, filesys::files as test_files, retention::undeletable_dir_job,
-    step_clock::Clock,
+    step_clock::StepClock,
 };
 
 // external crates
@@ -50,7 +50,7 @@ const NO_BACKOFF: cooldown::Backoff = cooldown::Backoff {
     max_secs: 0,
 };
 
-fn deleter(clock: &Clock) -> DeleterImpl {
+fn deleter(clock: &StepClock) -> DeleterImpl {
     DeleterImpl::new(DeleterArgs {
         now_fn: Arc::new(clock.now_fn()),
         backoff: NO_BACKOFF,

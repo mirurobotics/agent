@@ -7,11 +7,11 @@ use chrono::{DateTime, Utc};
 
 /// A clock that tests step forward independently of wall-clock time.
 #[derive(Clone)]
-pub struct Clock {
+pub struct StepClock {
     secs: Arc<AtomicI64>,
 }
 
-impl Clock {
+impl StepClock {
     pub fn new(start_secs: i64) -> Self {
         Self {
             secs: Arc::new(AtomicI64::new(start_secs)),
