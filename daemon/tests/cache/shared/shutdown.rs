@@ -1,7 +1,7 @@
 // internal crates
 use super::*;
 
-pub async fn shutdown_impl<ImplT>((_tmp, cache, worker_handle): SpawnedCache<ImplT>)
+pub async fn shutdown<ImplT>((_tmp, cache, worker_handle): SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
