@@ -1,4 +1,5 @@
 // internal crates
+use crate::cache::harnesses::PRUNE_CAPACITY;
 use crate::test_utils::filesys::dirs::TempDir;
 use miru_daemon::cache::{cache_impl::CacheImpl, CacheEntry, CacheErr};
 use miru_daemon::filesys::Overwrite;
@@ -9,287 +10,88 @@ use chrono::Utc;
 #[macro_export]
 macro_rules! cache_impl_tests {
     ($spawn_cache:expr, $spawn_cache_with_capacity:expr) => {
-        pub mod size {
-            use super::*;
-
-            #[tokio::test]
-            async fn size() {
-                $crate::cache::cache_impl::size::size_impl($spawn_cache().await).await;
-            }
-        }
-
-        pub mod entry_map {
-            use super::*;
-
-            #[tokio::test]
-            async fn entry_map() {
-                $crate::cache::cache_impl::entry_map::entry_map_impl($spawn_cache().await).await;
-            }
-        }
-
-        pub mod value_map {
-            use super::*;
-
-            #[tokio::test]
-            async fn value_map() {
-                $crate::cache::cache_impl::value_map::value_map_impl($spawn_cache().await).await;
-            }
-        }
-
-        pub mod entries {
-            use super::*;
-
-            #[tokio::test]
-            async fn entries() {
-                $crate::cache::cache_impl::entries::entries_impl($spawn_cache().await).await;
-            }
-        }
-
-        pub mod values {
-            use super::*;
-
-            #[tokio::test]
-            async fn values() {
-                $crate::cache::cache_impl::values::values_impl($spawn_cache().await).await;
-            }
-        }
-
-        pub mod read_entry_optional {
-            use super::*;
-
-            #[tokio::test]
-            async fn doesnt_exist() {
-                $crate::cache::cache_impl::read_entry_optional::doesnt_exist_impl(
-                    $spawn_cache().await,
-                )
-                .await;
-            }
-
-            #[tokio::test]
-            async fn exists() {
-                $crate::cache::cache_impl::read_entry_optional::exists_impl($spawn_cache().await)
-                    .await;
-            }
-        }
-
-        pub mod read_entry {
-            use super::*;
-
-            #[tokio::test]
-            async fn doesnt_exist() {
-                $crate::cache::cache_impl::read_entry::doesnt_exist_impl($spawn_cache().await)
-                    .await;
-            }
-
-            #[tokio::test]
-            async fn exists() {
-                $crate::cache::cache_impl::read_entry::exists_impl($spawn_cache().await).await;
-            }
-        }
-
-        pub mod read_optional {
-            use super::*;
-
-            #[tokio::test]
-            async fn doesnt_exist() {
-                $crate::cache::cache_impl::read_optional::doesnt_exist_impl($spawn_cache().await)
-                    .await;
-            }
-
-            #[tokio::test]
-            async fn exists() {
-                $crate::cache::cache_impl::read_optional::exists_impl($spawn_cache().await).await;
-            }
-        }
-
-        pub mod read {
-            use super::*;
-
-            #[tokio::test]
-            async fn doesnt_exist() {
-                $crate::cache::cache_impl::read::doesnt_exist_impl($spawn_cache().await).await;
-            }
-
-            #[tokio::test]
-            async fn exists() {
-                $crate::cache::cache_impl::read::exists_impl($spawn_cache().await).await;
-            }
-        }
-
-        pub mod write {
-            use super::*;
-
-            #[tokio::test]
-            async fn absent_overwrite_false() {
-                $crate::cache::cache_impl::write::absent_overwrite_false_impl($spawn_cache().await)
-                    .await;
-            }
-
-            #[tokio::test]
-            async fn absent_overwrite_true() {
-                $crate::cache::cache_impl::write::absent_overwrite_true_impl($spawn_cache().await)
-                    .await;
-            }
-
-            #[tokio::test]
-            async fn exists_overwrite_false() {
-                $crate::cache::cache_impl::write::exists_overwrite_false_impl($spawn_cache().await)
-                    .await;
-            }
-
-            #[tokio::test]
-            async fn exists_overwrite_true() {
-                $crate::cache::cache_impl::write::exists_overwrite_true_impl($spawn_cache().await)
-                    .await;
-            }
-
-            #[tokio::test]
-            async fn trigger_prune() {
-                $crate::cache::cache_impl::write::trigger_prune_impl(
-                    $spawn_cache_with_capacity(10).await,
-                )
-                .await;
-            }
-        }
-
-        pub mod write_if_absent {
-            use super::*;
-
-            #[tokio::test]
-            async fn inserts_when_absent() {
-                $crate::cache::cache_impl::write_if_absent::inserts_when_absent_impl(
-                    $spawn_cache().await,
-                )
-                .await;
-            }
-
-            #[tokio::test]
-            async fn noop_when_present() {
-                $crate::cache::cache_impl::write_if_absent::noop_when_present_impl(
-                    $spawn_cache().await,
-                )
-                .await;
-            }
-        }
-
-        pub mod delete {
-            use super::*;
-
-            #[tokio::test]
-            async fn doesnt_exist() {
-                $crate::cache::cache_impl::delete::doesnt_exist_impl($spawn_cache().await).await;
-            }
-
-            #[tokio::test]
-            async fn exists() {
-                $crate::cache::cache_impl::delete::exists_impl($spawn_cache().await).await;
-            }
-        }
-
-        pub mod prune {
-            use super::*;
-
-            #[tokio::test]
-            async fn empty_cache() {
-                $crate::cache::cache_impl::prune::empty_cache_impl(
-                    $spawn_cache_with_capacity(10).await,
-                )
-                .await;
-            }
-
-            #[tokio::test]
-            async fn cache_equal_to_max_size() {
-                $crate::cache::cache_impl::prune::cache_equal_to_max_size_impl(
-                    $spawn_cache_with_capacity(10).await,
-                )
-                .await;
-            }
-
-            #[tokio::test]
-            async fn remove_oldest_entries() {
-                $crate::cache::cache_impl::prune::remove_oldest_entries_impl(
-                    $spawn_cache_with_capacity(10).await,
-                )
-                .await;
-            }
-        }
-
-        pub mod find_entries_where {
-            use super::*;
-
-            #[tokio::test]
-            async fn find_entries_where() {
-                $crate::cache::cache_impl::find_entries_where::find_entries_where_impl(
-                    $spawn_cache().await,
-                )
-                .await;
-            }
-        }
-
-        pub mod find_where {
-            use super::*;
-
-            #[tokio::test]
-            async fn find_where() {
-                $crate::cache::cache_impl::find_where::find_where_impl($spawn_cache().await).await;
-            }
-        }
-
-        pub mod find_one_entry_optional {
-            use super::*;
-
-            #[tokio::test]
-            async fn find_one_entry_optional() {
-                $crate::cache::cache_impl::find_one_entry_optional::find_one_entry_optional_impl(
-                    $spawn_cache().await,
-                )
-                .await;
-            }
-        }
-
-        pub mod find_one_optional {
-            use super::*;
-
-            #[tokio::test]
-            async fn find_one_optional() {
-                $crate::cache::cache_impl::find_one_optional::find_one_optional_impl(
-                    $spawn_cache().await,
-                )
-                .await;
-            }
-        }
-
-        pub mod find_one_entry {
-            use super::*;
-
-            #[tokio::test]
-            async fn find_one_entry() {
-                $crate::cache::cache_impl::find_one_entry::find_one_entry_impl(
-                    $spawn_cache().await,
-                )
-                .await;
-            }
-        }
-
-        pub mod find_one {
-            use super::*;
-
-            #[tokio::test]
-            async fn find_one() {
-                $crate::cache::cache_impl::find_one::find_one_impl($spawn_cache().await).await;
-            }
-        }
-
-        pub mod get_dirty_entries {
-            use super::*;
-
-            #[tokio::test]
-            async fn get_dirty_entries() {
-                $crate::cache::cache_impl::get_dirty_entries::get_dirty_entries_impl(
-                    $spawn_cache().await,
-                )
-                .await;
-            }
+        $crate::cache::harnesses::cache_suite_emit! {
+            cache_impl,
+            size {
+                size => size_impl($spawn_cache()),
+            },
+            entry_map {
+                entry_map => entry_map_impl($spawn_cache()),
+            },
+            value_map {
+                value_map => value_map_impl($spawn_cache()),
+            },
+            entries {
+                entries => entries_impl($spawn_cache()),
+            },
+            values {
+                values => values_impl($spawn_cache()),
+            },
+            read_entry_optional {
+                doesnt_exist => doesnt_exist_impl($spawn_cache()),
+                exists => exists_impl($spawn_cache()),
+            },
+            read_entry {
+                doesnt_exist => doesnt_exist_impl($spawn_cache()),
+                exists => exists_impl($spawn_cache()),
+            },
+            read_optional {
+                doesnt_exist => doesnt_exist_impl($spawn_cache()),
+                exists => exists_impl($spawn_cache()),
+            },
+            read {
+                doesnt_exist => doesnt_exist_impl($spawn_cache()),
+                exists => exists_impl($spawn_cache()),
+            },
+            write {
+                absent_overwrite_false => absent_overwrite_false_impl($spawn_cache()),
+                absent_overwrite_true => absent_overwrite_true_impl($spawn_cache()),
+                exists_overwrite_false => exists_overwrite_false_impl($spawn_cache()),
+                exists_overwrite_true => exists_overwrite_true_impl($spawn_cache()),
+                trigger_prune => trigger_prune_impl(
+                    $spawn_cache_with_capacity($crate::cache::harnesses::PRUNE_CAPACITY)
+                ),
+            },
+            write_if_absent {
+                inserts_when_absent => inserts_when_absent_impl($spawn_cache()),
+                noop_when_present => noop_when_present_impl($spawn_cache()),
+            },
+            delete {
+                doesnt_exist => doesnt_exist_impl($spawn_cache()),
+                exists => exists_impl($spawn_cache()),
+            },
+            prune {
+                empty_cache => empty_cache_impl(
+                    $spawn_cache_with_capacity($crate::cache::harnesses::PRUNE_CAPACITY)
+                ),
+                cache_equal_to_max_size => cache_equal_to_max_size_impl(
+                    $spawn_cache_with_capacity($crate::cache::harnesses::PRUNE_CAPACITY)
+                ),
+                remove_oldest_entries => remove_oldest_entries_impl(
+                    $spawn_cache_with_capacity($crate::cache::harnesses::PRUNE_CAPACITY)
+                ),
+            },
+            find_entries_where {
+                find_entries_where => find_entries_where_impl($spawn_cache()),
+            },
+            find_where {
+                find_where => find_where_impl($spawn_cache()),
+            },
+            find_one_entry_optional {
+                find_one_entry_optional => find_one_entry_optional_impl($spawn_cache()),
+            },
+            find_one_optional {
+                find_one_optional => find_one_optional_impl($spawn_cache()),
+            },
+            find_one_entry {
+                find_one_entry => find_one_entry_impl($spawn_cache()),
+            },
+            find_one {
+                find_one => find_one_impl($spawn_cache()),
+            },
+            get_dirty_entries {
+                get_dirty_entries => get_dirty_entries_impl($spawn_cache()),
+            },
         }
     };
 }
@@ -519,7 +321,7 @@ pub mod write {
     where
         ImplT: CacheImpl<String, String>,
     {
-        for i in 0..11 {
+        for i in 0..=PRUNE_CAPACITY {
             let key = format!("key{i}");
             let value = format!("value{i}");
             cache
@@ -528,14 +330,14 @@ pub mod write {
                 .unwrap();
         }
 
-        for i in 11..20 {
+        for i in PRUNE_CAPACITY + 1..2 * PRUNE_CAPACITY {
             let key = format!("key{i}");
             let value = format!("value{i}");
             cache
                 .write(key, value, |_, _| true, Overwrite::Deny)
                 .await
                 .unwrap();
-            assert_eq!(cache.size().await.unwrap(), 11);
+            assert_eq!(cache.size().await.unwrap(), PRUNE_CAPACITY + 1);
         }
     }
 }
@@ -630,7 +432,7 @@ pub mod prune {
     where
         ImplT: CacheImpl<String, String>,
     {
-        for i in 0..10 {
+        for i in 0..PRUNE_CAPACITY {
             let key = format!("key{i}");
             let value = format!("value{i}");
             cache
@@ -641,7 +443,7 @@ pub mod prune {
 
         cache.prune().await.unwrap();
 
-        for i in 0..10 {
+        for i in 0..PRUNE_CAPACITY {
             let key = format!("key{i}");
             let value = cache.read(&key).await.unwrap();
             assert_eq!(value, format!("value{i}"));
@@ -652,7 +454,7 @@ pub mod prune {
     where
         ImplT: CacheImpl<String, String>,
     {
-        for i in 0..20 {
+        for i in 0..2 * PRUNE_CAPACITY {
             let key = format!("key{i}");
             let value = format!("value{i}");
             cache
@@ -663,12 +465,12 @@ pub mod prune {
 
         cache.prune().await.unwrap();
 
-        for i in 0..10 {
+        for i in 0..PRUNE_CAPACITY {
             let key = format!("key{i}");
             cache.read(&key).await.unwrap_err();
         }
 
-        for i in 10..20 {
+        for i in PRUNE_CAPACITY..2 * PRUNE_CAPACITY {
             let key = format!("key{i}");
             let value = cache.read(&key).await.unwrap();
             assert_eq!(value, format!("value{i}"));
