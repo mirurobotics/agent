@@ -7,7 +7,7 @@ use crate::models::{FileRuleSource, FileRuleUpload};
 
 /// A clock that tests step forward independently of wall-clock time.
 #[derive(Clone)]
-pub(super) struct Clock {
+pub struct Clock {
     secs: Arc<AtomicI64>,
 }
 
@@ -37,7 +37,7 @@ pub(super) fn retention_only_rule(rule_id: &str, glob: &str, window_secs: i64) -
 
 /// Records every delivered pair; clones share the record.
 #[derive(Clone, Default)]
-pub(super) struct RecordingSink {
+pub struct RecordingSink {
     events: Arc<Mutex<Vec<(StableFile, FileRule)>>>,
 }
 
