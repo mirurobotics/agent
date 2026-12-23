@@ -2,10 +2,14 @@
 use std::collections::HashMap;
 
 // internal crates
-use crate::s3::gcs::*;
-use crate::s3::store::tests::{recorded_payload, resp, resp_xml, temp_file_with};
-use crate::s3::store::PART_SIZE;
-use crate::s3::{Object, Options, Store};
+use crate::s3::{
+    gcs::*,
+    store::{
+        tests::{recorded_payload, resp, resp_xml, temp_file_with},
+        PART_SIZE,
+    },
+    Object, Options, Store,
+};
 
 // external crates
 use aws_smithy_http_client::test_util::{ReplayEvent, StaticReplayClient};
