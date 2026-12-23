@@ -266,7 +266,6 @@ pub fn missing_response_field(operation: &str, object: &Object, field: &str) -> 
 }
 
 #[cfg(test)]
-#[path = "."]
 mod tests {
     use super::*;
     use crate::errors::Error as _;
@@ -465,7 +464,4 @@ mod tests {
             assert!(mapped.to_string().contains("connection error"));
         }
     }
-
-    #[path = "errors_error_types_tests.rs"]
-    mod error_types;
 }

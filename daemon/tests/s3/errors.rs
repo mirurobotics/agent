@@ -1,14 +1,18 @@
 // internal crates
-use crate::errors::Code;
-use crate::filesys::files;
-use crate::s3::errors::tests::*;
 use crate::test_utils::filesys::missing_file;
+use miru_daemon::errors::{Code, Error};
+use miru_daemon::filesys::{self, files};
+use miru_daemon::s3::errors::{
+    ConnectionErr, InvalidResponseErr, LocalIoErr, NoSuchUploadErr, ObjectNotFoundErr,
+    RequestFailedErr,
+};
+use miru_daemon::s3::{Object, S3Err};
 
 #[test]
 fn object_not_found_maps_to_resource_not_found() {
     let err = S3Err::ObjectNotFoundErr(ObjectNotFoundErr {
         object: object(),
-        trace: crate::trace!(),
+        trace: miru_daemon::trace!(),
     });
     assert!(matches!(err.code(), Code::ResourceNotFound));
     assert_eq!(err.http_status().as_u16(), 404);
@@ -21,7 +25,7 @@ fn no_such_upload_maps_to_resource_not_found() {
     let err = S3Err::NoSuchUploadErr(NoSuchUploadErr {
         object: object(),
         upload_id: "u".to_string(),
-        trace: crate::trace!(),
+        trace: miru_daemon::trace!(),
     });
     assert!(matches!(err.code(), Code::ResourceNotFound));
     assert_eq!(err.http_status().as_u16(), 404);
@@ -34,7 +38,7 @@ fn connection_err_is_network_conn_err() {
     let err = S3Err::ConnectionErr(ConnectionErr {
         object: object(),
         msg: "boom".to_string(),
-        trace: crate::trace!(),
+        trace: miru_daemon::trace!(),
     });
     assert!(err.is_network_conn_err());
     assert!(matches!(err.code(), Code::InternalServerError));
@@ -48,7 +52,7 @@ fn request_failed_defaults_to_internal_server_error() {
         object: object(),
         status: None,
         msg: "nope".to_string(),
-        trace: crate::trace!(),
+        trace: miru_daemon::trace!(),
     });
     assert!(matches!(err.code(), Code::InternalServerError));
     assert_eq!(err.http_status().as_u16(), 500);
@@ -63,7 +67,7 @@ fn invalid_response_defaults_to_internal_server_error() {
         operation: "get_object".to_string(),
         object: object(),
         msg: "bad body".to_string(),
-        trace: crate::trace!(),
+        trace: miru_daemon::trace!(),
     });
     assert!(matches!(err.code(), Code::InternalServerError));
     assert_eq!(err.http_status().as_u16(), 500);
@@ -76,7 +80,7 @@ fn local_io_err_defaults_to_internal_server_error() {
         operation: "get_object".to_string(),
         object: object(),
         msg: "no such file or directory".to_string(),
-        trace: crate::trace!(),
+        trace: miru_daemon::trace!(),
     });
     assert!(matches!(err.code(), Code::InternalServerError));
     assert_eq!(err.http_status().as_u16(), 500);
@@ -93,7 +97,7 @@ fn request_failed_display_includes_object_and_status() {
         object: object(),
         status: Some(403),
         msg: "denied".to_string(),
-        trace: crate::trace!(),
+        trace: miru_daemon::trace!(),
     });
     let msg = err.to_string();
     assert!(msg.contains("s3://bucket/key"));
@@ -118,4 +122,11 @@ async fn filesys_err_delegates_to_underlying_error() {
     assert_eq!(err.http_status().as_u16(), want_status);
     assert!(!err.is_network_conn_err());
     assert_eq!(err.to_string(), want_display);
+}
+
+fn object() -> Object {
+    Object {
+        bucket: "bucket".to_string(),
+        key: "key".to_string(),
+    }
 }
