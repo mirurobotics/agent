@@ -1,11 +1,9 @@
-// standard crates
-use std::time::SystemTime;
-
 // internal crates
 use crate::data_uploads::scan::{
     rule::Options,
     scanner_impl::tests::*,
     state::{Candidate, Observation},
+    state_fixtures::{bare_observation, stable_file, ts},
 };
 
 const LEDGER_PRUNE_THRESHOLD: usize = 1000;
@@ -105,12 +103,8 @@ async fn undeployed_collection_is_not_pruned() {
         Candidate {
             file: waiting.clone(),
             first_obs: Observation {
-                file: waiting,
-                timestamp: DateTime::from_timestamp(1000, 0).unwrap(),
-                size: 4,
-                mtime: SystemTime::UNIX_EPOCH,
-                deployment_id: "d".to_string(),
                 file_rule_id: DEFAULT_RULE_ID.to_string(),
+                ..bare_observation(waiting)
             },
         },
     );
@@ -155,15 +149,7 @@ fn seed_stale(state: &mut RuleState, dir: &Dir, count: usize) -> Vec<File> {
 
 fn ledger_entry(file: &File) -> Vec<StableFile> {
     vec![StableFile {
-        file: file.clone(),
-        size: 4,
-        digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
-            .to_string(),
-        mtime: DateTime::from_timestamp(0, 0).unwrap(),
-        mtime_aliases: vec![],
-        first_observed_at: DateTime::from_timestamp(900, 0).unwrap(),
-        last_observed_at: DateTime::from_timestamp(900, 0).unwrap(),
-        deployment_id: "d".to_string(),
         file_rule_id: DEFAULT_RULE_ID.to_string(),
+        ..stable_file(file.clone(), ts(900))
     }]
 }
