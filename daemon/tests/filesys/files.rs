@@ -90,113 +90,11 @@ pub mod delete_or_warn {
     }
 }
 
+#[path = "files_copy_to.rs"]
 pub mod copy_to;
 
-pub mod move_to {
-    use super::*;
-
-    #[tokio::test]
-    async fn src_doesnt_exist() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("test-file");
-
-        assert!(matches!(
-            files::move_to(&file, &file, Overwrite::Deny)
-                .await
-                .unwrap_err(),
-            FileSysErr::PathDoesNotExistErr { .. }
-        ));
-
-        assert!(matches!(
-            files::move_to(&file, &file, Overwrite::Allow)
-                .await
-                .unwrap_err(),
-            FileSysErr::PathDoesNotExistErr { .. }
-        ));
-    }
-
-    #[tokio::test]
-    async fn dest_doesnt_exist() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let src = dir.file("src-file");
-        files::write_string(&src, "test", WriteOptions::default())
-            .await
-            .unwrap();
-        let dest = dir.file("dest-file");
-
-        assert!(src.exists());
-        assert!(!dest.exists());
-        files::move_to(&src, &dest, Overwrite::Deny).await.unwrap();
-        assert!(dest.exists());
-        assert!(!src.exists());
-
-        let tmp = src;
-        let src = dest;
-        let dest = tmp;
-        assert!(src.exists());
-        assert!(!dest.exists());
-        files::move_to(&src, &dest, Overwrite::Allow).await.unwrap();
-        assert!(dest.exists());
-        assert!(!src.exists());
-    }
-
-    #[tokio::test]
-    async fn dest_exists_overwrite_false() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let src = dir.file("src-file");
-        files::write_string(&src, "src", WriteOptions::default())
-            .await
-            .unwrap();
-        let dest = dir.file("dest-file");
-        files::write_string(&dest, "dest", WriteOptions::default())
-            .await
-            .unwrap();
-
-        assert!(src.exists());
-        assert!(dest.exists());
-        assert!(matches!(
-            files::move_to(&src, &dest, Overwrite::Deny)
-                .await
-                .unwrap_err(),
-            FileSysErr::InvalidFileOverwriteErr { .. }
-        ));
-    }
-
-    #[tokio::test]
-    async fn dest_exists_overwrite_true() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let src = dir.file("src-file");
-        files::write_string(&src, "src", WriteOptions::default())
-            .await
-            .unwrap();
-        let dest = dir.file("dest-file");
-        files::write_string(&dest, "dest", WriteOptions::default())
-            .await
-            .unwrap();
-
-        assert!(src.exists());
-        assert!(dest.exists());
-        files::move_to(&src, &dest, Overwrite::Allow).await.unwrap();
-        assert!(dest.exists());
-        assert!(!src.exists());
-    }
-
-    #[tokio::test]
-    async fn src_and_dest_are_same_file() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("test-file");
-        files::write_string(&file, "test", WriteOptions::default())
-            .await
-            .unwrap();
-        files::move_to(&file, &file, Overwrite::Deny).await.unwrap();
-        file.assert_exists().unwrap();
-        files::move_to(&file, &file, Overwrite::Allow)
-            .await
-            .unwrap();
-        assert!(file.exists());
-        assert!(files::read_string(&file).await.unwrap() == "test");
-    }
-}
+#[path = "files_move_to.rs"]
+pub mod move_to;
 
 pub mod read_bytes {
     use super::*;
@@ -221,8 +119,10 @@ pub mod read_bytes {
     }
 }
 
+#[path = "files_sha256.rs"]
 pub mod sha256;
 
+#[path = "files_sha256_and_crc32c.rs"]
 pub mod sha256_and_crc32c;
 
 pub mod read_secret_bytes {
@@ -393,117 +293,16 @@ pub mod read_json_with_retry {
     }
 }
 
+#[path = "files_write_bytes.rs"]
 pub mod write_bytes;
 
-pub mod write_string {
-    use super::*;
+#[path = "files_write_string.rs"]
+pub mod write_string;
 
-    #[tokio::test]
-    async fn doesnt_exist() {
-        for write_string in [write_string_atomic, write_string_non_atomic] {
-            let dir = test_dirs::temp("testing").unwrap();
-            let file = dir.file("test-file");
-            write_string(&file, "hello world", Overwrite::Deny)
-                .await
-                .unwrap();
-            assert_eq!(files::read_string(&file).await.unwrap(), "hello world");
-        }
-    }
-
-    #[tokio::test]
-    async fn parent_doesnt_exist() {
-        for write_string in [write_string_atomic, write_string_non_atomic] {
-            let dir = test_dirs::temp("testing").unwrap();
-            let subdir = dir.subdir(PathBuf::from("nested").join("subdir"));
-            let file = subdir.file("test-file");
-            write_string(&file, "hello world", Overwrite::Deny)
-                .await
-                .unwrap();
-            assert_eq!(files::read_string(&file).await.unwrap(), "hello world");
-        }
-    }
-
-    #[tokio::test]
-    async fn exists_overwrite_false() {
-        for write_string in [write_string_atomic, write_string_non_atomic] {
-            let dir = test_dirs::temp("testing").unwrap();
-            let file = dir.file("test-file");
-            write_string(&file, "hello world", Overwrite::Deny)
-                .await
-                .unwrap();
-            assert_eq!(files::read_string(&file).await.unwrap(), "hello world");
-
-            assert!(matches!(
-                write_string(&file, "new content", Overwrite::Deny)
-                    .await
-                    .unwrap_err(),
-                FileSysErr::InvalidFileOverwriteErr { .. }
-            ));
-        }
-    }
-
-    #[tokio::test]
-    async fn exists_overwrite_true() {
-        for write_string in [write_string_atomic, write_string_non_atomic] {
-            let dir = test_dirs::temp("testing").unwrap();
-            let file = dir.file("test-file");
-            write_string(&file, "hello world", Overwrite::Deny)
-                .await
-                .unwrap();
-            assert_eq!(files::read_string(&file).await.unwrap(), "hello world");
-
-            write_string(&file, "new content", Overwrite::Allow)
-                .await
-                .unwrap();
-            assert_eq!(files::read_string(&file).await.unwrap(), "new content");
-        }
-    }
-
-    fn write_string_atomic(
-        file: &filesys::File,
-        text: &str,
-        overwrite: Overwrite,
-    ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), FileSysErr>> + Send>> {
-        let file = file.clone();
-        let text = text.to_string();
-        Box::pin(async move {
-            files::write_string(
-                &file,
-                &text,
-                WriteOptions {
-                    overwrite,
-                    atomic: Atomic::Yes,
-                    mode: None,
-                },
-            )
-            .await
-        })
-    }
-
-    fn write_string_non_atomic(
-        file: &filesys::File,
-        text: &str,
-        overwrite: Overwrite,
-    ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), FileSysErr>> + Send>> {
-        let file = file.clone();
-        let text = text.to_string();
-        Box::pin(async move {
-            files::write_string(
-                &file,
-                &text,
-                WriteOptions {
-                    overwrite,
-                    atomic: Atomic::No,
-                    mode: None,
-                },
-            )
-            .await
-        })
-    }
-}
-
+#[path = "files_write_json.rs"]
 mod write_json;
 
+#[path = "files_append_bytes.rs"]
 pub mod append_bytes;
 
 pub mod set_permissions {
