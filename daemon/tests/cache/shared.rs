@@ -22,18 +22,6 @@ macro_rules! shared_cache_tests {
             shutdown {
                 default: [shutdown],
             },
-            read_entry_optional {
-                default: [doesnt_exist, exists],
-            },
-            read_entry {
-                default: [doesnt_exist, exists],
-            },
-            read_optional {
-                default: [doesnt_exist, exists],
-            },
-            read {
-                default: [doesnt_exist, exists],
-            },
             write {
                 default: [
                     absent_overwrite_false,
@@ -84,6 +72,18 @@ macro_rules! shared_cache_tests {
                     get_dirty_entries,
                 ],
             },
+            read {
+                default: [
+                    read_doesnt_exist,
+                    read_exists,
+                    read_optional_doesnt_exist,
+                    read_optional_exists,
+                    read_entry_doesnt_exist,
+                    read_entry_exists,
+                    read_entry_optional_doesnt_exist,
+                    read_entry_optional_exists,
+                ],
+            },
         }
     };
 }
@@ -127,18 +127,6 @@ pub(crate) use cache_suite_emit;
 #[path = "shared_shutdown.rs"]
 pub mod shutdown;
 
-#[path = "shared_read_entry_optional.rs"]
-pub mod read_entry_optional;
-
-#[path = "shared_read_entry.rs"]
-pub mod read_entry;
-
-#[path = "shared_read_optional.rs"]
-pub mod read_optional;
-
-#[path = "shared_read.rs"]
-pub mod read;
-
 #[path = "shared_write.rs"]
 pub mod write;
 
@@ -171,3 +159,6 @@ pub mod find_one;
 
 #[path = "shared_contents.rs"]
 pub mod contents;
+
+#[path = "shared_read.rs"]
+pub mod read;
