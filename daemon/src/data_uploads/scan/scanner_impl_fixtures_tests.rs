@@ -10,10 +10,10 @@ use crate::data_uploads::scan::{
     scanner_impl::{ScannerArgs, ScannerImpl},
     sink::StableFileSink,
     state::{ScanSnapshotFile, ScannerSnapshot, StableFile},
-    state_fixtures::upload_rule,
+    state_fixtures::{deployment, upload_rule},
 };
 use crate::filesys::{files, Dir, File, PathExt, WriteOptions};
-use crate::models::{Deployment, DplActivity, FileRule, FileRuleUpload};
+use crate::models::{FileRule, FileRuleUpload};
 use crate::test_utils::filesys::dirs as test_dirs;
 
 // external crates
@@ -224,15 +224,6 @@ pub(super) async fn persisted_rule(window: i64) -> PersistedScannerFixture {
 
 pub(super) async fn deploy(scanner: &mut ScannerImpl, rules: Vec<FileRule>) {
     scanner.update_rules(deployment("d"), rules).await.unwrap();
-}
-
-pub(super) fn deployment(id: &str) -> Deployment {
-    Deployment {
-        id: id.to_string(),
-        activity_status: DplActivity::Deployed,
-        release_id: id.to_string(),
-        ..Default::default()
-    }
 }
 
 pub(super) async fn new_persisted(clock: &Clock, file: &File) -> ScannerImpl {
