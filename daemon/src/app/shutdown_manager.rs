@@ -20,7 +20,7 @@ use tokio::sync::broadcast;
 use tokio::task::JoinHandle;
 use tracing::{error, info};
 
-pub(super) struct AppStateShutdownParams {
+struct AppStateShutdownParams {
     state: Arc<AppState>,
     state_handle: Pin<Box<dyn Future<Output = ()> + Send>>,
 }
@@ -31,11 +31,11 @@ pub(super) struct ShutdownManager {
     lifecycle_options: LifecycleOptions,
 
     // server components requiring shutdown
-    pub(super) app_state: Option<AppStateShutdownParams>,
-    pub(super) socket_server_handle: Option<JoinHandle<Result<(), ServerErr>>>,
-    pub(super) tcp_server_handle: Option<JoinHandle<Result<(), ServerErr>>>,
+    app_state: Option<AppStateShutdownParams>,
+    socket_server_handle: Option<JoinHandle<Result<(), ServerErr>>>,
+    tcp_server_handle: Option<JoinHandle<Result<(), ServerErr>>>,
     // removed once the tcp server stops, so clients see it is no longer served
-    pub(super) tcp_discovery_file: Option<filesys::File>,
+    tcp_discovery_file: Option<filesys::File>,
     pub(super) poller_worker_handle: Option<JoinHandle<()>>,
     pub(super) mqtt_worker_handle: Option<JoinHandle<()>>,
     pub(super) token_refresh_worker_handle: Option<JoinHandle<()>>,
@@ -164,7 +164,7 @@ impl ShutdownManager {
         }
     }
 
-    pub(super) async fn shutdown_impl(&mut self) -> Result<(), ServerErr> {
+    async fn shutdown_impl(&mut self) -> Result<(), ServerErr> {
         info!("Shutting down miru daemon...");
 
         let mut first_err: Option<ServerErr> = None;
@@ -238,4 +238,4 @@ impl ShutdownManager {
 
 #[cfg(test)]
 #[path = "shutdown_manager_tests.rs"]
-pub(super) mod tests;
+mod tests;
