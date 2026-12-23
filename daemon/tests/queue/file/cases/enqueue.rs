@@ -95,11 +95,8 @@ pub async fn rejection_does_not_persist<J: QueueJob>(tmp: &str, make: fn(&str) -
     let (_dir, path) = temp_path(tmp);
 
     {
-        let mut queue = FileQueue::<J>::from_snapshot(
-            1,
-            open::<J>(&path).await,
-            Persistence::BestEffort,
-        );
+        let mut queue =
+            FileQueue::<J>::from_snapshot(1, open::<J>(&path).await, Persistence::BestEffort);
         enqueue(&mut queue, make("a.log")).await;
         assert!(queue.enqueue(make("b.log")).await.is_err());
         assert_eq!(queue.len(), 1);
