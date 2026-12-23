@@ -1,17 +1,12 @@
 // standard crates
-use std::future::{pending, Future};
 use std::sync::Arc;
 use std::time::Duration;
 
 // internal crates
-use crate::mocks::{deleter::MockDeleter, error::SleepController};
+use crate::mocks::{deleter::MockDeleter, worker::WorkerHarness};
 use miru_daemon::data_uploads::retention::errors::{EnqueueErr, QueueFullErr};
 use miru_daemon::data_uploads::retention::DeleteErr;
 use miru_daemon::workers::delete;
-
-// external crates
-use tokio::sync::oneshot;
-use tokio::task::JoinHandle;
 
 pub mod run {
     use super::*;
@@ -20,22 +15,21 @@ pub mod run {
     async fn drives_sweep_on_each_tick() {
         let options = delete::Options::default();
         let deleter = MockDeleter::new();
-        let sleep_ctrl = Arc::new(SleepController::new());
-        let _handle = spawn_worker(&options, &deleter, &sleep_ctrl, pending());
+        let worker = spawn_worker(&options, &deleter);
 
-        sleep_ctrl.await_sleep().await;
+        worker.sleep.await_sleep().await;
         assert_eq!(deleter.num_sweep_calls(), 1);
         assert_eq!(
-            sleep_ctrl.get_last_attempted_sleep().unwrap(),
+            worker.sleep.get_last_attempted_sleep().unwrap(),
             Duration::from_secs(options.sweep_interval_secs as u64)
         );
 
         for i in 0..10 {
-            sleep_ctrl.release().await;
-            sleep_ctrl.await_sleep().await;
+            worker.sleep.release().await;
+            worker.sleep.await_sleep().await;
             assert_eq!(deleter.num_sweep_calls(), i + 2);
             assert_eq!(
-                sleep_ctrl.get_last_attempted_sleep().unwrap(),
+                worker.sleep.get_last_attempted_sleep().unwrap(),
                 Duration::from_secs(options.sweep_interval_secs as u64)
             );
         }
@@ -45,67 +39,53 @@ pub mod run {
     async fn survives_sweep_error_and_continues() {
         let options = delete::Options::default();
         let deleter = MockDeleter::new();
-        let sleep_ctrl = Arc::new(SleepController::new());
-        let handle = spawn_worker(&options, &deleter, &sleep_ctrl, pending());
+        let worker = spawn_worker(&options, &deleter);
 
-        sleep_ctrl.await_sleep().await;
+        worker.sleep.await_sleep().await;
         assert_eq!(deleter.num_sweep_calls(), 1);
 
         deleter.set_sweep(|| Err(sweep_err()));
         for i in 0..5 {
-            sleep_ctrl.release().await;
-            sleep_ctrl.await_sleep().await;
+            worker.sleep.release().await;
+            worker.sleep.await_sleep().await;
             assert_eq!(deleter.num_sweep_calls(), i + 2);
         }
         assert!(
-            !handle.is_finished(),
+            !worker.handle.is_finished(),
             "worker must keep running through sweep() errors"
         );
 
         deleter.set_sweep(|| Ok(()));
         for i in 0..5 {
-            sleep_ctrl.release().await;
-            sleep_ctrl.await_sleep().await;
+            worker.sleep.release().await;
+            worker.sleep.await_sleep().await;
             assert_eq!(deleter.num_sweep_calls(), i + 7);
         }
-        assert!(!handle.is_finished());
+        assert!(!worker.handle.is_finished());
     }
 
     #[tokio::test]
     async fn shuts_down_cleanly() {
         let options = delete::Options::default();
         let deleter = MockDeleter::new();
-        let sleep_ctrl = Arc::new(SleepController::new());
+        let worker = spawn_worker(&options, &deleter);
 
-        let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
-        let shutdown_signal = async move {
-            let _ = shutdown_rx.await;
-        };
-        let handle = spawn_worker(&options, &deleter, &sleep_ctrl, shutdown_signal);
-
-        sleep_ctrl.await_sleep().await;
+        worker.sleep.await_sleep().await;
         let pre_shutdown_calls = deleter.num_sweep_calls();
         assert_eq!(pre_shutdown_calls, 1);
 
-        shutdown_tx.send(()).unwrap();
-        handle.await.unwrap();
+        worker.shutdown().await;
         assert_eq!(deleter.num_sweep_calls(), pre_shutdown_calls);
     }
 
-    fn spawn_worker(
-        options: &delete::Options,
-        deleter: &Arc<MockDeleter>,
-        sleep_ctrl: &Arc<SleepController>,
-        shutdown_signal: impl Future<Output = ()> + Send + 'static,
-    ) -> JoinHandle<()> {
+    fn spawn_worker(options: &delete::Options, deleter: &Arc<MockDeleter>) -> WorkerHarness {
         let options = options.clone();
         let deleter = deleter.clone();
-        let sleep_ctrl = sleep_ctrl.clone();
-        tokio::spawn(async move {
+        WorkerHarness::spawn(|sleep, shutdown_signal| async move {
             delete::run(
                 &options,
                 deleter.as_ref(),
-                sleep_ctrl.sleep_fn(),
+                sleep.sleep_fn(),
                 Box::pin(shutdown_signal),
             )
             .await;

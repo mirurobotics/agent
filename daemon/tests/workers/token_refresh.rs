@@ -4,8 +4,8 @@ use std::time::Duration;
 
 // internal crates
 use crate::mocks::{
-    error::SleepController,
     token_manager::{MockTokenManager, TokenManagerCall},
+    worker::WorkerHarness,
 };
 use miru_daemon::authn::errors::MockError;
 use miru_daemon::authn::{AuthnErr, Token};
@@ -17,8 +17,6 @@ use miru_daemon::workers::token_refresh::{
 
 // external crates
 use chrono::{TimeDelta, Utc};
-use tokio::sync::broadcast;
-use tokio::task::JoinHandle;
 
 const REFRESH_ADVANCE_SECS: i64 = 10 * 60; // 10 minutes
 const BACKOFF: cooldown::Backoff = cooldown::Backoff {
@@ -32,30 +30,21 @@ pub mod run_refresh_token_worker {
 
     struct Worker {
         token_mngr: Arc<MockTokenManager>,
-        sleep_ctrl: Arc<SleepController>,
-        shutdown_tx: broadcast::Sender<()>,
-        handle: JoinHandle<()>,
+        harness: WorkerHarness,
     }
 
     impl Worker {
         fn spawn(token_mngr: Arc<MockTokenManager>) -> Self {
-            let sleep_ctrl = Arc::new(SleepController::new());
-            let (shutdown_tx, mut shutdown_rx) = broadcast::channel(1);
-            let shutdown_signal = async move {
-                let _ = shutdown_rx.recv().await;
-            };
-
             let token_mngr_for_spawn = token_mngr.clone();
-            let sleep_ctrl_for_spawn = sleep_ctrl.clone();
             let options = TokenRefreshWorkerOptions {
                 refresh_advance_secs: REFRESH_ADVANCE_SECS,
                 backoff: BACKOFF,
             };
-            let handle = tokio::spawn(async move {
+            let harness = WorkerHarness::spawn(|sleep, shutdown_signal| async move {
                 run_token_refresh_worker(
                     &options,
                     token_mngr_for_spawn.as_ref(),
-                    sleep_ctrl_for_spawn.sleep_fn(),
+                    sleep.sleep_fn(),
                     Box::pin(shutdown_signal),
                 )
                 .await;
@@ -63,15 +52,13 @@ pub mod run_refresh_token_worker {
 
             Self {
                 token_mngr,
-                sleep_ctrl,
-                shutdown_tx,
-                handle,
+                harness,
             }
         }
 
         async fn assert_next_sleep(&self, expected_secs: i64, expected_calls: usize) {
-            self.sleep_ctrl.await_sleep().await;
-            let last_sleep = self.sleep_ctrl.get_last_attempted_sleep().unwrap();
+            self.harness.sleep.await_sleep().await;
+            let last_sleep = self.harness.sleep.get_last_attempted_sleep().unwrap();
             assert_eq!(last_sleep.as_secs(), expected_secs as u64);
             self.assert_num_calls(expected_calls);
         }
@@ -82,8 +69,7 @@ pub mod run_refresh_token_worker {
         }
 
         async fn shutdown(self) {
-            self.shutdown_tx.send(()).unwrap();
-            self.handle.await.unwrap();
+            self.harness.shutdown().await;
         }
     }
 
@@ -103,7 +89,7 @@ pub mod run_refresh_token_worker {
                 worker.token_mngr.get_calls(),
                 [TokenManagerCall::RefreshToken, TokenManagerCall::GetToken].repeat(expected_calls)
             );
-            worker.sleep_ctrl.release().await;
+            worker.harness.sleep.release().await;
         }
 
         let token_exp_duration = TimeDelta::minutes(100);
@@ -111,16 +97,16 @@ pub mod run_refresh_token_worker {
             token: "token".to_string(),
             expires_at: Utc::now() + token_exp_duration,
         });
-        worker.sleep_ctrl.release().await;
+        worker.harness.sleep.release().await;
         for _ in 0..10 {
-            worker.sleep_ctrl.await_sleep().await;
-            let last_sleep = worker.sleep_ctrl.get_last_attempted_sleep().unwrap();
+            worker.harness.sleep.await_sleep().await;
+            let last_sleep = worker.harness.sleep.get_last_attempted_sleep().unwrap();
             let expected_sleep_secs = token_exp_duration.num_seconds() - REFRESH_ADVANCE_SECS;
             assert!(last_sleep.as_secs() <= expected_sleep_secs as u64);
             assert!(last_sleep.as_secs() >= expected_sleep_secs as u64 - 2);
             expected_calls += 1;
             worker.assert_num_calls(expected_calls);
-            worker.sleep_ctrl.release().await;
+            worker.harness.sleep.release().await;
         }
 
         worker.shutdown().await;
@@ -135,7 +121,7 @@ pub mod run_refresh_token_worker {
 
         let mut expected_calls = 0;
         for _ in 0..10 {
-            worker.sleep_ctrl.release().await;
+            worker.harness.sleep.release().await;
             expected_calls += 1;
             worker
                 .assert_next_sleep(BACKOFF.base_secs, expected_calls)
@@ -154,7 +140,7 @@ pub mod run_refresh_token_worker {
 
         let mut expected_calls = 0;
         for i in 0..10 {
-            worker.sleep_ctrl.release().await;
+            worker.harness.sleep.release().await;
             expected_calls += 1;
             let expected_secs = cooldown::calc(&BACKOFF, i + 1);
             worker
@@ -174,7 +160,7 @@ pub mod run_refresh_token_worker {
 
         let mut expected_calls = 0;
         for i in 0..10 {
-            worker.sleep_ctrl.release().await;
+            worker.harness.sleep.release().await;
             expected_calls += 1;
             let expected_secs = cooldown::calc(&BACKOFF, i + 1);
             worker
@@ -184,9 +170,9 @@ pub mod run_refresh_token_worker {
 
         worker.token_mngr.set_refresh_token(Box::new(|| Ok(())));
 
-        worker.sleep_ctrl.release().await;
+        worker.harness.sleep.release().await;
         for _ in 0..10 {
-            worker.sleep_ctrl.release().await;
+            worker.harness.sleep.release().await;
             expected_calls += 1;
             worker
                 .assert_next_sleep(BACKOFF.base_secs, expected_calls)
