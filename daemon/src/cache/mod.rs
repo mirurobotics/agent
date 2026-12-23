@@ -1,4 +1,5 @@
 pub mod cache_impl;
+mod command;
 pub mod dir;
 pub mod dir_impl;
 pub mod entry;
