@@ -30,9 +30,9 @@ fn timeout_maps_to_connection_err() {
 #[test]
 fn dispatch_failure_maps_to_connection_err() {
     let err: SdkError<DummyErr> =
-        SdkError::dispatch_failure(ConnectorError::io(Box::<
-            dyn std::error::Error + Send + Sync,
-        >::from("socket hangup")));
+        SdkError::dispatch_failure(ConnectorError::io(
+            Box::<dyn std::error::Error + Send + Sync>::from("socket hangup"),
+        ));
     let mapped = map_sdk_err("get_object", &object(), err);
     assert!(matches!(mapped, S3Err::ConnectionErr(_)));
     assert!(mapped.is_network_conn_err());
