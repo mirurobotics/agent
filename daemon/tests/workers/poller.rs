@@ -3,8 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 // internal crates
-use crate::mocks::{error::SleepController, syncer::MockSyncer};
-use crate::test_utils::filesys::dirs as test_dirs;
+use crate::mocks::syncer::MockSyncer;
+use crate::test_utils::{filesys::dirs as test_dirs, worker::WorkerHarness};
 use miru_daemon::disk::{self, Layout};
 use miru_daemon::models::Device;
 use miru_daemon::sync::errors::MockErr as SyncMockErr;
@@ -20,7 +20,7 @@ pub mod run {
 
     struct Poller {
         syncer: Arc<MockSyncer>,
-        sleep_ctrl: Arc<SleepController>,
+        harness: WorkerHarness,
         device_file: Arc<disk::Device>,
         _dir: test_dirs::TempDir,
     }
@@ -36,34 +36,32 @@ pub mod run {
                     .unwrap();
             let device_file = Arc::new(device_file);
             let syncer = Arc::new(MockSyncer::default());
-            let sleep_ctrl = Arc::new(SleepController::new());
 
             let options_for_spawn = options.clone();
             let syncer_for_spawn = syncer.clone();
-            let sleep_ctrl_for_spawn = sleep_ctrl.clone();
             let device_for_spawn = device_file.clone();
-            let _handle = tokio::spawn(async move {
+            let harness = WorkerHarness::spawn(|sleep, shutdown_signal| async move {
                 poller::run(
                     &options_for_spawn,
                     syncer_for_spawn.as_ref(),
                     &device_for_spawn,
-                    sleep_ctrl_for_spawn.sleep_fn(),
-                    Box::pin(std::future::pending::<()>()),
+                    sleep.sleep_fn(),
+                    Box::pin(shutdown_signal),
                 )
                 .await;
             });
 
             Self {
                 syncer,
-                sleep_ctrl,
+                harness,
                 device_file,
                 _dir: dir,
             }
         }
 
         async fn assert_next_sleep(&self, expected_secs: i64, expected_sync_calls: usize) {
-            self.sleep_ctrl.await_sleep().await;
-            let last_sleep = self.sleep_ctrl.get_last_attempted_sleep().unwrap();
+            self.harness.sleep.await_sleep().await;
+            let last_sleep = self.harness.sleep.get_last_attempted_sleep().unwrap();
             assert_sleep_near(last_sleep, expected_secs);
             assert_eq!(self.syncer.num_sync_calls(), expected_sync_calls);
         }
@@ -86,19 +84,19 @@ pub mod run {
         let expected_sleep_secs = options.poll_interval_secs - secs_since_last_sync;
         for i in 0..10 {
             poller.assert_next_sleep(expected_sleep_secs, i + 1).await;
-            poller.sleep_ctrl.release().await;
+            poller.harness.sleep.release().await;
         }
 
         poller.syncer.set_sync(|| Err(sync_err(true)));
         for i in 0..10 {
             poller.assert_next_sleep(expected_sleep_secs, i + 11).await;
-            poller.sleep_ctrl.release().await;
+            poller.harness.sleep.release().await;
         }
 
         poller.syncer.set_sync(|| Err(sync_err(false)));
         for i in 0..10 {
             poller.assert_next_sleep(expected_sleep_secs, i + 21).await;
-            poller.sleep_ctrl.release().await;
+            poller.harness.sleep.release().await;
         }
     }
 
@@ -120,22 +118,22 @@ pub mod run {
 
         for _ in 0..10 {
             poller.assert_next_sleep(secs_until_cooldown, 0).await;
-            poller.sleep_ctrl.release().await;
+            poller.harness.sleep.release().await;
         }
 
         poller.syncer.set_sync(|| Err(sync_err(true)));
         for _ in 0..10 {
             poller.assert_next_sleep(secs_until_cooldown, 0).await;
-            poller.sleep_ctrl.release().await;
+            poller.harness.sleep.release().await;
         }
 
         poller.syncer.set_sync(|| Err(sync_err(false)));
         for _ in 0..10 {
-            poller.sleep_ctrl.await_sleep().await;
-            let last_sleep = poller.sleep_ctrl.get_last_completed_sleep().unwrap();
+            poller.harness.sleep.await_sleep().await;
+            let last_sleep = poller.harness.sleep.get_last_completed_sleep().unwrap();
             assert_sleep_near(last_sleep, secs_until_cooldown);
             assert_eq!(poller.syncer.num_sync_calls(), 0);
-            poller.sleep_ctrl.release().await;
+            poller.harness.sleep.release().await;
         }
     }
 
@@ -154,7 +152,7 @@ pub mod run {
 
         let syncer_tx = poller.syncer.get_transmitter();
 
-        poller.sleep_ctrl.await_sleep().await;
+        poller.harness.sleep.await_sleep().await;
 
         let device_before = poller.device_file.read().await.unwrap();
         assert_eq!(
@@ -164,9 +162,9 @@ pub mod run {
 
         let before_event = Utc::now();
         syncer_tx.send(SyncEvent::SyncSuccess).unwrap();
-        poller.sleep_ctrl.release().await;
+        poller.harness.sleep.release().await;
 
-        poller.sleep_ctrl.await_sleep().await;
+        poller.harness.sleep.await_sleep().await;
 
         let device_after = poller.device_file.read().await.unwrap();
         assert!(
@@ -190,14 +188,14 @@ pub mod run {
 
         let syncer_tx = poller.syncer.get_transmitter();
 
-        poller.sleep_ctrl.await_sleep().await;
+        poller.harness.sleep.await_sleep().await;
         let sync_calls_before = poller.syncer.num_sync_calls();
 
         syncer_tx
             .send(SyncEvent::CooldownEnd(CooldownEnd::DeploymentWait))
             .unwrap();
 
-        poller.sleep_ctrl.await_sleep().await;
+        poller.harness.sleep.await_sleep().await;
 
         assert!(
             poller.syncer.num_sync_calls() > sync_calls_before,
