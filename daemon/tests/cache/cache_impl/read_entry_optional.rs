@@ -1,13 +1,10 @@
 // internal crates
 use super::*;
 
-pub async fn doesnt_exist_impl<F, Fut, ImplT>(new_cache: F)
+pub async fn doesnt_exist_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
 where
-    F: Fn() -> Fut + Clone,
-    Fut: Future<Output = (crate::test_utils::filesys::dirs::TempDir, ImplT)>,
     ImplT: CacheImpl<String, String>,
 {
-    let (_tmp, mut cache) = new_cache().await;
     let result = cache
         .read_entry_optional(&"1234567890".to_string())
         .await
@@ -15,14 +12,10 @@ where
     assert!(result.is_none());
 }
 
-pub async fn exists_impl<F, Fut, ImplT>(new_cache: F)
+pub async fn exists_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
 where
-    F: Fn() -> Fut + Clone,
-    Fut: Future<Output = (crate::test_utils::filesys::dirs::TempDir, ImplT)>,
     ImplT: CacheImpl<String, String>,
 {
-    let (_tmp, mut cache) = new_cache().await;
-
     let key = "key".to_string();
     let value = "value".to_string();
     let before_write = Utc::now();

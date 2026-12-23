@@ -1,13 +1,10 @@
 // internal crates
 use super::*;
 
-pub async fn entry_map_impl<F, Fut, ImplT>(new_cache: F)
+pub async fn entry_map_impl<ImplT>((_tmp, mut cache): (TempDir, ImplT))
 where
-    F: Fn() -> Fut + Clone,
-    Fut: Future<Output = (crate::test_utils::filesys::dirs::TempDir, ImplT)>,
     ImplT: CacheImpl<String, String>,
 {
-    let (_tmp, mut cache) = new_cache().await;
     let result = cache.entry_map().await.unwrap();
     assert_eq!(result.len(), 0);
 
