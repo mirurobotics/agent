@@ -108,12 +108,84 @@ fn health_url(addr: SocketAddr) -> String {
     format!("http://{addr}/{}/health", ApiVersion::API_VERSION)
 }
 
-#[path = "tcp_bind.rs"]
-pub mod bind;
+pub mod bind {
+    use super::*;
+
+    #[tokio::test]
+    async fn binds_ipv4_loopback_with_os_assigned_port() {
+        let (listener, port) = tcp::bind(0).await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        assert_eq!(addr.ip(), Ipv4Addr::LOCALHOST);
+        assert_eq!(addr.port(), port);
+        assert_ne!(port, 0);
+    }
+
+    #[tokio::test]
+    async fn binds_requested_port() {
+        for _ in 0..8 {
+            let (probe, port) = tcp::bind(0).await.unwrap();
+            drop(probe);
+
+            let Ok((listener, bound)) = tcp::bind(port).await else {
+                continue;
+            };
+            assert_eq!(bound, port);
+            assert_eq!(listener.local_addr().unwrap().port(), port);
+            return;
+        }
+        panic!("could not rebind a port this process just released");
+    }
+
+    #[tokio::test]
+    async fn errors_when_port_in_use() {
+        let (_taken, port) = tcp::bind(0).await.unwrap();
+
+        let err = tcp::bind(port).await.expect_err("port is already bound");
+        assert!(matches!(err, ServerErr::BindTcpListenerErr(_)));
+        assert!(err.to_string().contains(&format!("127.0.0.1:{port}")));
+    }
+}
 
 #[cfg(windows)]
-#[path = "tcp_windows_bind.rs"]
-pub mod windows_bind;
+pub mod windows_bind {
+    // internal crates
+    use super::*;
+
+    // external crates
+    use tokio::net::{TcpListener, TcpSocket, TcpStream};
+
+    #[tokio::test]
+    async fn rejects_second_bind_to_same_address() {
+        let (_taken, port) = tcp::bind(0).await.unwrap();
+        let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+
+        let reuse = TcpSocket::new_v4().unwrap();
+        reuse.set_reuseaddr(true).unwrap();
+        assert!(
+            reuse.bind(addr).is_err(),
+            "SO_REUSEADDR bind to {addr} must fail"
+        );
+
+        let plain = TcpSocket::new_v4().unwrap();
+        assert!(plain.bind(addr).is_err(), "plain bind to {addr} must fail");
+    }
+
+    #[tokio::test]
+    async fn wildcard_bind_does_not_take_loopback_connections() {
+        let (agent, port) = tcp::bind(0).await.unwrap();
+        let _wildcard = TcpListener::bind((Ipv4Addr::UNSPECIFIED, port))
+            .await
+            .expect("wildcard bind beside a specific bind must succeed");
+
+        let _client = TcpStream::connect((Ipv4Addr::LOCALHOST, port))
+            .await
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(5), agent.accept())
+            .await
+            .expect("loopback connection must reach the agent, not the wildcard listener")
+            .unwrap();
+    }
+}
 
 #[path = "tcp_serve.rs"]
 pub mod serve;

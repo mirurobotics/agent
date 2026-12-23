@@ -5,6 +5,24 @@ use miru_daemon::models::InstanceFormat;
 use miru_daemon::server::v02::response::latest_calibrations;
 
 #[test]
+fn converts_created() {
+    let now = fixed_time();
+    let report_id = Uuid::new_v4();
+    let created = Created {
+        report_id,
+        reported_at: now,
+    };
+
+    let expected = openapi::CreateCalibrationResponse {
+        report_id,
+        reported_at: now.to_rfc3339(),
+    };
+
+    let sdk: openapi::CreateCalibrationResponse = (&created).into();
+    assert_eq!(sdk, expected);
+}
+
+#[test]
 fn converts_report_metadata() {
     let report_id = Uuid::new_v4();
     let metadata = metadata(report_id);
