@@ -32,21 +32,17 @@ pub async fn handle_syncer_event<ClientT: ClientI>(
     }
 }
 
-pub type ErrStreak = u32;
-
 pub async fn handle_event<ClientT: ClientI, SyncerT: SyncerExt>(
     event: &Event,
     mqtt_client: &ClientT,
     syncer: &SyncerT,
     device_id: &str,
     device_stor: &disk::Device,
-) -> ErrStreak {
-    let err_streak = 0;
-
+) {
     match event {
         Event::Incoming(Incoming::ConnAck(connack)) => {
             if connack.code != ConnectReturnCode::Success {
-                return err_streak;
+                return;
             }
             info!("Established connection to mqtt broker");
             let _ = device_stor.patch(device::Updates::connected()).await;
@@ -66,8 +62,6 @@ pub async fn handle_event<ClientT: ClientI, SyncerT: SyncerExt>(
 
         _ => {}
     }
-
-    err_streak
 }
 
 async fn handle_publish<ClientT: ClientI, SyncerT: SyncerExt>(

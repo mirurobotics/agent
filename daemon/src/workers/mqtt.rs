@@ -20,7 +20,7 @@ use crate::sync::{
     syncer::{next_sync_event, SyncEvent},
     SyncerExt,
 };
-use crate::workers::mqtt_events::{handle_event, handle_syncer_event, ErrStreak};
+use crate::workers::mqtt_events::{handle_event, handle_syncer_event};
 
 // external crates
 use rumqttc::{Event, EventLoop};
@@ -169,8 +169,8 @@ async fn handle_poll_result<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
 ) -> State {
     match mqtt_result {
         Ok(event) => {
-            state.err_streak =
-                handle_event(&event, &state.client, syncer, &device.id, device_stor).await;
+            handle_event(&event, &state.client, syncer, &device.id, device_stor).await;
+            state.err_streak = 0;
             state
         }
         Err(err) => {
@@ -190,7 +190,7 @@ async fn handle_poll_result<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
 pub struct State {
     pub client: mqtt::Client,
     pub eventloop: EventLoop,
-    pub err_streak: ErrStreak,
+    pub err_streak: u32,
 }
 
 pub async fn handle_error<TokenManagerT: TokenManagerExt>(
