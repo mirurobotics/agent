@@ -190,6 +190,7 @@ fn s3_config(creds: &S3UploadCredentials) -> s3::Config {
 }
 
 #[cfg(test)]
+#[path = "."]
 mod tests {
     // internal crates
     use super::s3_config;
@@ -214,6 +215,9 @@ mod tests {
     use aws_smithy_types::body::SdkBody;
     use http_body_util::BodyExt;
     use serde_json::{json, Value};
+
+    #[path = "transfer_gcs_tests.rs"]
+    mod gcs;
 
     const S3_PUT_URI: &str =
         "https://s3.us-east-1.amazonaws.com/my-bucket/logs/a.log?x-id=PutObject";
@@ -316,94 +320,6 @@ mod tests {
         assert!(matches!(err, UploadErr::ExecutorErr(_)), "got: {err:?}");
     }
 
-    #[tokio::test]
-    async fn gcs_scheme_without_credentials_errs() {
-        let creds = credentials("gcs", Value::Null, Value::Null);
-        let err = SdkTransfer::default()
-            .transfer(&creds, &upload_checkpoint(), &File::new("/data/a.log"))
-            .await
-            .unwrap_err();
-
-        assert!(
-            matches!(transfer_err(&err), TransferErr::MissingGcsCredentials),
-            "got: {err:?}"
-        );
-    }
-
-    #[tokio::test]
-    async fn gcs_invalid_token_surfaces_executor_err() {
-        let creds = credentials("gcs", Value::Null, gcs_credentials_json("bad\ntoken"));
-        let err = SdkTransfer::default()
-            .transfer(&creds, &upload_checkpoint(), &File::new("/data/a.log"))
-            .await
-            .unwrap_err();
-
-        assert!(matches!(err, UploadErr::ExecutorErr(_)), "got: {err:?}");
-        assert!(!err.is_network_conn_err());
-        assert!(!err.is_terminal());
-    }
-
-    #[tokio::test]
-    async fn gcs_transfer_puts_object_to_bucket_name_and_key() {
-        let replay = StaticReplayClient::new(vec![ReplayEvent::new(
-            s3_req("PUT", GCS_PUT_URI),
-            s3_resp(200, &[]),
-        )]);
-        let src = temp_file_with(b"hello world").await;
-        let creds = credentials("gcs", Value::Null, gcs_credentials_json("vended-token"));
-
-        SdkTransfer::with_http_client(replay.clone())
-            .transfer(&creds, &upload_checkpoint(), src.file())
-            .await
-            .unwrap();
-
-        let requests = replay.actual_requests().collect::<Vec<_>>();
-        assert_eq!(requests.len(), 1);
-        assert_eq!(requests[0].uri().to_string(), GCS_PUT_URI);
-        let headers = requests[0].headers();
-        assert_eq!(headers.get("authorization"), Some("Bearer vended-token"));
-        assert_eq!(headers.get("x-goog-meta-device_id"), Some("dvc_1"));
-        let body = requests[0].body().try_clone().unwrap();
-        let sent = body.collect().await.unwrap().to_bytes();
-        assert_eq!(
-            sent,
-            &b"hello world"[..],
-            "GCS should get the body without aws-chunked framing"
-        );
-    }
-
-    #[tokio::test]
-    async fn gcs_put_failure_maps_to_executor_err() {
-        let replay = StaticReplayClient::new(vec![ReplayEvent::new(
-            s3_req("PUT", GCS_PUT_URI),
-            s3_access_denied_resp(),
-        )]);
-        let src = temp_file_with(b"hello world").await;
-        let creds = credentials("gcs", Value::Null, gcs_credentials_json("vended-token"));
-
-        let err = SdkTransfer::with_http_client(replay)
-            .transfer(&creds, &upload_checkpoint(), src.file())
-            .await
-            .unwrap_err();
-
-        assert!(matches!(err, UploadErr::ExecutorErr(_)), "got: {err:?}");
-        assert!(!err.is_network_conn_err());
-        assert!(!err.is_terminal());
-    }
-
-    #[tokio::test]
-    async fn gcs_default_store_fails_offline_on_missing_file() {
-        let creds = credentials("gcs", Value::Null, gcs_credentials_json("valid-token"));
-        let missing = missing_file();
-
-        let err = SdkTransfer::default()
-            .transfer(&creds, &upload_checkpoint(), &missing)
-            .await
-            .unwrap_err();
-
-        assert!(matches!(err, UploadErr::ExecutorErr(_)), "got: {err:?}");
-    }
-
     #[test]
     fn s3_config_maps_credentials() {
         let creds: S3UploadCredentials = serde_json::from_value(s3_credentials_json()).unwrap();
@@ -417,41 +333,6 @@ mod tests {
             ),
             ("us-east-1", "AKIA_TEST", "secret", "session")
         );
-    }
-
-    #[derive(Clone, Debug)]
-    struct Refused;
-
-    impl HttpConnector for Refused {
-        fn call(&self, _: HttpRequest) -> HttpConnectorFuture {
-            let refused = std::io::Error::from(std::io::ErrorKind::ConnectionRefused);
-            HttpConnectorFuture::ready(Err(ConnectorError::io(refused.into())))
-        }
-    }
-
-    impl HttpClient for Refused {
-        fn http_connector(
-            &self,
-            _: &HttpConnectorSettings,
-            _: &RuntimeComponents,
-        ) -> SharedHttpConnector {
-            SharedHttpConnector::new(self.clone())
-        }
-    }
-
-    #[tokio::test]
-    async fn gcs_connection_failure_is_classified_network() {
-        let src = temp_file_with(b"hello world").await;
-        let creds = credentials("gcs", Value::Null, gcs_credentials_json("vended-token"));
-
-        let err = SdkTransfer::with_http_client(Refused)
-            .transfer(&creds, &upload_checkpoint(), src.file())
-            .await
-            .unwrap_err();
-
-        assert!(matches!(err, UploadErr::ExecutorErr(_)), "got: {err:?}");
-        assert!(err.is_network_conn_err(), "got: {err:?}");
-        assert!(!err.is_terminal());
     }
 
     fn credentials(scheme: &str, s3_creds: Value, gcs: Value) -> UploadCredentials {
@@ -514,6 +395,7 @@ mod tests {
     }
 
     // Preparing a saved or new multipart upload, then resuming it.
+    #[path = "."]
     mod resume {
         // internal crates
         use super::*;
@@ -522,31 +404,12 @@ mod tests {
             MultipartCheckpoint, TransferMethod, UploadCheckpoint,
         };
 
+        #[path = "transfer_new_upload_tests.rs"]
+        mod new_upload;
+
         const SIZE: u64 = PART_SIZE + 1024;
         const S3_BASE: &str = "https://s3.us-east-1.amazonaws.com/my-bucket/logs/a.log";
         const GCS_BASE: &str = "https://storage.googleapis.com/my-bucket/logs/a.log";
-
-        #[tokio::test]
-        async fn new_upload_is_prepared_then_uploaded() {
-            let temp_file = two_part_file().await;
-            let replay = replay(new_upload_resps("mpu_new"));
-
-            let (result, prepared) =
-                run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
-
-            result.unwrap();
-            assert_eq!(prepared, saved("mpu_new", SIZE));
-            assert_eq!(
-                sent(&replay),
-                [
-                    "POST ?uploads",
-                    "GET ?x-id=ListParts&uploadId=mpu_new",
-                    "PUT ?x-id=UploadPart&partNumber=1&uploadId=mpu_new",
-                    "PUT ?x-id=UploadPart&partNumber=2&uploadId=mpu_new",
-                    "POST ?uploadId=mpu_new",
-                ]
-            );
-        }
 
         // S3 and GCS share the multipart path, so both upload only missing parts.
         #[tokio::test]
@@ -614,32 +477,6 @@ mod tests {
             }
         }
 
-        // A failed part leaves the new upload open for the next attempt: no
-        // abort is sent.
-        #[tokio::test]
-        async fn failed_part_does_not_abort() {
-            let temp_file = two_part_file().await;
-            let replay = replay(vec![
-                create_resp("mpu_new"),
-                list_resp(&[]),
-                s3_access_denied_resp(),
-            ]);
-
-            let (result, prepared) =
-                run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
-
-            result.unwrap_err();
-            assert_eq!(prepared, saved("mpu_new", SIZE));
-            assert_eq!(
-                sent(&replay),
-                [
-                    "POST ?uploads",
-                    "GET ?x-id=ListParts&uploadId=mpu_new",
-                    "PUT ?x-id=UploadPart&partNumber=1&uploadId=mpu_new",
-                ]
-            );
-        }
-
         // If preparing can't check the saved upload, the attempt keeps it, and
         // the transfer's own part listing fails the attempt.
         #[tokio::test]
@@ -658,36 +495,6 @@ mod tests {
                 [
                     "GET ?x-id=ListParts&uploadId=mpu_old",
                     "GET ?x-id=ListParts&uploadId=mpu_old",
-                ]
-            );
-        }
-
-        // If preparing can't start a multipart upload, the transfer starts one
-        // and runs it start to finish, without saving it.
-        #[tokio::test]
-        async fn failed_start_uploads_in_one_run() {
-            let temp_file = two_part_file().await;
-            let replay = replay(vec![
-                s3_access_denied_resp(),
-                create_resp("mpu_2"),
-                part_resp("\"e1\""),
-                part_resp("\"e2\""),
-                complete_resp(),
-            ]);
-
-            let (result, prepared) =
-                run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
-
-            result.unwrap();
-            assert_eq!(prepared, upload_checkpoint());
-            assert_eq!(
-                sent(&replay),
-                [
-                    "POST ?uploads",
-                    "POST ?uploads",
-                    "PUT ?x-id=UploadPart&partNumber=1&uploadId=mpu_2",
-                    "PUT ?x-id=UploadPart&partNumber=2&uploadId=mpu_2",
-                    "POST ?uploadId=mpu_2",
                 ]
             );
         }
