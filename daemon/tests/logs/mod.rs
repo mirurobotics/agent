@@ -197,12 +197,6 @@ struct RustLogGuard {
 }
 
 impl RustLogGuard {
-    fn capture() -> Self {
-        Self {
-            prior: std::env::var("RUST_LOG").ok(),
-        }
-    }
-
     fn cleared() -> Self {
         let guard = Self::capture();
         // SAFETY: callers must be `#[serial(rust_log)]`.
@@ -210,6 +204,12 @@ impl RustLogGuard {
             std::env::remove_var("RUST_LOG");
         }
         guard
+    }
+
+    fn capture() -> Self {
+        Self {
+            prior: std::env::var("RUST_LOG").ok(),
+        }
     }
 }
 
@@ -225,12 +225,6 @@ impl Drop for RustLogGuard {
             }
         }
     }
-}
-
-async fn build_layers_tempdir(prefix: &str) -> (test_dirs::TempDir, PathBuf) {
-    let dir = test_dirs::temp(prefix).unwrap();
-    let path = dir.path().clone();
-    (dir, path)
 }
 
 #[tokio::test]
@@ -372,4 +366,10 @@ async fn test_build_layers_reload_handle_changes_filter() {
         captured.contains("after-reload"),
         "post-reload debug event should be emitted: {captured}"
     );
+}
+
+async fn build_layers_tempdir(prefix: &str) -> (test_dirs::TempDir, PathBuf) {
+    let dir = test_dirs::temp(prefix).unwrap();
+    let path = dir.path().clone();
+    (dir, path)
 }
