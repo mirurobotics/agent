@@ -1,4 +1,5 @@
 pub mod dir;
+mod dir_errors;
 pub mod dirs;
 pub mod errors;
 pub mod file;
