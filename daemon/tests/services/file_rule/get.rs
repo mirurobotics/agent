@@ -2,8 +2,10 @@
 use std::sync::Arc;
 
 // internal crates
-use crate::mocks::backend::{PanicBackend, StubBackend};
-use crate::mocks::http_client;
+use crate::mocks::{
+    backend::{PanicBackend, StubBackend},
+    http_client,
+};
 use crate::test_utils::filesys::dirs as test_dirs;
 use backend_api::models as backend_client;
 use miru_daemon::authn::errors::{AuthnErr, MockError as AuthnMockError};
