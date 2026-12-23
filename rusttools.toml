@@ -3,7 +3,6 @@ exclude = [
     "filelen",
     "funccomment",
     "funcorder",
-    "varname",
 ]
 
 [labels]
