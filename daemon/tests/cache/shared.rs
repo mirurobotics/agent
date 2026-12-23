@@ -3,12 +3,15 @@ use std::future::Future;
 use std::ops::Range;
 
 // internal crates
+use crate::test_utils::filesys::dirs::TempDir;
 use miru_daemon::cache::{cache_impl::CacheImpl, shared::Cache, CacheEntry, CacheErr};
 use miru_daemon::filesys::Overwrite;
 
 // external crates
 use chrono::Utc;
 use tokio::task::JoinHandle;
+
+type SpawnedCache<ImplT> = (TempDir, Cache<ImplT, String, String>, JoinHandle<()>);
 
 #[macro_export]
 macro_rules! shared_cache_tests {
@@ -295,13 +298,7 @@ pub mod read_entry_optional {
     pub async fn doesnt_exist_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -315,13 +312,7 @@ pub mod read_entry_optional {
     pub async fn exists_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -362,13 +353,7 @@ pub mod read_entry {
     pub async fn doesnt_exist_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -384,13 +369,7 @@ pub mod read_entry {
     pub async fn exists_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -427,13 +406,7 @@ pub mod read_optional {
     pub async fn doesnt_exist_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -445,13 +418,7 @@ pub mod read_optional {
     pub async fn exists_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -479,13 +446,7 @@ pub mod read {
     pub async fn doesnt_exist_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -498,13 +459,7 @@ pub mod read {
     pub async fn exists_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -533,13 +488,7 @@ pub mod write {
     pub async fn absent_overwrite_false_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -564,13 +513,7 @@ pub mod write {
     pub async fn absent_overwrite_true_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -595,13 +538,7 @@ pub mod write {
     pub async fn exists_overwrite_false_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -624,13 +561,7 @@ pub mod write {
     pub async fn exists_overwrite_true_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -660,13 +591,7 @@ pub mod write {
     pub async fn trigger_prune_impl<F, Fut, ImplT>(new_cache: F)
     where
         F: Fn(usize) -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = new_cache(10).await;
@@ -698,13 +623,7 @@ pub mod write_if_absent {
     pub async fn inserts_when_absent_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -723,13 +642,7 @@ pub mod write_if_absent {
     pub async fn noop_when_present_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -761,13 +674,7 @@ pub mod delete {
     pub async fn doesnt_exist_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -778,13 +685,7 @@ pub mod delete {
     pub async fn exists_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -807,13 +708,7 @@ pub mod prune {
     pub async fn empty_cache_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn(usize) -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache(10).await;
@@ -823,13 +718,7 @@ pub mod prune {
     pub async fn cache_equal_to_max_size_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn(usize) -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache(10).await;
@@ -855,13 +744,7 @@ pub mod prune {
     pub async fn remove_oldest_entries_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn(usize) -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache(10).await;
@@ -896,13 +779,7 @@ pub mod find_entries_where {
     pub async fn find_entries_where_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -947,13 +824,7 @@ pub mod find_where {
     pub async fn find_where_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -991,13 +862,7 @@ pub mod find_one_entry_optional {
     pub async fn find_one_entry_optional_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -1042,13 +907,7 @@ pub mod find_one_optional {
     pub async fn find_one_optional_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -1095,13 +954,7 @@ pub mod find_one_entry {
     pub async fn find_one_entry_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -1145,13 +998,7 @@ pub mod find_one {
     pub async fn find_one_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;
@@ -1197,13 +1044,7 @@ pub mod get_dirty_entries {
     pub async fn get_dirty_entries_impl<F, Fut, ImplT>(spawn_cache: F)
     where
         F: Fn() -> Fut + Clone,
-        Fut: Future<
-            Output = (
-                crate::test_utils::filesys::dirs::TempDir,
-                Cache<ImplT, String, String>,
-                JoinHandle<()>,
-            ),
-        >,
+        Fut: Future<Output = SpawnedCache<ImplT>>,
         ImplT: CacheImpl<String, String>,
     {
         let (_tmp, cache, _) = spawn_cache().await;

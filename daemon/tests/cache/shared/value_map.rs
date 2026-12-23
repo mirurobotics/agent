@@ -4,13 +4,7 @@ use super::*;
 pub async fn value_map_impl<F, Fut, ImplT>(new_cache: F)
 where
     F: Fn() -> Fut + Clone,
-    Fut: Future<
-        Output = (
-            crate::test_utils::filesys::dirs::TempDir,
-            Cache<ImplT, String, String>,
-            JoinHandle<()>,
-        ),
-    >,
+    Fut: Future<Output = SpawnedCache<ImplT>>,
     ImplT: CacheImpl<String, String>,
 {
     let (_tmp, cache, _) = new_cache().await;
