@@ -418,11 +418,11 @@ mod tests {
 
     /// A tiny file fits one part, which still drives create, upload_part, complete and abort.
     #[path = "multipart_put_tests.rs"]
-    mod put;
+    pub mod put;
 
     /// Stall protection uses the wall clock, so under paused time only time limits end these.
     #[path = "multipart_stalls_tests.rs"]
-    mod stalls;
+    pub mod stalls;
 
     /// Uploads only the parts that have not landed, and never aborts on failure.
     pub mod resume {
