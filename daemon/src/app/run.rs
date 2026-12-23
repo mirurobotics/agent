@@ -444,5 +444,4 @@ mod tests {
     fn spawn_panicking_handle() -> tokio::task::JoinHandle<()> {
         tokio::spawn(async { panic!("boom") })
     }
-
 }
