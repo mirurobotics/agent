@@ -6,8 +6,8 @@
 //! `StartPending → Running → StopPending → Stopped` lifecycle, and runs the
 //! body. Only [`dispatch`], [`run`], and the [`StatusSink`] impl for
 //! [`ServiceStatusHandle`] touch Win32. The control handler only trips the
-//! latch; status reports stay in [`run_lifecycle`]. The helpers are private
-//! and tested in this file.
+//! latch; status reports stay in [`run_lifecycle`]. The helpers are
+//! private.
 
 // standard crates
 use std::time::Duration;
@@ -138,110 +138,3 @@ impl StatusSink for ServiceStatusHandle {
 #[cfg(test)]
 #[path = "scm_tests.rs"]
 mod tests;
-
-#[cfg(test)]
-mod status_tests {
-    // standard crates
-    use std::time::Duration;
-
-    // internal crates
-    use super::tests::stop_pending;
-    use crate::shutdown::RunOutcome;
-
-    // external crates
-    use windows_service::service::{
-        ServiceControlAccept, ServiceExitCode, ServiceState, ServiceStatus, ServiceType,
-    };
-
-    mod status {
-        use super::super::status;
-        use super::*;
-
-        #[test]
-        fn running_accepts_stop_and_shutdown_without_hint() {
-            assert_eq!(
-                status(ServiceState::Running, ServiceExitCode::NO_ERROR),
-                expected(
-                    ServiceState::Running,
-                    ServiceControlAccept::STOP | ServiceControlAccept::SHUTDOWN,
-                    ServiceExitCode::NO_ERROR,
-                    Duration::ZERO,
-                ),
-            );
-        }
-
-        #[test]
-        fn start_pending_accepts_nothing_with_30s_hint() {
-            assert_eq!(
-                status(ServiceState::StartPending, ServiceExitCode::NO_ERROR),
-                expected(
-                    ServiceState::StartPending,
-                    ServiceControlAccept::empty(),
-                    ServiceExitCode::NO_ERROR,
-                    Duration::from_secs(30),
-                ),
-            );
-        }
-
-        #[test]
-        fn stop_pending_accepts_nothing_with_30s_hint() {
-            assert_eq!(
-                stop_pending(),
-                expected(
-                    ServiceState::StopPending,
-                    ServiceControlAccept::empty(),
-                    ServiceExitCode::NO_ERROR,
-                    Duration::from_secs(30),
-                ),
-            );
-        }
-
-        #[test]
-        fn stopped_carries_the_exit_code() {
-            assert_eq!(
-                status(ServiceState::Stopped, ServiceExitCode::ServiceSpecific(1)),
-                expected(
-                    ServiceState::Stopped,
-                    ServiceControlAccept::empty(),
-                    ServiceExitCode::ServiceSpecific(1),
-                    Duration::ZERO,
-                ),
-            );
-        }
-
-        fn expected(
-            state: ServiceState,
-            controls_accepted: ServiceControlAccept,
-            exit_code: ServiceExitCode,
-            wait_hint: Duration,
-        ) -> ServiceStatus {
-            ServiceStatus {
-                service_type: ServiceType::OWN_PROCESS,
-                current_state: state,
-                controls_accepted,
-                exit_code,
-                checkpoint: 0,
-                wait_hint,
-                process_id: None,
-            }
-        }
-    }
-
-    mod exit_code {
-        use super::super::exit_code;
-        use super::*;
-
-        #[test]
-        fn completed_is_no_error() {
-            assert_eq!(exit_code(RunOutcome::Completed), ServiceExitCode::NO_ERROR);
-        }
-
-        #[test]
-        fn failed_is_service_specific_one() {
-            assert_eq!(
-                exit_code(RunOutcome::Failed),
-                ServiceExitCode::ServiceSpecific(1)
-            );
-        }
-    }
-}
