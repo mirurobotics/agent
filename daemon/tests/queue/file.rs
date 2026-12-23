@@ -6,13 +6,13 @@
 //! `retention/queue.rs`) invokes [`queue_suite!`] with its job factory, which
 //! emits one `mod` per group holding one `#[tokio::test]` per case, each named
 //! exactly after the case function — so a failing test path
-//! (`upload::queue::enqueue::persists`) greps straight to its body here. The
+//! (`upload::queue::enqueue::persists`) greps straight to its body. The
 //! suite therefore runs against `upload::Job` (always ready on arrival) and
 //! `retention::Job` (ready only once its TTL elapses), proving the `ready_at` hook
 //! in both states.
 //!
-//! This file itself contains no tests: only the fixtures, the generic cases,
-//! and the macro.
+//! This file itself contains no tests: only the fixtures, the macro,
+//! and the generic cases, whose larger groups live in `file/cases/`.
 
 // standard crates
 use std::time::Duration;
@@ -212,169 +212,13 @@ pub mod cases {
     }
 
     // ------------------------------- update_job ---------------------------------- //
-    pub mod update_job {
-        use super::*;
-
-        pub async fn replaces_the_job_in_place<J: QueueJob>(make: fn(&str) -> J) {
-            let mut queue = FileQueue::<J>::new(4);
-            enqueue(&mut queue, make("a.log")).await;
-            enqueue(&mut queue, make("b.log")).await;
-
-            let entry = queue.next_ready(now()).unwrap();
-            queue
-                .update_job(entry.id, |job| *job = make("c.log"))
-                .await
-                .unwrap();
-
-            assert_eq!(queue.len(), 2);
-            assert_eq!(queue.next_ready(now()).unwrap().id, entry.id);
-            assert_eq!(drain(&mut queue).await, jobs(make, &["c.log", "b.log"]));
-        }
-
-        pub async fn unknown_id_errs<J: QueueJob>(make: fn(&str) -> J) {
-            let mut queue = FileQueue::<J>::new(4);
-            enqueue(&mut queue, make("a.log")).await;
-            let id = Uuid::new_v4();
-
-            let err = queue
-                .update_job(id, |job| *job = make("b.log"))
-                .await
-                .unwrap_err();
-
-            assert_eq!(err.id, id);
-            assert_eq!(drain(&mut queue).await, jobs(make, &["a.log"]));
-        }
-
-        pub async fn persists<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-            let (_dir, path) = temp_path(tmp);
-            let mut queue = FileQueue::<J>::from_snapshot(
-                DEFAULT_CAPACITY,
-                open::<J>(&path).await,
-                Persistence::BestEffort,
-            );
-            enqueue(&mut queue, make("a.log")).await;
-
-            let entry = queue.next_ready(now()).unwrap();
-            queue
-                .update_job(entry.id, |job| *job = make("b.log"))
-                .await
-                .unwrap();
-
-            assert_eq!(on_disk::<J>(&path).await, jobs(make, &["b.log"]));
-        }
-    }
+    pub mod update_job;
 
     // --------------------------------- retry ------------------------------------- //
-    pub mod retry {
-        use super::*;
-
-        pub async fn rotates_to_the_tail<J: QueueJob>(make: fn(&str) -> J) {
-            let mut queue = FileQueue::<J>::new(2);
-            enqueue(&mut queue, make("a.log")).await;
-            enqueue(&mut queue, make("b.log")).await;
-
-            let entry = queue.next_ready(now()).unwrap();
-            assert!(queue.retry(entry.id, entry.attempts, now()).await);
-            assert_eq!(queue.len(), 2);
-
-            assert_eq!(drain(&mut queue).await, jobs(make, &["b.log", "a.log"]));
-        }
-
-        pub async fn is_not_capacity_gated<J: QueueJob>(make: fn(&str) -> J) {
-            let mut queue = FileQueue::<J>::new(1);
-            enqueue(&mut queue, make("a.log")).await;
-
-            let entry = queue.next_ready(now()).unwrap();
-            assert!(queue.retry(entry.id, 2, now()).await);
-
-            assert_eq!(queue.len(), 1);
-            let entry = queue.next_ready(now()).unwrap();
-            assert_eq!(entry.job, make("a.log"));
-            assert_eq!(entry.attempts, 2);
-        }
-
-        pub async fn unknown_id_is_ignored<J: QueueJob>(make: fn(&str) -> J) {
-            let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
-            enqueue(&mut queue, make("a.log")).await;
-
-            assert!(!queue.retry(Uuid::new_v4(), 1, now()).await);
-
-            assert_eq!(queue.len(), 1);
-            let entry = queue.next_ready(now()).unwrap();
-            assert_eq!(entry.attempts, 0);
-            assert_eq!(entry.next_attempt_at, None);
-        }
-
-        pub async fn order_survives_a_reload<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-            let (_dir, path) = temp_path(tmp);
-            let id;
-
-            {
-                let mut queue = FileQueue::<J>::from_snapshot(
-                    DEFAULT_CAPACITY,
-                    open::<J>(&path).await,
-                    Persistence::BestEffort,
-                );
-                enqueue(&mut queue, make("a.log")).await;
-                enqueue(&mut queue, make("b.log")).await;
-                let entry = queue.next_ready(now()).unwrap();
-                id = entry.id;
-                assert!(queue.retry(entry.id, entry.attempts, now()).await);
-            }
-
-            let reloaded = FileQueue::<J>::from_snapshot(
-                DEFAULT_CAPACITY,
-                open::<J>(&path).await,
-                Persistence::BestEffort,
-            );
-            assert_eq!(on_disk::<J>(&path).await, jobs(make, &["b.log", "a.log"]));
-            assert_ne!(reloaded.next_ready(now()).unwrap().id, id);
-        }
-
-        pub async fn attempt_state_survives_reload<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-            let (_dir, path) = temp_path(tmp);
-            let deadline = now() + TimeDelta::hours(1);
-
-            {
-                let mut queue = FileQueue::<J>::from_snapshot(
-                    DEFAULT_CAPACITY,
-                    open::<J>(&path).await,
-                    Persistence::BestEffort,
-                );
-                enqueue(&mut queue, make("a.log")).await;
-                let entry = queue.next_ready(now()).unwrap();
-                assert!(queue.retry(entry.id, 5, deadline).await);
-                assert_eq!(queue.len(), 1);
-            }
-
-            let reloaded = FileQueue::<J>::from_snapshot(
-                DEFAULT_CAPACITY,
-                open::<J>(&path).await,
-                Persistence::BestEffort,
-            );
-            assert!(reloaded.next_ready(now()).is_none());
-            let entry = reloaded.next_ready(deadline).unwrap();
-            assert_eq!(entry.attempts, 5);
-            assert_eq!(entry.next_attempt_at, Some(deadline));
-        }
-    }
+    pub mod retry;
 
     // ------------------------------- count_ready --------------------------------- //
-    pub mod count_ready {
-        use super::*;
-
-        pub async fn counts_only_ready_entries<J: QueueJob>(make: fn(&str) -> J) {
-            let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
-            assert_eq!(queue.count_ready(now()), 0);
-
-            enqueue(&mut queue, make("a.log")).await;
-            enqueue(&mut queue, make("b.log")).await;
-            enqueue_waiting(&mut queue, make("waiting"), 1, now() + TimeDelta::hours(1)).await;
-
-            assert_eq!(queue.count_ready(now()), 2);
-            assert_eq!(queue.len(), 3);
-        }
-    }
+    pub mod count_ready;
 
     // -------------------------- reset_invalid_deadlines -------------------------- //
     pub mod reset_invalid_deadlines {
@@ -466,55 +310,7 @@ pub mod cases {
     }
 
     // ------------------------------- next_attempt -------------------------------- //
-    pub mod next_attempt {
-        use super::*;
-
-        pub async fn is_empty_when_empty<J: QueueJob>(_make: fn(&str) -> J) {
-            let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
-
-            let next = queue.next_attempt(now(), horizon()).await;
-
-            assert_eq!(next, NextAttempt::Empty);
-        }
-
-        pub async fn returns_the_ready_entry<J: QueueJob>(make: fn(&str) -> J) {
-            let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
-            enqueue_waiting(&mut queue, make("a.log"), 1, now() + TimeDelta::minutes(5)).await;
-            enqueue(&mut queue, make("b.log")).await;
-
-            let NextAttempt::Ready(entry) = queue.next_attempt(now(), horizon()).await else {
-                panic!("expected a ready entry");
-            };
-
-            assert_eq!(entry.job, make("b.log"));
-        }
-
-        pub async fn waits_for_earliest_deadline<J: QueueJob>(make: fn(&str) -> J) {
-            let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
-            for (name, minutes) in [("a.log", 20), ("b.log", 5)] {
-                let deadline = now() + TimeDelta::minutes(minutes);
-                enqueue_waiting(&mut queue, make(name), 1, deadline).await;
-            }
-
-            let next = queue.next_attempt(now(), horizon()).await;
-
-            assert_eq!(next, NextAttempt::Backoff(Duration::from_secs(5 * 60)));
-        }
-
-        pub async fn pulls_in_deadline_past_horizon<J: QueueJob>(make: fn(&str) -> J) {
-            let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
-            enqueue_waiting(&mut queue, make("a.log"), 1, now() + TimeDelta::days(2)).await;
-
-            let next = queue.next_attempt(now(), horizon()).await;
-
-            assert_eq!(next, NextAttempt::Backoff(Duration::from_secs(3600)));
-            assert_eq!(queue.earliest_next_attempt(), Some(horizon()));
-        }
-
-        fn horizon() -> DateTime<Utc> {
-            now() + TimeDelta::hours(1)
-        }
-    }
+    pub mod next_attempt;
 
     // -------------------------------- durability --------------------------------- //
     /// What the snapshot must still hold while a worker is mid-job.
