@@ -12,7 +12,7 @@
 //! in both states.
 //!
 //! This file itself contains no tests: only the fixtures, the macro,
-//! and the generic cases, whose larger groups live in `file_<group>.rs`.
+//! and the generic cases, most of them in `file_<topic>.rs`, several groups to a file.
 
 // standard crates
 use std::time::Duration;
@@ -103,14 +103,9 @@ pub mod cases {
     #[path = "file_from_snapshot.rs"]
     pub mod from_snapshot;
 
-    // -------------------------------- enqueue ------------------------------------ //
-    #[path = "file_enqueue.rs"]
-    pub mod enqueue;
-
-    // ------------------------------ durable --------------------------------------- //
-    /// A durable queue's enqueue: the entry counts only once it is on disk.
-    #[path = "file_durable.rs"]
-    pub mod durable;
+    #[path = "file_enqueueing.rs"]
+    mod enqueueing;
+    pub use enqueueing::{durability, durable, enqueue};
 
     // --------------------------------- iter -------------------------------------- //
     pub mod iter {
@@ -319,38 +314,6 @@ pub mod cases {
     // ------------------------------- next_attempt -------------------------------- //
     #[path = "file_next_attempt.rs"]
     pub mod next_attempt;
-
-    // -------------------------------- durability --------------------------------- //
-    /// What the snapshot must still hold while a worker is mid-job.
-    pub mod durability {
-        use super::*;
-
-        /// Covers another mutation persisting mid-selection, which no worker does yet.
-        pub async fn persist_keeps_in_flight_entry<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-            let (_dir, path) = temp_path(tmp);
-            let mut queue = FileQueue::<J>::from_snapshot(
-                DEFAULT_CAPACITY,
-                open::<J>(&path).await,
-                Persistence::BestEffort,
-            );
-            enqueue(&mut queue, make("a.log")).await;
-            enqueue(&mut queue, make("b.log")).await;
-
-            let in_flight = queue.next_ready(now()).unwrap();
-            assert_eq!(in_flight.job, make("a.log"));
-
-            enqueue(&mut queue, make("c.log")).await;
-
-            assert_eq!(
-                on_disk::<J>(&path).await,
-                jobs(make, &["a.log", "b.log", "c.log"]),
-                "a write made while `a` is in flight should keep it on disk"
-            );
-
-            queue.ack(in_flight.id).await.unwrap();
-            assert_eq!(on_disk::<J>(&path).await, jobs(make, &["b.log", "c.log"]));
-        }
-    }
 }
 
 // ============================== THE SUITE MACRO ================================== //
