@@ -42,7 +42,6 @@ pub async fn reprovision<HTTPClientT: http::ClientI>(
             version::VERSION,
         )
         .await?;
-        // lint:allow(funccomment) — the old device's calibrations, upload queue included
         dirs::delete(&layout.calibrations().root).await?;
         Ok(device)
     }

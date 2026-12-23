@@ -399,7 +399,6 @@ mod tests {
                 }
             };
 
-            // lint:allow(funccomment) — the wait is measured from a later clock read, which load can delay
             validate_eq_wait_time(
                 expected_wait_time,
                 actual_wait_time,

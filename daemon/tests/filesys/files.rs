@@ -251,7 +251,6 @@ pub mod copy_to {
         let dest_contents = files::read_string(&dest).await;
         let dest_permissions = files::permissions(&dest).await;
 
-        // lint:allow(funccomment) — Windows can't delete a readonly file, so TempDir couldn't clean up
         files::set_permissions(&src, original_permissions.clone())
             .await
             .unwrap();

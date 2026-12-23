@@ -61,7 +61,6 @@ async fn run_impl<ScannerT: ScannerExt, SyncerT: SyncerExt>(
         }
     }
 
-    // lint:allow(funccomment) — returning would retire the worker while the app thinks it is live
     error!("sync-scan bridge: syncer event stream ended; worker idling until shutdown");
     idle_forever().await
 }

@@ -226,7 +226,6 @@ pub async fn handle_event<ClientT: ClientI, SyncerT: SyncerExt>(
             info!("Established connection to mqtt broker");
             let _ = device_stor.patch(device::Updates::connected()).await;
 
-            // lint:allow(funccomment) — rumqttc reconnects without restoring subscriptions
             if let Err(err) = mqtt::device::subscribe_all(mqtt_client, device_id).await {
                 error!("error subscribing to device topic: {err:?}");
             };

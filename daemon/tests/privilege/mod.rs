@@ -19,7 +19,6 @@ fn verify_effective_user_rejects_others_when_not_root() {
             assert_eq!(actual_uid, real_uid);
             assert!(!argv0.is_empty());
         }
-        // lint:allow(funccomment) — a CI runner may have no `miru` passwd entry
         PrivilegeErr::UserNotFound { name, .. } => {
             assert_eq!(name, "miru");
         }

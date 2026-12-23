@@ -93,7 +93,6 @@ impl RuleScanner {
         now: DateTime<Utc>,
     ) -> Result<Vec<StableFile>, ScanErr> {
         let mut stable_files = Vec::new();
-        // lint:allow(funccomment) — a clone, since the loop changes `self.state`
         let candidates = self.state.candidates.clone();
         for candidate in candidates.values() {
             let outcome = match eval_candidate(&self.state, candidate, now).await {

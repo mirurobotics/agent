@@ -295,7 +295,6 @@ mod reprovision_args_parse {
             args.backend_host.as_deref()
         );
         assert_eq!(Some("mqtt.example.com"), args.mqtt_broker_host.as_deref());
-        // lint:allow(funccomment) — `--device-name` is ignored by design: `ReprovisionArgs` has no such field
     }
 
     #[test]
