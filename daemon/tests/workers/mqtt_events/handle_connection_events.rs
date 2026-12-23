@@ -19,6 +19,8 @@ async fn unsuccessful_connack_event_is_ignored() {
     handle_event(&event, &mqtt_client, &syncer, "device_id", &device_file).await;
 
     assert_eq!(syncer.num_sync_calls(), 0);
+    let device = device_file.read().await.unwrap();
+    assert_eq!(device.status, DeviceStatus::Offline);
 }
 
 #[tokio::test]
