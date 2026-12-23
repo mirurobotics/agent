@@ -142,7 +142,7 @@ mod tests {
     use crate::disk::{Capacities, Layout};
     use crate::filesys::{self, dirs, files, PathExt, WriteOptions};
     use crate::models::Device;
-    use crate::test_utils::filesys::dirs as test_dirs;
+    use crate::test_utils::filesys::{dirs as test_dirs, missing_file};
 
     // external crates
     use tokio::task::JoinHandle;
@@ -179,13 +179,6 @@ mod tests {
             .expect_err("second handle is rejected");
 
         assert!(matches!(err, ServerErr::ShutdownMngrDuplicateArgErr(_)));
-    }
-
-    // a discovery path that doesn't exist, so its removal is a no-op
-    fn missing_file() -> filesys::File {
-        filesys::File::new(
-            std::env::temp_dir().join(format!("miru-missing-{}.json", uuid::Uuid::new_v4())),
-        )
     }
 
     #[tokio::test]

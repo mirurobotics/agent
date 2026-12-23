@@ -1,5 +1,6 @@
 // internal crates
 use crate::app::shutdown_manager::tests::*;
+use crate::test_utils::filesys::missing_file;
 
 #[tokio::test]
 async fn shutdown_impl_returns_first_error() {
