@@ -145,14 +145,14 @@ pub mod sync_response {
     }
 }
 
-#[path = "response_deployment.rs"]
-pub mod deployment_response;
+#[path = "response_deployments.rs"]
+pub mod deployments;
 
 #[path = "response_releases.rs"]
 pub mod releases;
 
-#[path = "response_event.rs"]
-pub mod event_response;
+#[path = "response_events.rs"]
+pub mod events;
 
 #[path = "response_calibrations.rs"]
 pub mod calibrations;
