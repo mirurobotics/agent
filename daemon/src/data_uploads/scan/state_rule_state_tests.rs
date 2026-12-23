@@ -48,7 +48,7 @@ mod accessors {
             file.clone(),
             Candidate {
                 file: file.clone(),
-                first_obs: observation(file.clone()),
+                first_obs: bare_observation(file.clone()),
             },
         );
         assert!(state.has_candidates());
@@ -65,7 +65,7 @@ mod accessors {
             file.clone(),
             Candidate {
                 file: file.clone(),
-                first_obs: observation(file.clone()),
+                first_obs: bare_observation(file.clone()),
             },
         );
         assert!(state.is_candidate(&file));
@@ -81,7 +81,7 @@ mod is_preexisting {
     #[test]
     fn does_not_exist() {
         let state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
-        let obs = observation(File::new("/none/p.mcap"));
+        let obs = bare_observation(File::new("/none/p.mcap"));
         assert!(!state.is_preexisting(&obs));
     }
 
@@ -91,13 +91,13 @@ mod is_preexisting {
         let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
         state
             .preexisting
-            .insert(file.clone(), observation(file.clone()));
+            .insert(file.clone(), bare_observation(file.clone()));
 
-        let mut size_changed = observation(file.clone());
+        let mut size_changed = bare_observation(file.clone());
         size_changed.size += 1;
         assert!(!state.is_preexisting(&size_changed));
 
-        let mut mtime_changed = observation(file);
+        let mut mtime_changed = bare_observation(file);
         mtime_changed.mtime = SystemTime::UNIX_EPOCH + Duration::from_secs(1);
         assert!(!state.is_preexisting(&mtime_changed));
     }
@@ -106,19 +106,8 @@ mod is_preexisting {
     fn is_preexisting() {
         let file = File::new("/none/p.mcap");
         let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
-        let obs = observation(file.clone());
+        let obs = bare_observation(file.clone());
         state.preexisting.insert(file, obs.clone());
         assert!(state.is_preexisting(&obs));
-    }
-
-    fn observation(file: File) -> Observation {
-        Observation {
-            file,
-            timestamp: ts(1000),
-            size: 4,
-            mtime: SystemTime::UNIX_EPOCH,
-            deployment_id: "d".to_string(),
-            file_rule_id: "r1".to_string(),
-        }
     }
 }
