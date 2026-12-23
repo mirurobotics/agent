@@ -263,102 +263,31 @@ mod tests {
     use std::collections::{BTreeSet, HashMap, HashSet};
     use std::future::Future;
     use std::pin::Pin;
-    use std::sync::atomic::{AtomicI64, Ordering};
     use std::sync::{Arc, Mutex};
 
     // internal crates
     use super::{validate_rules, ScannerArgs, ScannerImpl};
     use crate::data_uploads::scan::rule::RuleScanner;
+    use crate::data_uploads::scan::scanner_impl::tests::fixtures::*;
     use crate::data_uploads::scan::sink::StableFileSink;
     use crate::data_uploads::scan::state::{
         Config, RuleState, ScanSnapshotFile, ScannerSnapshot, StableFile,
     };
     use crate::filesys::{files, Dir, File, PathExt, WriteOptions};
-    use crate::models::{Deployment, DplActivity, FileRule, FileRuleSource, FileRuleUpload};
+    use crate::models::{Deployment, DplActivity, FileRule};
     use crate::test_utils::filesys::dirs as test_dirs;
 
     // external crates
     use chrono::{DateTime, Utc};
 
+    #[path = "scanner_impl_fixtures_tests.rs"]
+    mod fixtures;
+
     #[path = "scanner_impl_snapshot_tests.rs"]
     mod snapshot;
 
-    /// A clock that tests step forward independently of wall-clock time.
-    #[derive(Clone)]
-    pub struct Clock {
-        secs: Arc<AtomicI64>,
-    }
-
-    impl Clock {
-        pub fn new(start_secs: i64) -> Self {
-            Self {
-                secs: Arc::new(AtomicI64::new(start_secs)),
-            }
-        }
-
-        pub fn now_fn(&self) -> impl Fn() -> DateTime<Utc> {
-            let secs = self.secs.clone();
-            move || DateTime::from_timestamp(secs.load(Ordering::SeqCst), 0).unwrap()
-        }
-
-        pub fn advance(&self, secs: i64) {
-            self.secs.fetch_add(secs, Ordering::SeqCst);
-        }
-    }
-
     // =============================== TEST HELPERS ================================= //
     const DEFAULT_RULE_ID: &str = "r";
-
-    fn retention_only_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
-        FileRule {
-            upload: None,
-            ..upload_rule(rule_id, glob, window_secs)
-        }
-    }
-
-    /// Records every delivered pair; clones share the record.
-    #[derive(Clone, Default)]
-    pub struct RecordingSink {
-        events: Arc<Mutex<Vec<(StableFile, FileRule)>>>,
-    }
-
-    impl RecordingSink {
-        fn new() -> Self {
-            Self::default()
-        }
-
-        fn count(&self) -> usize {
-            self.events.lock().unwrap().len()
-        }
-
-        fn assert_one_stable(&self, name: &str) {
-            assert_eq!(self.names(), vec![name.to_string()]);
-        }
-
-        fn names(&self) -> Vec<String> {
-            self.events()
-                .iter()
-                .map(|(stable_file, _)| stable_name(stable_file))
-                .collect()
-        }
-
-        fn events(&self) -> Vec<(StableFile, FileRule)> {
-            self.events.lock().unwrap().clone()
-        }
-    }
-
-    impl StableFileSink for RecordingSink {
-        fn on_stable_file<'a>(
-            &'a self,
-            file: StableFile,
-            rule: &'a FileRule,
-        ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
-            Box::pin(async move {
-                tokio::task::yield_now().await;
-                self.events.lock().unwrap().push((file, rule.clone()));
-            })
-        }
-    }
 
     async fn single_rule(window: i64) -> (test_dirs::TempDir, Clock, ScannerImpl) {
         let dir = test_dirs::temp("testing").unwrap();
@@ -481,30 +410,6 @@ mod tests {
             clock,
             scanner,
             state_path,
-        }
-    }
-
-    fn upload_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
-        rule_in_collection(rule_id, &format!("{rule_id}-coll"), glob, window_secs)
-    }
-
-    fn rule_in_collection(
-        rule_id: &str,
-        upload_collection_id: &str,
-        glob: &str,
-        window_secs: i64,
-    ) -> FileRule {
-        FileRule {
-            id: rule_id.to_string(),
-            upload: Some(FileRuleUpload {
-                upload_collection_id: upload_collection_id.to_string(),
-                ..Default::default()
-            }),
-            source: FileRuleSource {
-                glob: glob.to_string(),
-                stability_window_secs: window_secs,
-            },
-            ..Default::default()
         }
     }
 
@@ -917,150 +822,8 @@ mod tests {
         }
     }
 
-    mod scan {
-        use super::*;
-
-        // internal crates
-        use crate::data_uploads::scan::rule::Options;
-
-        #[tokio::test]
-        async fn empty_set_scan_is_noop() {
-            let clock = Clock::new(1000);
-            let mut scanner = new_scanner(&clock);
-            for _ in 0..5 {
-                scan_once(&mut scanner).await;
-            }
-            assert_eq!(ledger_count(&scanner).await, 0);
-        }
-
-        #[tokio::test]
-        async fn scan_persists_snapshot() {
-            let mut fxtr = persisted_rule(10).await;
-            let file = write(&fxtr.dir, "candidate.mcap", b"aaaa").await;
-
-            scan_once(&mut fxtr.scanner).await;
-
-            let snapshot = read_snapshot(&fxtr.state_path).await;
-            let state = snapshot.rules.get(DEFAULT_RULE_ID).unwrap();
-            assert!(state.candidates.contains_key(&file));
-        }
-
-        #[tokio::test]
-        async fn deployed_rule_discovers_and_evaluates() {
-            let (dir, clock, mut scanner) = single_rule(0).await;
-
-            write(&dir, "new.mcap", b"aaa").await;
-
-            scan_once(&mut scanner).await;
-            assert_eq!(ledger_count(&scanner).await, 0);
-            tick(&mut scanner, &clock, 1).await;
-            assert_eq!(ledger_count(&scanner).await, 1);
-        }
-
-        // A non-deployed scanner keeps evaluating its existing candidate pool but does
-        // NOT discover new files. clear_rules drops the rule from `deployed` but
-        // leaves the scanner in place.
-        #[tokio::test]
-        async fn inactive_scanner_evaluates_but_does_not_discover() {
-            let (dir, clock, mut scanner, sink) = single_rule_with_sink(10).await;
-
-            write(&dir, "first.mcap", b"aaa").await;
-            scan_once(&mut scanner).await;
-
-            scanner.clear_rules().await.unwrap();
-            write(&dir, "second.mcap", b"bbb").await;
-
-            clock.advance(10);
-            scan_once(&mut scanner).await;
-            sink.assert_one_stable("first.mcap");
-            assert!(!active_rule_ids(&scanner).await.contains(DEFAULT_RULE_ID));
-        }
-
-        // An inactive scanner with no remaining candidates is removed from the active
-        // rule set on the next scan (get_rules no longer reflects it).
-        #[tokio::test]
-        async fn inactive_empty_scanner_is_pruned() {
-            let (_dir, _clock, mut scanner) = single_rule(0).await;
-            assert_eq!(active_rule_ids(&scanner).await.len(), 1);
-
-            scanner.clear_rules().await.unwrap();
-            scan_once(&mut scanner).await;
-            assert!(scanner.get_rules().await.unwrap().is_empty());
-        }
-
-        // Two distinct rules matching the same file do NOT share dedup state, so
-        // the summed ledger count is 2 (per-rule isolation).
-        #[tokio::test]
-        async fn distinct_rules_do_not_share_dedup() {
-            let dir = test_dirs::temp("testing").unwrap();
-            let glob = format!("{}/*.mcap", dir.path().display());
-
-            let clock = Clock::new(1000);
-            let (mut scanner, sink) = new_scanner_with_sink(&clock);
-            let rules = vec![upload_rule("c1", &glob, 0), upload_rule("c2", &glob, 0)];
-            deploy(&mut scanner, rules).await;
-            write(&dir, "shared.mcap", b"sss").await;
-
-            scan_once(&mut scanner).await;
-            tick(&mut scanner, &clock, 1).await;
-            assert_eq!(ledger_count(&scanner).await, 2);
-
-            let delivered = sink.events();
-            assert_eq!(delivered.len(), 2, "expected exactly two StableFiles");
-            let rule_ids: BTreeSet<String> = delivered
-                .iter()
-                .map(|(stable_file, _)| stable_file.file_rule_id.clone())
-                .collect();
-            assert_eq!(
-                rule_ids,
-                BTreeSet::from(["c1".to_string(), "c2".to_string()])
-            );
-        }
-
-        // A discovery error in one rule does not prevent a sibling rule from
-        // emitting its stable file.
-        #[tokio::test]
-        async fn scan_isolates_bad_glob_rule_from_emitting_sibling() {
-            let clock = Clock::new(1000);
-            let sink = RecordingSink::new();
-            let mut scanner = ScannerImpl::new(ScannerArgs {
-                now_fn: Arc::new(clock.now_fn()),
-                sinks: vec![Arc::new(sink.clone())],
-                snapshot_file: None,
-            })
-            .unwrap();
-
-            let good_dir = test_dirs::temp("testing").unwrap();
-            let good_glob = format!("{}/*.mcap", good_dir.path().display());
-            let good_cfg = Config {
-                deployment: deployment("d"),
-                rule: upload_rule("r-good", &good_glob, 0),
-            };
-            let mut good = RuleScanner::from_state(RuleState::new(good_cfg), Options::default());
-            write(&good_dir, "good.mcap", b"aaaa").await;
-            good.discover_candidates(clock.now_fn()()).await.unwrap();
-
-            let bad_cfg = Config {
-                deployment: deployment("d"),
-                rule: upload_rule("r-bad", "[", 0),
-            };
-            let bad = RuleScanner::from_state(RuleState::new(bad_cfg), Options::default());
-
-            scanner.scanners.insert("good".to_string(), good);
-            scanner.scanners.insert("bad".to_string(), bad);
-            scanner.deployed.insert("good".to_string());
-            scanner.deployed.insert("bad".to_string());
-
-            clock.advance(1);
-            scanner.scan().await.unwrap();
-
-            let delivered = sink.events();
-            assert_eq!(delivered.len(), 1, "only the good collection delivers");
-            let stable_file = &delivered[0].0;
-            assert_eq!(stable_name(stable_file), "good.mcap".to_string());
-            assert_eq!(stable_file.file_rule_id, "r-good".to_string());
-        }
-    }
+    #[path = "scanner_impl_scan_tests.rs"]
+    mod scan;
 
     mod prune {
         use super::*;
