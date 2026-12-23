@@ -1,5 +1,5 @@
 // internal crates
-use crate::data_uploads::scan::rule::tests::eval_candidate_method::*;
+use crate::data_uploads::scan::rule::tests::evaluation::eval_candidate_method::*;
 
 const HASH_BBBB: &str = "sha256:81cc5b17018674b401b42f35ba07bb79e211239c23bffe658da1577e3e646877";
 
