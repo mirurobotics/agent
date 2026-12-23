@@ -66,6 +66,7 @@ async fn resolve_error_worker_survives() {
 
 async fn wait_until_all_tasks_idle() {
     tokio::time::sleep(Duration::from_millis(1)).await;
+    tokio::time::resume();
 }
 
 // An update_rules error does not stop the worker.
