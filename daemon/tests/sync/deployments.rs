@@ -165,7 +165,7 @@ mod pull_success;
 mod pull_failure;
 
 #[path = "deployments_apply_phase.rs"]
-pub mod apply_phase;
+mod apply_phase;
 
 #[path = "deployments_push_phase.rs"]
 mod push_phase;
