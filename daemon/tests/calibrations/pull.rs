@@ -209,10 +209,13 @@ async fn a_failed_download_fails_the_call() {
     assert!(matches!(result, Err(CalibrationsErr::HTTPErr(_))));
 }
 
+const NETWORK: fn() -> HTTPErr = network_err;
+const OTHER: fn() -> HTTPErr = app_err;
+
 #[tokio::test(start_paused = true)]
 async fn pull_until_success_doubles_wait_after_each_failure() {
     let fixture = Fixture::new();
-    let times = fail_lists(&fixture, &[app_err; 3]);
+    let times = fail_lists(&fixture, &[OTHER; 3]);
 
     let entries = pull_until_success(&fixture).await;
 
@@ -223,7 +226,7 @@ async fn pull_until_success_doubles_wait_after_each_failure() {
 #[tokio::test(start_paused = true)]
 async fn pull_until_success_waits_at_most_an_hour() {
     let fixture = Fixture::new();
-    let times = fail_lists(&fixture, &[app_err; 11]);
+    let times = fail_lists(&fixture, &[OTHER; 11]);
 
     pull_until_success(&fixture).await;
 
@@ -234,7 +237,7 @@ async fn pull_until_success_waits_at_most_an_hour() {
 #[tokio::test(start_paused = true)]
 async fn pull_until_success_waits_flat_10s_on_network_err() {
     let fixture = Fixture::new();
-    let times = fail_lists(&fixture, &[network_err; 9]);
+    let times = fail_lists(&fixture, &[NETWORK; 9]);
 
     let entries = pull_until_success(&fixture).await;
 
@@ -246,7 +249,7 @@ async fn pull_until_success_waits_flat_10s_on_network_err() {
 #[tokio::test(start_paused = true)]
 async fn pull_until_success_does_not_count_network_errors() {
     let fixture = Fixture::new();
-    let times = fail_lists(&fixture, &[network_err, network_err, network_err, app_err]);
+    let times = fail_lists(&fixture, &[NETWORK, NETWORK, NETWORK, OTHER]);
 
     pull_until_success(&fixture).await;
 
