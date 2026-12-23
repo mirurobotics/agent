@@ -112,6 +112,23 @@ macro_rules! cache_suite_emit {
 }
 pub(crate) use cache_suite_emit;
 
+pub async fn write_entries<ImplT>(
+    cache: &Cache<ImplT, String, String>,
+    ids: Range<usize>,
+    overwrite: Overwrite,
+) where
+    ImplT: CacheImpl<String, String>,
+{
+    for i in ids {
+        let key = format!("key{i}");
+        let value = format!("value{i}");
+        cache
+            .write(key, value, |_, _| true, overwrite)
+            .await
+            .unwrap();
+    }
+}
+
 #[path = "shared_shutdown.rs"]
 pub mod shutdown;
 
