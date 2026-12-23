@@ -37,8 +37,10 @@ fn key_files() -> KeyFiles {
     }
 }
 
+#[path = "rsa_fingerprint.rs"]
 pub mod fingerprint;
 
+#[path = "rsa_gen_key_pair.rs"]
 pub mod gen_key_pair;
 
 pub mod read_private_key {
@@ -252,7 +254,9 @@ pub mod sign {
     }
 }
 
+#[path = "rsa_verify.rs"]
 pub mod verify;
 
 /// OpenSSL-generated fixtures pin formats provisioned devices rely on; these must keep passing.
+#[path = "rsa_golden.rs"]
 pub mod golden;
