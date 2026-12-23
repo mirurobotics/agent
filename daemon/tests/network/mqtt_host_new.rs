@@ -110,7 +110,7 @@ fn new_or_returns_constructed_host_on_valid_input() {
 
 #[test]
 fn new_or_returns_fallback_on_invalid_input() {
-    let fallback = MqttHost::new("mqtt.mirurobotics.com").unwrap();
+    let fallback = MqttHost::new("mqtt.staging.mirurobotics.com").unwrap();
     let host = MqttHost::new_or("evilmirurobotics.com", fallback.clone());
     assert_eq!(host, fallback);
 }
