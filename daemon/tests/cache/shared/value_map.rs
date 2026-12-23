@@ -1,19 +1,10 @@
 // internal crates
 use super::*;
 
-pub async fn value_map_impl<F, Fut, ImplT>(new_cache: F)
+pub async fn value_map_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
-    F: Fn() -> Fut + Clone,
-    Fut: Future<
-        Output = (
-            crate::test_utils::filesys::dirs::TempDir,
-            Cache<ImplT, String, String>,
-            JoinHandle<()>,
-        ),
-    >,
     ImplT: CacheImpl<String, String>,
 {
-    let (_tmp, cache, _) = new_cache().await;
     let result = cache.value_map().await.unwrap();
     assert_eq!(result.len(), 0);
 
