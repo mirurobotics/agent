@@ -1,6 +1,100 @@
 // internal crates
 use super::*;
 
+#[tokio::test]
+async fn cfg_inst_not_expanded_error() {
+    let fixture = Fixture::new("cfg_insts_not_expanded_error").await;
+    let cfg_inst_args = cfg_inst_args(&fixture, &["cfg_inst_1", "cfg_inst_2"]);
+    let unexpanded = BackendDeployment {
+        config_instances: None,
+        ..make_deployment("dpl_1", cfg_inst_args)
+    };
+    fixture
+        .http_client
+        .set_list_all_deployments(move || Ok(vec![unexpanded.clone()]));
+
+    let err = fixture.sync().await.unwrap_err();
+    let is_unexpanded = matches!(err, SyncErr::CfgInstsNotExpanded(_))
+        || matches!(
+            &err,
+            SyncErr::SyncErrors(sync_errs) if sync_errs.errors.iter().any(|err| matches!(err, SyncErr::CfgInstsNotExpanded(_)))
+        );
+    assert!(
+        is_unexpanded,
+        "expected CfgInstsNotExpanded (or SyncErrors containing it), got: {err:?}"
+    );
+}
+
+#[tokio::test]
+async fn file_rules_not_expanded_error() {
+    let fixture = Fixture::new("file_rules_not_expanded_error").await;
+    let cfg_inst_args = cfg_inst_args(&fixture, &["cfg_inst_1"]);
+    let mut unexpanded = make_deployment_with_release("dpl_1", cfg_inst_args, "rel_1", None);
+    unexpanded.release.as_mut().unwrap().file_rules = None;
+    fixture
+        .http_client
+        .set_list_all_deployments(move || Ok(vec![unexpanded.clone()]));
+
+    let err = fixture.sync().await.unwrap_err();
+    let is_unexpanded = matches!(err, SyncErr::FileRulesNotExpanded(_))
+        || matches!(
+            &err,
+            SyncErr::SyncErrors(sync_errs) if sync_errs.errors.iter().any(|err| matches!(err, SyncErr::FileRulesNotExpanded(_)))
+        );
+    assert!(
+        is_unexpanded,
+        "expected FileRulesNotExpanded (or SyncErrors containing it), got: {err:?}"
+    );
+}
+
+#[tokio::test]
+async fn list_failure_still_pulls_cached_deployment_content() {
+    let fixture = Fixture::new("sync_list_fail_cached").await;
+
+    let seeded = models::Deployment {
+        id: "dpl_1".to_string(),
+        activity_status: DplActivity::Queued,
+        error_status: DplErrStatus::None,
+        target_status: DplTarget::Deployed,
+        config_instance_ids: vec!["cfg_inst_1".to_string()],
+        ..Default::default()
+    };
+    fixture.seed_deployment(seeded).await;
+
+    let cfg_inst_index_entry = models::ConfigInstance {
+        id: "cfg_inst_1".to_string(),
+        ..Default::default()
+    };
+    fixture
+        .cfg_inst_stor
+        .write(
+            "cfg_inst_1".to_string(),
+            cfg_inst_index_entry,
+            |_, _| false,
+            Overwrite::Allow,
+        )
+        .await
+        .unwrap();
+
+    fixture
+        .http_client
+        .set_list_all_deployments(|| Err(app_err()));
+    fixture
+        .http_client
+        .set_get_cfg_inst_content(|_id| Ok("fetched content".to_string()));
+
+    fixture.sync().await.unwrap_err();
+
+    let content = read_content(&fixture.cfg_inst_content_stor, "cfg_inst_1").await;
+    assert_eq!(content, "fetched content");
+    assert_eq!(
+        fixture
+            .http_client
+            .call_count(Call::GetConfigInstanceContent),
+        1
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn pull_deployments_retries_on_network_error() {
     let fixture = Fixture::new("sync_retry_pull").await;
