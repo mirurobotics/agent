@@ -379,11 +379,8 @@ pub mod read_json_with_retry {
 #[path = "files_bytes.rs"]
 pub mod bytes;
 
-#[path = "files_write_string.rs"]
-pub mod write_string;
-
-#[path = "files_write_json.rs"]
-mod write_json;
+#[path = "files_text.rs"]
+pub mod text;
 
 pub mod set_permissions {
     use super::*;
