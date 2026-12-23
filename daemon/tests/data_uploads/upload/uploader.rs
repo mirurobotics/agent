@@ -29,7 +29,6 @@ use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
-#[path = "uploader_network_failure.rs"]
 mod network_failure;
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(5);
@@ -168,6 +167,47 @@ async fn retry_backoff_follows_expected_sequence() {
         Duration::from_secs(4),
     ];
     assert_eq!(*sleeps.lock().unwrap(), expected);
+}
+
+#[tokio::test(start_paused = true)]
+async fn long_failures_do_not_consume_attempt_budget() {
+    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let uncounted = Duration::from_secs(30 * 60);
+    let counted = uncounted - Duration::from_secs(1);
+    let runs = [uncounted, uncounted, counted];
+    let mut releases = Vec::new();
+    for _ in runs {
+        let (release_tx, release_rx) = oneshot::channel();
+        mock.push_step(MockStep::Hang(release_rx));
+        releases.push(release_tx);
+    }
+    mock.push_step(MockStep::Ok);
+    let options = UploaderOptions {
+        retry: RetryPolicy {
+            attempts: 1,
+            ..RetryPolicy::default()
+        },
+        ..UploaderOptions::default()
+    };
+    let (uploader, handle, _sleeps) = spawn_with_test_clock(mock.clone(), options);
+    let job_a = make_job("a.log");
+    let job_b = make_job("b.log");
+
+    timed(uploader.enqueue(job_a.clone())).await.unwrap();
+    for (ran_for, release_tx) in runs.into_iter().zip(releases) {
+        timed(started_rx.recv()).await.unwrap();
+        tokio::time::advance(ran_for).await;
+        release_tx.send(scripted_err()).unwrap();
+    }
+
+    timed(uploader.enqueue(job_b.clone())).await.unwrap();
+    timed(started_rx.recv()).await.unwrap();
+    assert_eq!(timed(uploader.len()).await.unwrap(), 0);
+
+    timed(uploader.shutdown()).await.unwrap();
+    timed(handle).await.unwrap();
+    let expected = vec![job_a.clone(), job_a.clone(), job_a, job_b];
+    assert_eq!(mock.recorded_calls(), expected);
 }
 
 #[tokio::test]
