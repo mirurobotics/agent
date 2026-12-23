@@ -1,5 +1,14 @@
+// standard crates
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Mutex;
+
 // internal crates
-use crate::data_uploads::scan::scanner_impl::tests::*;
+use crate::data_uploads::scan::{scanner_impl::tests::*, sink::StableFileSink};
+use crate::models::FileRule;
+
+// external crates
+use chrono::{DateTime, Utc};
 
 // a delivered StableFile carries the expected payload; dispatch is
 // awaited inside scan(), so the sink is populated when the tick returns.
