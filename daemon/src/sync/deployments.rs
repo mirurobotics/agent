@@ -4,7 +4,7 @@ use crate::disk;
 use crate::events;
 use crate::filesys::Overwrite;
 use crate::http;
-use crate::models::{self, deployment::DplActivity};
+use crate::models::{self, DplActivity};
 use crate::sync::errors::*;
 use crate::trace;
 use backend_api::models::{
