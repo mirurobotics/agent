@@ -148,14 +148,8 @@ pub mod deploy_func_success;
 #[path = "filesys_deploy_func_validation_errs.rs"]
 pub mod deploy_func_validation_errs;
 
-#[path = "filesys_deploy_func_backup_errs.rs"]
-pub mod deploy_func_backup_errs;
+#[path = "filesys_deploy_io_errs.rs"]
+pub mod deploy_io_errs;
 
-#[path = "filesys_deploy_func_write_errs.rs"]
-pub mod deploy_func_write_errs;
-
-#[path = "filesys_remove_func_success.rs"]
-pub mod remove_func_success;
-
-#[path = "filesys_remove_func_errs.rs"]
-pub mod remove_func_errs;
+#[path = "filesys_remove.rs"]
+pub mod remove;
