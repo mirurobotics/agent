@@ -1,0 +1,44 @@
+// internal crates
+use super::*;
+
+pub async fn doesnt_exist_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+where
+    ImplT: CacheImpl<String, String>,
+{
+    assert!(matches!(
+        cache
+            .read_entry("1234567890".to_string())
+            .await
+            .unwrap_err(),
+        CacheErr::CacheElementNotFound { .. }
+    ));
+}
+
+pub async fn exists_impl<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+where
+    ImplT: CacheImpl<String, String>,
+{
+    let key = "key".to_string();
+    let value = "value".to_string();
+    let before_write = Utc::now();
+    cache
+        .write(key.clone(), value.clone(), |_, _| false, Overwrite::Deny)
+        .await
+        .unwrap();
+
+    let before_read = Utc::now();
+    let read_entry = cache.read_entry(key.clone()).await.unwrap();
+
+    assert!(read_entry.created_at > before_write);
+    assert!(read_entry.last_accessed > read_entry.created_at);
+    assert!(read_entry.last_accessed > before_read);
+
+    let expected_entry = CacheEntry {
+        key,
+        value,
+        created_at: read_entry.created_at,
+        last_accessed: read_entry.last_accessed,
+        is_dirty: false,
+    };
+    assert_eq!(read_entry, expected_entry);
+}
