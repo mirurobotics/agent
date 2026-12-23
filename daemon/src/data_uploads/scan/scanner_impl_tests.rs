@@ -10,7 +10,7 @@ use crate::data_uploads::scan::{
     state_fixtures::{config, deployment, mcap_glob, upload_rule},
 };
 use crate::filesys::{files, Dir, File, PathExt};
-use crate::test_utils::filesys::dirs as test_dirs;
+use crate::test_utils::{filesys::dirs as test_dirs, step_clock::StepClock};
 
 #[path = "scanner_impl_rules_tests.rs"]
 mod rules;

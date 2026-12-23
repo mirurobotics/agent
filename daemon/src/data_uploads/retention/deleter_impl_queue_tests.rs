@@ -9,7 +9,7 @@ mod enqueue {
     #[tokio::test]
     async fn appends_the_job() {
         let tmp = temp_file(b"aaaa").await;
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut deleter = deleter(&clock);
         let job = make_job(tmp.file(), 1000, 0).await;
 
@@ -23,7 +23,7 @@ mod enqueue {
         let dir = test_dirs::temp("delete-enqueue-persist").unwrap();
         let state_path = dir.file("delete_queue.json");
         let tmp = temp_file(b"aaaa").await;
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut deleter = DeleterImpl::new(DeleterArgs {
             now_fn: Arc::new(clock.now_fn()),
             snapshot_file: Some(snapshot_file(&state_path).await),
@@ -44,7 +44,7 @@ mod enqueue {
     async fn full_queue_returns_queue_full_err() {
         let tmp_a = temp_file(b"aaaa").await;
         let tmp_b = temp_file(b"bbbb").await;
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut deleter = DeleterImpl::new(DeleterArgs {
             now_fn: Arc::new(clock.now_fn()),
             queue_capacity: 1,
@@ -69,7 +69,7 @@ mod enqueue {
         let dir = test_dirs::temp("delete-enqueue-persist-fail").unwrap();
         let state_path = dir.file("delete_queue.json");
         let tmp = temp_file(b"aaaa").await;
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut deleter = DeleterImpl::new(DeleterArgs {
             now_fn: Arc::new(clock.now_fn()),
             snapshot_file: Some(snapshot_file(&state_path).await),
@@ -99,7 +99,7 @@ mod backoff {
     #[tokio::test]
     async fn failure_defers_the_next_attempt() {
         let dir = test_dirs::temp("delete-backoff-defer").unwrap();
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut deleter = backoff_deleter(&clock, None).await;
         deleter
             .enqueue(undeletable_dir_job(&dir, at(1000)).await)
@@ -126,7 +126,7 @@ mod backoff {
     #[tokio::test]
     async fn the_delay_grows_and_caps() {
         let dir = test_dirs::temp("delete-backoff-growth").unwrap();
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut deleter = backoff_deleter(&clock, None).await;
         deleter
             .enqueue(undeletable_dir_job(&dir, at(1000)).await)
@@ -150,7 +150,7 @@ mod backoff {
     async fn next_attempt_at_survives_a_reload() {
         let dir = test_dirs::temp("delete-backoff-reload").unwrap();
         let state_path = dir.file("delete_queue.json");
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut deleter = backoff_deleter(&clock, Some(&state_path)).await;
         deleter
             .enqueue(undeletable_dir_job(&dir, at(1000)).await)
@@ -170,7 +170,7 @@ mod backoff {
     #[tokio::test]
     async fn count_and_next_ready_agree_on_a_deferred_entry() {
         let dir = test_dirs::temp("delete-backoff-agree").unwrap();
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut deleter = backoff_deleter(&clock, None).await;
         deleter
             .enqueue(undeletable_dir_job(&dir, at(1000)).await)
@@ -187,7 +187,7 @@ mod backoff {
         assert!(deleter.queue.next_ready(due).is_some());
     }
 
-    async fn backoff_deleter(clock: &Clock, state_path: Option<&File>) -> DeleterImpl {
+    async fn backoff_deleter(clock: &StepClock, state_path: Option<&File>) -> DeleterImpl {
         let snapshot_file = match state_path {
             Some(path) => Some(snapshot_file(path).await),
             None => None,
@@ -208,7 +208,7 @@ mod persistence {
     async fn attempts_survive_a_restart() {
         let dir = test_dirs::temp("delete-attempts-restart").unwrap();
         let state_path = dir.file("delete_queue.json");
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut deleter = DeleterImpl::new(DeleterArgs {
             now_fn: Arc::new(clock.now_fn()),
             backoff: NO_BACKOFF,
@@ -238,7 +238,7 @@ mod persistence {
     async fn dropped_entry_is_absent_from_persisted_snapshot() {
         let dir = test_dirs::temp("delete-attempts-drop-persist").unwrap();
         let state_path = dir.file("delete_queue.json");
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut deleter = DeleterImpl::new(DeleterArgs {
             now_fn: Arc::new(clock.now_fn()),
             attempts: 1,

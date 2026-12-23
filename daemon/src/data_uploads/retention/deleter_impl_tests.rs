@@ -1,5 +1,4 @@
 // standard crates
-use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Arc;
 
 // internal crates
@@ -12,6 +11,7 @@ use crate::data_uploads::retention::{
 use crate::filesys::{files, File, PathExt, WriteOptions};
 use crate::test_utils::{
     filesys::dirs as test_dirs, filesys::files as test_files, retention::undeletable_dir_job,
+    step_clock::StepClock,
 };
 
 // external crates
@@ -19,29 +19,6 @@ use chrono::{DateTime, Utc};
 
 #[path = "deleter_impl_queue_tests.rs"]
 mod queue;
-
-/// A clock that tests step forward independently of wall-clock time.
-#[derive(Clone)]
-pub struct Clock {
-    secs: Arc<AtomicI64>,
-}
-
-impl Clock {
-    pub fn new(start_secs: i64) -> Self {
-        Self {
-            secs: Arc::new(AtomicI64::new(start_secs)),
-        }
-    }
-
-    pub fn now_fn(&self) -> impl Fn() -> DateTime<Utc> {
-        let secs = self.secs.clone();
-        move || DateTime::from_timestamp(secs.load(Ordering::SeqCst), 0).unwrap()
-    }
-
-    pub fn advance(&self, secs: i64) {
-        self.secs.fetch_add(secs, Ordering::SeqCst);
-    }
-}
 
 // =============================== TEST HELPERS ================================= //
 async fn temp_file(contents: &[u8]) -> test_files::TempFile {
@@ -73,7 +50,7 @@ const NO_BACKOFF: cooldown::Backoff = cooldown::Backoff {
     max_secs: 0,
 };
 
-fn deleter(clock: &Clock) -> DeleterImpl {
+fn deleter(clock: &StepClock) -> DeleterImpl {
     DeleterImpl::new(DeleterArgs {
         now_fn: Arc::new(clock.now_fn()),
         backoff: NO_BACKOFF,

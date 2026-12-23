@@ -2,7 +2,6 @@
 use std::collections::BTreeSet;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
 // internal crates
@@ -14,33 +13,7 @@ use crate::data_uploads::scan::{
 };
 use crate::filesys::{files, Dir, File, PathExt, WriteOptions};
 use crate::models::{FileRule, FileRuleUpload};
-use crate::test_utils::filesys::dirs as test_dirs;
-
-// external crates
-use chrono::{DateTime, Utc};
-
-/// A clock that tests step forward independently of wall-clock time.
-#[derive(Clone)]
-pub struct Clock {
-    secs: Arc<AtomicI64>,
-}
-
-impl Clock {
-    pub(super) fn new(start_secs: i64) -> Self {
-        Self {
-            secs: Arc::new(AtomicI64::new(start_secs)),
-        }
-    }
-
-    pub(super) fn now_fn(&self) -> impl Fn() -> DateTime<Utc> {
-        let secs = self.secs.clone();
-        move || DateTime::from_timestamp(secs.load(Ordering::SeqCst), 0).unwrap()
-    }
-
-    pub(super) fn advance(&self, secs: i64) {
-        self.secs.fetch_add(secs, Ordering::SeqCst);
-    }
-}
+use crate::test_utils::{filesys::dirs as test_dirs, step_clock::StepClock};
 
 pub(super) fn retention_only_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
     FileRule {
@@ -95,39 +68,39 @@ impl StableFileSink for RecordingSink {
 
 pub(super) const DEFAULT_RULE_ID: &str = "r";
 
-pub(super) async fn single_rule(window: i64) -> (test_dirs::TempDir, Clock, ScannerImpl) {
+pub(super) async fn single_rule(window: i64) -> (test_dirs::TempDir, StepClock, ScannerImpl) {
     let dir = test_dirs::temp("testing").unwrap();
     let glob = mcap_glob(&dir);
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut scanner = new_scanner(&clock);
     deploy_single_rule(&mut scanner, &glob, window).await;
     (dir, clock, scanner)
 }
 
-pub(super) fn new_scanner(clock: &Clock) -> ScannerImpl {
+pub(super) fn new_scanner(clock: &StepClock) -> ScannerImpl {
     let (scanner, _sink) = new_scanner_with_sink(clock);
     scanner
 }
 
 pub(super) async fn single_rule_with_sink(
     window: i64,
-) -> (test_dirs::TempDir, Clock, ScannerImpl, RecordingSink) {
+) -> (test_dirs::TempDir, StepClock, ScannerImpl, RecordingSink) {
     let dir = test_dirs::temp("testing").unwrap();
     let glob = mcap_glob(&dir);
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let (mut scanner, sink) = new_scanner_with_sink(&clock);
     deploy_single_rule(&mut scanner, &glob, window).await;
     (dir, clock, scanner, sink)
 }
 
-pub(super) fn new_scanner_with_sink(clock: &Clock) -> (ScannerImpl, RecordingSink) {
+pub(super) fn new_scanner_with_sink(clock: &StepClock) -> (ScannerImpl, RecordingSink) {
     let sink = RecordingSink::new();
     let scanner = new_scanner_with_sinks(clock, vec![Arc::new(sink.clone())]);
     (scanner, sink)
 }
 
 pub(super) fn new_scanner_with_sinks(
-    clock: &Clock,
+    clock: &StepClock,
     sinks: Vec<Arc<dyn StableFileSink>>,
 ) -> ScannerImpl {
     ScannerImpl::new(ScannerArgs {
@@ -174,7 +147,7 @@ pub(super) fn stable_name(stable_file: &StableFile) -> String {
         .to_string()
 }
 
-pub(super) async fn tick(scanner: &mut ScannerImpl, clock: &Clock, secs: i64) {
+pub(super) async fn tick(scanner: &mut ScannerImpl, clock: &StepClock, secs: i64) {
     clock.advance(secs);
     scanner.scan().await.unwrap();
 }
@@ -201,7 +174,7 @@ pub(super) fn rule_ids(rules: &[FileRule]) -> BTreeSet<String> {
 
 pub(super) struct PersistedScannerFixture {
     pub(super) dir: test_dirs::TempDir,
-    pub(super) clock: Clock,
+    pub(super) clock: StepClock,
     pub(super) scanner: ScannerImpl,
     pub(super) state_path: File,
 }
@@ -209,7 +182,7 @@ pub(super) struct PersistedScannerFixture {
 pub(super) async fn persisted_rule(window: i64) -> PersistedScannerFixture {
     let dir = test_dirs::temp("testing").unwrap();
     let state_path = dir.file("scanner.json");
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut scanner = new_persisted(&clock, &state_path).await;
     let glob = mcap_glob(&dir);
     let rule = upload_rule(DEFAULT_RULE_ID, &glob, window);
@@ -226,7 +199,7 @@ pub(super) async fn deploy(scanner: &mut ScannerImpl, rules: Vec<FileRule>) {
     scanner.update_rules(deployment("d"), rules).await.unwrap();
 }
 
-pub(super) async fn new_persisted(clock: &Clock, file: &File) -> ScannerImpl {
+pub(super) async fn new_persisted(clock: &StepClock, file: &File) -> ScannerImpl {
     ScannerImpl::new(ScannerArgs {
         now_fn: Arc::new(clock.now_fn()),
         sinks: vec![Arc::new(RecordingSink::new())],

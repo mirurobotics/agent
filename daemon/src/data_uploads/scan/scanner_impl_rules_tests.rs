@@ -6,7 +6,7 @@ mod clear_rules {
 
     #[tokio::test]
     async fn clear_rules_on_empty_is_noop() {
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut scanner = new_scanner(&clock);
         scanner.clear_rules().await.unwrap();
         scan_once(&mut scanner).await;
@@ -114,7 +114,7 @@ mod update_rules {
     // the previous rules leave the deployed set.
     #[tokio::test]
     async fn update_rules_duplicate_rule_id_deploys_nothing() {
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut scanner = new_scanner(&clock);
 
         deploy(&mut scanner, vec![upload_rule("r0", "/none/*.mcap", 0)]).await;
@@ -144,7 +144,7 @@ mod update_rules {
     async fn update_rules_invalid_glob_deploys_nothing() {
         let dir = test_dirs::temp("testing").unwrap();
         let glob = mcap_glob(&dir);
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let (mut scanner, sink) = new_scanner_with_sink(&clock);
 
         deploy(&mut scanner, vec![upload_rule("old", &glob, 0)]).await;
@@ -178,7 +178,7 @@ mod update_rules {
     // their own scanner.
     #[tokio::test]
     async fn update_rules_allows_shared_collection_id() {
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut scanner = new_scanner(&clock);
 
         let rules = vec![
@@ -200,7 +200,7 @@ mod update_rules {
     // Pushing a new rule id creates an active scanner reflected in get_rules.
     #[tokio::test]
     async fn update_rules_creates_scanner() {
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut scanner = new_scanner(&clock);
         let rule = upload_rule(DEFAULT_RULE_ID, "/none/*.mcap", 0);
         deploy(&mut scanner, vec![rule]).await;
@@ -220,7 +220,7 @@ mod update_rules {
     // the pipeline must be capable of it ahead of the v0.5 wire flip.
     #[tokio::test]
     async fn update_rules_scans_rule_without_upload() {
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut scanner = new_scanner(&clock);
 
         deploy(
@@ -242,7 +242,7 @@ mod update_rules {
     async fn update_rules_persists_snapshot() {
         let dir = test_dirs::temp("testing").unwrap();
         let state_path = dir.file("scanner.json");
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut scanner = new_persisted(&clock, &state_path).await;
         assert_eq!(read_snapshot(&state_path).await, ScannerSnapshot::default());
 

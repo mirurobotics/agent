@@ -10,7 +10,7 @@ async fn update_rules_refreshes_deployment_carrying_state() {
     let dir = test_dirs::temp("testing").unwrap();
     let glob = mcap_glob(&dir);
 
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let (mut scanner, sink) = new_scanner_with_sink(&clock);
     deploy(&mut scanner, vec![upload_rule(DEFAULT_RULE_ID, &glob, 0)]).await;
 
@@ -47,7 +47,7 @@ async fn update_rules_refreshes_deployment_carrying_state() {
 // discovers; A and B drain-and-prune on subsequent scans.
 #[tokio::test]
 async fn update_rules_replaces_deployed_set() {
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut scanner = new_scanner(&clock);
 
     let rules = vec![
@@ -71,7 +71,7 @@ async fn update_rules_replaces_deployed_set() {
 async fn update_rules_keeps_old_scanner_until_drained() {
     let dir = test_dirs::temp("testing").unwrap();
     let glob = mcap_glob(&dir);
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let (mut scanner, sink) = new_scanner_with_sink(&clock);
 
     deploy(&mut scanner, vec![upload_rule("legacy-rule", &glob, 10)]).await;

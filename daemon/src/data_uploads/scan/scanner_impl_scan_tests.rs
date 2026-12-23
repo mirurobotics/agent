@@ -3,7 +3,7 @@ use crate::data_uploads::scan::{rule::Options, scanner_impl::tests::*};
 
 #[tokio::test]
 async fn empty_set_scan_is_noop() {
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut scanner = new_scanner(&clock);
     for _ in 0..5 {
         scan_once(&mut scanner).await;
@@ -73,7 +73,7 @@ async fn distinct_rules_do_not_share_dedup() {
     let dir = test_dirs::temp("testing").unwrap();
     let glob = mcap_glob(&dir);
 
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let (mut scanner, sink) = new_scanner_with_sink(&clock);
     let rules = vec![upload_rule("c1", &glob, 0), upload_rule("c2", &glob, 0)];
     deploy(&mut scanner, rules).await;
@@ -99,7 +99,7 @@ async fn distinct_rules_do_not_share_dedup() {
 // emitting its stable file.
 #[tokio::test]
 async fn scan_isolates_bad_glob_rule_from_emitting_sibling() {
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let sink = RecordingSink::new();
     let mut scanner = ScannerImpl::new(ScannerArgs {
         now_fn: Arc::new(clock.now_fn()),

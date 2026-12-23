@@ -7,7 +7,7 @@ use crate::data_uploads::retention::deleter_impl::tests::sweep::*;
 #[tokio::test]
 async fn stat_failure_counts_an_attempt() {
     let invalid = File::new("invalid\0path");
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     deleter.enqueue(wedged_job(invalid)).await.unwrap();
 
@@ -23,7 +23,7 @@ async fn stat_failure_counts_an_attempt() {
 async fn parent_is_a_file_counts_an_attempt() {
     let parent = temp_file(b"not a dir").await;
     let child = File::new(parent.file().path().join("child"));
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     deleter.enqueue(wedged_job(child)).await.unwrap();
 
@@ -37,7 +37,7 @@ async fn parent_is_a_file_counts_an_attempt() {
 #[tokio::test]
 async fn hash_failure_counts_an_attempt() {
     let dir = test_dirs::temp("delete-hash-eisdir").unwrap();
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     let job = Job {
         mtime: at(1),
@@ -57,7 +57,7 @@ async fn hash_failure_counts_an_attempt() {
 #[tokio::test]
 async fn unlink_failure_counts_an_attempt() {
     let dir = test_dirs::temp("delete-eisdir").unwrap();
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     let job = undeletable_dir_job(&dir, at(1000)).await;
     let target = job.file.clone();
@@ -72,7 +72,7 @@ async fn unlink_failure_counts_an_attempt() {
 #[tokio::test]
 async fn counted_failure_increments_attempts() {
     let dir = test_dirs::temp("delete-attempts-counted").unwrap();
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     deleter
         .enqueue(undeletable_dir_job(&dir, at(1000)).await)
@@ -90,7 +90,7 @@ async fn counted_failure_increments_attempts() {
 #[tokio::test]
 async fn attempt_cap_drops_job() {
     let dir = test_dirs::temp("delete-attempts-cap").unwrap();
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = DeleterImpl::new(DeleterArgs {
         now_fn: Arc::new(clock.now_fn()),
         attempts: 3,
@@ -116,7 +116,7 @@ async fn default_attempts_is_ten() {
     assert_eq!(DeleterArgs::default().attempts, 10);
 
     let dir = test_dirs::temp("delete-attempts-default").unwrap();
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     deleter
         .enqueue(undeletable_dir_job(&dir, at(1000)).await)

@@ -25,7 +25,7 @@ mod construction {
         let state_path = dir.file("scanner.json");
         test_files::seed(&state_path, "not json").await;
 
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut scanner = new_persisted(&clock, &state_path).await;
         let rule = upload_rule(DEFAULT_RULE_ID, &mcap_glob(&dir), 0);
         deploy(&mut scanner, vec![rule]).await;
@@ -52,7 +52,7 @@ mod construction {
         )
         .await;
 
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let mut scanner = new_persisted(&clock, &state_path).await;
 
         assert!(scanner.get_rules().await.unwrap().is_empty());
@@ -125,7 +125,7 @@ mod persist_snapshot {
     async fn writes_current_snapshot() {
         let dir = test_dirs::temp("testing").unwrap();
         let state_path = dir.file("scanner.json");
-        let clock = Clock::new(1000);
+        let clock = StepClock::new(1000);
         let cfg = config("d", DEFAULT_RULE_ID, "/none/*.mcap", 0);
         let rule_state = RuleState::new(cfg);
         let expected = ScannerSnapshot {

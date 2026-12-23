@@ -4,7 +4,7 @@ use crate::data_uploads::retention::deleter_impl::tests::sweep::*;
 #[tokio::test]
 async fn missing_file_is_dropped_as_success() {
     let tmp = temp_file(b"aaaa").await;
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     deleter
         .enqueue(make_job(tmp.file(), 1000, 0).await)
@@ -24,7 +24,7 @@ async fn missing_file_is_dropped_as_success() {
 async fn parent_is_a_file_is_treated_as_already_gone() {
     let parent = temp_file(b"not a dir").await;
     let child = File::new(parent.file().path().join("child"));
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     deleter.enqueue(wedged_job(child)).await.unwrap();
 
@@ -36,7 +36,7 @@ async fn parent_is_a_file_is_treated_as_already_gone() {
 #[tokio::test]
 async fn size_changed_file_is_dropped_without_deleting() {
     let tmp = temp_file(b"aaaa").await;
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     deleter
         .enqueue(make_job(tmp.file(), 1000, 0).await)
@@ -56,7 +56,7 @@ async fn size_changed_file_is_dropped_without_deleting() {
 #[tokio::test]
 async fn mtime_changed_content_unchanged_is_deleted() {
     let tmp = temp_file(b"aaaa").await;
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     let mut record = make_job(tmp.file(), 1000, 0).await;
     record.mtime += chrono::Duration::seconds(1);
@@ -71,7 +71,7 @@ async fn mtime_changed_content_unchanged_is_deleted() {
 #[tokio::test]
 async fn mtime_and_content_changed_is_dropped() {
     let tmp = temp_file(b"aaaa").await;
-    let clock = Clock::new(1000);
+    let clock = StepClock::new(1000);
     let mut deleter = deleter(&clock);
     let mut record = make_job(tmp.file(), 1000, 0).await;
     record.mtime = DateTime::from_timestamp(1, 0).unwrap();
