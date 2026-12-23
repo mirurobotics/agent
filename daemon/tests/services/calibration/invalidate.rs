@@ -16,14 +16,6 @@ use uuid::Uuid;
 
 const COMPONENT: &str = "arm-left-pose";
 
-fn invalidate_params(component: &str, report_id: Option<Uuid>) -> InvalidateParams {
-    InvalidateParams {
-        component: component.to_string(),
-        report_id,
-        reason: "power cycle".to_string(),
-    }
-}
-
 #[tokio::test]
 async fn invalidate_stamps_the_latest_and_uploads_it() {
     for with_report_id in [false, true] {
@@ -155,4 +147,12 @@ async fn a_full_upload_queue_fails_invalidate() {
     let entries = fixture.latest.list(&Filter::default()).await.unwrap();
     assert_eq!(entries[0].invalidated_at, None);
     assert_eq!(fixture.cal_uploader.num_queued_uploads().await.unwrap(), 1);
+}
+
+fn invalidate_params(component: &str, report_id: Option<Uuid>) -> InvalidateParams {
+    InvalidateParams {
+        component: component.to_string(),
+        report_id,
+        reason: "power cycle".to_string(),
+    }
 }

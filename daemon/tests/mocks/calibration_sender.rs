@@ -36,6 +36,18 @@ pub struct MockCalibrationSender {
     started_tx: mpsc::UnboundedSender<()>,
 }
 
+impl Sender for MockCalibrationSender {
+    async fn send(&self, report: Report) -> Result<(), CalibrationsErr> {
+        self.sent.lock().unwrap().push(report);
+        self.play_next_step().await
+    }
+
+    async fn invalidate(&self, invalidation: Invalidation) -> Result<(), CalibrationsErr> {
+        self.invalidated.lock().unwrap().push(invalidation);
+        self.play_next_step().await
+    }
+}
+
 impl MockCalibrationSender {
     /// The receiver is signalled at the start of every call, after the call is recorded.
     pub fn new() -> (Arc<Self>, mpsc::UnboundedReceiver<()>) {
@@ -111,17 +123,5 @@ fn failed_request(status: u16) -> RequestFailed {
         status: reqwest::StatusCode::from_u16(status).unwrap(),
         error: None,
         trace: miru_daemon::trace!(),
-    }
-}
-
-impl Sender for MockCalibrationSender {
-    async fn send(&self, report: Report) -> Result<(), CalibrationsErr> {
-        self.sent.lock().unwrap().push(report);
-        self.play_next_step().await
-    }
-
-    async fn invalidate(&self, invalidation: Invalidation) -> Result<(), CalibrationsErr> {
-        self.invalidated.lock().unwrap().push(invalidation);
-        self.play_next_step().await
     }
 }
