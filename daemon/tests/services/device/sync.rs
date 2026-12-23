@@ -108,14 +108,6 @@ pub mod errors {
 pub mod success {
     use super::*;
 
-    fn expected_outcome(sync_state: &State) -> SyncOutcome {
-        SyncOutcome {
-            code: SyncCode::Success,
-            message: "successfully synced".to_string(),
-            state: sync_state.clone(),
-        }
-    }
-
     #[tokio::test]
     async fn default_state() {
         let syncer = MockSyncer::default();
@@ -142,5 +134,13 @@ pub mod success {
         let outcome = dvc_svc::sync(&syncer).await.unwrap();
 
         assert_eq!(outcome, expected_outcome(&sync_state));
+    }
+
+    fn expected_outcome(sync_state: &State) -> SyncOutcome {
+        SyncOutcome {
+            code: SyncCode::Success,
+            message: "successfully synced".to_string(),
+            state: sync_state.clone(),
+        }
     }
 }

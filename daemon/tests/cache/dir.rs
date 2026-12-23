@@ -14,15 +14,6 @@ use tracing::{debug, error, info, trace, warn};
 
 type TestCache = DirCache<String, String>;
 
-async fn spawn_cache_with_capacity(
-    capacity: usize,
-) -> (test_dirs::TempDir, TestCache, JoinHandle<()>) {
-    let tmp = test_dirs::temp("testing").unwrap();
-    let dir = tmp.subdir(PathBuf::from("cache"));
-    let (cache, handle) = TestCache::spawn(32, dir, capacity).await.unwrap();
-    (tmp, cache, handle)
-}
-
 async fn spawn_cache() -> (test_dirs::TempDir, TestCache, JoinHandle<()>) {
     spawn_cache_with_capacity(1000).await
 }
@@ -72,4 +63,13 @@ async fn prune_invalid_entries() {
         let value = cache.read(key).await.unwrap();
         assert_eq!(value, format!("value{i}"));
     }
+}
+
+async fn spawn_cache_with_capacity(
+    capacity: usize,
+) -> (test_dirs::TempDir, TestCache, JoinHandle<()>) {
+    let tmp = test_dirs::temp("testing").unwrap();
+    let dir = tmp.subdir(PathBuf::from("cache"));
+    let (cache, handle) = TestCache::spawn(32, dir, capacity).await.unwrap();
+    (tmp, cache, handle)
 }

@@ -27,65 +27,65 @@ fn invalidate_params(component: &str, report_id: Option<Uuid>) -> InvalidatePara
 #[tokio::test]
 async fn invalidate_stamps_the_latest_and_uploads_it() {
     for with_report_id in [false, true] {
-        let mut f = Fixture::new().await;
-        let created = f.create(params()).await.unwrap();
-        f.uploaded_report().await;
+        let mut fixture = Fixture::new().await;
+        let created = fixture.create(params()).await.unwrap();
+        fixture.uploaded_report().await;
         let report_id = with_report_id.then_some(created.report_id);
         let now = received_at() + TimeDelta::hours(1);
 
-        let invalidated = f
+        let invalidated = fixture
             .invalidate(invalidate_params(COMPONENT, report_id), now)
             .await
             .unwrap();
 
         assert_eq!(invalidated.report_id, created.report_id);
         assert_eq!(invalidated.invalidated_at, Some(now));
-        let entries = f.latest.list(&Filter::default()).await.unwrap();
+        let entries = fixture.latest.list(&Filter::default()).await.unwrap();
         assert_eq!(entries, [invalidated]);
         let expected = Invalidation {
             report_id: created.report_id,
             invalidated_at: now,
             reason: "power cycle".to_string(),
         };
-        let uploaded = f.uploaded_invalidation().await;
+        let uploaded = fixture.uploaded_invalidation().await;
         assert_eq!(uploaded, expected);
     }
 }
 
 #[tokio::test]
 async fn invalidate_returns_invalid_one_and_queues_nothing() {
-    let mut f = Fixture::new().await;
+    let mut fixture = Fixture::new().await;
     let (_hold, hang) = oneshot::channel();
-    f.sender.push(Step::Ok);
-    f.sender.push(Step::Hang(hang));
-    f.create(params()).await.unwrap();
-    let first = f
+    fixture.sender.push(Step::Ok);
+    fixture.sender.push(Step::Hang(hang));
+    fixture.create(params()).await.unwrap();
+    let first = fixture
         .invalidate(invalidate_params(COMPONENT, None), received_at())
         .await
         .unwrap();
-    f.uploaded_invalidation().await;
+    fixture.uploaded_invalidation().await;
     let params = InvalidateParams {
         reason: "dropped".to_string(),
         ..invalidate_params(COMPONENT, None)
     };
 
-    let again = f
+    let again = fixture
         .invalidate(params, received_at() + TimeDelta::hours(1))
         .await
         .unwrap();
 
     assert_eq!(again, first);
-    assert_eq!(f.cal_uploader.num_queued_uploads().await.unwrap(), 1);
+    assert_eq!(fixture.cal_uploader.num_queued_uploads().await.unwrap(), 1);
 }
 
 #[tokio::test]
 async fn invalidate_of_unknown_or_stale_report_is_not_found() {
-    let f = Fixture::new().await;
-    f.create(params()).await.unwrap();
+    let fixture = Fixture::new().await;
+    fixture.create(params()).await.unwrap();
 
     let cases = [("leg", None), (COMPONENT, Some(Uuid::new_v4()))];
     for (component, report_id) in cases {
-        let err = f
+        let err = fixture
             .invalidate(invalidate_params(component, report_id), received_at())
             .await
             .unwrap_err();
@@ -99,23 +99,23 @@ async fn invalidate_of_unknown_or_stale_report_is_not_found() {
 
 #[tokio::test]
 async fn invalidate_rejects_a_refused_reason_before_lookup() {
-    let f = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let params = InvalidateParams {
         reason: " ".to_string(),
         ..invalidate_params("leg", None)
     };
 
-    let err = f.invalidate(params, received_at()).await.unwrap_err();
+    let err = fixture.invalidate(params, received_at()).await.unwrap_err();
 
     assert!(matches!(err, ServiceErr::InvalidReasonErr(_)), "{err:?}");
 }
 
 #[tokio::test]
 async fn an_unreadable_latest_store_fails_invalidate() {
-    let f = Fixture::new().await;
-    f.corrupt_latest_index().await;
+    let fixture = Fixture::new().await;
+    fixture.corrupt_latest_index().await;
 
-    let err = f
+    let err = fixture
         .invalidate(invalidate_params(COMPONENT, None), received_at())
         .await
         .unwrap_err();
@@ -135,12 +135,12 @@ async fn a_full_upload_queue_fails_invalidate() {
         capacity: 1,
         ..UploaderOptions::default()
     };
-    let f = Fixture::with_options(options, latest::DEFAULT_CAPACITY).await;
+    let fixture = Fixture::with_options(options, latest::DEFAULT_CAPACITY).await;
     let (_hold, hang) = oneshot::channel();
-    f.sender.push(Step::Hang(hang));
-    f.create(params()).await.unwrap();
+    fixture.sender.push(Step::Hang(hang));
+    fixture.create(params()).await.unwrap();
 
-    let err = f
+    let err = fixture
         .invalidate(invalidate_params(COMPONENT, None), received_at())
         .await
         .unwrap_err();
@@ -152,7 +152,7 @@ async fn a_full_upload_queue_fails_invalidate() {
         ),
         "{err:?}"
     );
-    let entries = f.latest.list(&Filter::default()).await.unwrap();
+    let entries = fixture.latest.list(&Filter::default()).await.unwrap();
     assert_eq!(entries[0].invalidated_at, None);
-    assert_eq!(f.cal_uploader.num_queued_uploads().await.unwrap(), 1);
+    assert_eq!(fixture.cal_uploader.num_queued_uploads().await.unwrap(), 1);
 }

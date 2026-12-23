@@ -262,8 +262,8 @@ mod pull_success {
         assert_deployment_stored(&fixture.deployment_stor, "dpl_1").await;
         assert_release_stored(&fixture.release_stor, "rel_2").await;
 
-        let git_commit = fixture.git_commit_stor.values().await.unwrap();
-        assert!(git_commit.is_empty(), "no git commit should be stored");
+        let git_commits = fixture.git_commit_stor.values().await.unwrap();
+        assert!(git_commits.is_empty(), "no git commit should be stored");
     }
 
     #[tokio::test]
@@ -878,17 +878,18 @@ pub mod apply_failure {
 
     #[tokio::test]
     async fn conflicting_deployments() {
-        let f = Fixture::new("apply_conflicting").await;
-        let dpl_1 = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        let dpl_2 = make_deployment("dpl_2", cfg_inst_args(&f, &["cfg_inst_2"]));
-        f.http_client
+        let fixture = Fixture::new("apply_conflicting").await;
+        let dpl_1 = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        let dpl_2 = make_deployment("dpl_2", cfg_inst_args(&fixture, &["cfg_inst_2"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![dpl_1.clone(), dpl_2.clone()]));
 
-        let err = f.sync().await.unwrap_err();
+        let err = fixture.sync().await.unwrap_err();
         let has_conflict = matches!(
             &err,
-            SyncErr::SyncErrors(se) if se.errors.iter().any(|e|
-                matches!(e, SyncErr::DeployErr(de) if matches!(de.as_ref(), DeployErr::ConflictingDeployments(_)))
+            SyncErr::SyncErrors(sync_errs) if sync_errs.errors.iter().any(|err|
+                matches!(err, SyncErr::DeployErr(deploy_err) if matches!(deploy_err.as_ref(), DeployErr::ConflictingDeployments(_)))
             )
         );
         assert!(
@@ -899,15 +900,18 @@ pub mod apply_failure {
 
     #[tokio::test]
     async fn content_missing_triggers_retrying() {
-        let f = Fixture::new("apply_content_missing").await;
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let fixture = Fixture::new("apply_content_missing").await;
+        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_get_cfg_inst_content(|_id| Err(app_err()));
+        fixture
+            .http_client
+            .set_get_cfg_inst_content(|_id| Err(app_err()));
 
-        f.sync().await.unwrap_err();
+        fixture.sync().await.unwrap_err();
 
-        let cached = read_deployment(&f.deployment_stor, "dpl_1").await;
+        let cached = read_deployment(&fixture.deployment_stor, "dpl_1").await;
         assert_eq!(
             cached.error_status,
             DplErrStatus::Retrying,
@@ -926,43 +930,47 @@ mod apply_error_isolation {
 
     #[tokio::test]
     async fn apply_error_does_not_fail_sync() {
-        let f = Fixture::new("apply_err_no_sync_err").await;
+        let fixture = Fixture::new("apply_err_no_sync_err").await;
 
         let bad_cfg = vec![CfgInstArgs {
             id: "cfg_inst_bad".to_string(),
             filepath: "/nonexistent/dir/file.json".to_string(),
         }];
         let backend_dep = make_deployment("dpl_bad", bad_cfg);
-        f.http_client
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client
+        fixture
+            .http_client
             .set_get_cfg_inst_content(|_id| Ok(r#"{"key":"val"}"#.to_string()));
 
-        let result = f.sync().await;
+        let result = fixture.sync().await;
         assert!(result.is_ok(), "sync should succeed despite apply error");
 
-        let cached = read_deployment(&f.deployment_stor, "dpl_bad").await;
+        let cached = read_deployment(&fixture.deployment_stor, "dpl_bad").await;
         assert_eq!(cached.error_status, DplErrStatus::Retrying);
         assert!(cached.attempts > 0, "attempts should be bumped");
     }
 
     #[tokio::test]
     async fn apply_error_still_pushes_retrying_status() {
-        let f = Fixture::new("apply_err_push_status").await;
+        let fixture = Fixture::new("apply_err_push_status").await;
 
         let bad_cfg = vec![CfgInstArgs {
             id: "cfg_inst_bad".to_string(),
             filepath: "/nonexistent/dir/file.json".to_string(),
         }];
         let backend_dep = make_deployment("dpl_bad", bad_cfg);
-        f.http_client
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client
+        fixture
+            .http_client
             .set_get_cfg_inst_content(|_id| Ok(r#"{"key":"val"}"#.to_string()));
 
-        f.sync().await.unwrap();
+        fixture.sync().await.unwrap();
 
-        let bodies = push_bodies(&f.http_client.requests());
+        let bodies = push_bodies(&fixture.http_client.requests());
         assert_eq!(bodies.len(), 1);
         assert_eq!(
             bodies[0].error_status,
@@ -976,72 +984,75 @@ mod push_success {
 
     #[tokio::test]
     async fn sends_dirty_deployments() {
-        let f = Fixture::new("sync_push").await;
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let fixture = Fixture::new("sync_push").await;
+        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
-        f.sync().await.unwrap();
+        fixture.sync().await.unwrap();
         assert!(
-            f.http_client.call_count(Call::UpdateDeployment) == 1,
+            fixture.http_client.call_count(Call::UpdateDeployment) == 1,
             "push should send UpdateDeployment for dirty deployments"
         );
 
-        f.sync().await.unwrap();
+        fixture.sync().await.unwrap();
         assert!(
-            f.http_client.call_count(Call::UpdateDeployment) == 1,
+            fixture.http_client.call_count(Call::UpdateDeployment) == 1,
             "push should not send UpdateDeployment for clean deployments"
         );
     }
 
     #[tokio::test]
     async fn dirty_flag_preserved_on_failure() {
-        let f = Fixture::new("sync_push_dirty_preserved").await;
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let fixture = Fixture::new("sync_push_dirty_preserved").await;
+        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_update_deployment(|| Err(app_err()));
+        fixture.http_client.set_update_deployment(|| Err(app_err()));
 
-        f.sync().await.unwrap_err();
-        let first_sync_calls = f.http_client.call_count(Call::UpdateDeployment);
+        fixture.sync().await.unwrap_err();
+        let first_sync_calls = fixture.http_client.call_count(Call::UpdateDeployment);
         assert_eq!(
             first_sync_calls, 1,
             "first sync should attempt one deployment push"
         );
 
         assert_eq!(
-            f.dirty_ids().await,
+            fixture.dirty_ids().await,
             ["dpl_1"],
             "deployment should still be dirty after push failure"
         );
 
-        f.http_client
+        fixture
+            .http_client
             .set_update_deployment(|| Ok(BackendDeployment::default()));
-        let result2 = f.sync().await;
-        assert!(result2.is_ok(), "second sync should succeed");
+        fixture.sync().await.expect("second sync should succeed");
         assert_eq!(
-            f.http_client.call_count(Call::UpdateDeployment),
+            fixture.http_client.call_count(Call::UpdateDeployment),
             first_sync_calls + 1,
             "second sync should retry deployment push exactly once"
         );
 
         assert!(
-            f.dirty_ids().await.is_empty(),
+            fixture.dirty_ids().await.is_empty(),
             "deployment should be clean after successful push"
         );
     }
 
     #[tokio::test]
     async fn successful_push_clears_dirty_flag() {
-        let f = Fixture::new("sync_push_clears_dirty").await;
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let fixture = Fixture::new("sync_push_clears_dirty").await;
+        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
-        f.sync().await.unwrap();
+        fixture.sync().await.unwrap();
 
         assert!(
-            f.dirty_ids().await.is_empty(),
+            fixture.dirty_ids().await.is_empty(),
             "deployment should be clean after successful push"
         );
     }
@@ -1052,13 +1063,14 @@ mod push_failure {
 
     #[tokio::test]
     async fn error_accumulation() {
-        let f = Fixture::new("sync_push_err").await;
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let fixture = Fixture::new("sync_push_err").await;
+        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_update_deployment(|| Err(app_err()));
+        fixture.http_client.set_update_deployment(|| Err(app_err()));
 
-        let err = f.sync().await.unwrap_err();
+        let err = fixture.sync().await.unwrap_err();
         assert!(
             matches!(err, SyncErr::SyncErrors(_)),
             "error should be SyncErrors"
@@ -1067,38 +1079,40 @@ mod push_failure {
 
     #[tokio::test(start_paused = true)]
     async fn retries_on_network_error() {
-        let f = Fixture::new("push_retry_network").await;
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let fixture = Fixture::new("push_retry_network").await;
+        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
         let push_count = AtomicUsize::new(0);
-        f.http_client.set_update_deployment(move || {
-            let n = push_count.fetch_add(1, Ordering::SeqCst);
-            if n < 2 {
+        fixture.http_client.set_update_deployment(move || {
+            let call_index = push_count.fetch_add(1, Ordering::SeqCst);
+            if call_index < 2 {
                 Err(network_err())
             } else {
                 Ok(BackendDeployment::default())
             }
         });
 
-        f.sync().await.unwrap();
+        fixture.sync().await.unwrap();
 
-        assert_eq!(f.http_client.call_count(Call::UpdateDeployment), 3);
+        assert_eq!(fixture.http_client.call_count(Call::UpdateDeployment), 3);
     }
 
     #[tokio::test]
     async fn no_retry_on_app_error() {
-        let f = Fixture::new("push_no_retry_app").await;
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let fixture = Fixture::new("push_no_retry_app").await;
+        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_update_deployment(|| Err(app_err()));
+        fixture.http_client.set_update_deployment(|| Err(app_err()));
 
-        f.sync().await.unwrap_err();
+        fixture.sync().await.unwrap_err();
 
         assert_eq!(
-            f.http_client.call_count(Call::UpdateDeployment),
+            fixture.http_client.call_count(Call::UpdateDeployment),
             1,
             "app errors should not be retried"
         );
@@ -1106,16 +1120,19 @@ mod push_failure {
 
     #[tokio::test(start_paused = true)]
     async fn exhausts_retries() {
-        let f = Fixture::new("push_retry_exhaust").await;
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let fixture = Fixture::new("push_retry_exhaust").await;
+        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
-        f.http_client.set_update_deployment(|| Err(network_err()));
+        fixture
+            .http_client
+            .set_update_deployment(|| Err(network_err()));
 
-        f.sync().await.unwrap_err();
+        fixture.sync().await.unwrap_err();
 
         assert_eq!(
-            f.http_client.call_count(Call::UpdateDeployment),
+            fixture.http_client.call_count(Call::UpdateDeployment),
             3,
             "should make 3 total attempts before giving up"
         );
@@ -1123,19 +1140,22 @@ mod push_failure {
 
     #[tokio::test(start_paused = true)]
     async fn pushes_run_concurrently() {
-        let f = Fixture::new("push_concurrent").await;
+        let fixture = Fixture::new("push_concurrent").await;
         let dpls = vec![
-            make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"])),
-            make_archived_dpl("dpl_2", cfg_inst_args(&f, &["cfg_inst_2"])),
-            make_archived_dpl("dpl_3", cfg_inst_args(&f, &["cfg_inst_3"])),
-            make_archived_dpl("dpl_4", cfg_inst_args(&f, &["cfg_inst_4"])),
+            make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"])),
+            make_archived_dpl("dpl_2", cfg_inst_args(&fixture, &["cfg_inst_2"])),
+            make_archived_dpl("dpl_3", cfg_inst_args(&fixture, &["cfg_inst_3"])),
+            make_archived_dpl("dpl_4", cfg_inst_args(&fixture, &["cfg_inst_4"])),
         ];
-        f.http_client
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(dpls.clone()));
-        f.http_client.set_update_deployment(|| Err(network_err()));
+        fixture
+            .http_client
+            .set_update_deployment(|| Err(network_err()));
 
         let start = tokio::time::Instant::now();
-        f.sync().await.unwrap_err();
+        fixture.sync().await.unwrap_err();
 
         let elapsed = start.elapsed();
         assert!(
@@ -1143,7 +1163,7 @@ mod push_failure {
             "pushes should overlap: one at a time takes at least 4s, took {elapsed:?}"
         );
         assert_eq!(
-            f.http_client.call_count(Call::UpdateDeployment),
+            fixture.http_client.call_count(Call::UpdateDeployment),
             12,
             "each push should make 3 attempts"
         );
@@ -1151,49 +1171,47 @@ mod push_failure {
 
     #[tokio::test]
     async fn multiple_deployments_push_partial_failure() {
-        let f = Fixture::new("push_partial_multi").await;
+        let fixture = Fixture::new("push_partial_multi").await;
 
-        let dpl_deploy = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        let dpl_archive = make_archived_dpl("dpl_2", cfg_inst_args(&f, &["cfg_inst_2"]));
-        f.http_client
+        let dpl_deploy = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        let dpl_archive = make_archived_dpl("dpl_2", cfg_inst_args(&fixture, &["cfg_inst_2"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![dpl_deploy.clone(), dpl_archive.clone()]));
-        f.http_client
+        fixture
+            .http_client
             .set_get_cfg_inst_content(|_id| Ok("{}".to_string()));
 
-        fail_first_push(&f.http_client);
+        fail_first_push(&fixture.http_client);
 
-        f.sync().await.unwrap_err();
+        fixture.sync().await.unwrap_err();
         assert_eq!(
-            f.http_client.call_count(Call::UpdateDeployment),
+            fixture.http_client.call_count(Call::UpdateDeployment),
             2,
             "both deployments should attempt push"
         );
 
         assert_eq!(
-            f.dirty_ids().await.len(),
+            fixture.dirty_ids().await.len(),
             1,
             "exactly one deployment should remain dirty after partial push failure"
         );
 
-        let result2 = f.sync().await;
-        assert!(result2.is_ok(), "second sync should succeed");
+        fixture.sync().await.expect("second sync should succeed");
         assert_eq!(
-            f.http_client.call_count(Call::UpdateDeployment),
+            fixture.http_client.call_count(Call::UpdateDeployment),
             3,
             "second sync should push only the previously-failed deployment (2 + 1 = 3 total)"
         );
 
-        assert!(
-            f.dirty_ids().await.is_empty(),
-            "all deployments should be clean after successful retry"
-        );
+        assert!(fixture.dirty_ids().await.is_empty(), "all should be clean");
     }
 
     fn fail_first_push(http_client: &MockClient) {
         let push_count = AtomicUsize::new(0);
         http_client.set_update_deployment(move || {
-            let n = push_count.fetch_add(1, Ordering::SeqCst);
-            if n == 0 {
+            let call_index = push_count.fetch_add(1, Ordering::SeqCst);
+            if call_index == 0 {
                 Err(app_err())
             } else {
                 Ok(BackendDeployment::default())
@@ -1207,7 +1225,7 @@ mod cross_phase {
 
     #[tokio::test]
     async fn target_status_change_triggers_archive() {
-        let f = Fixture::new("cross_target_archive").await;
+        let fixture = Fixture::new("cross_target_archive").await;
 
         let seeded = models::Deployment {
             id: "dpl_1".to_string(),
@@ -1217,24 +1235,25 @@ mod cross_phase {
             config_instance_ids: vec!["cfg_inst_1".to_string()],
             ..Default::default()
         };
-        f.seed_deployment(seeded).await;
+        fixture.seed_deployment(seeded).await;
 
-        f.seed_cfg_inst_content("cfg_inst_1").await;
+        fixture.seed_cfg_inst_content("cfg_inst_1").await;
 
-        let backend_dep = make_archived_dpl("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let backend_dep = make_archived_dpl("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
-        f.sync().await.unwrap();
+        fixture.sync().await.unwrap();
 
-        let cached = read_deployment(&f.deployment_stor, "dpl_1").await;
+        let cached = read_deployment(&fixture.deployment_stor, "dpl_1").await;
         assert_eq!(cached.activity_status, DplActivity::Archived);
         assert_eq!(cached.target_status, DplTarget::Archived);
         assert_eq!(cached.error_status, DplErrStatus::None);
 
-        assert_eq!(f.http_client.call_count(Call::UpdateDeployment), 1);
+        assert_eq!(fixture.http_client.call_count(Call::UpdateDeployment), 1);
 
-        let bodies = push_bodies(&f.http_client.requests());
+        let bodies = push_bodies(&fixture.http_client.requests());
         assert_eq!(bodies.len(), 1);
         assert_eq!(
             bodies[0].activity_status,
@@ -1248,7 +1267,7 @@ mod cross_phase {
 
     #[tokio::test]
     async fn recovery_clears_error_status_and_pushes() {
-        let f = Fixture::new("cross_recovery_push").await;
+        let fixture = Fixture::new("cross_recovery_push").await;
 
         let seeded = models::Deployment {
             id: "dpl_1".to_string(),
@@ -1260,24 +1279,25 @@ mod cross_phase {
             attempts: 3,
             ..Default::default()
         };
-        f.seed_deployment(seeded).await;
+        fixture.seed_deployment(seeded).await;
 
-        f.seed_cfg_inst_content("cfg_inst_1").await;
+        fixture.seed_cfg_inst_content("cfg_inst_1").await;
 
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
-        f.sync().await.unwrap();
+        fixture.sync().await.unwrap();
 
-        let cached = read_deployment(&f.deployment_stor, "dpl_1").await;
+        let cached = read_deployment(&fixture.deployment_stor, "dpl_1").await;
         assert_eq!(cached.activity_status, DplActivity::Deployed);
         assert_eq!(cached.error_status, DplErrStatus::None);
         assert_eq!(cached.attempts, 0);
 
-        assert_eq!(f.http_client.call_count(Call::UpdateDeployment), 1);
+        assert_eq!(fixture.http_client.call_count(Call::UpdateDeployment), 1);
 
-        let bodies = push_bodies(&f.http_client.requests());
+        let bodies = push_bodies(&fixture.http_client.requests());
         assert_eq!(bodies.len(), 1);
         assert_eq!(
             bodies[0].activity_status,
@@ -1291,23 +1311,26 @@ mod cross_phase {
 
     #[tokio::test]
     async fn apply_error_pushes_retrying_status() {
-        let f = Fixture::new("cross_error_retrying_push").await;
+        let fixture = Fixture::new("cross_error_retrying_push").await;
 
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
-        f.http_client.set_get_cfg_inst_content(|_id| Err(app_err()));
+        fixture
+            .http_client
+            .set_get_cfg_inst_content(|_id| Err(app_err()));
 
-        f.sync().await.unwrap_err();
+        fixture.sync().await.unwrap_err();
 
-        let cached = read_deployment(&f.deployment_stor, "dpl_1").await;
+        let cached = read_deployment(&fixture.deployment_stor, "dpl_1").await;
         assert_eq!(cached.error_status, DplErrStatus::Retrying);
         assert!(cached.attempts > 0, "attempts should be bumped");
 
-        assert_eq!(f.http_client.call_count(Call::UpdateDeployment), 1);
+        assert_eq!(fixture.http_client.call_count(Call::UpdateDeployment), 1);
 
-        let bodies = push_bodies(&f.http_client.requests());
+        let bodies = push_bodies(&fixture.http_client.requests());
         assert_eq!(bodies.len(), 1);
         assert_eq!(
             bodies[0].activity_status,
@@ -1325,56 +1348,59 @@ mod idempotency {
 
     #[tokio::test]
     async fn double_sync_does_not_duplicate_stores() {
-        let f = Fixture::new("sync_idempotent").await;
+        let fixture = Fixture::new("sync_idempotent").await;
         let dpl = make_deployment_with_release(
             "dpl_1",
-            cfg_inst_args(&f, &["cfg_inst_1"]),
+            cfg_inst_args(&fixture, &["cfg_inst_1"]),
             "rel_1",
             Some("gc_1"),
         );
-        f.http_client
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![dpl.clone()]));
-        f.http_client
+        fixture
+            .http_client
             .set_get_cfg_inst_content(|_id| Ok("content".to_string()));
 
-        f.sync().await.unwrap();
-        assert_deployment_stored(&f.deployment_stor, "dpl_1").await;
-        assert_cfg_inst_stored(&f.cfg_inst_stor, "cfg_inst_1").await;
-        assert_release_stored(&f.release_stor, "rel_1").await;
-        assert_git_commit_stored(&f.git_commit_stor, "gc_1").await;
+        fixture.sync().await.unwrap();
+        assert_deployment_stored(&fixture.deployment_stor, "dpl_1").await;
+        assert_cfg_inst_stored(&fixture.cfg_inst_stor, "cfg_inst_1").await;
+        assert_release_stored(&fixture.release_stor, "rel_1").await;
+        assert_git_commit_stored(&fixture.git_commit_stor, "gc_1").await;
 
-        f.sync().await.unwrap();
+        fixture.sync().await.unwrap();
 
-        let dpls = f.deployment_stor.values().await.unwrap();
+        let dpls = fixture.deployment_stor.values().await.unwrap();
         assert_eq!(dpls.len(), 1, "deployments should not duplicate");
 
-        let cis = f.cfg_inst_stor.values().await.unwrap();
+        let cis = fixture.cfg_inst_stor.values().await.unwrap();
         assert_eq!(cis.len(), 1, "config instances should not duplicate");
 
-        let rls = f.release_stor.values().await.unwrap();
+        let rls = fixture.release_stor.values().await.unwrap();
         assert_eq!(rls.len(), 1, "releases should not duplicate");
 
-        let gcs = f.git_commit_stor.values().await.unwrap();
+        let gcs = fixture.git_commit_stor.values().await.unwrap();
         assert_eq!(gcs.len(), 1, "git commits should not duplicate");
     }
 
     #[tokio::test]
     async fn double_sync_does_not_duplicate_events() {
-        let f = Fixture::new("sync_idempotent_events").await;
-        let dpl = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let fixture = Fixture::new("sync_idempotent_events").await;
+        let dpl = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![dpl.clone()]));
 
-        f.sync().await.unwrap();
-        let events_after_first = f.event_hub.replay_after(0).await.unwrap();
+        fixture.sync().await.unwrap();
+        let events_after_first = fixture.event_hub.replay_after(0).await.unwrap();
         assert_eq!(
             events_after_first.len(),
             1,
             "first sync should emit exactly 1 event"
         );
 
-        f.sync().await.unwrap();
-        let events_after_second = f.event_hub.replay_after(0).await.unwrap();
+        fixture.sync().await.unwrap();
+        let events_after_second = fixture.event_hub.replay_after(0).await.unwrap();
         assert_eq!(
             events_after_second.len(),
             1,
@@ -1390,14 +1416,15 @@ mod event_emission {
 
     #[tokio::test]
     async fn deployed_deployment_emits_deployed_event() {
-        let f = Fixture::new("evt_deployed").await;
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let fixture = Fixture::new("evt_deployed").await;
+        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
-        f.sync().await.unwrap();
+        fixture.sync().await.unwrap();
 
-        let events = f.event_hub.replay_after(0).await.unwrap();
+        let events = fixture.event_hub.replay_after(0).await.unwrap();
         assert_eq!(events.len(), 1, "should emit exactly 1 event");
         assert_eq!(events[0].event_type, DEPLOYMENT_DEPLOYED);
         assert_eq!(events[0].data["deployment_id"], "dpl_1");
@@ -1406,7 +1433,7 @@ mod event_emission {
 
     #[tokio::test]
     async fn archived_deployment_emits_removed_event() {
-        let f = Fixture::new("evt_archived").await;
+        let fixture = Fixture::new("evt_archived").await;
 
         let seeded = models::Deployment {
             id: "dpl_1".to_string(),
@@ -1416,16 +1443,17 @@ mod event_emission {
             config_instance_ids: vec!["cfg_inst_1".to_string()],
             ..Default::default()
         };
-        f.seed_deployment(seeded).await;
-        f.seed_cfg_inst_content("cfg_inst_1").await;
+        fixture.seed_deployment(seeded).await;
+        fixture.seed_cfg_inst_content("cfg_inst_1").await;
 
-        let backend_dep = make_archived_dpl("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let backend_dep = make_archived_dpl("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
-        f.sync().await.unwrap();
+        fixture.sync().await.unwrap();
 
-        let events = f.event_hub.replay_after(0).await.unwrap();
+        let events = fixture.event_hub.replay_after(0).await.unwrap();
         assert_eq!(events.len(), 1, "should emit exactly 1 event");
         assert_eq!(events[0].event_type, DEPLOYMENT_REMOVED);
         assert_eq!(events[0].data["deployment_id"], "dpl_1");
@@ -1434,7 +1462,7 @@ mod event_emission {
 
     #[tokio::test]
     async fn non_actionable_deployment_emits_no_events() {
-        let f = Fixture::new("evt_non_actionable").await;
+        let fixture = Fixture::new("evt_non_actionable").await;
 
         let future_cooldown = Utc::now() + chrono::TimeDelta::seconds(3600);
         let seeded = models::Deployment {
@@ -1446,16 +1474,17 @@ mod event_emission {
             cooldown_ends_at: future_cooldown,
             ..Default::default()
         };
-        f.seed_deployment(seeded).await;
-        f.seed_cfg_inst_content("cfg_inst_1").await;
+        fixture.seed_deployment(seeded).await;
+        fixture.seed_cfg_inst_content("cfg_inst_1").await;
 
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
-        f.sync().await.unwrap();
+        fixture.sync().await.unwrap();
 
-        let events = f.event_hub.replay_after(0).await.unwrap();
+        let events = fixture.event_hub.replay_after(0).await.unwrap();
         assert!(
             events.is_empty(),
             "non-actionable deployment should emit no events"
@@ -1464,16 +1493,17 @@ mod event_emission {
 
     #[tokio::test]
     async fn failed_apply_emits_no_events() {
-        let f = Fixture::new("evt_failed_apply").await;
+        let fixture = Fixture::new("evt_failed_apply").await;
 
-        let dpl_1 = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        let dpl_2 = make_deployment("dpl_2", cfg_inst_args(&f, &["cfg_inst_2"]));
-        f.http_client
+        let dpl_1 = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        let dpl_2 = make_deployment("dpl_2", cfg_inst_args(&fixture, &["cfg_inst_2"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![dpl_1.clone(), dpl_2.clone()]));
 
-        let _ = f.sync().await;
+        let _ = fixture.sync().await;
 
-        let events = f.event_hub.replay_after(0).await.unwrap();
+        let events = fixture.event_hub.replay_after(0).await.unwrap();
         assert!(
             events.is_empty(),
             "failed apply should emit no events, got {} events",
@@ -1483,14 +1513,15 @@ mod event_emission {
 
     #[tokio::test]
     async fn deployed_event_data_includes_timestamps() {
-        let f = Fixture::new("evt_timestamps").await;
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let fixture = Fixture::new("evt_timestamps").await;
+        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
-        f.sync().await.unwrap();
+        fixture.sync().await.unwrap();
 
-        let events = f.event_hub.replay_after(0).await.unwrap();
+        let events = fixture.event_hub.replay_after(0).await.unwrap();
         assert_eq!(events.len(), 1);
 
         assert!(
@@ -1503,7 +1534,7 @@ mod event_emission {
 
     #[tokio::test]
     async fn multiple_deployments_emit_multiple_events() {
-        let f = Fixture::new("evt_multi").await;
+        let fixture = Fixture::new("evt_multi").await;
 
         let seeded = models::Deployment {
             id: "dpl_2".to_string(),
@@ -1513,20 +1544,24 @@ mod event_emission {
             config_instance_ids: vec!["cfg_inst_2".to_string()],
             ..Default::default()
         };
-        f.seed_deployment(seeded).await;
-        f.seed_cfg_inst_content("cfg_inst_2").await;
+        fixture.seed_deployment(seeded).await;
+        fixture.seed_cfg_inst_content("cfg_inst_2").await;
 
-        let dpl_deploy = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        let dpl_archive = make_archived_dpl("dpl_2", cfg_inst_args(&f, &["cfg_inst_2"]));
-        f.http_client
+        let dpl_deploy = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        let dpl_archive = make_archived_dpl("dpl_2", cfg_inst_args(&fixture, &["cfg_inst_2"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![dpl_deploy.clone(), dpl_archive.clone()]));
 
-        f.sync().await.unwrap();
+        fixture.sync().await.unwrap();
 
-        let events = f.event_hub.replay_after(0).await.unwrap();
+        let events = fixture.event_hub.replay_after(0).await.unwrap();
         assert_eq!(events.len(), 2, "should emit 2 events");
 
-        let types: Vec<&str> = events.iter().map(|e| e.event_type.as_str()).collect();
+        let types: Vec<&str> = events
+            .iter()
+            .map(|event| event.event_type.as_str())
+            .collect();
         assert!(
             types.contains(&DEPLOYMENT_DEPLOYED),
             "should contain deployed event"
@@ -1539,7 +1574,7 @@ mod event_emission {
 
     #[tokio::test]
     async fn steady_state_deployment_emits_no_events() {
-        let f = Fixture::new("evt_steady_state").await;
+        let fixture = Fixture::new("evt_steady_state").await;
 
         let seeded = models::Deployment {
             id: "dpl_1".to_string(),
@@ -1549,16 +1584,17 @@ mod event_emission {
             config_instance_ids: vec!["cfg_inst_1".to_string()],
             ..Default::default()
         };
-        f.seed_deployment(seeded).await;
-        f.seed_cfg_inst_content("cfg_inst_1").await;
+        fixture.seed_deployment(seeded).await;
+        fixture.seed_cfg_inst_content("cfg_inst_1").await;
 
-        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&f, &["cfg_inst_1"]));
-        f.http_client
+        let backend_dep = make_deployment("dpl_1", cfg_inst_args(&fixture, &["cfg_inst_1"]));
+        fixture
+            .http_client
             .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
 
-        f.sync().await.unwrap();
+        fixture.sync().await.unwrap();
 
-        let events = f.event_hub.replay_after(0).await.unwrap();
+        let events = fixture.event_hub.replay_after(0).await.unwrap();
         assert!(
             events.is_empty(),
             "steady-state deployment should emit no events, got {} events",

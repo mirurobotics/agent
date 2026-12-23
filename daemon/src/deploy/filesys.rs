@@ -51,61 +51,6 @@ fn validate_deploy_target(deployment: &models::Deployment) -> Result<(), DeployE
     Ok(())
 }
 
-async fn read_cfg_insts(
-    storage: &disk::CfgInsts,
-    ids: &[String],
-) -> Result<Vec<models::ConfigInstance>, DeployErr> {
-    let mut cfg_insts = Vec::with_capacity(ids.len());
-    for id in ids {
-        let cfg_inst = storage.read(id.clone()).await.map_err(DeployErr::from)?;
-        cfg_insts.push(cfg_inst);
-    }
-    Ok(cfg_insts)
-}
-
-fn validate_cfg_insts(cfg_insts: &[models::ConfigInstance]) -> Result<(), DeployErr> {
-    let mut seen: HashMap<String, String> = HashMap::new();
-
-    for cfg_inst in cfg_insts {
-        let file = filesys::File::new(&cfg_inst.filepath);
-        validate_filepath(&file)?;
-
-        let normalized_key = file.path().display().to_string();
-        if let Some(first_cfg_inst_id) = seen.insert(normalized_key.clone(), cfg_inst.id.clone()) {
-            return Err(DeployErr::DuplicateFilepath(DuplicateFilepathErr {
-                filepath: normalized_key,
-                cfg_inst_ids: vec![first_cfg_inst_id, cfg_inst.id.clone()],
-                trace: trace!(),
-            }));
-        }
-    }
-    Ok(())
-}
-
-fn validate_filepath(file: &filesys::File) -> Result<(), DeployErr> {
-    if !file.is_absolute() {
-        return Err(DeployErr::PathNotAllowed(PathNotAllowedErr {
-            filepath: file.path().display().to_string(),
-            reason: "filepath is not absolute".to_string(),
-            trace: trace!(),
-        }));
-    }
-
-    if file
-        .path()
-        .components()
-        .any(|component| matches!(component, Component::ParentDir))
-    {
-        return Err(DeployErr::PathNotAllowed(PathNotAllowedErr {
-            filepath: file.path().display().to_string(),
-            reason: "filepath contains parent traversal".to_string(),
-            trace: trace!(),
-        }));
-    }
-
-    Ok(())
-}
-
 async fn write_cfg_insts(
     cfg_insts: &[models::ConfigInstance],
     content_stor: &disk::CfgInstContent,
@@ -118,11 +63,32 @@ async fn write_cfg_insts(
     Ok(())
 }
 
-fn is_access_denied(kind: std::io::ErrorKind) -> bool {
-    matches!(
-        kind,
-        std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::ReadOnlyFilesystem
-    )
+async fn write_cfg_insts_impl(
+    snapshots: &mut Vec<Snapshot>,
+    cfg_insts: &[models::ConfigInstance],
+    content_stor: &disk::CfgInstContent,
+) -> Result<(), DeployErr> {
+    for cfg_inst in cfg_insts {
+        let dest = filesys::File::new(&cfg_inst.filepath);
+        let content = content_stor.read(cfg_inst.id.clone()).await?;
+        info!(
+            "writing config instance {} to {}",
+            cfg_inst.id,
+            dest.path().display()
+        );
+        let backup = backup_location(&dest)?;
+        let snapshot = snapshot(&dest, &backup)
+            .await
+            .map_err(|err| map_snapshot_err(cfg_inst, &dest, &backup, err))?;
+        snapshots.push(snapshot);
+
+        files::write_string(&dest, &content, WriteOptions::OVERWRITE_ATOMIC)
+            .await
+            .map_err(|err| map_write_err(cfg_inst, err))?;
+    }
+
+    remove_backups(snapshots).await;
+    Ok(())
 }
 
 fn map_write_err(cfg_inst: &models::ConfigInstance, err: FileSysErr) -> DeployErr {
@@ -163,32 +129,11 @@ fn map_snapshot_err(
     }
 }
 
-async fn write_cfg_insts_impl(
-    snapshots: &mut Vec<Snapshot>,
-    cfg_insts: &[models::ConfigInstance],
-    content_stor: &disk::CfgInstContent,
-) -> Result<(), DeployErr> {
-    for cfg_inst in cfg_insts {
-        let dest = filesys::File::new(&cfg_inst.filepath);
-        let content = content_stor.read(cfg_inst.id.clone()).await?;
-        info!(
-            "writing config instance {} to {}",
-            cfg_inst.id,
-            dest.path().display()
-        );
-        let backup = backup_location(&dest)?;
-        let snapshot = snapshot(&dest, &backup)
-            .await
-            .map_err(|err| map_snapshot_err(cfg_inst, &dest, &backup, err))?;
-        snapshots.push(snapshot);
-
-        files::write_string(&dest, &content, WriteOptions::OVERWRITE_ATOMIC)
-            .await
-            .map_err(|err| map_write_err(cfg_inst, err))?;
-    }
-
-    remove_backups(snapshots).await;
-    Ok(())
+fn is_access_denied(kind: std::io::ErrorKind) -> bool {
+    matches!(
+        kind,
+        std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::ReadOnlyFilesystem
+    )
 }
 
 enum Snapshot {
@@ -283,6 +228,62 @@ async fn remove_cfg_insts(
     Ok(())
 }
 
+// ================================= HELPERS ======================================= //
+async fn read_cfg_insts(
+    storage: &disk::CfgInsts,
+    ids: &[String],
+) -> Result<Vec<models::ConfigInstance>, DeployErr> {
+    let mut cfg_insts = Vec::with_capacity(ids.len());
+    for id in ids {
+        let cfg_inst = storage.read(id.clone()).await.map_err(DeployErr::from)?;
+        cfg_insts.push(cfg_inst);
+    }
+    Ok(cfg_insts)
+}
+
+fn validate_cfg_insts(cfg_insts: &[models::ConfigInstance]) -> Result<(), DeployErr> {
+    let mut seen: HashMap<String, String> = HashMap::new();
+
+    for cfg_inst in cfg_insts {
+        let file = filesys::File::new(&cfg_inst.filepath);
+        validate_filepath(&file)?;
+
+        let normalized_key = file.path().display().to_string();
+        if let Some(first_cfg_inst_id) = seen.insert(normalized_key.clone(), cfg_inst.id.clone()) {
+            return Err(DeployErr::DuplicateFilepath(DuplicateFilepathErr {
+                filepath: normalized_key,
+                cfg_inst_ids: vec![first_cfg_inst_id, cfg_inst.id.clone()],
+                trace: trace!(),
+            }));
+        }
+    }
+    Ok(())
+}
+
+fn validate_filepath(file: &filesys::File) -> Result<(), DeployErr> {
+    if !file.is_absolute() {
+        return Err(DeployErr::PathNotAllowed(PathNotAllowedErr {
+            filepath: file.path().display().to_string(),
+            reason: "filepath is not absolute".to_string(),
+            trace: trace!(),
+        }));
+    }
+
+    if file
+        .path()
+        .components()
+        .any(|component| matches!(component, Component::ParentDir))
+    {
+        return Err(DeployErr::PathNotAllowed(PathNotAllowedErr {
+            filepath: file.path().display().to_string(),
+            reason: "filepath contains parent traversal".to_string(),
+            trace: trace!(),
+        }));
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     // standard crates
@@ -295,10 +296,6 @@ mod tests {
     use crate::test_utils::filesys::{
         access::make_read_only, dirs as test_dirs, files as test_files,
     };
-
-    fn tmp_fixture() -> test_dirs::TempDir {
-        test_dirs::temp("deploy-filesys").unwrap()
-    }
 
     // ============================= map_write_err ============================= //
     #[test]
@@ -617,5 +614,10 @@ mod tests {
             locked_dir.file("miru.backup.dst.json").exists(),
             "locked backup should still exist since delete was blocked by permissions"
         );
+    }
+
+    // ============================= TEST HELPERS ============================= //
+    fn tmp_fixture() -> test_dirs::TempDir {
+        test_dirs::temp("deploy-filesys").unwrap()
     }
 }

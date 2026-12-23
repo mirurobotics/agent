@@ -11,6 +11,10 @@ use tracing::{debug, error, info, trace, warn};
 
 type TestCache = FileCache<String, String>;
 
+async fn spawn_cache() -> (test_dirs::TempDir, TestCache, JoinHandle<()>) {
+    spawn_cache_with_capacity(1000).await
+}
+
 async fn spawn_cache_with_capacity(
     capacity: usize,
 ) -> (test_dirs::TempDir, TestCache, JoinHandle<()>) {
@@ -18,10 +22,6 @@ async fn spawn_cache_with_capacity(
     let file = tmp.file("cache.json");
     let (cache, handle) = TestCache::spawn(32, file, capacity).await.unwrap();
     (tmp, cache, handle)
-}
-
-async fn spawn_cache() -> (test_dirs::TempDir, TestCache, JoinHandle<()>) {
-    spawn_cache_with_capacity(1000).await
 }
 
 pub mod spawn {

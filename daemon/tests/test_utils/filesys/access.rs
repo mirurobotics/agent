@@ -81,7 +81,7 @@ mod os {
                 Access::Write => &["(WD,AD,DC)", "(OI)(CI)(NP)(IO)(DE)"],
             };
             let mut args = vec!["/deny".to_string()];
-            args.extend(rights.iter().map(|r| format!("{EVERYONE}:{r}")));
+            args.extend(rights.iter().map(|right| format!("{EVERYONE}:{right}")));
             let out = icacls(path, &args).unwrap();
             assert!(
                 out.status.success(),

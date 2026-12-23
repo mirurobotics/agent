@@ -324,16 +324,10 @@ mod tests {
             .await
             .unwrap();
 
-        // The URI is the load-bearing assertion: `my-bucket` in the path proves
-        // `bucket_name` reached the SDK, `logs/a.log` proves `object_key`, and the
-        // host proves the vended region flows through. The streamed body can't
-        // be byte-compared — the replay client records it as an unbuffered
-        // `SdkBody` (see `tests/s3` `put_streams_file_body_bytes`).
         let requests = replay.actual_requests().collect::<Vec<_>>();
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].method(), "PUT");
         assert_eq!(requests[0].uri().to_string(), S3_PUT_URI);
-        // The vended metadata map is stamped as user-defined object metadata.
         assert_eq!(
             requests[0].headers().get("x-amz-meta-device_id"),
             Some("dvc_1")
@@ -370,9 +364,6 @@ mod tests {
 
     #[tokio::test]
     async fn s3_default_store_fails_offline_on_missing_file() {
-        // Default settings use the shared S3 builder without a transport override.
-        // Construction does no I/O and `put` stats the file before dispatching any
-        // request, so a missing local file fails fast offline.
         let creds = credentials("s3", s3_credentials_json(), Value::Null);
         let missing = missing_file();
 
@@ -400,8 +391,6 @@ mod tests {
 
     #[tokio::test]
     async fn gcs_invalid_token_surfaces_executor_err() {
-        // A newline is not a valid HTTP header byte, so the token is refused
-        // before anything is sent.
         let creds = credentials("gcs", Value::Null, gcs_credentials_json("bad\ntoken"));
         let err = SdkTransfer::default()
             .transfer(&creds, &upload_checkpoint(), &File::new("/data/a.log"))
@@ -427,19 +416,19 @@ mod tests {
             .await
             .unwrap();
 
-        // `my-bucket` in the path proves `bucket_name` reached the SDK,
-        // `logs/a.log` proves `object_key`, and the bearer proves the vended
-        // token flows through.
         let requests = replay.actual_requests().collect::<Vec<_>>();
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].uri().to_string(), GCS_PUT_URI);
         let headers = requests[0].headers();
         assert_eq!(headers.get("authorization"), Some("Bearer vended-token"));
         assert_eq!(headers.get("x-goog-meta-device_id"), Some("dvc_1"));
-        // GCS sends the streamed body without aws-chunked framing.
         let body = requests[0].body().try_clone().unwrap();
         let sent = body.collect().await.unwrap().to_bytes();
-        assert_eq!(sent, &b"hello world"[..]);
+        assert_eq!(
+            sent,
+            &b"hello world"[..],
+            "GCS should get the body without aws-chunked framing"
+        );
     }
 
     #[tokio::test]
@@ -463,9 +452,6 @@ mod tests {
 
     #[tokio::test]
     async fn gcs_default_store_fails_offline_on_missing_file() {
-        // Default settings and a valid token build the GCS store offline. `put`
-        // opens the file before dispatching any request, so a missing local
-        // file fails fast offline.
         let creds = credentials("gcs", Value::Null, gcs_credentials_json("valid-token"));
         let missing = missing_file();
 

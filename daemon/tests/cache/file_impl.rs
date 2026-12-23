@@ -10,15 +10,15 @@ use tracing::{debug, error, info, trace, warn};
 
 type TestCache = FileCacheImpl<String, String>;
 
+async fn new_cache() -> (test_dirs::TempDir, TestCache) {
+    new_cache_with_capacity(1000).await
+}
+
 async fn new_cache_with_capacity(capacity: usize) -> (test_dirs::TempDir, TestCache) {
     let tmp = test_dirs::temp("testing").unwrap();
     let file = tmp.file("cache.json");
     let cache = TestCache::new(file, capacity).await.unwrap();
     (tmp, cache)
-}
-
-async fn new_cache() -> (test_dirs::TempDir, TestCache) {
-    new_cache_with_capacity(1000).await
 }
 
 pub mod new {

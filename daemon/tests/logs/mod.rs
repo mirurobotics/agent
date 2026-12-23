@@ -170,14 +170,14 @@ fn test_reload_level_changes_filter() {
 #[test]
 fn test_logs_err_reload_failed_display() {
     let err = LogsErr::ReloadFailed("handle dropped".to_string());
-    let s = format!("{err}");
+    let message = format!("{err}");
     assert!(
-        s.contains("failed to reload tracing filter"),
-        "Display should include the prefix, got: {s}"
+        message.contains("failed to reload tracing filter"),
+        "Display should include the prefix, got: {message}"
     );
     assert!(
-        s.contains("handle dropped"),
-        "Display should include the inner message, got: {s}"
+        message.contains("handle dropped"),
+        "Display should include the inner message, got: {message}"
     );
 }
 
@@ -197,12 +197,6 @@ struct RustLogGuard {
 }
 
 impl RustLogGuard {
-    fn capture() -> Self {
-        Self {
-            prior: std::env::var("RUST_LOG").ok(),
-        }
-    }
-
     fn cleared() -> Self {
         let guard = Self::capture();
         // SAFETY: callers must be `#[serial(rust_log)]`.
@@ -210,6 +204,12 @@ impl RustLogGuard {
             std::env::remove_var("RUST_LOG");
         }
         guard
+    }
+
+    fn capture() -> Self {
+        Self {
+            prior: std::env::var("RUST_LOG").ok(),
+        }
     }
 }
 
@@ -220,17 +220,11 @@ impl Drop for RustLogGuard {
         // env-filter constructors invoked synchronously inside the test body.
         unsafe {
             match &self.prior {
-                Some(v) => std::env::set_var("RUST_LOG", v),
+                Some(level) => std::env::set_var("RUST_LOG", level),
                 None => std::env::remove_var("RUST_LOG"),
             }
         }
     }
-}
-
-async fn build_layers_tempdir(prefix: &str) -> (test_dirs::TempDir, PathBuf) {
-    let dir = test_dirs::temp(prefix).unwrap();
-    let path = dir.path().clone();
-    (dir, path)
 }
 
 #[tokio::test]
@@ -372,4 +366,10 @@ async fn test_build_layers_reload_handle_changes_filter() {
         captured.contains("after-reload"),
         "post-reload debug event should be emitted: {captured}"
     );
+}
+
+async fn build_layers_tempdir(prefix: &str) -> (test_dirs::TempDir, PathBuf) {
+    let dir = test_dirs::temp(prefix).unwrap();
+    let path = dir.path().clone();
+    (dir, path)
 }

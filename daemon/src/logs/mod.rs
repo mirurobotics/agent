@@ -100,6 +100,17 @@ impl LoggingGuard {
     }
 }
 
+pub fn init(options: Options) -> Result<LoggingGuard, LogsErr> {
+    let (layers, worker_guard, reload_handle, env_filter_locked) = build_layers(options)?;
+    let subscriber = Registry::default().with(layers);
+    tracing::subscriber::set_global_default(subscriber)?;
+    Ok(LoggingGuard {
+        _worker: worker_guard,
+        reload_handle,
+        env_filter_locked,
+    })
+}
+
 pub fn build_layers(
     options: Options,
 ) -> Result<(BoxedLogLayer, WorkerGuard, ReloadHandle, bool), LogsErr> {
@@ -135,15 +146,4 @@ pub fn build_layers(
     };
 
     Ok((composite, worker_guard, reload_handle, env_filter_locked))
-}
-
-pub fn init(options: Options) -> Result<LoggingGuard, LogsErr> {
-    let (layers, worker_guard, reload_handle, env_filter_locked) = build_layers(options)?;
-    let subscriber = Registry::default().with(layers);
-    tracing::subscriber::set_global_default(subscriber)?;
-    Ok(LoggingGuard {
-        _worker: worker_guard,
-        reload_handle,
-        env_filter_locked,
-    })
 }

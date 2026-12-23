@@ -29,7 +29,6 @@ pub struct Params<'a> {
 
 impl fmt::Debug for Params<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // Destructure so a new field fails to compile until it is listed here.
         let Params {
             method,
             url,
@@ -168,11 +167,9 @@ pub struct Headers {
 impl Default for Headers {
     fn default() -> Self {
         Self {
-            // build information
             daemon_version: version::VERSION.to_string(),
             api_version: backend_api::models::ApiVersion::API_VERSION.to_string(),
 
-            // host information
             host_name: SystemInfo::host_name(),
             arch: SystemInfo::arch(),
             language: "rust".to_string(),
@@ -185,8 +182,7 @@ impl Headers {
     pub fn to_map(&self) -> Result<HeaderMap, HTTPErr> {
         let mut headers = HeaderMap::new();
         insert_header(&mut headers, "Miru-Version", &self.api_version)?;
-        // (name, legacy name, value): the legacy Miru-Agent-* names stay until
-        // nothing reads them.
+        // lint:allow(funccomment) — the legacy Miru-Agent-* names stay until nothing reads them
         let rows = [
             (
                 "Miru-Daemon-Version",
@@ -248,24 +244,19 @@ pub fn build(
     let meta = params.meta()?;
     let mut request = client.request(params.method.clone(), params.url);
 
-    // query params
     if !params.query.is_empty() {
         request = request.query(&params.query);
     }
-    // headers
     let mut header_map = headers.to_map()?;
     if let Some(token) = params.token {
         add_token_to_headers(&mut header_map, token)?;
     }
     request = request.headers(header_map);
-    // body
     if let Some(body) = params.body {
         request = request.body(body);
     }
-    // timeout
     request = request.timeout(params.timeout);
 
-    // build
     let reqwest = request.build().map_err(|err| {
         HTTPErr::BuildReqwestErr(BuildReqwestErr {
             source: err,

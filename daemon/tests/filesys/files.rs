@@ -280,10 +280,10 @@ pub mod copy_to {
             .unwrap_err();
 
         assert!(matches!(err, FileSysErr::CopyFileErr(_)), "got {err:?}");
-        let FileSysErr::CopyFileErr(e) = err else {
+        let FileSysErr::CopyFileErr(err) = err else {
             panic!("expected CopyFileErr");
         };
-        assert_eq!(e.source.kind(), std::io::ErrorKind::PermissionDenied);
+        assert_eq!(err.source.kind(), std::io::ErrorKind::PermissionDenied);
         assert!(!dest.exists(), "destination should not be created");
 
         drop(unreadable);
@@ -923,15 +923,15 @@ pub mod write_string {
 
     fn write_string_atomic(
         file: &filesys::File,
-        s: &str,
+        text: &str,
         overwrite: Overwrite,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), FileSysErr>> + Send>> {
         let file = file.clone();
-        let s = s.to_string();
+        let text = text.to_string();
         Box::pin(async move {
             files::write_string(
                 &file,
-                &s,
+                &text,
                 WriteOptions {
                     overwrite,
                     atomic: Atomic::Yes,
@@ -944,15 +944,15 @@ pub mod write_string {
 
     fn write_string_non_atomic(
         file: &filesys::File,
-        s: &str,
+        text: &str,
         overwrite: Overwrite,
     ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), FileSysErr>> + Send>> {
         let file = file.clone();
-        let s = s.to_string();
+        let text = text.to_string();
         Box::pin(async move {
             files::write_string(
                 &file,
-                &s,
+                &text,
                 WriteOptions {
                     overwrite,
                     atomic: Atomic::No,

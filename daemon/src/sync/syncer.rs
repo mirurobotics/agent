@@ -203,6 +203,50 @@ pub struct Syncer {
     sender: mpsc::Sender<Command>,
 }
 
+impl SyncerExt for Syncer {
+    async fn shutdown(&self) -> Result<(), SyncErr> {
+        self.send_command(|tx| Command::Shutdown { respond_to: tx })
+            .await??;
+        info!("Syncer shutdown complete");
+        Ok(())
+    }
+
+    async fn is_in_cooldown(&self) -> Result<bool, SyncErr> {
+        let state = self.get_sync_state().await?;
+        Ok(state.is_in_cooldown())
+    }
+
+    async fn get_cooldown_ends_at(&self) -> Result<DateTime<Utc>, SyncErr> {
+        let state = self.get_sync_state().await?;
+        Ok(state.cooldown_ends_at)
+    }
+
+    async fn get_last_attempted_sync_at(&self) -> Result<DateTime<Utc>, SyncErr> {
+        let state = self.get_sync_state().await?;
+        Ok(state.last_attempted_sync_at)
+    }
+
+    async fn get_sync_state(&self) -> Result<State, SyncErr> {
+        self.send_command(|tx| Command::GetSyncState { respond_to: tx })
+            .await?
+    }
+
+    async fn sync_if_not_in_cooldown(&self) -> Result<(), SyncErr> {
+        self.send_command(|tx| Command::SyncIfNotInCooldown { respond_to: tx })
+            .await?
+    }
+
+    async fn sync(&self) -> Result<(), SyncErr> {
+        self.send_command(|tx| Command::Sync { respond_to: tx })
+            .await?
+    }
+
+    async fn subscribe(&self) -> Result<watch::Receiver<SyncEvent>, SyncErr> {
+        self.send_command(|tx| Command::Subscribe { respond_to: tx })
+            .await?
+    }
+}
+
 impl Syncer {
     pub fn spawn(
         buffer_size: usize,
@@ -219,6 +263,15 @@ impl Syncer {
 
     pub fn new(sender: mpsc::Sender<Command>) -> Self {
         Self { sender }
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn set_sync_state(&self, state: State) -> Result<(), SyncErr> {
+        self.send_command(|tx| Command::SetSyncState {
+            state,
+            respond_to: tx,
+        })
+        .await?
     }
 
     async fn send_command<R>(
@@ -238,59 +291,6 @@ impl Syncer {
                 trace: trace!(),
             })
         })
-    }
-
-    #[cfg(test)]
-    pub(crate) async fn set_sync_state(&self, state: State) -> Result<(), SyncErr> {
-        self.send_command(|tx| Command::SetSyncState {
-            state,
-            respond_to: tx,
-        })
-        .await?
-    }
-}
-
-impl SyncerExt for Syncer {
-    async fn shutdown(&self) -> Result<(), SyncErr> {
-        self.send_command(|tx| Command::Shutdown { respond_to: tx })
-            .await??;
-        info!("Syncer shutdown complete");
-        Ok(())
-    }
-
-    async fn get_sync_state(&self) -> Result<State, SyncErr> {
-        self.send_command(|tx| Command::GetSyncState { respond_to: tx })
-            .await?
-    }
-
-    async fn is_in_cooldown(&self) -> Result<bool, SyncErr> {
-        let state = self.get_sync_state().await?;
-        Ok(state.is_in_cooldown())
-    }
-
-    async fn get_cooldown_ends_at(&self) -> Result<DateTime<Utc>, SyncErr> {
-        let state = self.get_sync_state().await?;
-        Ok(state.cooldown_ends_at)
-    }
-
-    async fn get_last_attempted_sync_at(&self) -> Result<DateTime<Utc>, SyncErr> {
-        let state = self.get_sync_state().await?;
-        Ok(state.last_attempted_sync_at)
-    }
-
-    async fn sync_if_not_in_cooldown(&self) -> Result<(), SyncErr> {
-        self.send_command(|tx| Command::SyncIfNotInCooldown { respond_to: tx })
-            .await?
-    }
-
-    async fn sync(&self) -> Result<(), SyncErr> {
-        self.send_command(|tx| Command::Sync { respond_to: tx })
-            .await?
-    }
-
-    async fn subscribe(&self) -> Result<watch::Receiver<SyncEvent>, SyncErr> {
-        self.send_command(|tx| Command::Subscribe { respond_to: tx })
-            .await?
     }
 }
 
@@ -327,22 +327,6 @@ mod tests {
     use chrono::{DateTime, TimeDelta, Utc};
     use tokio::sync::{mpsc, watch};
     use tokio::task::JoinHandle;
-
-    fn spawn(
-        buffer_size: usize,
-        args: SyncerArgs<MockClient, TokenManager>,
-    ) -> Result<(Syncer, JoinHandle<()>), SyncErr> {
-        let (sender, receiver) = mpsc::channel(buffer_size);
-        let worker = Worker::new(SyncerImpl::new(args), receiver);
-        let worker_handle = tokio::spawn(worker.run());
-        Ok((Syncer::new(sender), worker_handle))
-    }
-
-    fn http_err(is_network_conn_err: bool) -> HTTPErr {
-        HTTPErr::MockErr(MockErr {
-            is_network_conn_err,
-        })
-    }
 
     // ========================= FIXTURE ========================= //
     struct Fixture {
@@ -466,6 +450,22 @@ mod tests {
                 .await
                 .unwrap();
         }
+    }
+
+    fn spawn(
+        buffer_size: usize,
+        args: SyncerArgs<MockClient, TokenManager>,
+    ) -> Result<(Syncer, JoinHandle<()>), SyncErr> {
+        let (sender, receiver) = mpsc::channel(buffer_size);
+        let worker = Worker::new(SyncerImpl::new(args), receiver);
+        let worker_handle = tokio::spawn(worker.run());
+        Ok((Syncer::new(sender), worker_handle))
+    }
+
+    fn http_err(is_network_conn_err: bool) -> HTTPErr {
+        HTTPErr::MockErr(MockErr {
+            is_network_conn_err,
+        })
     }
 
     pub mod state {

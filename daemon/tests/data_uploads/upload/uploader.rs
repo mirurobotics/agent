@@ -31,94 +31,6 @@ use tokio::time::timeout;
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(5);
 
-async fn timed<T>(fut: impl Future<Output = T>) -> T {
-    timeout(TEST_TIMEOUT, fut).await.expect("test timed out")
-}
-
-fn scripted_err() -> Result<(), UploadErr> {
-    Err(UploadErr::ExecutorErr(ExecutorErr {
-        source: Box::new(std::io::Error::other("scripted failure")),
-        is_terminal: false,
-        is_network_conn_err: false,
-        trace: miru_daemon::trace!(),
-    }))
-}
-
-fn scripted_network_err() -> Result<(), UploadErr> {
-    Err(UploadErr::ExecutorErr(ExecutorErr {
-        source: Box::new(std::io::Error::other("scripted network failure")),
-        is_terminal: false,
-        is_network_conn_err: true,
-        trace: miru_daemon::trace!(),
-    }))
-}
-
-// Hangs if a backoff entry is left waiting, since the no-op sleep never advances the clock.
-fn spawn_uploader(mock: Arc<MockUploadExecutor>) -> (Uploader, JoinHandle<()>) {
-    Uploader::spawn(
-        16,
-        mock,
-        MockDeleter::new(),
-        UploaderOptions::default(),
-        None,
-        |_: Duration| async {},
-        Utc::now,
-    )
-    .unwrap()
-}
-
-fn spawn_with_test_clock(
-    mock: Arc<MockUploadExecutor>,
-    options: UploaderOptions,
-) -> (Uploader, JoinHandle<()>, Arc<Mutex<Vec<Duration>>>) {
-    let (uploader, handle, sleeps, _clock) = spawn_with_deleter(mock, MockDeleter::new(), options);
-    (uploader, handle, sleeps)
-}
-
-#[allow(clippy::type_complexity)]
-fn spawn_with_deleter(
-    mock: Arc<MockUploadExecutor>,
-    deleter: Arc<MockDeleter>,
-    options: UploaderOptions,
-) -> (
-    Uploader,
-    JoinHandle<()>,
-    Arc<Mutex<Vec<Duration>>>,
-    Arc<Mutex<DateTime<Utc>>>,
-) {
-    let clock = Arc::new(Mutex::new(Utc::now()));
-    let sleeps: Arc<Mutex<Vec<Duration>>> = Arc::new(Mutex::new(Vec::new()));
-    let now_clock = clock.clone();
-    let now_fn = move || *now_clock.lock().unwrap();
-    let recorded = sleeps.clone();
-    let sleep_clock = clock.clone();
-    let sleep_fn = move |duration: Duration| {
-        recorded.lock().unwrap().push(duration);
-        *sleep_clock.lock().unwrap() += TimeDelta::from_std(duration).unwrap();
-        async {}
-    };
-    let (uploader, handle) =
-        Uploader::spawn(16, mock, deleter, options, None, sleep_fn, now_fn).unwrap();
-    (uploader, handle, sleeps, clock)
-}
-
-fn spawn_frozen(
-    mock: Arc<MockUploadExecutor>,
-    options: UploaderOptions,
-) -> (Uploader, JoinHandle<()>) {
-    let epoch = Utc::now();
-    Uploader::spawn(
-        16,
-        mock,
-        MockDeleter::new(),
-        options,
-        None,
-        |_: Duration| std::future::pending::<()>(),
-        move || epoch,
-    )
-    .unwrap()
-}
-
 #[tokio::test]
 async fn processes_enqueued_job() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
@@ -619,8 +531,8 @@ async fn command_pending_at_shutdown_returns_receive_err() {
     let (uploader, handle) = spawn_uploader(mock.clone());
 
     let mut shutdown_fut = Box::pin(uploader.shutdown());
-    std::future::poll_fn(|cx| {
-        assert!(shutdown_fut.as_mut().poll(cx).is_pending());
+    std::future::poll_fn(|context| {
+        assert!(shutdown_fut.as_mut().poll(context).is_pending());
         std::task::Poll::Ready(())
     })
     .await;
@@ -711,36 +623,6 @@ async fn len_reports_queued_jobs() {
 
 mod retention_producer {
     use super::*;
-
-    fn required(ttl_secs: u64) -> Option<FileRuleRetention> {
-        Some(FileRuleRetention {
-            require_upload: Some(true),
-            ttl_secs,
-        })
-    }
-
-    fn expected_delete_job(job: &Job, confirmed_at: DateTime<Utc>) -> DeleteJob {
-        DeleteJob {
-            file: job.file.clone(),
-            size: job.size,
-            digest: job.digest.clone(),
-            mtime: job.mtime,
-            first_observed_at: job.first_observed_at,
-            last_observed_at: confirmed_at,
-            ttl_secs: job.retention.as_ref().unwrap().ttl_secs,
-            file_rule_id: job.file_rule_id.clone(),
-            deployment_id: job.deployment_id.clone(),
-        }
-    }
-
-    async fn await_drained(uploader: &Uploader) {
-        timed(async {
-            while uploader.len().await.unwrap() > 0 {
-                tokio::task::yield_now().await;
-            }
-        })
-        .await;
-    }
 
     #[tokio::test]
     async fn confirmed_required_upload_enqueues_a_delete_job() {
@@ -904,88 +786,14 @@ mod retention_producer {
             ]
         );
     }
-}
 
-mod durability {
-    use super::*;
-
-    async fn open(path: &File) -> QueueSnapshotFile {
-        QueueSnapshotFile::new_with_default(path.clone(), QueueSnapshot::default())
-            .await
-            .unwrap()
+    fn required(ttl_secs: u64) -> Option<FileRuleRetention> {
+        Some(FileRuleRetention {
+            require_upload: Some(true),
+            ttl_secs,
+        })
     }
 
-    fn spawn_persisted(
-        mock: Arc<MockUploadExecutor>,
-        snapshot: QueueSnapshotFile,
-    ) -> (Uploader, JoinHandle<()>) {
-        Uploader::spawn(
-            16,
-            mock,
-            MockDeleter::new(),
-            UploaderOptions::default(),
-            Some(snapshot),
-            |_: Duration| async {},
-            Utc::now,
-        )
-        .unwrap()
-    }
-
-    fn spawn_persisted_with_clock(
-        mock: Arc<MockUploadExecutor>,
-        snapshot: QueueSnapshotFile,
-    ) -> (Uploader, JoinHandle<()>, Arc<Mutex<Vec<Duration>>>) {
-        let clock = Arc::new(Mutex::new(Utc::now()));
-        let sleeps: Arc<Mutex<Vec<Duration>>> = Arc::new(Mutex::new(Vec::new()));
-        let now_clock = clock.clone();
-        let now_fn = move || *now_clock.lock().unwrap();
-        let recorded = sleeps.clone();
-        let sleep_fn = move |duration: Duration| {
-            recorded.lock().unwrap().push(duration);
-            *clock.lock().unwrap() += TimeDelta::from_std(duration).unwrap();
-            async {}
-        };
-        let (uploader, handle) = Uploader::spawn(
-            16,
-            mock,
-            MockDeleter::new(),
-            UploaderOptions::default(),
-            Some(snapshot),
-            sleep_fn,
-            now_fn,
-        )
-        .unwrap();
-        (uploader, handle, sleeps)
-    }
-
-    async fn seed(path: &File, deadline: DateTime<Utc>) -> Job {
-        let job = make_job("stranded.log");
-        let mut snapshot = open(path).await;
-        snapshot
-            .patch(QueueSnapshot {
-                entries: vec![QueueEntry {
-                    id: uuid::Uuid::new_v4(),
-                    job: job.clone(),
-                    attempts: 1,
-                    next_attempt_at: Some(deadline),
-                }],
-            })
-            .await
-            .unwrap();
-        job
-    }
-
-    async fn on_disk(path: &File) -> Vec<String> {
-        open(path)
-            .await
-            .read()
-            .entries
-            .iter()
-            .map(|entry| entry.job.digest.clone())
-            .collect()
-    }
-
-    // Shutting down before this races the completed upload, since the worker's select isn't biased.
     async fn await_drained(uploader: &Uploader) {
         timed(async {
             while uploader.len().await.unwrap() > 0 {
@@ -994,6 +802,24 @@ mod durability {
         })
         .await;
     }
+
+    fn expected_delete_job(job: &Job, confirmed_at: DateTime<Utc>) -> DeleteJob {
+        DeleteJob {
+            file: job.file.clone(),
+            size: job.size,
+            digest: job.digest.clone(),
+            mtime: job.mtime,
+            first_observed_at: job.first_observed_at,
+            last_observed_at: confirmed_at,
+            ttl_secs: job.retention.as_ref().unwrap().ttl_secs,
+            file_rule_id: job.file_rule_id.clone(),
+            deployment_id: job.deployment_id.clone(),
+        }
+    }
+}
+
+mod durability {
+    use super::*;
 
     #[tokio::test]
     async fn job_stays_on_disk_during_attempt() {
@@ -1189,6 +1015,92 @@ mod durability {
         timed(uploader.shutdown()).await.unwrap();
         timed(handle).await.unwrap();
     }
+
+    fn spawn_persisted(
+        mock: Arc<MockUploadExecutor>,
+        snapshot: QueueSnapshotFile,
+    ) -> (Uploader, JoinHandle<()>) {
+        Uploader::spawn(
+            16,
+            mock,
+            MockDeleter::new(),
+            UploaderOptions::default(),
+            Some(snapshot),
+            |_: Duration| async {},
+            Utc::now,
+        )
+        .unwrap()
+    }
+
+    async fn on_disk(path: &File) -> Vec<String> {
+        open(path)
+            .await
+            .read()
+            .entries
+            .iter()
+            .map(|entry| entry.job.digest.clone())
+            .collect()
+    }
+
+    // Shutting down before this races the completed upload, since the worker's select isn't biased.
+    async fn await_drained(uploader: &Uploader) {
+        timed(async {
+            while uploader.len().await.unwrap() > 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await;
+    }
+
+    fn spawn_persisted_with_clock(
+        mock: Arc<MockUploadExecutor>,
+        snapshot: QueueSnapshotFile,
+    ) -> (Uploader, JoinHandle<()>, Arc<Mutex<Vec<Duration>>>) {
+        let clock = Arc::new(Mutex::new(Utc::now()));
+        let sleeps: Arc<Mutex<Vec<Duration>>> = Arc::new(Mutex::new(Vec::new()));
+        let now_clock = clock.clone();
+        let now_fn = move || *now_clock.lock().unwrap();
+        let recorded = sleeps.clone();
+        let sleep_fn = move |duration: Duration| {
+            recorded.lock().unwrap().push(duration);
+            *clock.lock().unwrap() += TimeDelta::from_std(duration).unwrap();
+            async {}
+        };
+        let (uploader, handle) = Uploader::spawn(
+            16,
+            mock,
+            MockDeleter::new(),
+            UploaderOptions::default(),
+            Some(snapshot),
+            sleep_fn,
+            now_fn,
+        )
+        .unwrap();
+        (uploader, handle, sleeps)
+    }
+
+    async fn seed(path: &File, deadline: DateTime<Utc>) -> Job {
+        let job = make_job("stranded.log");
+        let mut snapshot = open(path).await;
+        snapshot
+            .patch(QueueSnapshot {
+                entries: vec![QueueEntry {
+                    id: uuid::Uuid::new_v4(),
+                    job: job.clone(),
+                    attempts: 1,
+                    next_attempt_at: Some(deadline),
+                }],
+            })
+            .await
+            .unwrap();
+        job
+    }
+
+    async fn open(path: &File) -> QueueSnapshotFile {
+        QueueSnapshotFile::new_with_default(path.clone(), QueueSnapshot::default())
+            .await
+            .unwrap()
+    }
 }
 
 #[test]
@@ -1196,4 +1108,92 @@ fn default_options_retry_for_hours() {
     let options = UploaderOptions::default();
     assert_eq!(options.retry.attempts, 30);
     assert_eq!(options.retry.backoff.max_secs, 3600);
+}
+
+fn spawn_frozen(
+    mock: Arc<MockUploadExecutor>,
+    options: UploaderOptions,
+) -> (Uploader, JoinHandle<()>) {
+    let epoch = Utc::now();
+    Uploader::spawn(
+        16,
+        mock,
+        MockDeleter::new(),
+        options,
+        None,
+        |_: Duration| std::future::pending::<()>(),
+        move || epoch,
+    )
+    .unwrap()
+}
+
+fn spawn_with_test_clock(
+    mock: Arc<MockUploadExecutor>,
+    options: UploaderOptions,
+) -> (Uploader, JoinHandle<()>, Arc<Mutex<Vec<Duration>>>) {
+    let (uploader, handle, sleeps, _clock) = spawn_with_deleter(mock, MockDeleter::new(), options);
+    (uploader, handle, sleeps)
+}
+
+#[allow(clippy::type_complexity)]
+fn spawn_with_deleter(
+    mock: Arc<MockUploadExecutor>,
+    deleter: Arc<MockDeleter>,
+    options: UploaderOptions,
+) -> (
+    Uploader,
+    JoinHandle<()>,
+    Arc<Mutex<Vec<Duration>>>,
+    Arc<Mutex<DateTime<Utc>>>,
+) {
+    let clock = Arc::new(Mutex::new(Utc::now()));
+    let sleeps: Arc<Mutex<Vec<Duration>>> = Arc::new(Mutex::new(Vec::new()));
+    let now_clock = clock.clone();
+    let now_fn = move || *now_clock.lock().unwrap();
+    let recorded = sleeps.clone();
+    let sleep_clock = clock.clone();
+    let sleep_fn = move |duration: Duration| {
+        recorded.lock().unwrap().push(duration);
+        *sleep_clock.lock().unwrap() += TimeDelta::from_std(duration).unwrap();
+        async {}
+    };
+    let (uploader, handle) =
+        Uploader::spawn(16, mock, deleter, options, None, sleep_fn, now_fn).unwrap();
+    (uploader, handle, sleeps, clock)
+}
+
+// Hangs if a backoff entry is left waiting, since the no-op sleep never advances the clock.
+fn spawn_uploader(mock: Arc<MockUploadExecutor>) -> (Uploader, JoinHandle<()>) {
+    Uploader::spawn(
+        16,
+        mock,
+        MockDeleter::new(),
+        UploaderOptions::default(),
+        None,
+        |_: Duration| async {},
+        Utc::now,
+    )
+    .unwrap()
+}
+
+async fn timed<T>(fut: impl Future<Output = T>) -> T {
+    timeout(TEST_TIMEOUT, fut).await.expect("test timed out")
+}
+
+fn scripted_err() -> Result<(), UploadErr> {
+    Err(UploadErr::ExecutorErr(ExecutorErr {
+        source: Box::new(std::io::Error::other("scripted failure")),
+        is_terminal: false,
+        is_network_conn_err: false,
+        trace: miru_daemon::trace!(),
+    }))
+}
+
+fn scripted_network_err() -> Result<(), UploadErr> {
+    Err(UploadErr::ExecutorErr(ExecutorErr {
+        source: Box::new(std::io::Error::other("scripted network failure")),
+        is_terminal: false,
+        is_network_conn_err: true,
+        trace: miru_daemon::trace!(),
+    }))
 }

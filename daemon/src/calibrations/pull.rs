@@ -98,9 +98,6 @@ async fn pull_one<HTTPClientT: http::ClientI>(
 ) -> Result<bool, CalibrationsErr> {
     let id = calibration.id.clone();
     let metadata = ReportMetadata::from(calibration);
-    // `stored` predates the downloads, so this check only skips downloads.
-    // put_if_newer checks again as it writes, in case intake put a newer
-    // report for the key in the meantime.
     if stored.iter().any(|entry| entry.is_as_new_as(&metadata)) {
         return Ok(false);
     }

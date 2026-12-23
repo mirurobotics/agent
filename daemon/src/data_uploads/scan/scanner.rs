@@ -258,10 +258,8 @@ mod tests {
 
             let scanner = Scanner::new(tx);
 
-            // the hand-built actor answers commands: empty ledger.
             assert_eq!(scanner.get_ledger_count().await.unwrap(), 0);
 
-            // and shuts down cleanly; later commands then error on a closed channel.
             scanner.shutdown().await.unwrap();
             handle.await.unwrap();
             let err = scanner.get_ledger_count().await.unwrap_err();
@@ -290,7 +288,6 @@ mod tests {
             scanner.scan().await.unwrap();
             assert_eq!(scanner.get_ledger_count().await.unwrap(), 0);
 
-            // cleared rules have no candidates, so the next scan prunes them.
             scanner.clear_rules().await.unwrap();
             scanner.scan().await.unwrap();
             assert!(scanner.get_rules().await.unwrap().is_empty());

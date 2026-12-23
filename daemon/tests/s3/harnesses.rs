@@ -75,23 +75,6 @@ pub fn env_var(name: &str) -> String {
     }
 }
 
-fn metadata() -> HashMap<String, String> {
-    HashMap::from([("miru-ci".to_string(), "upload-test".to_string())])
-}
-
-/// The period, 251, doesn't divide the part size, so a dropped or reordered part shows.
-pub fn test_bytes(len: usize) -> Vec<u8> {
-    (0..len).map(|i| (i % 251) as u8).collect()
-}
-
-async fn temp_file_with(bytes: &[u8]) -> test_files::TempFile {
-    let temp_file = test_files::temp("upload-test").unwrap();
-    files::write_bytes(temp_file.file(), bytes, WriteOptions::OVERWRITE_NONATOMIC)
-        .await
-        .unwrap();
-    temp_file
-}
-
 /// Single-part and multipart uploads store the exact bytes and the metadata.
 pub async fn put_stores_bytes_and_metadata<B: RealBucket>() {
     let bucket = B::load();
@@ -200,6 +183,23 @@ pub async fn put_keeps_existing_object<B: RealBucket>() {
         }
         bucket.assert_stored(&obj, &bytes).await;
     }
+}
+
+fn metadata() -> HashMap<String, String> {
+    HashMap::from([("miru-ci".to_string(), "upload-test".to_string())])
+}
+
+/// The period, 251, doesn't divide the part size, so a dropped or reordered part shows.
+pub fn test_bytes(len: usize) -> Vec<u8> {
+    (0..len).map(|i| (i % 251) as u8).collect()
+}
+
+async fn temp_file_with(bytes: &[u8]) -> test_files::TempFile {
+    let temp_file = test_files::temp("upload-test").unwrap();
+    files::write_bytes(temp_file.file(), bytes, WriteOptions::OVERWRITE_NONATOMIC)
+        .await
+        .unwrap();
+    temp_file
 }
 
 /// Usage: `real_bucket_tests!(Gcs);`

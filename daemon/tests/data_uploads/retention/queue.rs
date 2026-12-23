@@ -11,33 +11,10 @@ use miru_daemon::queue::Persistence;
 use chrono::{DateTime, TimeDelta, Utc};
 use uuid::Uuid;
 
-fn now() -> DateTime<Utc> {
-    DateTime::from_timestamp(2000, 0).unwrap()
-}
-
-fn make_job(name: &str, observed_secs: i64, ttl_secs: u64) -> Job {
-    let observed_at = DateTime::from_timestamp(observed_secs, 0).unwrap();
-    Job {
-        file: File::new(format!("/data/{name}")),
-        size: 42,
-        digest: format!("sha256:{name}"),
-        mtime: DateTime::from_timestamp(900, 0).unwrap(),
-        first_observed_at: observed_at,
-        last_observed_at: observed_at,
-        ttl_secs,
-        file_rule_id: "file_rule_1".to_string(),
-        deployment_id: "dpl_1".to_string(),
-    }
-}
-
 async fn open(path: &File) -> DeleteQueueSnapshotFile {
     DeleteQueueSnapshotFile::new_with_default(path.clone(), DeleteQueueSnapshot::default())
         .await
         .unwrap()
-}
-
-fn retention_job_with_ttl(name: &str, ttl_secs: u64) -> Job {
-    make_job(name, 1000, ttl_secs)
 }
 
 fn retention_job(name: &str) -> Job {
@@ -63,6 +40,29 @@ async fn a_job_whose_ttl_has_not_elapsed_is_not_ready() {
     );
 
     assert_eq!(queue.count_ready(now() + TimeDelta::hours(2)), 2);
+}
+
+fn retention_job_with_ttl(name: &str, ttl_secs: u64) -> Job {
+    make_job(name, 1000, ttl_secs)
+}
+
+fn make_job(name: &str, observed_secs: i64, ttl_secs: u64) -> Job {
+    let observed_at = DateTime::from_timestamp(observed_secs, 0).unwrap();
+    Job {
+        file: File::new(format!("/data/{name}")),
+        size: 42,
+        digest: format!("sha256:{name}"),
+        mtime: DateTime::from_timestamp(900, 0).unwrap(),
+        first_observed_at: observed_at,
+        last_observed_at: observed_at,
+        ttl_secs,
+        file_rule_id: "file_rule_1".to_string(),
+        deployment_id: "dpl_1".to_string(),
+    }
+}
+
+fn now() -> DateTime<Utc> {
+    DateTime::from_timestamp(2000, 0).unwrap()
 }
 
 mod wire {

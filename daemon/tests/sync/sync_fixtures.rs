@@ -19,73 +19,10 @@ pub struct CfgInstArgs {
     pub filepath: String,
 }
 
-pub fn make_cfg_inst(args: CfgInstArgs) -> backend_api::models::ConfigInstance {
-    backend_api::models::ConfigInstance {
-        id: args.id,
-        filepath: args.filepath,
-        ..Default::default()
-    }
-}
-
-/// Expands the release without file rules, as the control plane returns it.
-pub fn make_deployment(id: &str, cfg_inst_args: Vec<CfgInstArgs>) -> BackendDeployment {
-    let cfg_insts: Vec<_> = cfg_inst_args.into_iter().map(make_cfg_inst).collect();
-    let release_id = format!("{id}_rel");
-    BackendDeployment {
-        id: id.to_string(),
-        release: Some(Box::new(make_backend_release(&release_id, None))),
-        release_id,
-        activity_status: BackendActivityStatus::DEPLOYMENT_ACTIVITY_STATUS_QUEUED,
-        target_status: BackendTargetStatus::DEPLOYMENT_TARGET_STATUS_DEPLOYED,
-        config_instances: Some(cfg_insts),
-        ..Default::default()
-    }
-}
-
 pub fn make_archived_dpl(id: &str, cfg_inst_args: Vec<CfgInstArgs>) -> BackendDeployment {
     BackendDeployment {
         target_status: BackendTargetStatus::DEPLOYMENT_TARGET_STATUS_ARCHIVED,
         ..make_deployment(id, cfg_inst_args)
-    }
-}
-
-pub fn make_backend_git_commit(id: &str) -> BackendGitCommit {
-    BackendGitCommit {
-        object: backend_api::models::git_commit::Object::GitCommit,
-        id: id.to_string(),
-        sha: format!("sha-{id}"),
-        message: format!("commit {id}"),
-        repository_owner: "miru-hq".to_string(),
-        repository_name: "miru".to_string(),
-        repository_type: GitRepositoryType::GIT_REPO_TYPE_GITHUB,
-        repository_url: "https://github.com/miru-hq/miru".to_string(),
-        commit_url: format!("https://github.com/miru-hq/miru/commit/sha-{id}"),
-        created_at: Utc::now().to_rfc3339(),
-    }
-}
-
-pub fn make_backend_release(id: &str, gc_id: Option<&str>) -> BackendRelease {
-    let git_commit = gc_id.map(|gid| Some(Box::new(make_backend_git_commit(gid))));
-    BackendRelease {
-        object: backend_api::models::release::Object::Release,
-        id: id.to_string(),
-        version: format!("1.0.0-{id}"),
-        description: None,
-        git_commit_id: gc_id.map(|id| id.to_string()),
-        os: backend_api::models::Os::OS_LINUX,
-        created_at: Utc::now().to_rfc3339(),
-        updated_at: Utc::now().to_rfc3339(),
-        git_commit,
-        file_rules: Some(Vec::new()),
-    }
-}
-
-pub fn make_backend_file_rule(id: &str) -> BaseFileRule {
-    BaseFileRule {
-        id: id.to_string(),
-        created_at: Utc::now().to_rfc3339(),
-        updated_at: Utc::now().to_rfc3339(),
-        ..Default::default()
     }
 }
 
@@ -104,6 +41,15 @@ pub fn make_dpl_with_file_rules(
     dpl
 }
 
+pub fn make_backend_file_rule(id: &str) -> BaseFileRule {
+    BaseFileRule {
+        id: id.to_string(),
+        created_at: Utc::now().to_rfc3339(),
+        updated_at: Utc::now().to_rfc3339(),
+        ..Default::default()
+    }
+}
+
 pub fn make_deployment_with_release(
     id: &str,
     cfg_inst_args: Vec<CfgInstArgs>,
@@ -116,16 +62,61 @@ pub fn make_deployment_with_release(
     dpl
 }
 
-// ========================= ASSERTIONS ========================= //
-pub async fn read_deployment(deployment_stor: &Deployments, id: &str) -> models::Deployment {
-    let cached = deployment_stor
-        .read_optional(id.to_string())
-        .await
-        .unwrap()
-        .expect("deployment should be stored");
-    cached
+/// Expands the release without file rules, as the control plane returns it.
+pub fn make_deployment(id: &str, cfg_inst_args: Vec<CfgInstArgs>) -> BackendDeployment {
+    let cfg_insts: Vec<_> = cfg_inst_args.into_iter().map(make_cfg_inst).collect();
+    let release_id = format!("{id}_rel");
+    BackendDeployment {
+        id: id.to_string(),
+        release: Some(Box::new(make_backend_release(&release_id, None))),
+        release_id,
+        activity_status: BackendActivityStatus::DEPLOYMENT_ACTIVITY_STATUS_QUEUED,
+        target_status: BackendTargetStatus::DEPLOYMENT_TARGET_STATUS_DEPLOYED,
+        config_instances: Some(cfg_insts),
+        ..Default::default()
+    }
 }
 
+pub fn make_cfg_inst(args: CfgInstArgs) -> backend_api::models::ConfigInstance {
+    backend_api::models::ConfigInstance {
+        id: args.id,
+        filepath: args.filepath,
+        ..Default::default()
+    }
+}
+
+pub fn make_backend_release(id: &str, gc_id: Option<&str>) -> BackendRelease {
+    let git_commit = gc_id.map(|gid| Some(Box::new(make_backend_git_commit(gid))));
+    BackendRelease {
+        object: backend_api::models::release::Object::Release,
+        id: id.to_string(),
+        version: format!("1.0.0-{id}"),
+        description: None,
+        git_commit_id: gc_id.map(str::to_string),
+        os: backend_api::models::Os::OS_LINUX,
+        created_at: Utc::now().to_rfc3339(),
+        updated_at: Utc::now().to_rfc3339(),
+        git_commit,
+        file_rules: Some(Vec::new()),
+    }
+}
+
+pub fn make_backend_git_commit(id: &str) -> BackendGitCommit {
+    BackendGitCommit {
+        object: backend_api::models::git_commit::Object::GitCommit,
+        id: id.to_string(),
+        sha: format!("sha-{id}"),
+        message: format!("commit {id}"),
+        repository_owner: "miru-hq".to_string(),
+        repository_name: "miru".to_string(),
+        repository_type: GitRepositoryType::GIT_REPO_TYPE_GITHUB,
+        repository_url: "https://github.com/miru-hq/miru".to_string(),
+        commit_url: format!("https://github.com/miru-hq/miru/commit/sha-{id}"),
+        created_at: Utc::now().to_rfc3339(),
+    }
+}
+
+// ========================= ASSERTIONS ========================= //
 pub async fn read_release(release_stor: &Releases, id: &str) -> models::Release {
     release_stor
         .read_optional(id.to_string())
@@ -136,6 +127,15 @@ pub async fn read_release(release_stor: &Releases, id: &str) -> models::Release 
 
 pub async fn assert_deployment_stored(deployment_stor: &Deployments, id: &str) {
     read_deployment(deployment_stor, id).await;
+}
+
+pub async fn read_deployment(deployment_stor: &Deployments, id: &str) -> models::Deployment {
+    let cached = deployment_stor
+        .read_optional(id.to_string())
+        .await
+        .unwrap()
+        .expect("deployment should be stored");
+    cached
 }
 
 pub async fn assert_deployment_not_stored(deployment_stor: &Deployments, id: &str) {
@@ -149,15 +149,6 @@ pub async fn assert_deployment_not_stored(deployment_stor: &Deployments, id: &st
     );
 }
 
-pub async fn read_cfg_inst(cfg_inst_stor: &CfgInsts, id: &str) -> models::ConfigInstance {
-    let cached = cfg_inst_stor
-        .read_optional(id.to_string())
-        .await
-        .unwrap()
-        .expect("config instance should be stored");
-    cached
-}
-
 pub async fn read_content(content_stor: &CfgInstContent, id: &str) -> String {
     let cached = content_stor
         .read_optional(id.to_string())
@@ -169,6 +160,15 @@ pub async fn read_content(content_stor: &CfgInstContent, id: &str) -> String {
 
 pub async fn assert_cfg_inst_stored(cfg_inst_stor: &CfgInsts, id: &str) {
     read_cfg_inst(cfg_inst_stor, id).await;
+}
+
+pub async fn read_cfg_inst(cfg_inst_stor: &CfgInsts, id: &str) -> models::ConfigInstance {
+    let cached = cfg_inst_stor
+        .read_optional(id.to_string())
+        .await
+        .unwrap()
+        .expect("config instance should be stored");
+    cached
 }
 
 pub async fn assert_content_not_stored(content_stor: &CfgInstContent, id: &str) {
@@ -209,16 +209,6 @@ impl StateAssert {
         Self { before, after }
     }
 
-    /// Assert `ts` falls within `[before + offset, after + offset]`.
-    pub fn assert_between(&self, timestamp: DateTime<Utc>, offset: TimeDelta) {
-        let earliest = self.before + offset;
-        let latest = self.after + offset;
-        assert!(
-            timestamp >= earliest && timestamp <= latest,
-            "expected timestamp in [{earliest}, {latest}], got: {timestamp}"
-        );
-    }
-
     pub fn assert_success(&self, state: &State, cooldown: TimeDelta, err_streak: u32) {
         self.assert_between(state.last_attempted_sync_at, TimeDelta::zero());
         self.assert_between(state.last_synced_at, TimeDelta::zero());
@@ -232,5 +222,15 @@ impl StateAssert {
         assert_eq!(state.last_synced_at, DateTime::<Utc>::UNIX_EPOCH);
         self.assert_between(state.cooldown_ends_at, cooldown);
         assert_eq!(state.err_streak, err_streak);
+    }
+
+    /// Assert `timestamp` falls within `[before + offset, after + offset]`.
+    pub fn assert_between(&self, timestamp: DateTime<Utc>, offset: TimeDelta) {
+        let earliest = self.before + offset;
+        let latest = self.after + offset;
+        assert!(
+            timestamp >= earliest && timestamp <= latest,
+            "expected timestamp in [{earliest}, {latest}], got: {timestamp}"
+        );
     }
 }

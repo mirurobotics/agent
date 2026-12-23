@@ -18,37 +18,6 @@ use miru_daemon::models::InstanceFormat;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-/// When every fixture report was received.
-pub fn received_at() -> DateTime<Utc> {
-    DateTime::from_timestamp(1000, 0).unwrap()
-}
-
-/// The `report_id` of the fixture report for `slug`, the same on every call.
-pub fn report_id(slug: &str) -> Uuid {
-    let mut hasher = DefaultHasher::new();
-    slug.hash(&mut hasher);
-    Uuid::from_u64_pair(0, hasher.finish())
-}
-
-/// A sendable report told apart from others by its `component`.
-pub fn report(slug: &str) -> Report {
-    Report {
-        metadata: ReportMetadata {
-            report_id: report_id(slug),
-            component: slug.to_string(),
-            format: InstanceFormat::Json,
-            role: None,
-            aspect: None,
-            serial_number: None,
-            reported_by: None,
-            deployment_id: None,
-            reported_at: received_at(),
-            invalidated_at: None,
-        },
-        data: r#"{"offset":[1,2,3]}"#.to_string(),
-    }
-}
-
 /// Converts to the metadata of the fixture report for `slug`.
 pub fn miru_calibration(slug: &str) -> backend_client::Calibration {
     backend_client::Calibration {
@@ -86,14 +55,35 @@ pub fn full_metadata(slug: &str) -> ReportMetadata {
     }
 }
 
-/// The calibrations layout under `dir`.
-pub fn layout(dir: &TempDir) -> CalibrationsLayout {
-    CalibrationsLayout::new(dir.to_dir().subdir("calibrations"))
+/// A sendable report told apart from others by its `component`.
+pub fn report(slug: &str) -> Report {
+    Report {
+        metadata: ReportMetadata {
+            report_id: report_id(slug),
+            component: slug.to_string(),
+            format: InstanceFormat::Json,
+            role: None,
+            aspect: None,
+            serial_number: None,
+            reported_by: None,
+            deployment_id: None,
+            reported_at: received_at(),
+            invalidated_at: None,
+        },
+        data: r#"{"offset":[1,2,3]}"#.to_string(),
+    }
 }
 
-/// The latest calibrations layout under `dir`.
-pub fn latest_cals_layout(dir: &TempDir) -> LatestCalsLayout {
-    layout(dir).latest()
+/// When every fixture report was received.
+pub fn received_at() -> DateTime<Utc> {
+    DateTime::from_timestamp(1000, 0).unwrap()
+}
+
+/// The `report_id` of the fixture report for `slug`, the same on every call.
+pub fn report_id(slug: &str) -> Uuid {
+    let mut hasher = DefaultHasher::new();
+    slug.hash(&mut hasher);
+    Uuid::from_u64_pair(0, hasher.finish())
 }
 
 /// Returns once the worker has pruned the content no entry names.
@@ -121,4 +111,14 @@ pub fn cal_uploader<S: Sender + 'static>(
         now_fn: Utc::now,
     };
     Uploader::spawn(64, args).0
+}
+
+/// The latest calibrations layout under `dir`.
+pub fn latest_cals_layout(dir: &TempDir) -> LatestCalsLayout {
+    layout(dir).latest()
+}
+
+/// The calibrations layout under `dir`.
+pub fn layout(dir: &TempDir) -> CalibrationsLayout {
+    CalibrationsLayout::new(dir.to_dir().subdir("calibrations"))
 }

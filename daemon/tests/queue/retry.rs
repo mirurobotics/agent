@@ -38,22 +38,6 @@ const TERMINAL: Failure = Failure {
     terminal: true,
 };
 
-fn policy() -> RetryPolicy {
-    RetryPolicy {
-        attempts: 3,
-        backoff: Backoff {
-            base_secs: 10,
-            growth_factor: 2,
-            max_secs: 15,
-        },
-        max_age: TimeDelta::days(7),
-    }
-}
-
-fn young() -> TimeDelta {
-    TimeDelta::hours(1)
-}
-
 #[test]
 fn defaults_match_the_data_uploads() {
     let policy = RetryPolicy::default();
@@ -165,4 +149,20 @@ fn a_terminal_network_error_is_still_a_network_error() {
             wait_secs: 10
         }
     );
+}
+
+fn young() -> TimeDelta {
+    TimeDelta::hours(1)
+}
+
+fn policy() -> RetryPolicy {
+    RetryPolicy {
+        attempts: 3,
+        backoff: Backoff {
+            base_secs: 10,
+            growth_factor: 2,
+            max_secs: 15,
+        },
+        max_age: TimeDelta::days(7),
+    }
 }

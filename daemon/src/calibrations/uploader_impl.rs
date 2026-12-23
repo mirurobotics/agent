@@ -399,7 +399,6 @@ mod tests {
     #[tokio::test]
     async fn an_unlistable_reports_directory_is_left_alone() {
         let fixture = Fixture::new();
-        // a regular file where the reports directory should be
         let blocker = File::new(fixture.layout.reports().path().clone());
         files::write_string(&blocker, "x", WriteOptions::OVERWRITE_ATOMIC)
             .await
@@ -509,7 +508,6 @@ mod tests {
     async fn a_queue_write_failure_queues_nothing() {
         let fixture = Fixture::new();
         let mut uploader = fixture.uploader().await;
-        // a non-empty directory where the queue file should be can't be replaced
         files::delete(&fixture.layout.queue()).await.unwrap();
         let blocker = fixture.layout.root.subdir("queue.json");
         files::write_string(&blocker.file("x"), "x", WriteOptions::OVERWRITE_ATOMIC)
@@ -526,7 +524,6 @@ mod tests {
     #[tokio::test]
     async fn a_report_file_write_failure_queues_nothing() {
         let fixture = Fixture::new();
-        // a regular file where the reports directory should be
         let blocker = File::new(fixture.layout.reports().path().clone());
         files::write_string(&blocker, "x", WriteOptions::OVERWRITE_ATOMIC)
             .await
@@ -544,7 +541,6 @@ mod tests {
     async fn a_deadline_past_the_longest_backoff_is_pulled_in() {
         let fixture = Fixture::new();
         let ids = preloaded(&fixture, &["a"]).await;
-        // a deadline a clock jump left far beyond the 1 h cap
         let mut queue =
             Queue::from_snapshot(1000, fixture.snapshot_file().await, Persistence::Durable);
         let far = received_at() + TimeDelta::days(30);
@@ -608,7 +604,6 @@ mod tests {
     async fn a_read_error_is_retried() {
         let fixture = Fixture::new();
         let ids = preloaded(&fixture, &["a"]).await;
-        // a directory where the report file should be cannot be read
         files::delete(&fixture.report_file(ids[0])).await.unwrap();
         let dir = fixture.layout.reports().subdir(ids[0].to_string());
         dirs::create(&dir).await.unwrap();
@@ -639,7 +634,6 @@ mod tests {
 
     #[tokio::test]
     async fn an_invalidation_of_an_unrecorded_report_is_retried() {
-        // the second wait doubles, so the 404 counts as an attempt
         let fixture = Fixture::new();
         fixture.sender.push(Step::NotRecorded);
         fixture.sender.push(Step::NotRecorded);
@@ -680,7 +674,6 @@ mod tests {
             attempts: 0,
             next_attempt_at: None,
         };
-        // a directory where the report file should be can't be deleted as a file
         files::delete(&fixture.report_file(ids[0])).await.unwrap();
         dirs::create(&fixture.layout.reports().subdir(ids[0].to_string()))
             .await
@@ -757,7 +750,6 @@ mod tests {
         preloaded(&fixture, &["a", "b"]).await;
         let mut uploader = fixture.uploader().await;
 
-        // `a` fails and waits at the tail while `b` is sent
         run_next_attempt(&mut uploader).await;
         run_next_attempt(&mut uploader).await;
         assert_backoff(&mut uploader, 10).await;

@@ -148,12 +148,6 @@ pub mod gen_key_pair {
         assert!(keys.private_key.exists());
     }
 
-    async fn write_stub(file: &filesys::File) {
-        files::write_bytes(file, &[4, 4], WriteOptions::OVERWRITE_NONATOMIC)
-            .await
-            .unwrap();
-    }
-
     #[tokio::test]
     async fn failure_existing_files_overwrite_false() {
         let keys = key_files();
@@ -217,6 +211,12 @@ pub mod gen_key_pair {
             .await
             .unwrap());
     }
+
+    async fn write_stub(file: &filesys::File) {
+        files::write_bytes(file, &[4, 4], WriteOptions::OVERWRITE_NONATOMIC)
+            .await
+            .unwrap();
+    }
 }
 
 pub mod read_private_key {
@@ -270,19 +270,6 @@ pub mod read_private_key {
         assert!(result.is_err());
     }
 
-    async fn write_pem_and_read_private_key(pem: &str) -> Result<(), CryptErr> {
-        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let private_key_file = filesys::File::new(crypt_dir.path().join("private_key.pem"));
-        files::write_bytes(
-            &private_key_file,
-            pem.as_bytes(),
-            WriteOptions::OVERWRITE_NONATOMIC,
-        )
-        .await
-        .unwrap();
-        rsa::read_private_key(&private_key_file).await.map(|_| ())
-    }
-
     #[tokio::test]
     async fn unsupported_pem_label() {
         let pem = "-----BEGIN EC PRIVATE KEY-----\nAAAA\n-----END EC PRIVATE KEY-----\n";
@@ -302,6 +289,19 @@ pub mod read_private_key {
         let pem = "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n";
         let result = write_pem_and_read_private_key(pem).await.unwrap_err();
         assert!(matches!(result, CryptErr::ParsePrivateKeyErr(_)));
+    }
+
+    async fn write_pem_and_read_private_key(pem: &str) -> Result<(), CryptErr> {
+        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
+        let private_key_file = filesys::File::new(crypt_dir.path().join("private_key.pem"));
+        files::write_bytes(
+            &private_key_file,
+            pem.as_bytes(),
+            WriteOptions::OVERWRITE_NONATOMIC,
+        )
+        .await
+        .unwrap();
+        rsa::read_private_key(&private_key_file).await.map(|_| ())
     }
 }
 
@@ -352,19 +352,6 @@ pub mod read_public_key {
         assert!(result.is_err());
     }
 
-    async fn write_pem_and_read_public_key(pem: &str) -> Result<(), CryptErr> {
-        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let public_key_file = filesys::File::new(crypt_dir.path().join("public_key.pem"));
-        files::write_bytes(
-            &public_key_file,
-            pem.as_bytes(),
-            WriteOptions::OVERWRITE_NONATOMIC,
-        )
-        .await
-        .unwrap();
-        rsa::read_public_key(&public_key_file).await.map(|_| ())
-    }
-
     #[tokio::test]
     async fn unsupported_pem_label() {
         let pem = "-----BEGIN RSA PUBLIC KEY-----\nAAAA\n-----END RSA PUBLIC KEY-----\n";
@@ -377,6 +364,19 @@ pub mod read_public_key {
         let pem = "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n";
         let result = write_pem_and_read_public_key(pem).await.unwrap_err();
         assert!(matches!(result, CryptErr::ParsePublicKeyErr(_)));
+    }
+
+    async fn write_pem_and_read_public_key(pem: &str) -> Result<(), CryptErr> {
+        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
+        let public_key_file = filesys::File::new(crypt_dir.path().join("public_key.pem"));
+        files::write_bytes(
+            &public_key_file,
+            pem.as_bytes(),
+            WriteOptions::OVERWRITE_NONATOMIC,
+        )
+        .await
+        .unwrap();
+        rsa::read_public_key(&public_key_file).await.map(|_| ())
     }
 }
 
@@ -524,23 +524,6 @@ pub mod verify {
 pub mod golden {
     use super::*;
 
-    fn fixture_path(name: &str) -> PathBuf {
-        testdata_dir()
-            .subdir(PathBuf::from("crypt"))
-            .path()
-            .join(name)
-    }
-
-    fn fixture_file(name: &str) -> filesys::File {
-        filesys::File::new(fixture_path(name))
-    }
-
-    async fn fixture_bytes(name: &str) -> Vec<u8> {
-        files::read_bytes(&fixture_file(name))
-            .await
-            .unwrap_or_else(|err| panic!("read fixture {name}: {err}"))
-    }
-
     #[tokio::test]
     async fn sign_rs256_matches_golden_for_pkcs1_and_pkcs8() {
         let message = fixture_bytes("message.txt").await;
@@ -616,5 +599,22 @@ pub mod golden {
 
         let expected = String::from_utf8(fixture_bytes("fingerprint.txt").await).unwrap();
         assert_eq!(fingerprint, expected.trim_end());
+    }
+
+    async fn fixture_bytes(name: &str) -> Vec<u8> {
+        files::read_bytes(&fixture_file(name))
+            .await
+            .unwrap_or_else(|err| panic!("read fixture {name}: {err}"))
+    }
+
+    fn fixture_file(name: &str) -> filesys::File {
+        filesys::File::new(fixture_path(name))
+    }
+
+    fn fixture_path(name: &str) -> PathBuf {
+        testdata_dir()
+            .subdir(PathBuf::from("crypt"))
+            .path()
+            .join(name)
     }
 }

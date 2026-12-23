@@ -36,15 +36,6 @@ fn backend_value(id: &str) -> backend_client::BaseFileRule {
     }
 }
 
-fn request_failed(status: reqwest::StatusCode) -> ServiceErr {
-    ServiceErr::HTTPErr(HTTPErr::RequestFailed(RequestFailed {
-        request: HttpParams::get("http://test/cache-miss").meta().unwrap(),
-        status,
-        error: None,
-        trace: miru_daemon::trace!(),
-    }))
-}
-
 type ErrCase = (&'static str, ServiceErr, fn(&ServiceErr) -> bool);
 
 fn backend_errors() -> Vec<ErrCase> {
@@ -82,6 +73,15 @@ fn backend_errors() -> Vec<ErrCase> {
             |err| matches!(err, ServiceErr::SyncErr(SyncErr::MockErr(_))),
         ),
     ]
+}
+
+fn request_failed(status: reqwest::StatusCode) -> ServiceErr {
+    ServiceErr::HTTPErr(HTTPErr::RequestFailed(RequestFailed {
+        request: HttpParams::get("http://test/cache-miss").meta().unwrap(),
+        status,
+        error: None,
+        trace: miru_daemon::trace!(),
+    }))
 }
 
 pub mod get_file_rule {

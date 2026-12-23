@@ -62,21 +62,6 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         Ok(self.subscriber_rx.clone())
     }
 
-    fn schedule_cooldown_end_event(&self, wait: TimeDelta, source: CooldownEnd) {
-        if wait <= TimeDelta::zero() {
-            return;
-        }
-        // lint:allow(funccomment) — a second more, so the cooldown is over at its end event
-        let cooldown_secs = (wait.num_seconds().max(0) + 1) as u64;
-        let tx = self.subscriber_tx.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_secs(cooldown_secs)).await;
-            if let Err(err) = tx.send(SyncEvent::CooldownEnd(source)) {
-                error!("failed to send cooldown ended event: {:?}", err);
-            }
-        });
-    }
-
     pub(super) async fn get_sync_state(&self) -> Result<State, SyncErr> {
         Ok(self.state.clone())
     }
@@ -126,6 +111,21 @@ impl<HTTPClientT: http::ClientI> SyncerImpl<HTTPClientT> {
         }
 
         result.map(|_| ())
+    }
+
+    fn schedule_cooldown_end_event(&self, wait: TimeDelta, source: CooldownEnd) {
+        if wait <= TimeDelta::zero() {
+            return;
+        }
+        // lint:allow(funccomment) — a second more, so the cooldown is over at its end event
+        let cooldown_secs = (wait.num_seconds().max(0) + 1) as u64;
+        let tx = self.subscriber_tx.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(cooldown_secs)).await;
+            if let Err(err) = tx.send(SyncEvent::CooldownEnd(source)) {
+                error!("failed to send cooldown ended event: {:?}", err);
+            }
+        });
     }
 
     fn handle_sync_success(&mut self) -> TimeDelta {

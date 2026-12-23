@@ -93,8 +93,8 @@ impl Harness {
         self.sink.on_stable_file(stable, rule).await;
     }
 
-    async fn await_uploads(&mut self, n: usize) -> Vec<Job> {
-        for _ in 0..n {
+    async fn await_uploads(&mut self, count: usize) -> Vec<Job> {
+        for _ in 0..count {
             within(self.started_rx.recv())
                 .await
                 .expect("executor should have been driven");
@@ -165,7 +165,7 @@ async fn each_stable_file_becomes_a_job_in_order() {
     harness.deliver(b.clone(), &upload_rule()).await;
 
     let jobs = harness.await_uploads(2).await;
-    let files: Vec<_> = jobs.iter().map(|j| j.file.clone()).collect();
+    let files: Vec<_> = jobs.iter().map(|job| job.file.clone()).collect();
     assert_eq!(files, vec![a.file, b.file]);
 
     harness.shutdown().await;

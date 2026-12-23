@@ -65,7 +65,7 @@ impl Stores {
                 release_id.to_string(),
                 Release {
                     id: release_id.to_string(),
-                    file_rule_ids: rules.iter().map(|r| r.id.clone()).collect(),
+                    file_rule_ids: rules.iter().map(|rule| rule.id.clone()).collect(),
                     ..Default::default()
                 },
                 |_, _| false,
@@ -132,7 +132,7 @@ fn rule_with(id: &str, glob: &str, window_secs: i64) -> FileRule {
 }
 
 fn rule_ids(rules: &[FileRule]) -> BTreeSet<String> {
-    rules.iter().map(|r| r.id.clone()).collect()
+    rules.iter().map(|rule| rule.id.clone()).collect()
 }
 
 fn rule_id_set<const N: usize>(ids: [&str; N]) -> BTreeSet<String> {
@@ -153,9 +153,9 @@ where
         .expect("condition not met within timeout");
 }
 
-async fn await_nth_update_rules(scanner: &MockScanner, n: usize) -> Vec<FileRule> {
-    wait_until(|| scanner.update_rules_calls().len() == n).await;
-    scanner.update_rules_calls()[n - 1].1.clone()
+async fn await_nth_update_rules(scanner: &MockScanner, nth: usize) -> Vec<FileRule> {
+    wait_until(|| scanner.update_rules_calls().len() == nth).await;
+    scanner.update_rules_calls()[nth - 1].1.clone()
 }
 
 fn fire_sync_success(syncer: &MockSyncer) {
@@ -226,9 +226,9 @@ pub mod run {
     #[tokio::test]
     async fn shutdown_future_completes_run() {
         let stores = Arc::new(Stores::new().await);
-        let r1 = rule_with("r1", "/none/*.mcap", 0);
+        let rule1 = rule_with("r1", "/none/*.mcap", 0);
         stores
-            .seed_deployed("dpl", "rel", std::slice::from_ref(&r1))
+            .seed_deployed("dpl", "rel", std::slice::from_ref(&rule1))
             .await;
 
         let scanner = Arc::new(MockScanner::default());
@@ -309,21 +309,21 @@ pub mod run_impl {
     #[tokio::test]
     async fn startup_seeds_scanner_with_deployed_rules() {
         let stores = Arc::new(Stores::new().await);
-        let r1 = rule_with("r1", "/none/*.mcap", 0);
-        let r2 = rule_with("r2", "/none/*.mcap", 0);
-        stores.seed_deployed("dpl", "rel", &[r1, r2]).await;
+        let rule1 = rule_with("r1", "/none/*.mcap", 0);
+        let rule2 = rule_with("r2", "/none/*.mcap", 0);
+        stores.seed_deployed("dpl", "rel", &[rule1, rule2]).await;
 
-        let b = Bridge::start(
+        let bridge = Bridge::start(
             stores,
             Arc::new(MockScanner::default()),
             Arc::new(MockSyncer::default()),
         )
         .await;
 
-        let payload = await_nth_update_rules(&b.scanner, 1).await;
-        assert_eq!(b.scanner.update_rules_calls()[0].0.id, "dpl");
+        let payload = await_nth_update_rules(&bridge.scanner, 1).await;
+        assert_eq!(bridge.scanner.update_rules_calls()[0].0.id, "dpl");
         assert_eq!(rule_ids(&payload), rule_id_set(["r1", "r2"]));
-        assert_eq!(b.scanner.clear_rules_calls(), 0);
+        assert_eq!(bridge.scanner.clear_rules_calls(), 0);
     }
 
     // A SyncSuccess event re-resolves from disk: after mutating the deployed release to
@@ -331,26 +331,26 @@ pub mod run_impl {
     #[tokio::test]
     async fn sync_success_reresolves_changed_disk() {
         let stores = Arc::new(Stores::new().await);
-        let r1 = rule_with("r1", "/none/*.mcap", 0);
+        let rule1 = rule_with("r1", "/none/*.mcap", 0);
         stores
-            .seed_deployed("dpl", "rel", std::slice::from_ref(&r1))
+            .seed_deployed("dpl", "rel", std::slice::from_ref(&rule1))
             .await;
 
-        let b = Bridge::start(
+        let bridge = Bridge::start(
             stores,
             Arc::new(MockScanner::default()),
             Arc::new(MockSyncer::default()),
         )
         .await;
 
-        let payload = await_nth_update_rules(&b.scanner, 1).await;
+        let payload = await_nth_update_rules(&bridge.scanner, 1).await;
         assert_eq!(rule_ids(&payload), rule_id_set(["r1"]));
 
-        b.stores.put_rule("r2", "/none/*.mcap").await;
-        b.stores.set_release_rules("rel", &["r1", "r2"]).await;
+        bridge.stores.put_rule("r2", "/none/*.mcap").await;
+        bridge.stores.set_release_rules("rel", &["r1", "r2"]).await;
 
-        fire_sync_success(&b.syncer);
-        let payload = await_nth_update_rules(&b.scanner, 2).await;
+        fire_sync_success(&bridge.syncer);
+        let payload = await_nth_update_rules(&bridge.scanner, 2).await;
         assert_eq!(rule_ids(&payload), rule_id_set(["r1", "r2"]));
     }
 }
@@ -364,19 +364,19 @@ pub mod resolve_and_push {
         let stores = Arc::new(Stores::new().await);
         stores.seed_queued("dpl", "rel").await;
 
-        let b = Bridge::start(
+        let bridge = Bridge::start(
             stores,
             Arc::new(MockScanner::default()),
             Arc::new(MockSyncer::default()),
         )
         .await;
 
-        wait_until(|| b.scanner.clear_rules_calls() == 1).await;
-        assert_eq!(b.scanner.update_rules_calls().len(), 0);
+        wait_until(|| bridge.scanner.clear_rules_calls() == 1).await;
+        assert_eq!(bridge.scanner.update_rules_calls().len(), 0);
 
-        fire_sync_success(&b.syncer);
-        wait_until(|| b.scanner.clear_rules_calls() == 2).await;
-        assert_eq!(b.scanner.update_rules_calls().len(), 0);
+        fire_sync_success(&bridge.syncer);
+        wait_until(|| bridge.scanner.clear_rules_calls() == 2).await;
+        assert_eq!(bridge.scanner.update_rules_calls().len(), 0);
     }
 
     // A resolve error does not stop the worker.
@@ -398,7 +398,7 @@ pub mod resolve_and_push {
             .await
             .unwrap();
 
-        let b = Bridge::start(
+        let bridge = Bridge::start(
             stores,
             Arc::new(MockScanner::default()),
             Arc::new(MockSyncer::default()),
@@ -406,18 +406,18 @@ pub mod resolve_and_push {
         .await;
 
         wait_until(|| true).await;
-        assert_eq!(b.scanner.update_rules_calls().len(), 0);
-        assert_eq!(b.scanner.clear_rules_calls(), 0);
+        assert_eq!(bridge.scanner.update_rules_calls().len(), 0);
+        assert_eq!(bridge.scanner.clear_rules_calls(), 0);
 
-        b.stores.put_rule("r1", "/none/*.mcap").await;
-        b.stores.set_release_rules("absent", &["r1"]).await;
+        bridge.stores.put_rule("r1", "/none/*.mcap").await;
+        bridge.stores.set_release_rules("absent", &["r1"]).await;
         // lint:allow(funccomment) — an event sent before the worker subscribes is never seen
         wait_until(|| {
-            fire_sync_success(&b.syncer);
-            !b.scanner.update_rules_calls().is_empty()
+            fire_sync_success(&bridge.syncer);
+            !bridge.scanner.update_rules_calls().is_empty()
         })
         .await;
-        let payload = b.scanner.update_rules_calls()[0].1.clone();
+        let payload = bridge.scanner.update_rules_calls()[0].1.clone();
         assert_eq!(rule_ids(&payload), rule_id_set(["r1"]));
     }
 
@@ -425,9 +425,9 @@ pub mod resolve_and_push {
     #[tokio::test]
     async fn update_rules_error_worker_survives() {
         let stores = Arc::new(Stores::new().await);
-        let r1 = rule_with("r1", "/none/*.mcap", 0);
+        let rule1 = rule_with("r1", "/none/*.mcap", 0);
         stores
-            .seed_deployed("dpl", "rel", std::slice::from_ref(&r1))
+            .seed_deployed("dpl", "rel", std::slice::from_ref(&rule1))
             .await;
 
         let scanner = Arc::new(MockScanner::default());
@@ -439,13 +439,13 @@ pub mod resolve_and_push {
                 },
             ))
         });
-        let b = Bridge::start(stores, scanner, Arc::new(MockSyncer::default())).await;
+        let bridge = Bridge::start(stores, scanner, Arc::new(MockSyncer::default())).await;
 
-        wait_until(|| b.scanner.update_rules_calls().len() == 1).await;
+        wait_until(|| bridge.scanner.update_rules_calls().len() == 1).await;
 
-        b.scanner.set_update_rules(|| Ok(()));
-        fire_sync_success(&b.syncer);
-        wait_until(|| b.scanner.update_rules_calls().len() == 2).await;
+        bridge.scanner.set_update_rules(|| Ok(()));
+        fire_sync_success(&bridge.syncer);
+        wait_until(|| bridge.scanner.update_rules_calls().len() == 2).await;
     }
 
     // A clear_rules error does not stop the worker.
@@ -463,13 +463,13 @@ pub mod resolve_and_push {
                 },
             ))
         });
-        let b = Bridge::start(stores, scanner, Arc::new(MockSyncer::default())).await;
+        let bridge = Bridge::start(stores, scanner, Arc::new(MockSyncer::default())).await;
 
-        wait_until(|| b.scanner.clear_rules_calls() == 1).await;
+        wait_until(|| bridge.scanner.clear_rules_calls() == 1).await;
 
-        b.scanner.set_clear_rules(|| Ok(()));
-        fire_sync_success(&b.syncer);
-        wait_until(|| b.scanner.clear_rules_calls() == 2).await;
-        assert_eq!(b.scanner.update_rules_calls().len(), 0);
+        bridge.scanner.set_clear_rules(|| Ok(()));
+        fire_sync_success(&bridge.syncer);
+        wait_until(|| bridge.scanner.clear_rules_calls() == 2).await;
+        assert_eq!(bridge.scanner.update_rules_calls().len(), 0);
     }
 }
