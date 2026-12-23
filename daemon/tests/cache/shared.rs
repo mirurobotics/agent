@@ -175,8 +175,10 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn noop_when_present() {
-                $crate::cache::shared::write_if_absent::noop_when_present_impl($spawn_cache().await)
-                    .await;
+                $crate::cache::shared::write_if_absent::noop_when_present_impl(
+                    $spawn_cache().await,
+                )
+                .await;
             }
         }
 
@@ -199,8 +201,10 @@ macro_rules! shared_cache_tests {
 
             #[tokio::test]
             async fn empty_cache() {
-                $crate::cache::shared::prune::empty_cache_impl($spawn_cache_with_capacity(10).await)
-                    .await;
+                $crate::cache::shared::prune::empty_cache_impl(
+                    $spawn_cache_with_capacity(10).await,
+                )
+                .await;
             }
 
             #[tokio::test]
