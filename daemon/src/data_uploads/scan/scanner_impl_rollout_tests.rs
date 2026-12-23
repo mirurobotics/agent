@@ -123,9 +123,9 @@ async fn update_rules_invalid_glob_deploys_nothing() {
         .unwrap_err();
     assert!(matches!(
         err,
-        crate::data_uploads::scan::ScanErr::FileSysErr(
-            crate::filesys::FileSysErr::InvalidGlobErr(_)
-        )
+        crate::data_uploads::scan::ScanErr::FileSysErr(crate::filesys::FileSysErr::InvalidGlobErr(
+            _
+        ))
     ));
 
     scan_once(&mut scanner).await;
