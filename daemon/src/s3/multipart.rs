@@ -425,8 +425,12 @@ mod tests {
     pub mod stalls;
 
     /// Uploads only the parts that have not landed, and never aborts on failure.
+    #[path = "."]
     pub mod resume {
         use super::*;
+
+        #[path = "multipart_resume_failure_tests.rs"]
+        mod resume_failure;
 
         const NO_SUCH_UPLOAD_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Error><Code>NoSuchUpload</Code><Message>The specified upload does not exist.</Message></Error>"#;
@@ -456,28 +460,6 @@ mod tests {
             );
 
             assert_complete_manifest(&replay, &[(1, "landed-1"), (2, "fresh-2")]);
-        }
-
-        #[tokio::test]
-        async fn resume_expired_upload_maps_to_no_such_upload() {
-            let temp_file = two_part_file().await;
-            let src = source_of(&temp_file).await;
-
-            let (store, replay) = store_with(vec![ReplayEvent::new(
-                list_parts_req(),
-                resp_xml(404, NO_SUCH_UPLOAD_XML),
-            )]);
-
-            let err = store
-                .resume_multipart_upload(src, &obj("big.bin"), UPLOAD_ID)
-                .await
-                .unwrap_err();
-
-            assert!(matches!(err, S3Err::NoSuchUploadErr(_)));
-            assert!(matches!(err.code(), Code::ResourceNotFound));
-            assert_eq!(err.http_status().as_u16(), 404);
-
-            assert_eq!(actual_shapes(&replay), vec![list_parts_shape()]);
         }
 
         #[tokio::test]
@@ -553,31 +535,6 @@ mod tests {
         }
 
         #[tokio::test]
-        async fn resume_part_failure_does_not_abort() {
-            let temp_file = two_part_file().await;
-            let src = source_of(&temp_file).await;
-
-            let (store, replay) = store_with(vec![
-                ReplayEvent::new(
-                    list_parts_req(),
-                    list_parts_resp(&[(1, "\"landed-1\"", PART_SIZE)], None),
-                ),
-                ReplayEvent::new(upload_part_req(2), access_denied_resp()),
-            ]);
-
-            let err = store
-                .resume_multipart_upload(src, &obj("big.bin"), UPLOAD_ID)
-                .await
-                .unwrap_err();
-            assert!(matches!(err, S3Err::RequestFailedErr(_)));
-
-            assert_eq!(
-                actual_shapes(&replay),
-                vec![list_parts_shape(), upload_part_shape(2)]
-            );
-        }
-
-        #[tokio::test]
         async fn resume_zero_landed_uploads_all() {
             let temp_file = two_part_file().await;
             let src = source_of(&temp_file).await;
@@ -632,34 +589,6 @@ mod tests {
             );
 
             assert_complete_manifest(&replay, &[(1, "landed-1"), (2, "landed-2")]);
-        }
-
-        #[tokio::test]
-        async fn resume_of_an_existing_object_is_aborted() {
-            let temp_file = two_part_file().await;
-            let src = source_of(&temp_file).await;
-
-            let (store, replay) = store_with(vec![
-                ReplayEvent::new(
-                    list_parts_req(),
-                    list_parts_resp(
-                        &[(1, "\"landed-1\"", PART_SIZE), (2, "\"landed-2\"", 1024)],
-                        None,
-                    ),
-                ),
-                ReplayEvent::new(complete_req(), precondition_failed_resp()),
-                ReplayEvent::new(abort_req(), resp(204, &[])),
-            ]);
-
-            store
-                .resume_multipart_upload(src, &obj("big.bin"), UPLOAD_ID)
-                .await
-                .unwrap();
-
-            assert_eq!(
-                actual_shapes(&replay),
-                vec![list_parts_shape(), complete_shape(), abort_shape()]
-            );
         }
 
         async fn two_part_file() -> test_files::TempFile {
