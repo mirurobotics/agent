@@ -2,7 +2,7 @@
 use super::*;
 
 #[tokio::test]
-async fn staged_target_queued_activity() {
+async fn staged_target_queued_activity_is_archived() {
     let fixture = Fixture::new().await;
 
     let dpl = make_deployment(
@@ -31,7 +31,7 @@ async fn staged_target_queued_activity() {
 }
 
 #[tokio::test]
-async fn archived_target_queued_activity() {
+async fn archived_target_queued_activity_is_archived() {
     let fixture = Fixture::new().await;
 
     let dpl = make_deployment(
@@ -60,7 +60,7 @@ async fn archived_target_queued_activity() {
 }
 
 #[tokio::test]
-async fn archived_target_drifted_activity() {
+async fn archived_target_drifted_activity_is_archived() {
     let fixture = Fixture::new().await;
 
     let dpl = make_deployment(
@@ -89,7 +89,7 @@ async fn archived_target_drifted_activity() {
 }
 
 #[tokio::test]
-async fn archived_target_staged_activity() {
+async fn archived_target_staged_activity_is_archived() {
     let fixture = Fixture::new().await;
 
     let dpl = make_deployment(
@@ -163,7 +163,7 @@ async fn steady_state_deployed_is_noop() {
 }
 
 #[tokio::test]
-async fn target_deployed_in_cooldown() {
+async fn target_deployed_in_cooldown_waits() {
     let fixture = Fixture::new().await;
 
     let mut dpl = make_deployment("dpl-wait", DplTarget::Deployed, DplActivity::Queued, vec![]);
@@ -194,7 +194,7 @@ async fn target_deployed_in_cooldown() {
 }
 
 #[tokio::test]
-async fn actionable_in_cooldown() {
+async fn actionable_in_cooldown_waits() {
     let fixture = Fixture::new().await;
 
     let mut dpl = make_deployment(
