@@ -194,8 +194,8 @@ pub mod bytes;
 #[path = "files_text.rs"]
 pub mod text;
 
-#[path = "files_metadata_and_permissions.rs"]
-pub mod metadata_and_permissions;
+#[path = "files_metadata.rs"]
+pub mod metadata;
 
 pub mod glob {
     use super::*;
@@ -262,56 +262,5 @@ pub mod validate_glob {
             files::validate_glob("/logs/[ab.log").unwrap_err(),
             FileSysErr::InvalidGlobErr { .. }
         ));
-    }
-}
-
-pub mod last_modified {
-    use super::*;
-
-    #[tokio::test]
-    async fn doesnt_exist() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("nonexistent-file");
-
-        assert!(matches!(
-            files::last_modified(&file).await.unwrap_err(),
-            FileSysErr::PathDoesNotExistErr { .. }
-        ));
-    }
-
-    #[tokio::test]
-    async fn success() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("test-file");
-        files::write_string(&file, "test", WriteOptions::default())
-            .await
-            .unwrap();
-        let modified = files::last_modified(&file).await.unwrap();
-        assert!(modified.elapsed().unwrap() < std::time::Duration::from_secs(1));
-    }
-}
-
-pub mod size {
-    use super::*;
-
-    #[tokio::test]
-    async fn doesnt_exist() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("nonexistent-file");
-
-        assert!(matches!(
-            files::size(&file).await.unwrap_err(),
-            FileSysErr::PathDoesNotExistErr { .. }
-        ));
-    }
-
-    #[tokio::test]
-    async fn success() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("test-file");
-        files::write_string(&file, "test", WriteOptions::ATOMIC)
-            .await
-            .unwrap();
-        assert_eq!(files::size(&file).await.unwrap(), 4);
     }
 }
