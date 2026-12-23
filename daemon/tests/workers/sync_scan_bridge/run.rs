@@ -59,8 +59,7 @@ async fn stream_end_idles_until_shutdown() {
 
     let scanner = Arc::new(MockScanner::default());
     let syncer = Arc::new(MockSyncer::default());
-    let (mut handle, shutdown_tx) =
-        spawn_bridge(scanner.clone(), syncer.clone(), stores.clone());
+    let (mut handle, shutdown_tx) = spawn_bridge(scanner.clone(), syncer.clone(), stores.clone());
 
     wait_until(|| scanner.clear_rules_calls() == 1).await;
 
