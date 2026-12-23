@@ -2,10 +2,7 @@
 use crate::sync::syncer::tests::*;
 use miru_daemon::filesys::Overwrite;
 use miru_daemon::models::{DplActivity, DplErrStatus, DplTarget};
-use miru_daemon::sync::syncer::{CooldownEnd, SyncEvent, SyncFailure};
-
-// external crates
-use tokio::sync::watch;
+use miru_daemon::sync::syncer::SyncFailure;
 
 #[tokio::test(start_paused = true)]
 async fn sync_success() {
