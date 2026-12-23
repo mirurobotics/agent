@@ -170,6 +170,58 @@ async fn deploy_failure_blocks_removals_but_not_archives() {
 }
 
 #[tokio::test]
+async fn deploy_error_preserves_old_deployment_files() {
+    let fixture = Fixture::new().await;
+
+    let ci_old = make_cfg_inst(fixture.fixture_path("old-config.json"));
+    fixture
+        .seed_cfg_inst(&ci_old, r#"{"old": true}"#.into())
+        .await;
+
+    fixture.deploy("dpl-old", &[&ci_old]).await;
+
+    let old_file = File::new(&ci_old.filepath);
+    assert!(
+        old_file.exists(),
+        "old file should exist after initial deploy"
+    );
+
+    let ci_new = make_cfg_inst(fixture.fixture_path("new-config.json"));
+    fixture.seed_cfg_inst_index_only(&ci_new).await;
+
+    fixture.seed_for_deploy("dpl-new", &[&ci_new]).await;
+
+    fixture.seed_for_removal("dpl-old", &[&ci_old]).await;
+
+    let outcomes = fixture.apply().await.unwrap();
+
+    assert_eq!(
+        outcomes.len(),
+        1,
+        "the removal should be skipped because the deploy failed"
+    );
+    assert_eq!(
+        ComparableOutcome::from(&outcomes[0]),
+        ComparableOutcome {
+            id: "dpl-new".into(),
+            activity: DplActivity::Queued,
+            error_status: DplErrStatus::Retrying,
+            attempts: 1,
+            has_error: true,
+            has_wait: true,
+            in_cooldown: true,
+            transitioned: true,
+        }
+    );
+    assert!(matches!(outcomes[0].error, Some(DeployErr::CacheErr(_))));
+
+    assert!(
+        old_file.exists(),
+        "old deployment file should survive when the new deploy fails"
+    );
+}
+
+#[tokio::test]
 async fn waits_processed_on_deploy_failure() {
     let fixture = Fixture::new().await;
 
