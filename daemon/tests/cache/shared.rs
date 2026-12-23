@@ -17,7 +17,7 @@ type SpawnedCache<ImplT> = (TempDir, Cache<ImplT, String, String>, JoinHandle<()
 macro_rules! shared_cache_tests {
     ($spawn_cache:expr, $spawn_cache_with_capacity:expr) => {
         $crate::cache::harnesses::cache_suite_emit! {
-            shared, $spawn_cache, $spawn_cache_with_capacity,
+            $spawn_cache, $spawn_cache_with_capacity,
             shutdown {
                 default: [shutdown],
             },
@@ -73,9 +73,24 @@ macro_rules! shared_cache_tests {
             get_dirty_entries {
                 default: [get_dirty_entries],
             },
-        }
-        $crate::cache::harnesses::cache_suite_tests! {
-            shared, $spawn_cache, $spawn_cache_with_capacity
+            find_entries_where {
+                default: [find_entries_where],
+            },
+            find_where {
+                default: [find_where],
+            },
+            find_one_entry_optional {
+                default: [find_one_entry_optional],
+            },
+            find_one_optional {
+                default: [find_one_optional],
+            },
+            find_one_entry {
+                default: [find_one_entry],
+            },
+            find_one {
+                default: [find_one],
+            },
         }
     };
 }

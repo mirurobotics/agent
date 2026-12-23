@@ -2,7 +2,6 @@
 use std::path::PathBuf;
 
 // internal crates
-use crate::cache_impl_tests;
 use crate::test_utils::filesys::{dirs as test_dirs, files as test_files};
 use miru_daemon::cache::{CacheImpl, DirCacheImpl};
 use miru_daemon::filesys::{Overwrite, PathExt};
@@ -13,10 +12,6 @@ use tracing::{debug, error, info, trace, warn};
 
 type TestCache = DirCacheImpl<String, String>;
 
-async fn new_cache() -> (test_dirs::TempDir, TestCache) {
-    new_cache_with_capacity(1000).await
-}
-
 #[tokio::test]
 async fn new() {
     let tmp = test_dirs::temp("testing").unwrap();
@@ -26,8 +21,6 @@ async fn new() {
 
     let _ = TestCache::new(dir.clone(), 1000).await.unwrap();
 }
-
-cache_impl_tests!(new_cache, new_cache_with_capacity);
 
 #[tokio::test]
 async fn prune_invalid_entries_reduces_below_capacity() {
@@ -60,11 +53,4 @@ async fn prune_invalid_entries_reduces_below_capacity() {
     }
 
     assert_eq!(cache.size().await.unwrap(), 3);
-}
-
-async fn new_cache_with_capacity(capacity: usize) -> (test_dirs::TempDir, TestCache) {
-    let tmp = test_dirs::temp("testing").unwrap();
-    let dir = tmp.subdir(PathBuf::from("cache"));
-    let cache = TestCache::new(dir, capacity).await.unwrap();
-    (tmp, cache)
 }

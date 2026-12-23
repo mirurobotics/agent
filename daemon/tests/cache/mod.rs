@@ -1,4 +1,3 @@
-pub mod cache_impl;
 pub mod dir;
 pub mod dir_impl;
 pub mod errors;
