@@ -264,8 +264,10 @@ macro_rules! cache_impl_tests {
 
             #[tokio::test]
             async fn find_one_entry() {
-                $crate::cache::cache_impl::find_one_entry::find_one_entry_impl($spawn_cache().await)
-                    .await;
+                $crate::cache::cache_impl::find_one_entry::find_one_entry_impl(
+                    $spawn_cache().await,
+                )
+                .await;
             }
         }
 
