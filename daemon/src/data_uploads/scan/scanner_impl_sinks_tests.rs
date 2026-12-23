@@ -17,8 +17,8 @@ async fn sink_receives_stable_file_payload() {
         .unwrap();
     let file = write(&dir, "emit.mcap", b"aaaa").await;
 
-    let digest = "sha256:61be55a8e2f6b4e172338bddf184d6dbee29c98853e0a0485ecee7f27b9af0b4"
-        .to_string();
+    let digest =
+        "sha256:61be55a8e2f6b4e172338bddf184d6dbee29c98853e0a0485ecee7f27b9af0b4".to_string();
     let mtime = files::last_modified(&file).await.unwrap();
     let expected = StableFile {
         file: file.clone(),
