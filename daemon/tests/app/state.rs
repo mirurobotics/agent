@@ -15,20 +15,12 @@ use miru_daemon::deploy::fsm;
 use miru_daemon::disk::{Capacities, DiskErr, Layout};
 use miru_daemon::filesys::{dirs, files, Dir, FileSysErr, PathExt, WriteOptions};
 use miru_daemon::http;
-use miru_daemon::logs;
 use miru_daemon::models::{self, Device, DeviceStatus};
 use miru_daemon::server::ServerErr;
 use miru_daemon::sync::SyncerExt;
 
 // external crates
 use chrono::Utc;
-use tokio::time::Duration;
-
-// Outer wall-clock net around join handles in each test. Purely hang
-// protection -- its value is NOT part of the verified behavior. It
-// must absorb coverage-instrumented, loaded-machine runs, so keep it
-// generous; on success it never elapses and costs nothing.
-const HANG_GUARD: Duration = Duration::from_secs(60);
 
 type ShutdownHandle = Pin<Box<dyn Future<Output = ()> + Send>>;
 
