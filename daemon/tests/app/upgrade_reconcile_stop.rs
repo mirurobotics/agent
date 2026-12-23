@@ -157,8 +157,10 @@ async fn missing_key_is_validation_error_with_pending_stop() {
     let (layout, _tmp) = prepare_layout("upgrade_missing_key").await;
     files::delete(&layout.auth().private_key()).await.unwrap();
     let mock = make_mock_client(backend_device("dvc_new", "new"));
+    let latch = Latch::new();
+    latch.trigger();
 
-    let result = reconcile(&layout, mock.as_ref(), "v1.0.0", no_sleep, &Latch::new()).await;
+    let result = reconcile(&layout, mock.as_ref(), "v1.0.0", no_sleep, &latch).await;
 
     assert!(matches!(
         result,
