@@ -49,6 +49,7 @@ async fn resolve_error_worker_survives() {
     .await;
 
     wait_until_all_tasks_idle().await;
+    tokio::time::resume();
     assert_eq!(bridge.scanner.update_rules_calls().len(), 0);
     assert_eq!(bridge.scanner.clear_rules_calls(), 0);
 
