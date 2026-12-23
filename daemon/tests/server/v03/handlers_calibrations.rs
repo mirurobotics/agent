@@ -154,25 +154,10 @@ async fn get_content_returns_404_for_a_non_uuid_report_id() {
     assert_eq!(error_code(&bytes), "resource_not_found");
 }
 
-fn error_code(bytes: &[u8]) -> String {
-    let actual: openapi::ErrorResponse = serde_json::from_slice(bytes).unwrap();
-    actual.error.code
-}
-
 async fn report(fixture: &Fixture) -> openapi::CreateCalibrationResponse {
     let (status, bytes) = fixture.post_json(URI, request("yaml", "offset: 1\n")).await;
     assert_eq!(status, StatusCode::OK);
     serde_json::from_slice(&bytes).unwrap()
-}
-
-fn request(format: &str, data: &str) -> String {
-    json!({
-        "component": "arm-left",
-        "serial_number": "SN-1",
-        "reported_by": "Ada Lovelace",
-        "content": { "format": format, "data": data },
-    })
-    .to_string()
 }
 
 #[tokio::test]
@@ -284,4 +269,19 @@ async fn create_returns_507_when_the_store_is_full() {
     let (status, bytes) = fixture.post_json(URI, request("json", "{}")).await;
     assert_eq!(status, StatusCode::INSUFFICIENT_STORAGE);
     assert_eq!(error_code(&bytes), "calibration_store_full");
+}
+
+fn error_code(bytes: &[u8]) -> String {
+    let actual: openapi::ErrorResponse = serde_json::from_slice(bytes).unwrap();
+    actual.error.code
+}
+
+fn request(format: &str, data: &str) -> String {
+    json!({
+        "component": "arm-left",
+        "serial_number": "SN-1",
+        "reported_by": "Ada Lovelace",
+        "content": { "format": format, "data": data },
+    })
+    .to_string()
 }
