@@ -8,7 +8,7 @@ mod sweep_identity;
 mod sweep_failure;
 
 // Pins the walk's exactly-once guarantee: a not-due entry at the head
-// is requeued at the tail and must not stop the pass — a due job
+// is skipped in place and must not stop the pass — a due job
 // behind it still deletes in the same sweep.
 #[tokio::test]
 async fn due_entry_behind_a_not_due_entry_is_still_swept() {
@@ -91,7 +91,7 @@ async fn zero_delay_entry_is_deleted_on_first_sweep() {
 }
 
 #[tokio::test]
-async fn each_drop_is_persisted_before_the_next_job() {
+async fn sweep_persists_the_drop_and_keeps_the_waiting_job() {
     let dir = test_dirs::temp("delete-sweep-persist").unwrap();
     let state_path = dir.file("delete_queue.json");
     let due = temp_file(b"aaaa").await;

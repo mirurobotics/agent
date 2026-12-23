@@ -1,5 +1,6 @@
 // internal crates
 use super::*;
+use crate::test_utils::filesys::abs_path;
 
 mod subdir {
     use super::*;
@@ -16,7 +17,7 @@ mod subdir {
     fn nested_subdir_leading_slash() {
         let base_path = PathBuf::from("base").join("path");
         let base_dir = filesys::Dir::new(base_path);
-        let nested_path = PathBuf::from("root").join("subdir");
+        let nested_path = abs_path("/root/subdir");
         let nested = base_dir.subdir(nested_path);
 
         let expected_path = PathBuf::from("base")
@@ -64,7 +65,7 @@ mod subdir {
     #[test]
     fn with_absolute_path_component() {
         let dir = filesys::Dir::new(PathBuf::from("test"));
-        let path_component = PathBuf::from("absolute").join("path");
+        let path_component = abs_path("/absolute/path");
         let subdir = dir.subdir(path_component);
         assert_eq!(
             subdir.path(),

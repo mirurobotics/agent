@@ -2,7 +2,6 @@
 use std::collections::BTreeSet;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
 // internal crates
@@ -14,33 +13,7 @@ use crate::data_uploads::scan::{
 };
 use crate::filesys::{files, Dir, File, PathExt, WriteOptions};
 use crate::models::{FileRule, FileRuleUpload};
-use crate::test_utils::filesys::dirs as test_dirs;
-
-// external crates
-use chrono::{DateTime, Utc};
-
-/// A clock that tests step forward independently of wall-clock time.
-#[derive(Clone)]
-pub struct Clock {
-    secs: Arc<AtomicI64>,
-}
-
-impl Clock {
-    pub(super) fn new(start_secs: i64) -> Self {
-        Self {
-            secs: Arc::new(AtomicI64::new(start_secs)),
-        }
-    }
-
-    pub(super) fn now_fn(&self) -> impl Fn() -> DateTime<Utc> {
-        let secs = self.secs.clone();
-        move || DateTime::from_timestamp(secs.load(Ordering::SeqCst), 0).unwrap()
-    }
-
-    pub(super) fn advance(&self, secs: i64) {
-        self.secs.fetch_add(secs, Ordering::SeqCst);
-    }
-}
+use crate::test_utils::{filesys::dirs as test_dirs, step_clock::Clock};
 
 pub(super) fn retention_only_rule(rule_id: &str, glob: &str, window_secs: i64) -> FileRule {
     FileRule {

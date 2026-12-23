@@ -4,7 +4,9 @@ use std::pin::Pin;
 use std::sync::Mutex;
 
 // internal crates
-use crate::data_uploads::scan::{scanner_impl::tests::*, sink::StableFileSink};
+use crate::data_uploads::scan::{
+    scanner_impl::tests::*, sink::StableFileSink, state_fixtures::HASH_AAAA,
+};
 use crate::models::FileRule;
 
 // external crates
@@ -26,13 +28,11 @@ async fn sink_receives_stable_file_payload() {
         .unwrap();
     let file = write(&dir, "emit.mcap", b"aaaa").await;
 
-    let digest =
-        "sha256:61be55a8e2f6b4e172338bddf184d6dbee29c98853e0a0485ecee7f27b9af0b4".to_string();
     let mtime = files::last_modified(&file).await.unwrap();
     let expected = StableFile {
         file: file.clone(),
         size: 4,
-        digest,
+        digest: HASH_AAAA.to_string(),
         mtime: DateTime::<Utc>::from(mtime),
         mtime_aliases: vec![],
         first_observed_at: DateTime::from_timestamp(1000, 0).unwrap(),

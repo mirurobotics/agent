@@ -1,10 +1,10 @@
 //! Unit-test fixture subset mounted by `daemon/src/lib.rs` as `crate::test_utils`.
 //!
-//! Every file reached from here is also compiled inside the integration crate
-//! (`daemon/tests/mod.rs`) under a different parent module. Fixture sources must
-//! therefore name the library as `miru_daemon::` and reach sibling fixtures only
-//! through `super::` within `test_utils/` — never `crate::mocks::…` or
-//! `crate::sync::…`, which resolve differently in the two trees.
+//! Every file reached from here except `step_clock.rs` is also compiled inside
+//! the integration crate (`daemon/tests/mod.rs`) under a different parent module.
+//! Fixture sources must therefore name the library as `miru_daemon::` and reach
+//! sibling fixtures only through `super::` within `test_utils/` — never
+//! `crate::mocks::…` or `crate::sync::…`, which resolve differently in the two trees.
 
 #[path = "../mocks/calibration_sender.rs"]
 pub mod calibration_sender;
@@ -22,6 +22,8 @@ pub mod http_requests;
 pub mod mqtt;
 #[path = "retention.rs"]
 pub mod retention;
+#[path = "step_clock.rs"]
+pub mod step_clock;
 #[path = "sync.rs"]
 pub mod sync;
 #[path = "../sync/sync_fixtures.rs"]
