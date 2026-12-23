@@ -321,6 +321,9 @@ mod tests {
     mod sweep {
         use super::*;
 
+        #[path = "deleter_impl_sweep_identity_tests.rs"]
+        mod sweep_identity;
+
         #[path = "deleter_impl_sweep_failure_tests.rs"]
         mod sweep_failure;
 
