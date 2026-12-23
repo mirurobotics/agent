@@ -419,7 +419,6 @@ pub mod routes {
         }
     }
 
-    #[path = "."]
     #[path = "handlers_calibrations.rs"]
     mod calibrations;
 }
