@@ -279,6 +279,7 @@ impl Store {
 }
 
 #[cfg(test)]
+#[path = "."]
 mod tests {
     // standard crates
     use std::collections::HashMap;
@@ -299,70 +300,10 @@ mod tests {
     use aws_smithy_types::body::SdkBody;
     use tokio::time::Instant;
 
+    #[path = "multipart_parts_tests.rs"]
+    mod parts;
+
     const BUCKET: &str = "test-bucket";
-
-    #[test]
-    fn part_size_uses_fixed_size_below_the_part_ceiling() {
-        assert_eq!(Store::part_size_for(0), PART_SIZE);
-        assert_eq!(Store::part_size_for(PART_SIZE), PART_SIZE);
-        assert_eq!(Store::part_size_for(PART_SIZE * MAX_PARTS), PART_SIZE);
-    }
-
-    #[test]
-    fn part_size_grows_to_stay_under_the_part_ceiling() {
-        let size = PART_SIZE * MAX_PARTS + 1;
-        let part = Store::part_size_for(size);
-        assert!(part > PART_SIZE);
-        assert!(size.div_ceil(part) <= MAX_PARTS);
-    }
-
-    #[test]
-    fn part_size_never_drops_below_the_minimum() {
-        assert!(Store::part_size_for(0) >= MIN_PART_SIZE);
-    }
-
-    #[test]
-    fn part_plan_final_part_carries_the_remainder() {
-        assert_eq!(
-            Store::part_plan(PART_SIZE + 1024),
-            vec![(1, 0, PART_SIZE), (2, PART_SIZE, 1024)]
-        );
-    }
-
-    #[test]
-    fn part_plan_exact_multiple_has_no_trailing_zero_part() {
-        assert_eq!(
-            Store::part_plan(3 * PART_SIZE),
-            vec![
-                (1, 0, PART_SIZE),
-                (2, PART_SIZE, PART_SIZE),
-                (3, 2 * PART_SIZE, PART_SIZE),
-            ]
-        );
-    }
-
-    #[test]
-    fn part_plan_single_full_part() {
-        assert_eq!(Store::part_plan(PART_SIZE), vec![(1, 0, PART_SIZE)]);
-    }
-
-    #[test]
-    fn part_plan_grown_size_fits_limit_and_covers_all() {
-        let size = PART_SIZE * MAX_PARTS + 1;
-        let plan = Store::part_plan(size);
-
-        assert!(plan.len() as u64 <= MAX_PARTS);
-
-        let mut expected_offset: u64 = 0;
-        let mut total_len: u64 = 0;
-        for (i, &(part_number, offset, len)) in plan.iter().enumerate() {
-            assert_eq!(part_number, (i + 1) as i32);
-            assert_eq!(offset, expected_offset);
-            expected_offset += len;
-            total_len += len;
-        }
-        assert_eq!(total_len, size, "the parts should cover every byte once");
-    }
 
     const UPLOAD_ID: &str = "test-upload-id";
 
@@ -478,8 +419,12 @@ mod tests {
     }
 
     /// A tiny file fits one part, which still drives create, upload_part, complete and abort.
+    #[path = "."]
     pub mod put {
         use super::*;
+
+        #[path = "multipart_put_failure_tests.rs"]
+        mod put_failure;
 
         #[tokio::test]
         async fn small_file_uploads_as_single_part() {
@@ -653,123 +598,6 @@ mod tests {
                 actual_shapes(&replay),
                 vec![create_shape(), upload_part_shape(1), abort_shape()]
             );
-        }
-
-        #[tokio::test]
-        async fn create_failure_maps_to_request_failed() {
-            let key = "big.bin";
-            let src = temp_file_with(b"multipart-body").await;
-
-            let (store, _replay) =
-                store_with(vec![ReplayEvent::new(create_req(), access_denied_resp())]);
-
-            let err = store
-                .put_multipart(source_of(&src).await, &obj(key), &HashMap::new())
-                .await
-                .unwrap_err();
-            assert!(matches!(err, S3Err::RequestFailedErr(_)));
-        }
-
-        #[tokio::test]
-        async fn part_failure_triggers_abort() {
-            let key = "big.bin";
-            let src = temp_file_with(b"multipart-body").await;
-
-            let (store, replay) = store_with(vec![
-                ReplayEvent::new(create_req(), create_resp()),
-                ReplayEvent::new(upload_part_req(1), access_denied_resp()),
-                ReplayEvent::new(abort_req(), resp(204, &[])),
-            ]);
-
-            let err = store
-                .put_multipart(source_of(&src).await, &obj(key), &HashMap::new())
-                .await
-                .unwrap_err();
-            assert!(matches!(err, S3Err::RequestFailedErr(_)));
-
-            assert_eq!(
-                actual_shapes(&replay),
-                vec![create_shape(), upload_part_shape(1), abort_shape()]
-            );
-        }
-
-        #[tokio::test]
-        async fn complete_failure_triggers_abort() {
-            let key = "big.bin";
-            let src = temp_file_with(b"multipart-body").await;
-
-            let (store, replay) = store_with(vec![
-                ReplayEvent::new(create_req(), create_resp()),
-                ReplayEvent::new(upload_part_req(1), upload_part_resp("\"etag-part-1\"")),
-                ReplayEvent::new(complete_req(), access_denied_resp()),
-                ReplayEvent::new(abort_req(), resp(204, &[])),
-            ]);
-
-            let err = store
-                .put_multipart(source_of(&src).await, &obj(key), &HashMap::new())
-                .await
-                .unwrap_err();
-            assert!(matches!(err, S3Err::RequestFailedErr(_)));
-
-            assert_eq!(
-                actual_shapes(&replay),
-                vec![
-                    create_shape(),
-                    upload_part_shape(1),
-                    complete_shape(),
-                    abort_shape(),
-                ]
-            );
-        }
-
-        #[tokio::test]
-        async fn failing_abort_does_not_mask_original_error() {
-            let key = "big.bin";
-            let src = temp_file_with(b"multipart-body").await;
-
-            let (store, replay) = store_with(vec![
-                ReplayEvent::new(create_req(), create_resp()),
-                ReplayEvent::new(upload_part_req(1), access_denied_resp()),
-                ReplayEvent::new(abort_req(), access_denied_resp()),
-            ]);
-
-            let err = store
-                .put_multipart(source_of(&src).await, &obj(key), &HashMap::new())
-                .await
-                .unwrap_err();
-            assert!(matches!(err, S3Err::RequestFailedErr(_)));
-
-            assert_eq!(
-                actual_shapes(&replay),
-                vec![create_shape(), upload_part_shape(1), abort_shape()]
-            );
-        }
-
-        #[tokio::test]
-        async fn source_truncated_after_open_maps_to_local_io_err() {
-            let src = temp_file_with(b"multipart-body").await;
-            let source = source_of(&src).await;
-            tokio::fs::OpenOptions::new()
-                .write(true)
-                .open(src.file().path())
-                .await
-                .unwrap()
-                .set_len(4)
-                .await
-                .unwrap();
-
-            let (store, replay) = store_with(vec![
-                ReplayEvent::new(create_req(), create_resp()),
-                ReplayEvent::new(abort_req(), resp(204, &[])),
-            ]);
-
-            let err = store
-                .put_multipart(source, &obj("big.bin"), &HashMap::new())
-                .await
-                .unwrap_err();
-
-            assert!(matches!(err, S3Err::LocalIoErr(_)));
-            assert_eq!(actual_shapes(&replay), vec![create_shape(), abort_shape()]);
         }
     }
 
