@@ -39,29 +39,6 @@ pub mod assert_exists {
     }
 }
 
-pub mod assert_doesnt_exist {
-    use super::*;
-
-    #[test]
-    fn success() {
-        let file = filesys::File::new(PathBuf::from("nonexistent").join("path").join("file.txt"));
-        file.assert_doesnt_exist().unwrap();
-    }
-
-    #[tokio::test]
-    async fn failure() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("test-file");
-        files::write_string(&file, "test", WriteOptions::default())
-            .await
-            .unwrap();
-        assert!(matches!(
-            file.assert_doesnt_exist().unwrap_err(),
-            FileSysErr::PathExistsErr { .. }
-        ));
-    }
-}
-
 pub mod delete {
     use super::*;
 

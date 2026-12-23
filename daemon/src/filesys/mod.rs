@@ -13,7 +13,7 @@ pub use self::errors::FileSysErr;
 pub use self::file::File;
 pub use self::path::PathExt;
 
-/// Whether an operation is allowed to overwrite an existing file or directory.
+/// Whether an operation is allowed to overwrite an existing file.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Overwrite {
     #[default]

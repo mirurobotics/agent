@@ -6,7 +6,7 @@ use std::{
 
 // internal crates
 use crate::filesys::errors::{
-    FileSysErr, PathDoesNotExistErr, PathExistenceErr, PathExistsErr, UnknownCurrentDirErr,
+    FileSysErr, PathDoesNotExistErr, PathExistenceErr, UnknownCurrentDirErr,
 };
 use crate::trace;
 
@@ -46,16 +46,6 @@ pub trait PathExt {
     fn assert_exists(&self) -> Result<(), FileSysErr> {
         if !self.exists() {
             return Err(FileSysErr::PathDoesNotExistErr(PathDoesNotExistErr {
-                path: self.path().clone(),
-                trace: trace!(),
-            }));
-        }
-        Ok(())
-    }
-
-    fn assert_doesnt_exist(&self) -> Result<(), FileSysErr> {
-        if self.exists() {
-            return Err(FileSysErr::PathExistsErr(PathExistsErr {
                 path: self.path().clone(),
                 trace: trace!(),
             }));

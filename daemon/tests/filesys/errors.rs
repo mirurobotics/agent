@@ -56,18 +56,6 @@ mod display {
     }
 
     #[test]
-    fn path_exists_err() {
-        let path = abs_path("exists/path");
-        let expected_path = path.display().to_string();
-        let err = FileSysErr::PathExistsErr(PathExistsErr {
-            path,
-            trace: miru_daemon::trace!(),
-        });
-        let msg = err.to_string();
-        assert!(msg.contains(expected_path.as_str()), "message: {msg}");
-    }
-
-    #[test]
     fn invalid_file_overwrite_err() {
         let file = filesys::File::new("/some/file");
         let expected_file = file.to_string();
@@ -219,24 +207,6 @@ mod display {
     }
 
     #[test]
-    fn move_dir_err() {
-        let io_err = std::io::Error::other("rename failed");
-        let src_dir = filesys::Dir::new("/src");
-        let dest_dir = filesys::Dir::new("/dest");
-        let expected_src = src_dir.to_string();
-        let expected_dest = dest_dir.to_string();
-        let err = FileSysErr::MoveDirErr(MoveDirErr {
-            source: Box::new(io_err),
-            src_dir,
-            dest_dir,
-            trace: miru_daemon::trace!(),
-        });
-        let msg = err.to_string();
-        assert!(msg.contains(expected_src.as_str()), "message: {msg}");
-        assert!(msg.contains(expected_dest.as_str()), "message: {msg}");
-    }
-
-    #[test]
     fn file_metadata_err() {
         let io_err = std::io::Error::other("stat failed");
         let file = filesys::File::new("/some/file");
@@ -300,31 +270,5 @@ mod display {
         });
         let msg = err.to_string();
         assert!(msg.contains("file name"), "message: {msg}");
-    }
-
-    #[test]
-    fn move_dir_rollback_err() {
-        let primary = std::io::Error::other("rename failed");
-        let rollback = std::io::Error::other("rollback failed");
-        let src_dir = filesys::Dir::new("/src");
-        let dest_dir = filesys::Dir::new("/dest");
-        let trash_dir = filesys::Dir::new("/trash");
-        let expected_src = src_dir.to_string();
-        let expected_dest = dest_dir.to_string();
-        let expected_trash = trash_dir.to_string();
-        let err = FileSysErr::MoveDirRollbackErr(MoveDirRollbackErr {
-            primary_source: Box::new(primary),
-            rollback_source: Box::new(rollback),
-            cleanup_source: None,
-            src_dir,
-            dest_dir,
-            trash_dir,
-            trace: miru_daemon::trace!(),
-        });
-        let msg = err.to_string();
-        assert!(msg.contains(expected_src.as_str()), "message: {msg}");
-        assert!(msg.contains(expected_dest.as_str()), "message: {msg}");
-        assert!(msg.contains(expected_trash.as_str()), "message: {msg}");
-        assert!(msg.contains("rollback"), "message: {msg}");
     }
 }
