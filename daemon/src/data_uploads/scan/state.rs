@@ -151,6 +151,7 @@ impl Patch<ScannerSnapshot> for ScannerSnapshot {
 pub type ScanSnapshotFile = StateFile<ScannerSnapshot, ScannerSnapshot>;
 
 #[cfg(test)]
+#[path = "."]
 mod tests {
     use super::*;
 
@@ -159,6 +160,9 @@ mod tests {
 
     // external crates
     use std::time::SystemTime;
+
+    #[path = "state_ledger_tests.rs"]
+    mod ledger;
 
     const HASH_AAAA: &str =
         "sha256:61be55a8e2f6b4e172338bddf184d6dbee29c98853e0a0485ecee7f27b9af0b4";
@@ -343,67 +347,6 @@ mod tests {
         }
     }
 
-    mod prune_ledger {
-        use super::*;
-
-        // Below the threshold nothing is pruned, even against an empty glob
-        // set (the maximally aggressive input): the audit-history guarantee.
-        #[test]
-        fn below_threshold_prunes_nothing() {
-            let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
-            seed_n(&mut state, 2);
-
-            state.prune_ledger(&[], 3);
-            assert_eq!(state.ledger_count(), 2);
-        }
-
-        // Exactly at the threshold the gate opens (pins the >= boundary):
-        // glob-set members keep their full Vec history, everything else drops.
-        #[test]
-        fn at_threshold_drops_unglobbed_keeps_globbed() {
-            let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
-            let seeded = seed_n(&mut state, 4);
-            let kept = &seeded[..3];
-            state
-                .ledger
-                .get_mut(&kept[0])
-                .unwrap()
-                .push(stable_file(kept[0].clone(), ts(2000)));
-
-            state.prune_ledger(kept, 4);
-            assert_eq!(state.ledger_count(), 3);
-            for file in kept {
-                assert!(state.ledger.contains_key(file));
-            }
-            assert_eq!(
-                state.ledger.get(&kept[0]).unwrap().len(),
-                2,
-                "a kept file's whole history should survive"
-            );
-            assert!(!state.ledger.contains_key(&seeded[3]));
-        }
-
-        // Pruning an empty ledger is a no-op (the gate returns early).
-        #[test]
-        fn empty_ledger_noop() {
-            let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
-            state.prune_ledger(&[], 1);
-            assert_eq!(state.ledger_count(), 0);
-        }
-
-        fn seed_n(state: &mut RuleState, count: usize) -> Vec<File> {
-            let mut files = Vec::with_capacity(count);
-            for i in 0..count {
-                let file = File::new(format!("/none/{i}.mcap"));
-                state
-                    .ledger
-                    .insert(file.clone(), vec![stable_file(file.clone(), ts(1000))]);
-                files.push(file);
-            }
-            files
-        }
-    }
-
     mod observation {
         use super::*;
 
@@ -462,85 +405,6 @@ mod tests {
 
             assert_eq!(cand.file, file);
             assert_eq!(cand.first_obs, obs);
-        }
-    }
-
-    mod is_latest_ledger_entry {
-        use super::*;
-
-        // external crates
-        use std::time::Duration;
-
-        #[test]
-        fn matches() {
-            let file = File::new("/none/l.mcap");
-            let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
-            let mut entry = stable_file(file.clone(), ts(900));
-            entry.mtime = DateTime::<Utc>::from(SystemTime::UNIX_EPOCH);
-            state.ledger.insert(file.clone(), vec![entry]);
-            assert!(state.is_latest_ledger_entry(&obs(file)));
-        }
-
-        #[test]
-        fn metadata_differs() {
-            let file = File::new("/none/l.mcap");
-            let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
-            let mut entry = stable_file(file.clone(), ts(900));
-            entry.mtime = DateTime::<Utc>::from(SystemTime::UNIX_EPOCH);
-            state.ledger.insert(file.clone(), vec![entry]);
-
-            let mut size_changed = obs(file.clone());
-            size_changed.size += 1;
-            assert!(!state.is_latest_ledger_entry(&size_changed));
-
-            let mut mtime_changed = obs(file);
-            mtime_changed.mtime = SystemTime::UNIX_EPOCH + Duration::from_secs(1);
-            assert!(!state.is_latest_ledger_entry(&mtime_changed));
-        }
-
-        #[test]
-        fn absent() {
-            let file = File::new("/none/l.mcap");
-            let state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
-            assert!(!state.is_latest_ledger_entry(&obs(file)));
-        }
-
-        fn obs(file: File) -> Observation {
-            Observation {
-                file,
-                timestamp: ts(1000),
-                size: 4,
-                mtime: SystemTime::UNIX_EPOCH,
-                deployment_id: "d".to_string(),
-                file_rule_id: "r1".to_string(),
-            }
-        }
-    }
-
-    mod latest_ledger_entry_mut {
-        use super::*;
-
-        #[test]
-        fn appends_alias() {
-            let file = File::new("/none/l.mcap");
-            let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
-            state
-                .ledger
-                .insert(file.clone(), vec![stable_file(file.clone(), ts(900))]);
-
-            state
-                .latest_ledger_entry_mut(&file)
-                .unwrap()
-                .push_mtime_alias(ts(1234));
-            let latest = state.ledger.get(&file).unwrap().last().unwrap();
-            assert_eq!(latest.mtime_aliases, vec![ts(1234)]);
-        }
-
-        #[test]
-        fn none_when_absent() {
-            let file = File::new("/none/l.mcap");
-            let mut state = RuleState::new(config("d", "r1", "/none/*.mcap", 0));
-            assert!(state.latest_ledger_entry_mut(&file).is_none());
         }
     }
 
