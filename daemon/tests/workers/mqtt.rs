@@ -70,9 +70,7 @@ pub mod handle_connection_events {
         }));
         let mqtt_client = MockClient::default();
         let syncer = MockSyncer::default();
-        let err_streak =
-            handle_event(&event, &mqtt_client, &syncer, "device_id", &device_file).await;
-        assert_eq!(err_streak, 0);
+        handle_event(&event, &mqtt_client, &syncer, "device_id", &device_file).await;
 
         assert_eq!(syncer.num_sync_calls(), 0);
     }
@@ -101,9 +99,7 @@ pub mod handle_connection_events {
         let mqtt_client = MockClient::default();
         let syncer = MockSyncer::default();
         let before_event = Utc::now();
-        let err_streak =
-            handle_event(&event, &mqtt_client, &syncer, "device_id", &device_file).await;
-        assert_eq!(err_streak, 0);
+        handle_event(&event, &mqtt_client, &syncer, "device_id", &device_file).await;
 
         let device = device_file.read().await.unwrap();
         assert_eq!(device.status, DeviceStatus::Online);
@@ -127,7 +123,7 @@ pub mod handle_connection_events {
         }));
         let mqtt_client = MockClient::default();
         let syncer = MockSyncer::default();
-        let _ = handle_event(&event, &mqtt_client, &syncer, "device_id", &device_file).await;
+        handle_event(&event, &mqtt_client, &syncer, "device_id", &device_file).await;
 
         assert_eq!(
             mqtt_client.num_subscribe_calls_to(&topics::device_sync("device_id")),
@@ -155,9 +151,7 @@ pub mod handle_connection_events {
         }));
         let mqtt_client = MockClient::default();
         let syncer = MockSyncer::default();
-        let err_streak =
-            handle_event(&event, &mqtt_client, &syncer, "device_id", &device_file).await;
-        assert_eq!(err_streak, 0);
+        handle_event(&event, &mqtt_client, &syncer, "device_id", &device_file).await;
 
         assert_eq!(
             mqtt_client.num_subscribe_calls_to(&topics::device_sync("device_id")),
@@ -170,7 +164,7 @@ pub mod handle_connection_events {
     }
 
     #[tokio::test]
-    async fn connack_subscribe_error_does_not_change_err_streak() {
+    async fn connack_subscribe_error_still_marks_device_connected() {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
 
@@ -193,9 +187,10 @@ pub mod handle_connection_events {
             ..Default::default()
         };
         let syncer = MockSyncer::default();
-        let err_streak =
-            handle_event(&event, &mqtt_client, &syncer, "device_id", &device_file).await;
-        assert_eq!(err_streak, 0);
+        handle_event(&event, &mqtt_client, &syncer, "device_id", &device_file).await;
+
+        let device = device_file.read().await.unwrap();
+        assert_eq!(device.status, DeviceStatus::Online);
     }
 
     #[tokio::test]
@@ -219,9 +214,7 @@ pub mod handle_connection_events {
         let mqtt_client = MockClient::default();
         let syncer = MockSyncer::default();
         let before_event = Utc::now();
-        let err_streak =
-            handle_event(&event, &mqtt_client, &syncer, "device_id", &device_file).await;
-        assert_eq!(err_streak, 0);
+        handle_event(&event, &mqtt_client, &syncer, "device_id", &device_file).await;
 
         let device = device_file.read().await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);
@@ -251,9 +244,7 @@ pub mod handle_sync_events {
         )));
         let mqtt_client = MockClient::default();
         let syncer = MockSyncer::default();
-        let err_streak =
-            handle_event(&event, &mqtt_client, &syncer, &device.id, &device_file).await;
-        assert_eq!(err_streak, 0);
+        handle_event(&event, &mqtt_client, &syncer, &device.id, &device_file).await;
 
         assert_eq!(syncer.num_sync_calls(), 1);
     }
@@ -278,9 +269,7 @@ pub mod handle_sync_events {
         )));
         let mqtt_client = MockClient::default();
         let syncer = MockSyncer::default();
-        let err_streak =
-            handle_event(&event, &mqtt_client, &syncer, &device.id, &device_file).await;
-        assert_eq!(err_streak, 0);
+        handle_event(&event, &mqtt_client, &syncer, &device.id, &device_file).await;
 
         assert_eq!(syncer.num_sync_calls(), 0);
     }
@@ -305,9 +294,7 @@ pub mod handle_sync_events {
         )));
         let mqtt_client = MockClient::default();
         let syncer = MockSyncer::default();
-        let err_streak =
-            handle_event(&event, &mqtt_client, &syncer, &device.id, &device_file).await;
-        assert_eq!(err_streak, 0);
+        handle_event(&event, &mqtt_client, &syncer, &device.id, &device_file).await;
 
         assert_eq!(syncer.num_sync_calls(), 1);
     }
@@ -337,9 +324,7 @@ pub mod handle_sync_events {
                 is_network_conn_err: false,
             }))
         });
-        let err_streak =
-            handle_event(&event, &mqtt_client, &syncer, &device.id, &device_file).await;
-        assert_eq!(err_streak, 0);
+        handle_event(&event, &mqtt_client, &syncer, &device.id, &device_file).await;
 
         assert_eq!(syncer.num_sync_calls(), 1);
     }
@@ -366,9 +351,7 @@ pub mod handle_ping_events {
         )));
         let mqtt_client = MockClient::default();
         let syncer = MockSyncer::default();
-        let err_streak =
-            handle_event(&event, &mqtt_client, &syncer, &device.id, &device_file).await;
-        assert_eq!(err_streak, 0);
+        handle_event(&event, &mqtt_client, &syncer, &device.id, &device_file).await;
 
         assert_eq!(
             mqtt_client.num_publish_calls_to(&topics::device_pong(&device.id)),
@@ -399,9 +382,7 @@ pub mod handle_ping_events {
         )));
         let mqtt_client = MockClient::default();
         let syncer = MockSyncer::default();
-        let err_streak =
-            handle_event(&event, &mqtt_client, &syncer, &device.id, &device_file).await;
-        assert_eq!(err_streak, 0);
+        handle_event(&event, &mqtt_client, &syncer, &device.id, &device_file).await;
 
         assert_eq!(
             mqtt_client.num_publish_calls_to(&topics::device_pong(&device.id)),
