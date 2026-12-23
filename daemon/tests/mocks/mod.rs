@@ -10,4 +10,3 @@ pub mod stub_token_manager;
 pub mod syncer;
 pub mod token_manager;
 pub mod upload_executor;
-pub mod worker;

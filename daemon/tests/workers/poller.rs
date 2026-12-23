@@ -3,8 +3,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 // internal crates
-use crate::mocks::{syncer::MockSyncer, worker::WorkerHarness};
+use crate::mocks::syncer::MockSyncer;
 use crate::test_utils::filesys::dirs as test_dirs;
+use crate::test_utils::worker::WorkerHarness;
 use miru_daemon::disk::{self, Layout};
 use miru_daemon::models::Device;
 use miru_daemon::sync::errors::MockErr as SyncMockErr;

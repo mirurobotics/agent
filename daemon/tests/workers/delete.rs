@@ -3,7 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 // internal crates
-use crate::mocks::{deleter::MockDeleter, worker::WorkerHarness};
+use crate::mocks::deleter::MockDeleter;
+use crate::test_utils::worker::WorkerHarness;
 use miru_daemon::data_uploads::retention::errors::{EnqueueErr, QueueFullErr};
 use miru_daemon::data_uploads::retention::DeleteErr;
 use miru_daemon::workers::delete;

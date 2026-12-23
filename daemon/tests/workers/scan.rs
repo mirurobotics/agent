@@ -3,7 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 // internal crates
-use crate::mocks::{scanner::MockScanner, worker::WorkerHarness};
+use crate::mocks::scanner::MockScanner;
+use crate::test_utils::worker::WorkerHarness;
 use miru_daemon::data_uploads::scan::errors::InternalError;
 use miru_daemon::data_uploads::scan::ScanErr;
 use miru_daemon::trace;

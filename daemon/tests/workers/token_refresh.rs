@@ -3,10 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 // internal crates
-use crate::mocks::{
-    token_manager::{MockTokenManager, TokenManagerCall},
-    worker::WorkerHarness,
-};
+use crate::mocks::token_manager::{MockTokenManager, TokenManagerCall};
+use crate::test_utils::worker::WorkerHarness;
 use miru_daemon::authn::errors::MockError;
 use miru_daemon::authn::{AuthnErr, Token};
 use miru_daemon::cooldown;
