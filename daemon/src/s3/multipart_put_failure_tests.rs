@@ -82,7 +82,10 @@ async fn failing_abort_does_not_mask_original_error() {
         .put_multipart(source_of(&src).await, &obj(key), &HashMap::new())
         .await
         .unwrap_err();
-    assert!(matches!(err, S3Err::RequestFailedErr(_)));
+    let S3Err::RequestFailedErr(err) = &err else {
+        panic!("expected RequestFailedErr, got {err:?}");
+    };
+    assert_eq!(err.operation, "upload_part");
 
     assert_eq!(
         actual_shapes(&replay),
