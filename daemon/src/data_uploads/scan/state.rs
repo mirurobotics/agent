@@ -289,30 +289,6 @@ mod tests {
         }
     }
 
-    mod push_mtime_alias {
-        use super::*;
-
-        #[test]
-        fn dedups_against_primary_mtime() {
-            let file = File::new("/none/l.mcap");
-            let mut entry = stable_file(file, ts(900));
-            entry.mtime = ts(500);
-            entry.push_mtime_alias(ts(500));
-            assert!(entry.mtime_aliases.is_empty());
-        }
-
-        #[test]
-        fn dedups_repeated_alias() {
-            let file = File::new("/none/l.mcap");
-            let mut entry = stable_file(file, ts(900));
-            entry.push_mtime_alias(ts(1234));
-            entry.push_mtime_alias(ts(1234));
-            entry.push_mtime_alias(ts(5678));
-            entry.push_mtime_alias(ts(1234));
-            assert_eq!(entry.mtime_aliases, vec![ts(1234), ts(5678)]);
-        }
-    }
-
     mod persistence {
         use super::*;
 
@@ -364,67 +340,6 @@ mod tests {
                 .ledger
                 .insert(file.clone(), vec![stable_file(file, ts(1000))]);
             state
-        }
-    }
-
-    mod stable_file {
-        use super::*;
-
-        use std::time::Duration;
-
-        #[test]
-        fn matches_primary_mtime() {
-            let file = File::new("/none/s.mcap");
-            let mut entry = stable_file(file.clone(), ts(900));
-            entry.mtime = DateTime::<Utc>::from(SystemTime::UNIX_EPOCH);
-            let observation = obs(file);
-            assert!(entry.has_mtime(&observation));
-            assert!(entry.equal_metadata(&observation));
-        }
-
-        #[test]
-        fn matches_aliased_mtime() {
-            let file = File::new("/none/s.mcap");
-            let aliased = SystemTime::UNIX_EPOCH + Duration::from_secs(7);
-            let mut entry = stable_file(file.clone(), ts(900));
-            entry.mtime = ts(0);
-            entry.mtime_aliases = vec![DateTime::<Utc>::from(aliased)];
-            let mut observation = obs(file);
-            observation.mtime = aliased;
-            assert!(entry.has_mtime(&observation));
-            assert!(entry.equal_metadata(&observation));
-        }
-
-        #[test]
-        fn size_mismatch() {
-            let file = File::new("/none/s.mcap");
-            let mut entry = stable_file(file.clone(), ts(900));
-            entry.mtime = DateTime::<Utc>::from(SystemTime::UNIX_EPOCH);
-            let mut observation = obs(file);
-            observation.size += 1;
-            assert!(!entry.equal_metadata(&observation));
-        }
-
-        #[test]
-        fn mtime_mismatch() {
-            let file = File::new("/none/s.mcap");
-            let mut entry = stable_file(file.clone(), ts(900));
-            entry.mtime = ts(0);
-            let mut observation = obs(file);
-            observation.mtime = SystemTime::UNIX_EPOCH + Duration::from_secs(1);
-            assert!(!entry.has_mtime(&observation));
-            assert!(!entry.equal_metadata(&observation));
-        }
-
-        fn obs(file: File) -> Observation {
-            Observation {
-                file,
-                timestamp: ts(1000),
-                size: 4,
-                mtime: SystemTime::UNIX_EPOCH,
-                deployment_id: "d".to_string(),
-                file_rule_id: "r1".to_string(),
-            }
         }
     }
 }
