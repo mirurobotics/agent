@@ -1,5 +1,6 @@
 // internal crates
 use crate::data_uploads::retention::deleter_impl::tests::*;
+use crate::filesys::{dirs, Dir};
 
 mod enqueue {
     use super::*;
@@ -197,5 +198,65 @@ mod backoff {
             snapshot_file,
             ..DeleterArgs::default()
         })
+    }
+}
+
+mod persistence {
+    use super::*;
+
+    #[tokio::test]
+    async fn attempts_survive_a_restart() {
+        let dir = test_dirs::temp("delete-attempts-restart").unwrap();
+        let state_path = dir.file("delete_queue.json");
+        let clock = Clock::new(1000);
+        let mut deleter = DeleterImpl::new(DeleterArgs {
+            now_fn: Arc::new(clock.now_fn()),
+            backoff: NO_BACKOFF,
+            snapshot_file: Some(snapshot_file(&state_path).await),
+            ..DeleterArgs::default()
+        });
+        deleter
+            .enqueue(undeletable_dir_job(&dir, at(1000)).await)
+            .await
+            .unwrap();
+        deleter.sweep().await.unwrap();
+        deleter.sweep().await.unwrap();
+        drop(deleter);
+
+        let mut restored = DeleterImpl::new(DeleterArgs {
+            attempts: 3,
+            snapshot_file: Some(snapshot_file(&state_path).await),
+            ..DeleterArgs::default()
+        });
+        assert_eq!(restored.queue.queue_entries()[0].attempts, 2);
+
+        restored.sweep().await.unwrap();
+        assert!(restored.queue.is_empty());
+    }
+
+    #[tokio::test]
+    async fn dropped_entry_is_absent_from_persisted_snapshot() {
+        let dir = test_dirs::temp("delete-attempts-drop-persist").unwrap();
+        let state_path = dir.file("delete_queue.json");
+        let clock = Clock::new(1000);
+        let mut deleter = DeleterImpl::new(DeleterArgs {
+            now_fn: Arc::new(clock.now_fn()),
+            attempts: 1,
+            snapshot_file: Some(snapshot_file(&state_path).await),
+            ..DeleterArgs::default()
+        });
+        deleter
+            .enqueue(undeletable_dir_job(&dir, at(1000)).await)
+            .await
+            .unwrap();
+
+        deleter.sweep().await.unwrap();
+        drop(deleter);
+
+        let restored = DeleterImpl::new(DeleterArgs {
+            snapshot_file: Some(snapshot_file(&state_path).await),
+            ..DeleterArgs::default()
+        });
+        assert!(restored.queue.is_empty());
     }
 }
