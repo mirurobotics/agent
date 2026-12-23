@@ -13,7 +13,7 @@ use crate::data_uploads::scan::{
     state_fixtures::upload_rule,
 };
 use crate::filesys::{files, Dir, File, PathExt, WriteOptions};
-use crate::models::{Deployment, DplActivity, FileRule, FileRuleSource, FileRuleUpload};
+use crate::models::{Deployment, DplActivity, FileRule, FileRuleUpload};
 use crate::test_utils::filesys::dirs as test_dirs;
 
 // external crates
