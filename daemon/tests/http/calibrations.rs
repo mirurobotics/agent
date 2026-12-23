@@ -2,8 +2,10 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 // internal crates
-use crate::mocks::http_client::{app_err, network_err, Call, CapturedRequest, MockClient};
-use crate::mocks::http_server as mock;
+use crate::mocks::{
+    http_client::{app_err, network_err, Call, CapturedRequest, MockClient},
+    http_server as mock,
+};
 use backend_api::models::{
     Calibration, CalibrationList, CreateCalibrationRequest, InstanceContent, InstanceFormat,
     InvalidateCalibrationRequest,
