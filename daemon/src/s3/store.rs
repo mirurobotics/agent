@@ -301,7 +301,7 @@ pub(super) mod tests {
         resp_xml(403, ACCESS_DENIED_XML)
     }
 
-    const PRECONDITION_FAILED_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+    pub(crate) const PRECONDITION_FAILED_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Error><Code>PreconditionFailed</Code><Message>At least one of the pre-conditions you specified did not hold</Message><Condition>If-None-Match</Condition></Error>"#;
 
     pub(crate) fn precondition_failed_resp() -> http::Response<SdkBody> {

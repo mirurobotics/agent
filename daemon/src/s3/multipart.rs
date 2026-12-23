@@ -288,6 +288,7 @@ mod tests {
     use crate::s3::store::tests::{
         access_denied_resp, actual_shapes, obj, precondition_failed_resp, recorded_payload, req,
         resp, resp_xml, shape, store_expecting, store_on, store_with, temp_file_with, uri,
+        PRECONDITION_FAILED_XML,
     };
     use crate::test_utils::filesys::files as test_files;
     use miru_daemon::errors::{Code, Error};
@@ -534,6 +535,32 @@ mod tests {
                 ReplayEvent::new(create_req(), create_resp()),
                 ReplayEvent::new(upload_part_req(1), upload_part_resp("\"etag-part-1\"")),
                 ReplayEvent::new(complete_req(), precondition_failed_resp()),
+                ReplayEvent::new(abort_req(), resp(204, &[])),
+            ]);
+
+            store
+                .put_multipart(source_of(&src).await, &obj("big.bin"), &HashMap::new())
+                .await
+                .unwrap();
+
+            assert_eq!(
+                actual_shapes(&replay),
+                vec![
+                    create_shape(),
+                    upload_part_shape(1),
+                    complete_shape(),
+                    abort_shape(),
+                ]
+            );
+        }
+
+        #[tokio::test]
+        async fn existing_object_reported_with_a_200_counts_as_uploaded() {
+            let src = temp_file_with(b"multipart-body").await;
+            let (store, replay) = store_with(vec![
+                ReplayEvent::new(create_req(), create_resp()),
+                ReplayEvent::new(upload_part_req(1), upload_part_resp("\"etag-part-1\"")),
+                ReplayEvent::new(complete_req(), resp_xml(200, PRECONDITION_FAILED_XML)),
                 ReplayEvent::new(abort_req(), resp(204, &[])),
             ]);
 
