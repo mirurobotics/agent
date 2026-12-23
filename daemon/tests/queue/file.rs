@@ -678,12 +678,12 @@ pub mod cases {
             let mut queue = FileQueue::<J>::new(DEFAULT_CAPACITY);
             assert_eq!(queue.earliest_next_attempt(), None);
 
-            let time1 = now() + TimeDelta::hours(1);
-            let time2 = now() + TimeDelta::hours(2);
-            for (name, deadline) in [("a.log", time2), ("b.log", time1)] {
+            let earlier = now() + TimeDelta::hours(1);
+            let later = now() + TimeDelta::hours(2);
+            for (name, deadline) in [("a.log", later), ("b.log", earlier)] {
                 enqueue_waiting(&mut queue, make(name), 1, deadline).await;
             }
-            assert_eq!(queue.earliest_next_attempt(), Some(time1));
+            assert_eq!(queue.earliest_next_attempt(), Some(earlier));
 
             enqueue(&mut queue, make("c.log")).await;
             assert_eq!(
