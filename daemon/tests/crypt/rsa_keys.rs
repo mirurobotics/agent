@@ -41,8 +41,9 @@ pub mod gen_key_pair {
     #[tokio::test]
     async fn success_existing_files_overwrite_true() {
         let keys = key_files();
-
+        write_stub(&keys.private_key).await;
         write_stub(&keys.public_key).await;
+
         rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
             &keys.private_key,
@@ -51,21 +52,12 @@ pub mod gen_key_pair {
         )
         .await
         .unwrap();
-        assert!(keys.public_key.exists());
 
-        files::delete(&keys.private_key).await.unwrap();
-        files::delete(&keys.public_key).await.unwrap();
-        write_stub(&keys.private_key).await;
-        rsa::gen_key_pair(
-            rsa::KeySize::Rsa4096,
-            &keys.private_key,
-            &keys.public_key,
-            Overwrite::Deny,
-        )
-        .await
-        .unwrap_err();
-
-        assert!(keys.private_key.exists());
+        let data = b"overwritten key pair";
+        let signature = rsa::sign_rs256(&keys.private_key, data).await.unwrap();
+        assert!(rsa::verify_rs256(&keys.public_key, data, &signature)
+            .await
+            .unwrap());
     }
 
     #[tokio::test]
