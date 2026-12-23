@@ -96,22 +96,10 @@ pub async fn trigger_prune<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
-    for i in 0..=PRUNE_CAPACITY {
-        let key = format!("key{i}");
-        let value = format!("value{i}");
-        cache
-            .write(key, value, |_, _| true, Overwrite::Deny)
-            .await
-            .unwrap();
-    }
+    write_entries(&cache, 0..PRUNE_CAPACITY + 1, Overwrite::Deny).await;
 
     for i in PRUNE_CAPACITY + 1..2 * PRUNE_CAPACITY {
-        let key = format!("key{i}");
-        let value = format!("value{i}");
-        cache
-            .write(key, value, |_, _| true, Overwrite::Deny)
-            .await
-            .unwrap();
+        write_entries(&cache, i..i + 1, Overwrite::Deny).await;
         assert_eq!(cache.size().await.unwrap(), PRUNE_CAPACITY + 1);
     }
 }
@@ -192,14 +180,7 @@ pub async fn prune_cache_equal_to_max_size<ImplT>((_tmp, cache, _): SpawnedCache
 where
     ImplT: CacheImpl<String, String>,
 {
-    for i in 0..PRUNE_CAPACITY {
-        let key = format!("key{i}");
-        let value = format!("value{i}");
-        cache
-            .write(key, value, |_, _| true, Overwrite::Deny)
-            .await
-            .unwrap();
-    }
+    write_entries(&cache, 0..PRUNE_CAPACITY, Overwrite::Deny).await;
 
     cache.prune().await.unwrap();
 
@@ -214,14 +195,7 @@ pub async fn prune_remove_oldest_entries<ImplT>((_tmp, cache, _): SpawnedCache<I
 where
     ImplT: CacheImpl<String, String>,
 {
-    for i in 0..2 * PRUNE_CAPACITY {
-        let key = format!("key{i}");
-        let value = format!("value{i}");
-        cache
-            .write(key, value, |_, _| true, Overwrite::Deny)
-            .await
-            .unwrap();
-    }
+    write_entries(&cache, 0..2 * PRUNE_CAPACITY, Overwrite::Deny).await;
 
     cache.prune().await.unwrap();
 

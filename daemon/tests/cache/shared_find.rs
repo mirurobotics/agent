@@ -5,14 +5,7 @@ pub async fn find_where<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
-    for i in 0..10 {
-        let key = format!("key{i}");
-        let value = format!("value{i}");
-        cache
-            .write(key, value, |_, _| true, Overwrite::Deny)
-            .await
-            .unwrap();
-    }
+    write_entries(&cache, 0..10, Overwrite::Deny).await;
 
     let after_write = Utc::now();
 
@@ -35,14 +28,7 @@ pub async fn find_entries_where<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
-    for i in 0..10 {
-        let key = format!("key{i}");
-        let value = format!("value{i}");
-        cache
-            .write(key, value, |_, _| true, Overwrite::Deny)
-            .await
-            .unwrap();
-    }
+    write_entries(&cache, 0..10, Overwrite::Deny).await;
 
     let after_write = Utc::now();
 
@@ -72,14 +58,7 @@ pub async fn find_one<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
-    for i in 0..10 {
-        let key = format!("key{i}");
-        let value = format!("value{i}");
-        cache
-            .write(key, value, |_, _| true, Overwrite::Deny)
-            .await
-            .unwrap();
-    }
+    write_entries(&cache, 0..10, Overwrite::Deny).await;
 
     let after_write = Utc::now();
 
@@ -110,14 +89,7 @@ pub async fn find_one_optional<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
-    for i in 0..10 {
-        let key = format!("key{i}");
-        let value = format!("value{i}");
-        cache
-            .write(key, value, |_, _| true, Overwrite::Deny)
-            .await
-            .unwrap();
-    }
+    write_entries(&cache, 0..10, Overwrite::Deny).await;
 
     let after_write = Utc::now();
 
@@ -149,14 +121,7 @@ pub async fn find_one_entry<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
-    for i in 0..10 {
-        let key = format!("key{i}");
-        let value = format!("value{i}");
-        cache
-            .write(key, value, |_, _| true, Overwrite::Deny)
-            .await
-            .unwrap();
-    }
+    write_entries(&cache, 0..10, Overwrite::Deny).await;
 
     let after_write = Utc::now();
 
@@ -185,14 +150,7 @@ pub async fn find_one_entry_optional<ImplT>((_tmp, cache, _): SpawnedCache<ImplT
 where
     ImplT: CacheImpl<String, String>,
 {
-    for i in 0..10 {
-        let key = format!("key{i}");
-        let value = format!("value{i}");
-        cache
-            .write(key, value, |_, _| true, Overwrite::Deny)
-            .await
-            .unwrap();
-    }
+    write_entries(&cache, 0..10, Overwrite::Deny).await;
 
     let after_write = Utc::now();
 
