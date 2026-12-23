@@ -2,7 +2,10 @@
 use crate::sync::syncer::tests::*;
 use miru_daemon::filesys::Overwrite;
 use miru_daemon::models::{DplActivity, DplErrStatus, DplTarget};
-use miru_daemon::sync::syncer::SyncFailure;
+use miru_daemon::sync::syncer::{CooldownEnd, SyncEvent, SyncFailure};
+
+// external crates
+use tokio::sync::watch;
 
 #[tokio::test(start_paused = true)]
 async fn sync_success() {
@@ -188,4 +191,42 @@ async fn seed_waiting_deployment(fixture: &Fixture) {
     fixture
         .http_client
         .set_list_all_deployments(move || Ok(vec![backend_dep.clone()]));
+}
+
+mod next_sync_event {
+    use crate::sync::syncer::*;
+
+    #[tokio::test]
+    async fn returns_next_event() {
+        let (tx, rx) = watch::channel(SyncEvent::SyncSuccess);
+        let mut subscriber = Some(rx);
+        tx.send(SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess))
+            .unwrap();
+
+        assert!(matches!(
+            next_sync_event(&mut subscriber).await,
+            Some(SyncEvent::CooldownEnd(CooldownEnd::SyncSuccess))
+        ));
+    }
+
+    #[tokio::test]
+    async fn returns_none_when_stream_ends() {
+        let (tx, rx) = watch::channel(SyncEvent::SyncSuccess);
+        let mut subscriber = Some(rx);
+        drop(tx);
+
+        assert!(next_sync_event(&mut subscriber).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn missing_subscription_remains_pending() {
+        let mut subscriber = None;
+
+        assert!(tokio::time::timeout(
+            std::time::Duration::from_millis(10),
+            next_sync_event(&mut subscriber),
+        )
+        .await
+        .is_err());
+    }
 }
