@@ -23,7 +23,7 @@ async fn no_deployed_clears_rules() {
 }
 
 // A resolve error does not stop the worker.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn resolve_error_worker_survives() {
     let stores = Arc::new(Stores::new().await);
     stores
@@ -48,7 +48,7 @@ async fn resolve_error_worker_survives() {
     )
     .await;
 
-    wait_until(|| true).await;
+    wait_until_all_tasks_idle().await;
     assert_eq!(bridge.scanner.update_rules_calls().len(), 0);
     assert_eq!(bridge.scanner.clear_rules_calls(), 0);
 
@@ -61,6 +61,11 @@ async fn resolve_error_worker_survives() {
     .await;
     let payload = bridge.scanner.update_rules_calls()[0].1.clone();
     assert_eq!(rule_ids(&payload), rule_id_set(["r1"]));
+    assert_eq!(bridge.scanner.clear_rules_calls(), 0);
+}
+
+async fn wait_until_all_tasks_idle() {
+    tokio::time::sleep(Duration::from_millis(1)).await;
 }
 
 // An update_rules error does not stop the worker.
