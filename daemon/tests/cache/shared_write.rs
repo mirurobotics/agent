@@ -99,12 +99,7 @@ where
     write_entries(&cache, 0..PRUNE_CAPACITY + 1, Overwrite::Deny).await;
 
     for i in PRUNE_CAPACITY + 1..2 * PRUNE_CAPACITY {
-        let key = format!("key{i}");
-        let value = format!("value{i}");
-        cache
-            .write(key, value, |_, _| true, Overwrite::Deny)
-            .await
-            .unwrap();
+        write_entries(&cache, i..i + 1, Overwrite::Deny).await;
         assert_eq!(cache.size().await.unwrap(), PRUNE_CAPACITY + 1);
     }
 }
