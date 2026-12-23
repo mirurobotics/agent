@@ -1,5 +1,11 @@
+// standard crates
+use std::future::pending;
+
 // internal crates
 use super::*;
+
+// external crates
+use tokio::sync::oneshot;
 
 #[tokio::test]
 async fn stops_during_retry_wait_without_changing_state() {

@@ -1,5 +1,4 @@
 // standard crates
-use std::future::pending;
 use std::sync::{Arc, Mutex};
 use std::time::Duration as StdDuration;
 
@@ -17,7 +16,6 @@ use miru_daemon::shutdown::Latch;
 
 // external crates
 use chrono::{Duration, Utc};
-use tokio::sync::oneshot;
 
 // ============================ TEST HARNESS ============================ //
 async fn prepare_layout(name: &str) -> (Layout, test_dirs::TempDir) {
