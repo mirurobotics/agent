@@ -4,15 +4,14 @@ use std::sync::Arc;
 use std::time::Duration as StdDuration;
 
 // internal crates
-use crate::test_utils::filesys::{dirs as test_dirs, files as test_files};
+use crate::test_utils::{filesys::files as test_files, layout::TempLayout};
 use miru_daemon::app::await_activation::{await_activation, Outcome};
 use miru_daemon::disk::Layout;
-use miru_daemon::filesys::dirs;
 
 // ============================ TESTS ============================ //
 #[tokio::test]
 async fn activates_immediately_when_keys_already_present() {
-    let (layout, _tmp) = fresh_layout("wait_activates_immediately").await;
+    let TempLayout { layout, _tmp } = TempLayout::with_auth_dir("wait_activates_immediately").await;
     write_keys(&layout).await;
 
     let sleep_count = Arc::new(AtomicUsize::new(0));
@@ -38,12 +37,12 @@ async fn activates_immediately_when_keys_already_present() {
 
 #[tokio::test]
 async fn activates_after_n_cycles() {
-    let (layout, dir) = fresh_layout("wait_activates_after_n").await;
+    let TempLayout { layout, _tmp } = TempLayout::with_auth_dir("wait_activates_after_n").await;
 
     let activate_after: usize = 3;
     let sleep_count = Arc::new(AtomicUsize::new(0));
     let counter = sleep_count.clone();
-    let layout_for_sleep = Layout::new(dir.to_dir());
+    let layout_for_sleep = layout.clone();
 
     let sleep_fn = move |_: StdDuration| {
         let call_index = counter.fetch_add(1, Ordering::SeqCst);
@@ -70,7 +69,7 @@ async fn activates_after_n_cycles() {
 
 #[tokio::test]
 async fn shutdown_during_wait_returns_shutdown_requested() {
-    let (layout, _tmp) = fresh_layout("wait_shutdown_during").await;
+    let TempLayout { layout, _tmp } = TempLayout::with_auth_dir("wait_shutdown_during").await;
 
     let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
 
@@ -107,7 +106,7 @@ async fn shutdown_during_wait_returns_shutdown_requested() {
 
 #[tokio::test]
 async fn shutdown_wins_when_already_signaled_at_entry() {
-    let (layout, _tmp) = fresh_layout("wait_shutdown_immediate").await;
+    let TempLayout { layout, _tmp } = TempLayout::with_auth_dir("wait_shutdown_immediate").await;
 
     let sleep_count = Arc::new(AtomicUsize::new(0));
     let counter = sleep_count.clone();
@@ -134,11 +133,4 @@ async fn write_keys(layout: &Layout) {
     let auth = layout.auth();
     test_files::seed(&auth.private_key(), "private").await;
     test_files::seed(&auth.public_key(), "public").await;
-}
-
-async fn fresh_layout(name: &str) -> (Layout, test_dirs::TempDir) {
-    let dir = test_dirs::temp(name).unwrap();
-    let layout = Layout::new(dir.to_dir());
-    dirs::create_if_absent(&layout.auth().root).await.unwrap();
-    (layout, dir)
 }

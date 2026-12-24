@@ -2,7 +2,8 @@
 use std::time::Duration;
 
 // internal crates
-use crate::server::sse::{deployed, events_request, removed, Fixture};
+use crate::server::sse::{deployed, events_request, removed, Fixture, SseReply};
+use crate::test_utils::reply::Reply;
 use miru_daemon::events::hub::SpawnOptions;
 use miru_daemon::events::model::EventArgs;
 
@@ -24,7 +25,7 @@ mod cursor {
 
         let req = events_request("/v0.2/events?after=notanumber");
 
-        let (status, bytes) = fixture.request(req).await;
+        let Reply { status, bytes, .. } = fixture.request(req).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(actual.error.code, "malformed_cursor");
@@ -44,7 +45,7 @@ mod cursor {
 
         let req = events_request("/v0.2/events?after=1");
 
-        let (status, bytes) = fixture.request(req).await;
+        let Reply { status, bytes, .. } = fixture.request(req).await;
         assert_eq!(status, StatusCode::GONE);
         let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(actual.error.code, "cursor_expired");
@@ -64,7 +65,7 @@ mod stream {
 
         let req = events_request("/v0.2/events?after=0");
 
-        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
+        let SseReply { status, body } = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
         assert!(
@@ -119,7 +120,7 @@ mod stream {
 
         let req = events_request("/v0.2/events?after=0");
 
-        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
+        let SseReply { status, body } = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
         assert!(
@@ -143,7 +144,7 @@ mod stream {
             .body(Body::empty())
             .unwrap();
 
-        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
+        let SseReply { status, body } = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
         assert!(
@@ -163,7 +164,7 @@ mod stream {
 
         let req = events_request("/v0.2/events");
 
-        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
+        let SseReply { status, body } = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
         assert!(
             !body.contains("event: "),
@@ -177,7 +178,7 @@ mod stream {
 
         let req = events_request("/v0.2/events");
 
-        let (status, _body) = fixture.request_sse(req, Duration::from_millis(200)).await;
+        let SseReply { status, .. } = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
     }
 
@@ -187,7 +188,7 @@ mod stream {
 
         let req = events_request("/v0.2/events");
 
-        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
+        let SseReply { status, body } = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
         assert!(
             body.contains(": heartbeat"),
@@ -205,7 +206,7 @@ mod stream {
 
         let req = events_request("/v0.2/events?after=0");
 
-        let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
+        let SseReply { status, body } = fixture.request_sse(req, Duration::from_millis(200)).await;
         assert_eq!(status, StatusCode::OK);
 
         assert!(body.contains("id: 1"), "expected event 1, body: {body}");
@@ -229,7 +230,7 @@ mod stream {
 
         let req = events_request("/v0.2/events?after=0");
 
-        let (status, body) = fixture.request_sse(req, Duration::from_millis(300)).await;
+        let SseReply { status, body } = fixture.request_sse(req, Duration::from_millis(300)).await;
         assert_eq!(status, StatusCode::OK);
 
         assert!(

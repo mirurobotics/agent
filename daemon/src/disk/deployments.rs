@@ -36,10 +36,15 @@ mod tests {
     use crate::models::{Deployment, DplActivity};
     use crate::test_utils::filesys::dirs as test_dirs;
 
+    struct Fixture {
+        _dir: test_dirs::TempDir,
+        deployments: disk::Deployments,
+    }
+
     // A Deployed deployment is returned by find_deployed.
     #[tokio::test]
     async fn find_deployed_returns_deployed() {
-        let (_dir, deployments) = deployments().await;
+        let Fixture { _dir, deployments } = deployments().await;
         deployments
             .write_if_absent(
                 "dpl".to_string(),
@@ -63,7 +68,7 @@ mod tests {
     // With only a Queued deployment, find_deployed returns None.
     #[tokio::test]
     async fn find_deployed_none_when_only_queued() {
-        let (_dir, deployments) = deployments().await;
+        let Fixture { _dir, deployments } = deployments().await;
         deployments
             .write_if_absent(
                 "dpl".to_string(),
@@ -85,7 +90,7 @@ mod tests {
     // swallowed to None as the old union-based traversal assumed).
     #[tokio::test]
     async fn find_deployed_errors_when_store_shut_down() {
-        let (_dir, deployments) = deployments().await;
+        let Fixture { _dir, deployments } = deployments().await;
         deployments.shutdown().await.unwrap();
 
         let err = super::find_deployed(&deployments).await.unwrap_err();
@@ -93,13 +98,16 @@ mod tests {
     }
 
     // =============================== TEST HELPERS ================================= //
-    async fn deployments() -> (test_dirs::TempDir, disk::Deployments) {
+    async fn deployments() -> Fixture {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
         let deployments = disk::Deployments::spawn(64, layout.deployments(), 1000)
             .await
             .unwrap()
             .handle;
-        (dir, deployments)
+        Fixture {
+            _dir: dir,
+            deployments,
+        }
     }
 }

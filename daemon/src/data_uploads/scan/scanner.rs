@@ -1,4 +1,5 @@
 // internal crates
+use crate::actor::SpawnedActor;
 pub use crate::data_uploads::scan::state::{Config, StableFile};
 use crate::data_uploads::scan::{
     errors::*,
@@ -9,7 +10,6 @@ use crate::trace;
 
 // external crates
 use tokio::sync::{mpsc, oneshot};
-use tokio::task::JoinHandle;
 use tracing::{error, info};
 
 macro_rules! dispatch {
@@ -161,14 +161,16 @@ impl ScannerExt for Scanner {
 }
 
 impl Scanner {
-    pub fn spawn(buffer_size: usize, args: ScannerArgs) -> Result<(Self, JoinHandle<()>), ScanErr> {
+    pub fn spawn(buffer_size: usize, args: ScannerArgs) -> Result<SpawnedActor<Self>, ScanErr> {
         let (sender, receiver) = mpsc::channel(buffer_size);
         let worker = Worker {
             scanner: ScannerImpl::new(args)?,
             receiver,
         };
-        let worker_handle = tokio::spawn(worker.run());
-        Ok((Self { sender }, worker_handle))
+        Ok(SpawnedActor {
+            handle: Self { sender },
+            worker_task: tokio::spawn(worker.run()),
+        })
     }
 
     pub fn new(sender: mpsc::Sender<Command>) -> Self {
@@ -265,7 +267,7 @@ mod tests {
         // comes back through the handle.
         #[tokio::test]
         async fn commands_reach_scanner_impl() {
-            let (scanner, _handle) = Scanner::spawn(64, ScannerArgs::default()).unwrap();
+            let scanner = Scanner::spawn(64, ScannerArgs::default()).unwrap().handle;
 
             scanner
                 .update_rules(deployment("d"), vec![rule("a"), rule("b")])
@@ -287,7 +289,7 @@ mod tests {
         // An error from ScannerImpl comes back through the handle unchanged.
         #[tokio::test]
         async fn command_error_is_returned_to_caller() {
-            let (scanner, _handle) = Scanner::spawn(64, ScannerArgs::default()).unwrap();
+            let scanner = Scanner::spawn(64, ScannerArgs::default()).unwrap().handle;
 
             let err = scanner
                 .update_rules(deployment("d"), vec![rule("dup"), rule("dup")])
@@ -303,10 +305,11 @@ mod tests {
         // shutdown stops the actor loop; the task completes and later commands error.
         #[tokio::test]
         async fn shutdown_stops_actor_and_later_commands_error() {
-            let (scanner, handle) = Scanner::spawn(64, ScannerArgs::default()).unwrap();
+            let scanner_actor = Scanner::spawn(64, ScannerArgs::default()).unwrap();
+            let scanner = scanner_actor.handle;
 
             scanner.shutdown().await.unwrap();
-            handle.await.unwrap();
+            scanner_actor.worker_task.await.unwrap();
 
             let err = scanner.scan().await.unwrap_err();
             assert!(matches!(err, ScanErr::SendActorMessageErr(_)));

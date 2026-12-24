@@ -20,7 +20,7 @@ pub mod enqueue {
     }
 
     pub async fn persists<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-        let (_dir, path) = temp_path(tmp);
+        let TempPath { _dir, path } = temp_path(tmp);
 
         {
             let mut queue = FileQueue::<J>::from_snapshot(
@@ -95,7 +95,7 @@ pub mod enqueue {
     }
 
     pub async fn rejection_does_not_persist<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-        let (_dir, path) = temp_path(tmp);
+        let TempPath { _dir, path } = temp_path(tmp);
 
         {
             let mut queue =
@@ -109,7 +109,7 @@ pub mod enqueue {
     }
 
     pub async fn persist_failure_is_swallowed<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-        let (_dir, path) = temp_path(tmp);
+        let TempPath { _dir, path } = temp_path(tmp);
         let mut queue = FileQueue::<J>::from_snapshot(
             DEFAULT_CAPACITY,
             open::<J>(&path).await,
@@ -128,7 +128,7 @@ pub mod durable {
     use super::*;
 
     pub async fn persists_under_the_returned_id<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-        let (_dir, path) = temp_path(tmp);
+        let TempPath { _dir, path } = temp_path(tmp);
 
         let id = {
             let mut queue = durable_queue::<J>(&path).await;
@@ -144,7 +144,7 @@ pub mod durable {
     }
 
     pub async fn persist_failure_rolls_back<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-        let (_dir, path) = temp_path(tmp);
+        let TempPath { _dir, path } = temp_path(tmp);
         let mut queue = durable_queue::<J>(&path).await;
         enqueue(&mut queue, make("a.log")).await;
 
@@ -170,7 +170,7 @@ pub mod durability {
 
     /// Covers another mutation persisting mid-selection, which no worker does yet.
     pub async fn persist_keeps_in_flight_entry<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-        let (_dir, path) = temp_path(tmp);
+        let TempPath { _dir, path } = temp_path(tmp);
         let mut queue = FileQueue::<J>::from_snapshot(
             DEFAULT_CAPACITY,
             open::<J>(&path).await,

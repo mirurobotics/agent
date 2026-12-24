@@ -1,5 +1,8 @@
 // internal crates
-use crate::test_utils::filesys::{dirs as test_dirs, files as test_files};
+use crate::test_utils::{
+    filesys::{dirs as test_dirs, files as test_files},
+    layout::TempLayout,
+};
 use miru_daemon::authn::Token;
 use miru_daemon::crypt::base64;
 use miru_daemon::disk::{
@@ -16,7 +19,7 @@ pub mod assert_activated {
 
     #[tokio::test]
     async fn returns_err_when_both_keys_missing() {
-        let (layout, _tmp) = fresh_layout().await;
+        let TempLayout { layout, _tmp } = TempLayout::with_auth_dir("testing").await;
 
         let result = assert_activated(&layout).unwrap_err();
         assert!(matches!(result, DiskErr::DeviceNotActivatedErr(_)));
@@ -24,7 +27,7 @@ pub mod assert_activated {
 
     #[tokio::test]
     async fn returns_err_when_private_key_missing() {
-        let (layout, _tmp) = fresh_layout().await;
+        let TempLayout { layout, _tmp } = TempLayout::with_auth_dir("testing").await;
         test_files::seed(&layout.auth().public_key(), "public").await;
 
         let result = assert_activated(&layout).unwrap_err();
@@ -33,7 +36,7 @@ pub mod assert_activated {
 
     #[tokio::test]
     async fn returns_err_when_public_key_missing() {
-        let (layout, _tmp) = fresh_layout().await;
+        let TempLayout { layout, _tmp } = TempLayout::with_auth_dir("testing").await;
         test_files::seed(&layout.auth().private_key(), "private").await;
 
         let result = assert_activated(&layout).unwrap_err();
@@ -42,19 +45,12 @@ pub mod assert_activated {
 
     #[tokio::test]
     async fn returns_ok_when_both_keys_present() {
-        let (layout, _tmp) = fresh_layout().await;
+        let TempLayout { layout, _tmp } = TempLayout::with_auth_dir("testing").await;
         let auth = layout.auth();
         test_files::seed(&auth.private_key(), "private").await;
         test_files::seed(&auth.public_key(), "public").await;
 
         assert_activated(&layout).unwrap();
-    }
-
-    async fn fresh_layout() -> (Layout, test_dirs::TempDir) {
-        let dir = test_dirs::temp("testing").unwrap();
-        let layout = Layout::new(dir.to_dir());
-        dirs::create_if_absent(&layout.auth().root).await.unwrap();
-        (layout, dir)
     }
 }
 
@@ -63,14 +59,14 @@ pub mod activation_state {
 
     #[tokio::test]
     async fn not_activated_when_both_keys_missing() {
-        let (layout, _tmp) = fresh_layout().await;
+        let TempLayout { layout, _tmp } = TempLayout::with_auth_dir("testing").await;
 
         assert_eq!(Activation::NotActivated, activation_state(&layout).unwrap());
     }
 
     #[tokio::test]
     async fn not_activated_when_public_key_missing() {
-        let (layout, _tmp) = fresh_layout().await;
+        let TempLayout { layout, _tmp } = TempLayout::with_auth_dir("testing").await;
         test_files::seed(&layout.auth().private_key(), "private").await;
 
         assert_eq!(Activation::NotActivated, activation_state(&layout).unwrap());
@@ -78,7 +74,7 @@ pub mod activation_state {
 
     #[tokio::test]
     async fn not_activated_when_private_key_missing() {
-        let (layout, _tmp) = fresh_layout().await;
+        let TempLayout { layout, _tmp } = TempLayout::with_auth_dir("testing").await;
         test_files::seed(&layout.auth().public_key(), "public").await;
 
         assert_eq!(Activation::NotActivated, activation_state(&layout).unwrap());
@@ -86,7 +82,7 @@ pub mod activation_state {
 
     #[tokio::test]
     async fn activated_when_both_keys_present() {
-        let (layout, _tmp) = fresh_layout().await;
+        let TempLayout { layout, _tmp } = TempLayout::with_auth_dir("testing").await;
         let auth = layout.auth();
         test_files::seed(&auth.private_key(), "private").await;
         test_files::seed(&auth.public_key(), "public").await;
@@ -102,13 +98,6 @@ pub mod activation_state {
             matches!(result, Err(DiskErr::FileSysErr(_))),
             "expected FileSysErr, got {result:?}"
         );
-    }
-
-    async fn fresh_layout() -> (Layout, test_dirs::TempDir) {
-        let dir = test_dirs::temp("testing").unwrap();
-        let layout = Layout::new(dir.to_dir());
-        dirs::create_if_absent(&layout.auth().root).await.unwrap();
-        (layout, dir)
     }
 }
 

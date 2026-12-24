@@ -2,6 +2,7 @@
 use std::sync::Arc;
 
 // internal crates
+use crate::actor::SpawnedActor;
 use crate::authn;
 use crate::data_uploads::{
     retention,
@@ -12,41 +13,42 @@ use crate::disk;
 use crate::http;
 use crate::server;
 
-type DataUploadActors = (
-    Arc<retention::Deleter>,
-    Arc<upload::Uploader>,
-    Arc<scan::Scanner>,
-    [tokio::task::JoinHandle<()>; 3],
-);
+pub(super) struct DataUploadActors {
+    pub(super) deleter: SpawnedActor<Arc<retention::Deleter>>,
+    pub(super) uploader: SpawnedActor<Arc<upload::Uploader>>,
+    pub(super) scanner: SpawnedActor<Arc<scan::Scanner>>,
+}
 
 pub(super) async fn init_data_uploads(
     layout: &disk::Layout,
     http_client: Arc<http::Client>,
     token_mngr: Arc<authn::TokenManager>,
 ) -> Result<DataUploadActors, server::ServerErr> {
-    let (deleter, deleter_handle) = init_deleter(layout).await?;
-    let (uploader, uploader_handle) =
-        init_uploader(layout, http_client, token_mngr, deleter.clone()).await?;
+    let deleter = init_deleter(layout).await?.into_shared();
+    let uploader = init_uploader(layout, http_client, token_mngr, deleter.handle.clone())
+        .await?
+        .into_shared();
 
     let sinks: Vec<Arc<dyn scan::StableFileSink>> = vec![
-        Arc::new(upload::UploadStableFileSink::new(uploader.clone())),
-        Arc::new(retention::RetentionStableFileSink::new(deleter.clone())),
+        Arc::new(upload::UploadStableFileSink::new(uploader.handle.clone())),
+        Arc::new(retention::RetentionStableFileSink::new(
+            deleter.handle.clone(),
+        )),
     ];
-    let (scanner, scanner_handle) = init_scanner(layout, sinks).await?;
+    let scanner = init_scanner(layout, sinks).await?.into_shared();
 
-    Ok((
+    Ok(DataUploadActors {
         deleter,
         uploader,
         scanner,
-        [scanner_handle, deleter_handle, uploader_handle],
-    ))
+    })
 }
 
 // A snapshot-file error only costs persistence: a bad disk must not brick config deployment.
 async fn init_scanner(
     layout: &disk::Layout,
     sinks: Vec<Arc<dyn scan::StableFileSink>>,
-) -> Result<(Arc<scan::Scanner>, tokio::task::JoinHandle<()>), server::ServerErr> {
+) -> Result<SpawnedActor<scan::Scanner>, server::ServerErr> {
     let snapshot_file = match ScanSnapshotFile::new_with_default(
         layout.scanner_snapshot(),
         Default::default(),
@@ -67,13 +69,12 @@ async fn init_scanner(
         sinks,
         ..ScannerArgs::default()
     };
-    let (scanner, handle) = scan::Scanner::spawn(64, args)?;
-    Ok((Arc::new(scanner), handle))
+    Ok(scan::Scanner::spawn(64, args)?)
 }
 
 async fn init_deleter(
     layout: &disk::Layout,
-) -> Result<(Arc<retention::Deleter>, tokio::task::JoinHandle<()>), server::ServerErr> {
+) -> Result<SpawnedActor<retention::Deleter>, server::ServerErr> {
     let snapshot_file = match retention::DeleteQueueSnapshotFile::new_with_default(
         layout.delete_queue(),
         Default::default(),
@@ -93,8 +94,7 @@ async fn init_deleter(
         snapshot_file,
         ..retention::DeleterArgs::default()
     };
-    let (deleter, handle) = retention::Deleter::spawn(64, args)?;
-    Ok((Arc::new(deleter), handle))
+    Ok(retention::Deleter::spawn(64, args)?)
 }
 
 async fn init_uploader(
@@ -102,7 +102,7 @@ async fn init_uploader(
     http_client: Arc<http::Client>,
     token_mngr: Arc<authn::TokenManager>,
     deleter: Arc<retention::Deleter>,
-) -> Result<(Arc<upload::Uploader>, tokio::task::JoinHandle<()>), server::ServerErr> {
+) -> Result<SpawnedActor<upload::Uploader>, server::ServerErr> {
     let snapshot_file = match upload::QueueSnapshotFile::new_with_default(
         layout.upload_queue(),
         Default::default(),
@@ -123,7 +123,7 @@ async fn init_uploader(
         token_mngr,
         upload::SdkTransfer::default(),
     ));
-    let (uploader, handle) = upload::Uploader::spawn(
+    Ok(upload::Uploader::spawn(
         64,
         executor,
         deleter,
@@ -131,6 +131,5 @@ async fn init_uploader(
         snapshot_file,
         |wait| tokio::time::sleep(wait),
         chrono::Utc::now,
-    )?;
-    Ok((Arc::new(uploader), handle))
+    )?)
 }

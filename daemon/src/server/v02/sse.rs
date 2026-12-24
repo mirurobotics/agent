@@ -13,8 +13,8 @@ use device_api_v02::models as device_server;
 // external crates
 use axum::{
     extract::{Query, State as AxumState},
-    http::{HeaderMap, StatusCode},
-    response::IntoResponse,
+    http::HeaderMap,
+    response::{IntoResponse, Response},
     Json,
 };
 use tracing::error;
@@ -23,7 +23,7 @@ pub async fn events(
     AxumState(state): AxumState<Arc<State>>,
     Query(params): Query<EventsQuery>,
     headers: HeaderMap,
-) -> Result<impl IntoResponse, (StatusCode, Json<serde_json::Value>)> {
+) -> Response {
     sse::event_stream(state, params, headers, to_sse_data)
         .await
         .map_err(|err| {
@@ -37,6 +37,7 @@ pub async fn events(
             };
             (err.http_status(), Json(serde_json::json!(err_response)))
         })
+        .into_response()
 }
 
 fn to_sse_data(event: &Event) -> Result<String, EventsErr> {

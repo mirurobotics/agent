@@ -2,7 +2,7 @@
 use std::path::PathBuf;
 
 // internal crates
-use crate::test_utils::filesys::dirs as test_dirs;
+use crate::test_utils::{filesys::dirs as test_dirs, layout::TempLayout};
 use device_api_v02::models::ApiVersion;
 use miru_daemon::app::options::{AppOptions, LifecycleOptions, StorageOptions};
 use miru_daemon::app::run::run;
@@ -65,11 +65,11 @@ async fn invalid_app_state_initialization() {
 #[serial]
 #[tokio::test]
 async fn tcp_port_in_use_does_not_abort_startup() {
-    let (_dir, layout) = activated_layout().await;
+    let TempLayout { layout, _tmp } = activated_layout().await;
     write_stale_discovery_file(&layout).await;
-    let (_taken, port) = tcp::bind(0).await.unwrap();
+    let taken = tcp::bind(0).await.unwrap();
 
-    let agent = spawn_run(options(&layout, lifecycle(), Some(port)));
+    let agent = spawn_run(options(&layout, lifecycle(), Some(taken.port)));
     agent.stop().await.unwrap();
 
     assert!(!layout.device_api().exists());
@@ -78,7 +78,7 @@ async fn tcp_port_in_use_does_not_abort_startup() {
 #[serial]
 #[tokio::test]
 async fn discovery_write_failure_does_not_abort_startup() {
-    let (_dir, layout) = activated_layout().await;
+    let TempLayout { layout, _tmp } = activated_layout().await;
     test_dirs::block_with_file(&layout.device_api().parent().unwrap()).await;
 
     let agent = spawn_run(options(&layout, lifecycle(), Some(0)));
@@ -88,7 +88,7 @@ async fn discovery_write_failure_does_not_abort_startup() {
 #[serial]
 #[tokio::test]
 async fn tcp_requires_bearer_and_cleans_up_discovery_file() {
-    let (_dir, layout) = activated_layout().await;
+    let TempLayout { layout, _tmp } = activated_layout().await;
     let discovery_file = layout.device_api();
     let agent = spawn_run(options(&layout, lifecycle(), Some(0)));
 
@@ -112,7 +112,7 @@ async fn tcp_requires_bearer_and_cleans_up_discovery_file() {
 #[serial]
 #[tokio::test]
 async fn stale_discovery_file_removed_when_tcp_disabled() {
-    let (_dir, layout) = activated_layout().await;
+    let TempLayout { layout, _tmp } = activated_layout().await;
     write_stale_discovery_file(&layout).await;
 
     let agent = spawn_run(options(&layout, lifecycle(), None));
@@ -124,7 +124,7 @@ async fn stale_discovery_file_removed_when_tcp_disabled() {
 #[serial]
 #[tokio::test]
 async fn shutdown_signal_received() {
-    let (_dir, layout) = activated_layout().await;
+    let TempLayout { layout, _tmp } = activated_layout().await;
     let agent = spawn_run(options(&layout, lifecycle(), None));
 
     tokio::time::sleep(Duration::from_millis(100)).await;
@@ -207,9 +207,9 @@ fn options(layout: &Layout, lifecycle: LifecycleOptions, tcp_port: Option<u16>) 
     }
 }
 
-async fn activated_layout() -> (test_dirs::TempDir, Layout) {
-    let dir = test_dirs::temp("testing").unwrap();
-    let layout = Layout::new(dir.to_dir());
+async fn activated_layout() -> TempLayout {
+    let tmp = TempLayout::empty("testing");
+    let layout = &tmp.layout;
     let opts = WriteOptions::default();
     files::write_string(&layout.auth().private_key(), "test", opts)
         .await
@@ -220,5 +220,5 @@ async fn activated_layout() -> (test_dirs::TempDir, Layout) {
     files::write_json(&layout.device(), &Device::default(), opts)
         .await
         .unwrap();
-    (dir, layout)
+    tmp
 }
