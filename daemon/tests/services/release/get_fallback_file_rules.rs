@@ -3,7 +3,7 @@ use super::*;
 
 #[tokio::test]
 async fn cache_miss_backend_release_links_file_rule_ids() {
-    let (_dir, rls_stor, fr_stor) = setup("fb_rls_file_rules").await;
+    let stores = setup("fb_rls_file_rules").await;
     let backend_rls = backend_client::Release {
         id: "rls_1".to_string(),
         version: "1.0.0".to_string(),
@@ -21,7 +21,7 @@ async fn cache_miss_backend_release_links_file_rule_ids() {
     };
     let stub = StubBackend::new().with_release(Ok(backend_rls));
 
-    let result = rls_svc::get(&rls_stor, &fr_stor, &stub, "rls_1".to_string())
+    let result = rls_svc::get(&stores.rls, &stores.rules, &stub, "rls_1".to_string())
         .await
         .unwrap();
     assert_eq!(
@@ -32,7 +32,7 @@ async fn cache_miss_backend_release_links_file_rule_ids() {
 
 #[tokio::test]
 async fn cache_miss_no_file_rules_errors_and_caches_nothing() {
-    let (_dir, rls_stor, fr_stor) = setup("fb_rls_missing_file_rules").await;
+    let stores = setup("fb_rls_missing_file_rules").await;
     let backend_rls = backend_client::Release {
         id: "rls_1".to_string(),
         version: "1.0.0".to_string(),
@@ -41,7 +41,7 @@ async fn cache_miss_no_file_rules_errors_and_caches_nothing() {
     };
     let stub = StubBackend::new().with_release(Ok(backend_rls));
 
-    let result = rls_svc::get(&rls_stor, &fr_stor, &stub, "rls_1".to_string()).await;
+    let result = rls_svc::get(&stores.rls, &stores.rules, &stub, "rls_1".to_string()).await;
     assert!(matches!(
         result,
         Err(ServiceErr::FileRulesNotExpanded(
@@ -57,7 +57,7 @@ async fn cache_miss_no_file_rules_errors_and_caches_nothing() {
         ..Default::default()
     };
     let stub2 = StubBackend::new().with_release(Ok(backend_rls));
-    let result2 = rls_svc::get(&rls_stor, &fr_stor, &stub2, "rls_1".to_string())
+    let result2 = rls_svc::get(&stores.rls, &stores.rules, &stub2, "rls_1".to_string())
         .await
         .unwrap();
     assert_eq!(result2.id, "rls_1");
@@ -66,24 +66,29 @@ async fn cache_miss_no_file_rules_errors_and_caches_nothing() {
 
 #[tokio::test]
 async fn cache_miss_caches_file_rule_bodies() {
-    let (_dir, rls_stor, fr_stor) = setup("fb_rls_caches_rule_bodies").await;
+    let stores = setup("fb_rls_caches_rule_bodies").await;
     let upload_rule = backend_upload_rule("file_rule_1");
     let retention_rule = backend_retention_rule("file_rule_2");
     let backend_rls = backend_release(vec![upload_rule.clone(), retention_rule.clone()]);
     let stub = StubBackend::new().with_release(Ok(backend_rls));
 
-    rls_svc::get(&rls_stor, &fr_stor, &stub, "rls_1".to_string())
+    rls_svc::get(&stores.rls, &stores.rules, &stub, "rls_1".to_string())
         .await
         .unwrap();
 
-    let cached_1 = fr_stor.read("file_rule_1".to_string()).await.unwrap();
+    let cached_1 = stores.rules.read("file_rule_1".to_string()).await.unwrap();
     assert_eq!(cached_1, FileRule::from(upload_rule));
-    let cached_2 = fr_stor.read("file_rule_2".to_string()).await.unwrap();
+    let cached_2 = stores.rules.read("file_rule_2".to_string()).await.unwrap();
     assert_eq!(cached_2, FileRule::from(retention_rule));
 
-    let result = rls_svc::get(&rls_stor, &fr_stor, &PanicBackend, "rls_1".to_string())
-        .await
-        .unwrap();
+    let result = rls_svc::get(
+        &stores.rls,
+        &stores.rules,
+        &PanicBackend,
+        "rls_1".to_string(),
+    )
+    .await
+    .unwrap();
     assert_eq!(
         result.file_rule_ids,
         vec!["file_rule_1".to_string(), "file_rule_2".to_string()]
@@ -92,40 +97,41 @@ async fn cache_miss_caches_file_rule_bodies() {
 
 #[tokio::test]
 async fn cache_miss_keeps_existing_file_rule_body() {
-    let (_dir, rls_stor, fr_stor) = setup("fb_rls_keeps_rule_body").await;
+    let stores = setup("fb_rls_keeps_rule_body").await;
     let seeded = FileRule {
         id: "file_rule_1".to_string(),
         name: "seeded".to_string(),
         ..Default::default()
     };
-    fr_stor
+    stores
+        .rules
         .write_if_absent("file_rule_1".to_string(), seeded.clone(), |_, _| false)
         .await
         .unwrap();
     let backend_rls = backend_release(vec![backend_upload_rule("file_rule_1")]);
     let stub = StubBackend::new().with_release(Ok(backend_rls));
 
-    rls_svc::get(&rls_stor, &fr_stor, &stub, "rls_1".to_string())
+    rls_svc::get(&stores.rls, &stores.rules, &stub, "rls_1".to_string())
         .await
         .unwrap();
 
-    let cached = fr_stor.read("file_rule_1".to_string()).await.unwrap();
+    let cached = stores.rules.read("file_rule_1".to_string()).await.unwrap();
     assert_eq!(cached, seeded);
 }
 
 #[tokio::test]
 async fn cache_miss_rule_cache_failure_still_caches_release() {
-    let (_dir, rls_stor, fr_stor) = setup("fb_rls_rule_cache_failure").await;
-    fr_stor.shutdown().await.unwrap();
+    let stores = setup("fb_rls_rule_cache_failure").await;
+    stores.rules.shutdown().await.unwrap();
     let backend_rls = backend_release(vec![backend_upload_rule("file_rule_1")]);
     let stub = StubBackend::new().with_release(Ok(backend_rls));
 
-    let result = rls_svc::get(&rls_stor, &fr_stor, &stub, "rls_1".to_string())
+    let result = rls_svc::get(&stores.rls, &stores.rules, &stub, "rls_1".to_string())
         .await
         .unwrap();
     assert_eq!(result.file_rule_ids, vec!["file_rule_1".to_string()]);
 
-    let cached = rls_stor.read("rls_1".to_string()).await.unwrap();
+    let cached = stores.rls.read("rls_1".to_string()).await.unwrap();
     assert_eq!(cached.file_rule_ids, vec!["file_rule_1".to_string()]);
 }
 

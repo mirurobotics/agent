@@ -10,22 +10,27 @@ pub mod bootstrap {
 
     const AGENT_VERSION: &str = "v0.0.0";
 
+    struct SrcKeys {
+        private_key: filesys::File,
+        public_key: filesys::File,
+    }
+
     #[tokio::test]
     async fn src_public_key_file_doesnt_exist() {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
         let settings = Settings::default();
 
-        let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
-        files::delete(&public_key_file).await.unwrap();
+        let src_keys = create_temp_key_files(&layout).await;
+        files::delete(&src_keys.public_key).await.unwrap();
 
         let device = Device::default();
         disk::setup::bootstrap(
             &layout,
             &device,
             &settings,
-            &private_key_file,
-            &public_key_file,
+            &src_keys.private_key,
+            &src_keys.public_key,
             AGENT_VERSION,
         )
         .await
@@ -38,16 +43,16 @@ pub mod bootstrap {
         let layout = Layout::new(dir.to_dir());
         let settings = Settings::default();
 
-        let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
-        files::delete(&private_key_file).await.unwrap();
+        let src_keys = create_temp_key_files(&layout).await;
+        files::delete(&src_keys.private_key).await.unwrap();
 
         let device = Device::default();
         disk::setup::bootstrap(
             &layout,
             &device,
             &settings,
-            &private_key_file,
-            &public_key_file,
+            &src_keys.private_key,
+            &src_keys.public_key,
             AGENT_VERSION,
         )
         .await
@@ -60,15 +65,15 @@ pub mod bootstrap {
         let layout = Layout::new(dir.to_dir());
         let settings = Settings::default();
 
-        let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
+        let src_keys = create_temp_key_files(&layout).await;
 
         let device = Device::default();
         disk::setup::bootstrap(
             &layout,
             &device,
             &settings,
-            &private_key_file,
-            &public_key_file,
+            &src_keys.private_key,
+            &src_keys.public_key,
             AGENT_VERSION,
         )
         .await
@@ -83,7 +88,7 @@ pub mod bootstrap {
         let layout = Layout::new(dir.to_dir());
         let settings = Settings::default();
 
-        let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
+        let src_keys = create_temp_key_files(&layout).await;
 
         let device_file = layout.device();
         files::write_json(
@@ -99,8 +104,8 @@ pub mod bootstrap {
             &layout,
             &device,
             &settings,
-            &private_key_file,
-            &public_key_file,
+            &src_keys.private_key,
+            &src_keys.public_key,
             AGENT_VERSION,
         )
         .await
@@ -114,7 +119,7 @@ pub mod bootstrap {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
 
-        let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
+        let src_keys = create_temp_key_files(&layout).await;
 
         let auth_dir = layout.auth();
         dirs::create(&auth_dir.root).await.unwrap();
@@ -125,8 +130,8 @@ pub mod bootstrap {
             &layout,
             &device,
             &settings,
-            &private_key_file,
-            &public_key_file,
+            &src_keys.private_key,
+            &src_keys.public_key,
             AGENT_VERSION,
         )
         .await
@@ -140,7 +145,7 @@ pub mod bootstrap {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
 
-        let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
+        let src_keys = create_temp_key_files(&layout).await;
 
         let device = Device::default();
         let settings = Settings::default();
@@ -148,8 +153,8 @@ pub mod bootstrap {
             &layout,
             &device,
             &settings,
-            &private_key_file,
-            &public_key_file,
+            &src_keys.private_key,
+            &src_keys.public_key,
             AGENT_VERSION,
         )
         .await
@@ -163,7 +168,7 @@ pub mod bootstrap {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
 
-        let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
+        let src_keys = create_temp_key_files(&layout).await;
 
         let device = Device::default();
         let settings = Settings::default();
@@ -171,8 +176,8 @@ pub mod bootstrap {
             &layout,
             &device,
             &settings,
-            &private_key_file,
-            &public_key_file,
+            &src_keys.private_key,
+            &src_keys.public_key,
             AGENT_VERSION,
         )
         .await
@@ -187,7 +192,7 @@ pub mod bootstrap {
         let layout = Layout::new(dir.to_dir());
         let settings = Settings::default();
 
-        let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
+        let src_keys = create_temp_key_files(&layout).await;
 
         let resources_dir = layout.resources();
         let subfile = resources_dir.file("test");
@@ -199,8 +204,8 @@ pub mod bootstrap {
             &layout,
             &device,
             &settings,
-            &private_key_file,
-            &public_key_file,
+            &src_keys.private_key,
+            &src_keys.public_key,
             "v0.0.0",
         )
         .await
@@ -217,7 +222,7 @@ pub mod bootstrap {
         let layout = Layout::new(dir.to_dir());
         let settings = Settings::default();
 
-        let (private_key_file, public_key_file) = create_temp_key_files(&layout).await;
+        let src_keys = create_temp_key_files(&layout).await;
 
         let events_dir = layout.events_dir();
         let subfile = events_dir.file("events.jsonl");
@@ -229,8 +234,8 @@ pub mod bootstrap {
             &layout,
             &device,
             &settings,
-            &private_key_file,
-            &public_key_file,
+            &src_keys.private_key,
+            &src_keys.public_key,
             AGENT_VERSION,
         )
         .await
@@ -241,14 +246,17 @@ pub mod bootstrap {
         assert!(!subfile.exists(), "stale events should be deleted");
     }
 
-    async fn create_temp_key_files(layout: &Layout) -> (filesys::File, filesys::File) {
+    async fn create_temp_key_files(layout: &Layout) -> SrcKeys {
         let temp_dir = layout.temp_dir();
         let private_key_file = temp_dir.file("private_key.pem");
         test_files::seed(&private_key_file, "test").await;
         let public_key_file = temp_dir.file("public_key.pem");
         test_files::seed(&public_key_file, "test").await;
 
-        (private_key_file, public_key_file)
+        SrcKeys {
+            private_key: private_key_file,
+            public_key: public_key_file,
+        }
     }
 
     async fn validate_storage(layout: &Layout) {

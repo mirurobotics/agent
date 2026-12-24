@@ -15,7 +15,14 @@ use miru_daemon::sync::SyncErr;
 // external crates
 use chrono::{DateTime, Utc};
 
-async fn setup(name: &str) -> (test_dirs::TempDir, Deployments, Releases, FileRules) {
+struct Stores {
+    _dir: test_dirs::TempDir,
+    dpl: Deployments,
+    rls: Releases,
+    rules: FileRules,
+}
+
+async fn setup(name: &str) -> Stores {
     let dir = test_dirs::temp(name).unwrap();
     let dpl_stor = Deployments::spawn(16, dir.file("deployments.json"), 1000)
         .await
@@ -29,7 +36,12 @@ async fn setup(name: &str) -> (test_dirs::TempDir, Deployments, Releases, FileRu
         .await
         .unwrap()
         .handle;
-    (dir, dpl_stor, rls_stor, fr_stor)
+    Stores {
+        _dir: dir,
+        dpl: dpl_stor,
+        rls: rls_stor,
+        rules: fr_stor,
+    }
 }
 
 pub mod get_current_release {
@@ -37,14 +49,15 @@ pub mod get_current_release {
 
     #[tokio::test]
     async fn returns_release_for_deployed_deployment() {
-        let (_dir, dpl_stor, rls_stor, fr_stor) = setup("get_cur_rls").await;
+        let stores = setup("get_cur_rls").await;
 
         let rls = Release {
             id: "rls_1".to_string(),
             version: "2.0.0".to_string(),
             ..Default::default()
         };
-        rls_stor
+        stores
+            .rls
             .write("rls_1".to_string(), rls, |_, _| false, Overwrite::Allow)
             .await
             .unwrap();
@@ -58,12 +71,13 @@ pub mod get_current_release {
             created_at: DateTime::<Utc>::UNIX_EPOCH,
             ..Default::default()
         };
-        dpl_stor
+        stores
+            .dpl
             .write("dpl_1".to_string(), dpl, |_, _| false, Overwrite::Allow)
             .await
             .unwrap();
 
-        let result = rls_svc::get_current(&dpl_stor, &rls_stor, &fr_stor, &PanicBackend)
+        let result = rls_svc::get_current(&stores.dpl, &stores.rls, &stores.rules, &PanicBackend)
             .await
             .unwrap();
         assert_eq!(result.id, "rls_1");
@@ -72,15 +86,16 @@ pub mod get_current_release {
 
     #[tokio::test]
     async fn no_deployed_deployment_returns_error() {
-        let (_dir, dpl_stor, rls_stor, fr_stor) = setup("get_cur_rls_no_dpl").await;
+        let stores = setup("get_cur_rls_no_dpl").await;
 
-        let result = rls_svc::get_current(&dpl_stor, &rls_stor, &fr_stor, &PanicBackend).await;
+        let result =
+            rls_svc::get_current(&stores.dpl, &stores.rls, &stores.rules, &PanicBackend).await;
         assert!(matches!(result, Err(ServiceErr::CacheErr(_))));
     }
 
     #[tokio::test]
     async fn deployment_missing_release_returns_backend_error() {
-        let (_dir, dpl_stor, rls_stor, fr_stor) = setup("get_cur_rls_missing").await;
+        let stores = setup("get_cur_rls_missing").await;
 
         let dpl = Deployment {
             id: "dpl_1".to_string(),
@@ -91,7 +106,8 @@ pub mod get_current_release {
             created_at: DateTime::<Utc>::UNIX_EPOCH,
             ..Default::default()
         };
-        dpl_stor
+        stores
+            .dpl
             .write("dpl_1".to_string(), dpl, |_, _| false, Overwrite::Allow)
             .await
             .unwrap();
@@ -104,7 +120,7 @@ pub mod get_current_release {
         }));
         let stub = StubBackend::new().with_release(Err(err));
 
-        let result = rls_svc::get_current(&dpl_stor, &rls_stor, &fr_stor, &stub).await;
+        let result = rls_svc::get_current(&stores.dpl, &stores.rls, &stores.rules, &stub).await;
         assert!(matches!(
             result,
             Err(ServiceErr::HTTPErr(HTTPErr::RequestFailed(_)))
@@ -113,7 +129,7 @@ pub mod get_current_release {
 
     #[tokio::test]
     async fn multiple_deployed_deployments_returns_error() {
-        let (_dir, dpl_stor, rls_stor, fr_stor) = setup("get_cur_rls_multi_dpl").await;
+        let stores = setup("get_cur_rls_multi_dpl").await;
 
         let dpl_a = Deployment {
             id: "dpl_a".to_string(),
@@ -124,7 +140,8 @@ pub mod get_current_release {
             created_at: DateTime::<Utc>::UNIX_EPOCH,
             ..Default::default()
         };
-        dpl_stor
+        stores
+            .dpl
             .write("dpl_a".to_string(), dpl_a, |_, _| false, Overwrite::Allow)
             .await
             .unwrap();
@@ -138,12 +155,14 @@ pub mod get_current_release {
             created_at: DateTime::<Utc>::UNIX_EPOCH,
             ..Default::default()
         };
-        dpl_stor
+        stores
+            .dpl
             .write("dpl_b".to_string(), dpl_b, |_, _| false, Overwrite::Allow)
             .await
             .unwrap();
 
-        let result = rls_svc::get_current(&dpl_stor, &rls_stor, &fr_stor, &PanicBackend).await;
+        let result =
+            rls_svc::get_current(&stores.dpl, &stores.rls, &stores.rules, &PanicBackend).await;
         assert!(matches!(result, Err(ServiceErr::CacheErr(_))));
     }
 }
@@ -153,25 +172,27 @@ pub mod get_current_release_fallback {
 
     #[tokio::test]
     async fn release_cached_no_backend_call() {
-        let (_dir, dpl_stor, rls_stor, fr_stor) = setup("fb_cur_rls_cached").await;
+        let stores = setup("fb_cur_rls_cached").await;
 
         let rls = Release {
             id: "rls_1".to_string(),
             version: "3.0.0".to_string(),
             ..Default::default()
         };
-        rls_stor
+        stores
+            .rls
             .write("rls_1".to_string(), rls, |_, _| false, Overwrite::Allow)
             .await
             .unwrap();
 
         let dpl = make_deployed("rls_1");
-        dpl_stor
+        stores
+            .dpl
             .write("dpl_1".to_string(), dpl, |_, _| false, Overwrite::Allow)
             .await
             .unwrap();
 
-        let result = rls_svc::get_current(&dpl_stor, &rls_stor, &fr_stor, &PanicBackend)
+        let result = rls_svc::get_current(&stores.dpl, &stores.rls, &stores.rules, &PanicBackend)
             .await
             .unwrap();
         assert_eq!(result.id, "rls_1");
@@ -180,10 +201,11 @@ pub mod get_current_release_fallback {
 
     #[tokio::test]
     async fn release_not_cached_backend_returns_release() {
-        let (_dir, dpl_stor, rls_stor, fr_stor) = setup("fb_cur_rls_backend_hit").await;
+        let stores = setup("fb_cur_rls_backend_hit").await;
 
         let dpl = make_deployed("rls_1");
-        dpl_stor
+        stores
+            .dpl
             .write("dpl_1".to_string(), dpl, |_, _| false, Overwrite::Allow)
             .await
             .unwrap();
@@ -197,7 +219,7 @@ pub mod get_current_release_fallback {
         };
         let stub = StubBackend::new().with_release(Ok(backend_rls));
 
-        let result = rls_svc::get_current(&dpl_stor, &rls_stor, &fr_stor, &stub)
+        let result = rls_svc::get_current(&stores.dpl, &stores.rls, &stores.rules, &stub)
             .await
             .unwrap();
         assert_eq!(result.id, "rls_1");
@@ -207,10 +229,11 @@ pub mod get_current_release_fallback {
 
     #[tokio::test]
     async fn release_not_cached_backend_404_returns_error() {
-        let (_dir, dpl_stor, rls_stor, fr_stor) = setup("fb_cur_rls_404").await;
+        let stores = setup("fb_cur_rls_404").await;
 
         let dpl = make_deployed("rls_1");
-        dpl_stor
+        stores
+            .dpl
             .write("dpl_1".to_string(), dpl, |_, _| false, Overwrite::Allow)
             .await
             .unwrap();
@@ -223,7 +246,7 @@ pub mod get_current_release_fallback {
         }));
         let stub = StubBackend::new().with_release(Err(err));
 
-        let result = rls_svc::get_current(&dpl_stor, &rls_stor, &fr_stor, &stub).await;
+        let result = rls_svc::get_current(&stores.dpl, &stores.rls, &stores.rules, &stub).await;
         assert!(matches!(
             result,
             Err(ServiceErr::HTTPErr(HTTPErr::RequestFailed(_)))
@@ -232,10 +255,11 @@ pub mod get_current_release_fallback {
 
     #[tokio::test]
     async fn release_not_cached_backend_token_err_returns_error() {
-        let (_dir, dpl_stor, rls_stor, fr_stor) = setup("fb_cur_rls_token").await;
+        let stores = setup("fb_cur_rls_token").await;
 
         let dpl = make_deployed("rls_1");
-        dpl_stor
+        stores
+            .dpl
             .write("dpl_1".to_string(), dpl, |_, _| false, Overwrite::Allow)
             .await
             .unwrap();
@@ -246,7 +270,7 @@ pub mod get_current_release_fallback {
         })));
         let stub = StubBackend::new().with_release(Err(err));
 
-        let result = rls_svc::get_current(&dpl_stor, &rls_stor, &fr_stor, &stub).await;
+        let result = rls_svc::get_current(&stores.dpl, &stores.rls, &stores.rules, &stub).await;
         assert!(matches!(
             result,
             Err(ServiceErr::SyncErr(SyncErr::AuthnErr(_)))
