@@ -1,6 +1,6 @@
 // internal crates
 use crate::test_utils::filesys::dirs as test_dirs;
-use miru_daemon::disk::{Capacities, DiskErr, Layout, Storage};
+use miru_daemon::disk::{Capacities, DiskErr, Layout, SpawnedStorage, Storage};
 use miru_daemon::filesys::{dirs, files, WriteOptions};
 use miru_daemon::models::{self, device};
 
@@ -185,31 +185,31 @@ pub mod shutdown {
     async fn all_workers_exit_after_success() {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
-        let spawned = Storage::init(&layout, Capacities::default(), "test_device".to_string())
-            .await
-            .unwrap();
+        let SpawnedStorage { storage, workers } =
+            Storage::init(&layout, Capacities::default(), "test_device".to_string())
+                .await
+                .unwrap();
 
-        spawned.storage.shutdown().await.unwrap();
+        storage.shutdown().await.unwrap();
 
-        tokio::time::timeout(HANG_GUARD, spawned.workers)
-            .await
-            .unwrap();
+        tokio::time::timeout(HANG_GUARD, workers).await.unwrap();
     }
 
     #[tokio::test]
     async fn attempts_all_stores_after_early_failure() {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
-        let spawned = Storage::init(&layout, Capacities::default(), "test_device".to_string())
-            .await
-            .unwrap();
+        let SpawnedStorage { storage, workers } =
+            Storage::init(&layout, Capacities::default(), "test_device".to_string())
+                .await
+                .unwrap();
 
-        spawned.storage.cfg_insts.index.shutdown().await.unwrap();
+        storage.cfg_insts.index.shutdown().await.unwrap();
 
-        let err = spawned.storage.shutdown().await.unwrap_err();
+        let err = storage.shutdown().await.unwrap_err();
         assert!(matches!(err, DiskErr::CacheErr(_)));
 
-        tokio::time::timeout(HANG_GUARD, spawned.workers)
+        tokio::time::timeout(HANG_GUARD, workers)
             .await
             .expect("the later stores should still shut down");
     }
@@ -218,21 +218,20 @@ pub mod shutdown {
     async fn returns_first_error_with_multiple_failures() {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
-        let spawned = Storage::init(&layout, Capacities::default(), "test_device".to_string())
-            .await
-            .unwrap();
+        let SpawnedStorage { storage, workers } =
+            Storage::init(&layout, Capacities::default(), "test_device".to_string())
+                .await
+                .unwrap();
 
-        spawned.storage.device.shutdown().await.unwrap();
-        spawned.storage.deployments.shutdown().await.unwrap();
+        storage.device.shutdown().await.unwrap();
+        storage.deployments.shutdown().await.unwrap();
 
-        let err = spawned.storage.shutdown().await.unwrap_err();
+        let err = storage.shutdown().await.unwrap_err();
         assert!(
             matches!(err, DiskErr::FileSysErr(_)),
             "the device store's error should win over the deployments store's: {err:?}"
         );
 
-        tokio::time::timeout(HANG_GUARD, spawned.workers)
-            .await
-            .unwrap();
+        tokio::time::timeout(HANG_GUARD, workers).await.unwrap();
     }
 }
