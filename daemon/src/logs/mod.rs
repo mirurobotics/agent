@@ -101,19 +101,24 @@ impl LoggingGuard {
 }
 
 pub fn init(options: Options) -> Result<LoggingGuard, LogsErr> {
-    let (layers, worker_guard, reload_handle, env_filter_locked) = build_layers(options)?;
-    let subscriber = Registry::default().with(layers);
+    let log_layers = build_layers(options)?;
+    let subscriber = Registry::default().with(log_layers.composite);
     tracing::subscriber::set_global_default(subscriber)?;
     Ok(LoggingGuard {
-        _worker: worker_guard,
-        reload_handle,
-        env_filter_locked,
+        _worker: log_layers.worker_guard,
+        reload_handle: log_layers.reload_handle,
+        env_filter_locked: log_layers.env_filter_locked,
     })
 }
 
-pub fn build_layers(
-    options: Options,
-) -> Result<(BoxedLogLayer, WorkerGuard, ReloadHandle, bool), LogsErr> {
+pub struct LogLayers {
+    pub composite: BoxedLogLayer,
+    pub worker_guard: WorkerGuard,
+    pub reload_handle: ReloadHandle,
+    pub env_filter_locked: bool,
+}
+
+pub fn build_layers(options: Options) -> Result<LogLayers, LogsErr> {
     let file_appender = RollingFileAppender::builder()
         .rotation(Rotation::HOURLY)
         .filename_prefix("miru.log")
@@ -145,5 +150,10 @@ pub fn build_layers(
         reload_layer.and_then(fmt_layer).boxed()
     };
 
-    Ok((composite, worker_guard, reload_handle, env_filter_locked))
+    Ok(LogLayers {
+        composite,
+        worker_guard,
+        reload_handle,
+        env_filter_locked,
+    })
 }

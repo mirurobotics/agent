@@ -41,8 +41,13 @@ pub struct Client {
     pub(crate) timeouts: Timeouts,
 }
 
-impl Client {
-    pub fn new(options: &Options) -> (Self, EventLoop) {
+pub struct Connection {
+    pub client: Client,
+    pub eventloop: EventLoop,
+}
+
+impl Connection {
+    pub fn new(options: &Options) -> Self {
         let mut mqtt_options = MqttOptions::new(
             &options.client_id,
             options.connect_address.broker().as_str(),
@@ -67,14 +72,14 @@ impl Client {
 
         let (client, eventloop) = AsyncClient::new(mqtt_options, options.capacity);
 
-        (
-            Self {
+        Self {
+            client: Client {
                 created_at: Utc::now(),
                 client,
                 timeouts: options.timeouts,
             },
             eventloop,
-        )
+        }
     }
 }
 

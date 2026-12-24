@@ -15,7 +15,13 @@ pub struct Response {
     pub meta: request::Meta,
 }
 
-pub async fn handle(resp: Response) -> Result<String, HTTPErr> {
+#[derive(Debug)]
+pub struct TextResponse {
+    pub text: String,
+    pub meta: request::Meta,
+}
+
+pub async fn handle(resp: Response) -> Result<TextResponse, HTTPErr> {
     let status = resp.reqwest.status();
     let meta = resp.meta;
 
@@ -32,7 +38,7 @@ pub async fn handle(resp: Response) -> Result<String, HTTPErr> {
         }))
     } else {
         match resp.reqwest.text().await {
-            Ok(text) => Ok(text),
+            Ok(text) => Ok(TextResponse { text, meta }),
             Err(err) => Err(reqwest_err_to_http_client_err(err, meta, trace!())),
         }
     }
