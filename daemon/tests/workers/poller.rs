@@ -30,10 +30,11 @@ pub mod run {
             let dir = test_dirs::temp("testing").unwrap();
             let layout = Layout::new(dir.to_dir());
 
-            let (device_file, _) =
+            let device_file =
                 disk::Device::spawn_with_default(64, layout.device(), Device::default())
                     .await
-                    .unwrap();
+                    .unwrap()
+                    .handle;
             let device_file = Arc::new(device_file);
             let syncer = Arc::new(MockSyncer::default());
 

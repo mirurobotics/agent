@@ -49,7 +49,7 @@ pub mod spawn {
             .await
             .unwrap();
 
-        let (state_file, _) = SharedTokenFile::spawn(64, file).await.unwrap();
+        let state_file = SharedTokenFile::spawn(64, file).await.unwrap().handle;
         assert_eq!(state_file.read().await.unwrap().as_ref(), &token);
     }
 }
@@ -62,9 +62,10 @@ pub mod spawn_with_default {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        let (state_file, _) = SharedTokenFile::spawn_with_default(64, file, Token::default())
+        let state_file = SharedTokenFile::spawn_with_default(64, file, Token::default())
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         assert_eq!(state_file.read().await.unwrap().as_ref(), &Token::default());
     }
 
@@ -77,9 +78,10 @@ pub mod spawn_with_default {
             .await
             .unwrap();
 
-        let (state_file, _) = SharedTokenFile::spawn_with_default(64, file, Token::default())
+        let state_file = SharedTokenFile::spawn_with_default(64, file, Token::default())
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         assert_eq!(state_file.read().await.unwrap().as_ref(), &Token::default());
     }
 
@@ -96,9 +98,10 @@ pub mod spawn_with_default {
             .await
             .unwrap();
 
-        let (state_file, _) = SharedTokenFile::spawn_with_default(64, file, Token::default())
+        let state_file = SharedTokenFile::spawn_with_default(64, file, Token::default())
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         assert_eq!(state_file.read().await.unwrap().as_ref(), &token);
     }
 }
@@ -119,13 +122,13 @@ pub mod shutdown {
             .await
             .unwrap();
 
-        let (state_file, handle) = SharedTokenFile::spawn_with_default(64, file, Token::default())
+        let actor = SharedTokenFile::spawn_with_default(64, file, Token::default())
             .await
             .unwrap();
-        assert_eq!(state_file.read().await.unwrap().as_ref(), &token);
+        assert_eq!(actor.handle.read().await.unwrap().as_ref(), &token);
 
-        state_file.shutdown().await.unwrap();
-        handle.await.unwrap();
+        actor.handle.shutdown().await.unwrap();
+        actor.worker_task.await.unwrap();
     }
 }
 
@@ -134,15 +137,7 @@ pub mod after_shutdown {
 
     #[tokio::test]
     async fn read_fails() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("test-file");
-
-        let (state_file, handle) = SharedTokenFile::spawn_with_default(64, file, Token::default())
-            .await
-            .unwrap();
-
-        state_file.shutdown().await.unwrap();
-        handle.await.unwrap();
+        let state_file = stopped_state_file().await;
 
         assert!(matches!(
             state_file.read().await.unwrap_err(),
@@ -152,15 +147,7 @@ pub mod after_shutdown {
 
     #[tokio::test]
     async fn write_fails() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("test-file");
-
-        let (state_file, handle) = SharedTokenFile::spawn_with_default(64, file, Token::default())
-            .await
-            .unwrap();
-
-        state_file.shutdown().await.unwrap();
-        handle.await.unwrap();
+        let state_file = stopped_state_file().await;
 
         assert!(matches!(
             state_file.write(Token::default()).await.unwrap_err(),
@@ -170,15 +157,7 @@ pub mod after_shutdown {
 
     #[tokio::test]
     async fn patch_fails() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("test-file");
-
-        let (state_file, handle) = SharedTokenFile::spawn_with_default(64, file, Token::default())
-            .await
-            .unwrap();
-
-        state_file.shutdown().await.unwrap();
-        handle.await.unwrap();
+        let state_file = stopped_state_file().await;
 
         let updates = Updates {
             token: Some("new-token".to_string()),
@@ -192,20 +171,45 @@ pub mod after_shutdown {
 
     #[tokio::test]
     async fn double_shutdown_fails() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("test-file");
-
-        let (state_file, handle) = SharedTokenFile::spawn_with_default(64, file, Token::default())
-            .await
-            .unwrap();
-
-        state_file.shutdown().await.unwrap();
-        handle.await.unwrap();
+        let state_file = stopped_state_file().await;
 
         assert!(matches!(
             state_file.shutdown().await.unwrap_err(),
             FileSysErr::SendActorMessageErr { .. }
         ));
+    }
+
+    #[tokio::test]
+    async fn read_queued_behind_shutdown_fails() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = dir.file("test-file");
+
+        let state_file = SharedTokenFile::spawn_with_default(64, file, Token::default())
+            .await
+            .unwrap()
+            .handle;
+
+        let (stopped, read) = tokio::join!(state_file.shutdown(), state_file.read());
+
+        stopped.unwrap();
+        assert!(matches!(
+            read.unwrap_err(),
+            FileSysErr::ReceiveActorMessageErr { .. }
+        ));
+    }
+
+    async fn stopped_state_file() -> SharedTokenFile {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = dir.file("test-file");
+
+        let actor = SharedTokenFile::spawn_with_default(64, file, Token::default())
+            .await
+            .unwrap();
+
+        actor.handle.shutdown().await.unwrap();
+        actor.worker_task.await.unwrap();
+
+        actor.handle
     }
 }
 
@@ -217,9 +221,10 @@ pub mod read {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        let (state_file, _) = SharedTokenFile::spawn_with_default(64, file, Token::default())
+        let state_file = SharedTokenFile::spawn_with_default(64, file, Token::default())
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         assert_eq!(state_file.read().await.unwrap().as_ref(), &Token::default());
     }
 
@@ -228,10 +233,10 @@ pub mod read {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        let (state_file, _) =
-            SharedTokenFile::spawn_with_default(64, file.clone(), Token::default())
-                .await
-                .unwrap();
+        let state_file = SharedTokenFile::spawn_with_default(64, file.clone(), Token::default())
+            .await
+            .unwrap()
+            .handle;
 
         files::delete(&file).await.unwrap();
         assert!(!file.exists());
@@ -252,10 +257,10 @@ pub mod write {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        let (state_file, _) =
-            SharedTokenFile::spawn_with_default(64, file.clone(), Token::default())
-                .await
-                .unwrap();
+        let state_file = SharedTokenFile::spawn_with_default(64, file.clone(), Token::default())
+            .await
+            .unwrap()
+            .handle;
         assert_eq!(state_file.read().await.unwrap().as_ref(), &Token::default());
 
         let token = Token {
@@ -271,10 +276,10 @@ pub mod write {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        let (state_file, _) =
-            SharedTokenFile::spawn_with_default(64, file.clone(), Token::default())
-                .await
-                .unwrap();
+        let state_file = SharedTokenFile::spawn_with_default(64, file.clone(), Token::default())
+            .await
+            .unwrap()
+            .handle;
         assert_eq!(state_file.read().await.unwrap().as_ref(), &Token::default());
 
         files::delete(&file).await.unwrap();
@@ -297,10 +302,10 @@ pub mod patch {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        let (state_file, _) =
-            SharedTokenFile::spawn_with_default(64, file.clone(), Token::default())
-                .await
-                .unwrap();
+        let state_file = SharedTokenFile::spawn_with_default(64, file.clone(), Token::default())
+            .await
+            .unwrap()
+            .handle;
         assert_eq!(state_file.read().await.unwrap().as_ref(), &Token::default());
 
         let updates = Updates {
@@ -328,13 +333,13 @@ pub mod patch {
             .await
             .unwrap();
 
-        let (state_file, _) = SharedTokenFile::spawn(64, file.clone()).await.unwrap();
+        let actor = SharedTokenFile::spawn(64, file.clone()).await.unwrap();
 
         files::delete(&file).await.unwrap();
         assert!(!file.exists());
 
-        state_file.patch(Updates::empty()).await.unwrap();
-        assert_eq!(state_file.read().await.unwrap().as_ref(), &token);
+        actor.handle.patch(Updates::empty()).await.unwrap();
+        assert_eq!(actor.handle.read().await.unwrap().as_ref(), &token);
 
         assert!(!file.exists(), "an empty patch should not write");
     }
@@ -344,10 +349,10 @@ pub mod patch {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
 
-        let (state_file, _) =
-            SharedTokenFile::spawn_with_default(64, file.clone(), Token::default())
-                .await
-                .unwrap();
+        let state_file = SharedTokenFile::spawn_with_default(64, file.clone(), Token::default())
+            .await
+            .unwrap()
+            .handle;
         assert_eq!(state_file.read().await.unwrap().as_ref(), &Token::default());
 
         files::delete(&file).await.unwrap();

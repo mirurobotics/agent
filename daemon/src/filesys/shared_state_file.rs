@@ -2,6 +2,7 @@
 use std::sync::Arc;
 
 // internal crates
+use crate::actor::SpawnedActor;
 use crate::filesys::{errors::*, file::File, state_file::StateFile};
 use crate::models::Patch;
 use crate::trace;
@@ -12,7 +13,6 @@ use tokio::sync::{
     mpsc::{self, Receiver, Sender},
     oneshot,
 };
-use tokio::task::JoinHandle;
 use tracing::{error, info};
 
 macro_rules! dispatch {
@@ -111,31 +111,32 @@ where
     PatchT: SharedPatch,
     ContentT: SharedContent<PatchT>,
 {
-    pub async fn spawn(
-        buffer_size: usize,
-        file: File,
-    ) -> Result<(Self, JoinHandle<()>), FileSysErr> {
+    pub async fn spawn(buffer_size: usize, file: File) -> Result<SpawnedActor<Self>, FileSysErr> {
         let (sender, receiver) = mpsc::channel(buffer_size);
         let worker = Worker {
             file: StateFile::new(file).await?,
             receiver,
         };
-        let worker_handle = tokio::spawn(worker.run());
-        Ok((Self { sender }, worker_handle))
+        Ok(SpawnedActor {
+            handle: Self { sender },
+            worker_task: tokio::spawn(worker.run()),
+        })
     }
 
     pub async fn spawn_with_default(
         buffer_size: usize,
         file: File,
         default: ContentT,
-    ) -> Result<(Self, JoinHandle<()>), FileSysErr> {
+    ) -> Result<SpawnedActor<Self>, FileSysErr> {
         let (sender, receiver) = mpsc::channel(buffer_size);
         let worker = Worker {
             file: StateFile::new_with_default(file, default).await?,
             receiver,
         };
-        let worker_handle = tokio::spawn(worker.run());
-        Ok((Self { sender }, worker_handle))
+        Ok(SpawnedActor {
+            handle: Self { sender },
+            worker_task: tokio::spawn(worker.run()),
+        })
     }
 
     pub async fn shutdown(&self) -> Result<(), FileSysErr> {

@@ -33,10 +33,10 @@ pub mod handle_mqtt_error {
                 status,
                 ..Device::default()
             };
-            let (device_file, _) =
-                disk::Device::spawn_with_default(64, layout.device(), device.clone())
-                    .await
-                    .unwrap();
+            let device_file = disk::Device::spawn_with_default(64, layout.device(), device.clone())
+                .await
+                .unwrap()
+                .handle;
 
             let token = Token {
                 token: "token".to_string(),

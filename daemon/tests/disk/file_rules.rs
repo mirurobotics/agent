@@ -76,9 +76,10 @@ async fn write_if_absent_does_not_overwrite_existing() {
 async fn init_storage() -> Fixture {
     let dir = test_dirs::temp("file_rules_test").unwrap();
     let layout = Layout::new(dir.to_dir());
-    let (storage, _) = Storage::init(&layout, Capacities::default(), "dev".to_string())
+    let storage = Storage::init(&layout, Capacities::default(), "dev".to_string())
         .await
-        .unwrap();
+        .unwrap()
+        .storage;
     Fixture { _dir: dir, storage }
 }
 

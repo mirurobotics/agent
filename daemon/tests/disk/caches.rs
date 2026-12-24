@@ -1,6 +1,6 @@
 // internal crates
 use crate::test_utils::filesys::dirs as test_dirs;
-use miru_daemon::disk::{Capacities, DiskErr, Layout, Storage};
+use miru_daemon::disk::{Capacities, DiskErr, Layout, SpawnedStorage, Storage};
 use miru_daemon::filesys::{dirs, files, WriteOptions};
 use miru_daemon::models::{self, device};
 
@@ -39,9 +39,10 @@ pub mod init {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
         let capacities = Capacities::default();
-        let (storage, _) = Storage::init(&layout, capacities, "test_device".to_string())
+        let storage = Storage::init(&layout, capacities, "test_device".to_string())
             .await
-            .unwrap();
+            .unwrap()
+            .storage;
 
         storage.shutdown().await.unwrap();
     }
@@ -51,9 +52,10 @@ pub mod init {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
         let capacities = Capacities::default();
-        let (storage, _) = Storage::init(&layout, capacities, "test_device".to_string())
+        let storage = Storage::init(&layout, capacities, "test_device".to_string())
             .await
-            .unwrap();
+            .unwrap()
+            .storage;
 
         storage
             .device
@@ -120,9 +122,10 @@ pub mod init {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
         let capacities = Capacities::default();
-        let (storage, _) = Storage::init(&layout, capacities, "test_device".to_string())
+        let storage = Storage::init(&layout, capacities, "test_device".to_string())
             .await
-            .unwrap();
+            .unwrap()
+            .storage;
 
         storage.shutdown().await.unwrap();
 
@@ -134,9 +137,10 @@ pub mod init {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
         let capacities = Capacities::default();
-        let (storage, _) = Storage::init(&layout, capacities, "test_device".to_string())
+        let storage = Storage::init(&layout, capacities, "test_device".to_string())
             .await
-            .unwrap();
+            .unwrap()
+            .storage;
 
         storage.cfg_insts.index.shutdown().await.unwrap();
 
@@ -148,9 +152,10 @@ pub mod init {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
         let capacities = Capacities::default();
-        let (storage, _) = Storage::init(&layout, capacities, "test_device".to_string())
+        let storage = Storage::init(&layout, capacities, "test_device".to_string())
             .await
-            .unwrap();
+            .unwrap()
+            .storage;
 
         storage.releases.shutdown().await.unwrap();
 
@@ -162,9 +167,10 @@ pub mod init {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
         let capacities = Capacities::default();
-        let (storage, _) = Storage::init(&layout, capacities, "test_device".to_string())
+        let storage = Storage::init(&layout, capacities, "test_device".to_string())
             .await
-            .unwrap();
+            .unwrap()
+            .storage;
 
         storage.file_rules.shutdown().await.unwrap();
 
@@ -179,23 +185,21 @@ pub mod shutdown {
     async fn all_workers_exit_after_success() {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
-        let (storage, storage_handle) =
+        let SpawnedStorage { storage, workers } =
             Storage::init(&layout, Capacities::default(), "test_device".to_string())
                 .await
                 .unwrap();
 
         storage.shutdown().await.unwrap();
 
-        tokio::time::timeout(HANG_GUARD, storage_handle)
-            .await
-            .unwrap();
+        tokio::time::timeout(HANG_GUARD, workers).await.unwrap();
     }
 
     #[tokio::test]
     async fn attempts_all_stores_after_early_failure() {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
-        let (storage, storage_handle) =
+        let SpawnedStorage { storage, workers } =
             Storage::init(&layout, Capacities::default(), "test_device".to_string())
                 .await
                 .unwrap();
@@ -205,7 +209,7 @@ pub mod shutdown {
         let err = storage.shutdown().await.unwrap_err();
         assert!(matches!(err, DiskErr::CacheErr(_)));
 
-        tokio::time::timeout(HANG_GUARD, storage_handle)
+        tokio::time::timeout(HANG_GUARD, workers)
             .await
             .expect("the later stores should still shut down");
     }
@@ -214,7 +218,7 @@ pub mod shutdown {
     async fn returns_first_error_with_multiple_failures() {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
-        let (storage, storage_handle) =
+        let SpawnedStorage { storage, workers } =
             Storage::init(&layout, Capacities::default(), "test_device".to_string())
                 .await
                 .unwrap();
@@ -228,8 +232,6 @@ pub mod shutdown {
             "the device store's error should win over the deployments store's: {err:?}"
         );
 
-        tokio::time::timeout(HANG_GUARD, storage_handle)
-            .await
-            .unwrap();
+        tokio::time::timeout(HANG_GUARD, workers).await.unwrap();
     }
 }

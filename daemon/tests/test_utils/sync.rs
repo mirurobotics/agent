@@ -49,10 +49,11 @@ pub async fn create_storage(dir: &filesys::Dir) -> Storage {
         .await
         .unwrap()
         .handle;
-    let (device_stor, _) =
+    let device_stor =
         disk::Device::spawn_with_default(64, dir.file("device.json"), Device::default())
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
     let release_stor = Releases::spawn(16, dir.file("releases_cache.json"), 1000)
         .await
         .unwrap()

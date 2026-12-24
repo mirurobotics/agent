@@ -17,10 +17,10 @@ pub mod errors {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
 
-        let (device_file, _) =
-            disk::Device::spawn_with_default(64, layout.device(), Device::default())
-                .await
-                .unwrap();
+        let device_file = disk::Device::spawn_with_default(64, layout.device(), Device::default())
+            .await
+            .unwrap()
+            .handle;
         device_file.shutdown().await.unwrap();
 
         let result = dvc_svc::get(&device_file).await;
@@ -36,10 +36,10 @@ pub mod success {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
 
-        let (device_file, _) =
-            disk::Device::spawn_with_default(64, layout.device(), Device::default())
-                .await
-                .unwrap();
+        let device_file = disk::Device::spawn_with_default(64, layout.device(), Device::default())
+            .await
+            .unwrap()
+            .handle;
 
         files::delete(&layout.device()).await.unwrap();
 
@@ -52,10 +52,10 @@ pub mod success {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
 
-        let (device_file, _) =
-            disk::Device::spawn_with_default(64, layout.device(), Device::default())
-                .await
-                .unwrap();
+        let device_file = disk::Device::spawn_with_default(64, layout.device(), Device::default())
+            .await
+            .unwrap()
+            .handle;
 
         let result = dvc_svc::get(&device_file).await.unwrap();
         assert_eq!(result, Device::default());
@@ -77,10 +77,11 @@ pub mod success {
             last_disconnected_at: DateTime::<Utc>::UNIX_EPOCH,
         };
 
-        let (device_file, _) =
+        let device_file =
             disk::Device::spawn_with_default(64, layout.device(), custom_device.clone())
                 .await
-                .unwrap();
+                .unwrap()
+                .handle;
 
         let result = dvc_svc::get(&device_file).await.unwrap();
         assert_eq!(result, custom_device);

@@ -61,7 +61,7 @@ async fn success_missing_device_file_but_valid_token() {
         .await
         .unwrap();
 
-    let (_state, _) = env.init().await.unwrap();
+    let _spawned = env.init().await.unwrap();
 
     let device_file = env.layout.device();
     let expected_device = Device {
@@ -81,7 +81,7 @@ async fn success_missing_device_file_but_valid_token() {
 async fn success_missing_token_file() {
     let env = TestEnv::valid().await;
 
-    let (_state, _) = env.init().await.unwrap();
+    let _spawned = env.init().await.unwrap();
 
     let token_file = env.layout.auth().token();
     let token = files::read_json::<Token>(&token_file).await.unwrap();
@@ -111,13 +111,13 @@ async fn success_set_device_to_offline_on_boot() {
 async fn scanner_spawned() {
     let env = TestEnv::valid().await;
 
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     state.scanner.scan().await.unwrap();
     assert!(env.layout.scanner_snapshot().exists());
 
     state.shutdown().await.unwrap();
-    state_handle.await;
+    workers.await;
 }
 
 #[tokio::test]
@@ -126,12 +126,12 @@ async fn scanner_degrades_when_snapshot_path_unwritable() {
     let blocking_dir = Dir::new(env.layout.scanner_snapshot().path().clone());
     dirs::create(&blocking_dir).await.unwrap();
 
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     state.scanner.scan().await.unwrap();
 
     state.shutdown().await.unwrap();
-    state_handle.await;
+    workers.await;
 
     assert!(
         blocking_dir.path().is_dir(),
@@ -143,25 +143,25 @@ async fn scanner_degrades_when_snapshot_path_unwritable() {
 async fn uploader_spawned() {
     let env = TestEnv::valid().await;
 
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     state.uploader.len().await.unwrap();
 
     state.shutdown().await.unwrap();
-    state_handle.await;
+    workers.await;
 }
 
 #[tokio::test]
 async fn deleter_spawned() {
     let env = TestEnv::valid().await;
 
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     state.deleter.len().await.unwrap();
     assert!(env.layout.delete_queue().exists());
 
     state.shutdown().await.unwrap();
-    state_handle.await;
+    workers.await;
 }
 
 #[tokio::test]
@@ -170,12 +170,12 @@ async fn deleter_degrades_when_snapshot_path_unwritable() {
     let blocking_dir = Dir::new(env.layout.delete_queue().path().clone());
     dirs::create(&blocking_dir).await.unwrap();
 
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     state.deleter.len().await.unwrap();
 
     state.shutdown().await.unwrap();
-    state_handle.await;
+    workers.await;
 
     assert!(
         blocking_dir.path().is_dir(),
@@ -187,26 +187,26 @@ async fn deleter_degrades_when_snapshot_path_unwritable() {
 async fn cal_uploader_spawned() {
     let env = TestEnv::valid().await;
 
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     state.cal_uploader.num_queued_uploads().await.unwrap();
     assert!(env.layout.calibrations().queue().exists());
 
     state.shutdown().await.unwrap();
-    state_handle.await;
+    workers.await;
 }
 
 #[tokio::test]
 async fn latest_cals_lists_what_cal_uploader_reports() {
     let env = TestEnv::valid().await;
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
     let report = report("arm");
 
     state.cal_uploader.report(report.clone()).await.unwrap();
     let entries = state.latest_cals.list(&Filter::default()).await.unwrap();
 
     state.shutdown().await.unwrap();
-    state_handle.await;
+    workers.await;
     assert_eq!(entries, [report.metadata]);
 }
 
@@ -217,12 +217,12 @@ async fn cal_uploader_degrades_when_queue_path_unwritable() {
     let blocking_dir = Dir::new(queue.path().clone());
     dirs::create(&blocking_dir).await.unwrap();
 
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     state.cal_uploader.num_queued_uploads().await.unwrap();
 
     state.shutdown().await.unwrap();
-    state_handle.await;
+    workers.await;
 
     assert!(
         blocking_dir.path().is_dir(),

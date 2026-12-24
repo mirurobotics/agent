@@ -34,10 +34,10 @@ async fn seed_deployments(layout: &Layout, entries: Vec<CacheEntry<String, Deplo
 }
 
 async fn init_storage(layout: &Layout) -> Storage {
-    let (storage, _) = Storage::init(layout, Capacities::default(), "dev".to_string())
+    Storage::init(layout, Capacities::default(), "dev".to_string())
         .await
-        .unwrap();
-    storage
+        .unwrap()
+        .storage
 }
 
 pub mod reset_retry_state_on_init {

@@ -1,5 +1,6 @@
 // standard crates
 use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 // internal crates
@@ -41,19 +42,24 @@ pub struct AppState {
     pub latest_cals: calibrations::LatestStore,
 }
 
+pub struct SpawnedAppState {
+    pub state: AppState,
+    pub workers: Pin<Box<dyn Future<Output = ()> + Send>>,
+}
+
 impl AppState {
     pub async fn init(
         layout: &disk::Layout,
         capacities: disk::Capacities,
         http_client: Arc<http::Client>,
         dpl_retry_policy: fsm::RetryPolicy,
-    ) -> Result<(Self, impl Future<Output = ()>), server::ServerErr> {
+    ) -> Result<SpawnedAppState, server::ServerErr> {
         let auth_files = setup_auth_files(layout).await?;
 
         let device_id = disk::resolve_device_id(layout).await?;
 
-        let (stor, storage_handle) = disk::Storage::init(layout, capacities, device_id).await?;
-        let storage = Arc::new(stor);
+        let spawned = disk::Storage::init(layout, capacities, device_id).await?;
+        let storage = Arc::new(spawned.storage);
 
         let token_mngr_actor = Self::init_token_mngr(http_client.clone(), auth_files)?;
         let token_mngr = Arc::new(token_mngr_actor.handle);
@@ -78,7 +84,7 @@ impl AppState {
         let cal_actors =
             Self::init_calibrations(layout, http_client.clone(), token_mngr.clone()).await;
 
-        let shutdown_handle = async move {
+        let workers = async move {
             let handles = [
                 token_mngr_actor.worker_task,
                 syncer_actor.worker_task,
@@ -89,11 +95,11 @@ impl AppState {
                 cal_actors.uploader.worker_task,
                 cal_actors.latest.worker_task,
             ];
-            futures::future::join(futures::future::join_all(handles), storage_handle).await;
+            futures::future::join(futures::future::join_all(handles), spawned.workers).await;
         };
 
-        Ok((
-            AppState {
+        Ok(SpawnedAppState {
+            state: AppState {
                 storage,
                 http_client,
                 syncer,
@@ -105,8 +111,8 @@ impl AppState {
                 cal_uploader: Arc::new(cal_actors.uploader.handle),
                 latest_cals: cal_actors.latest.handle,
             },
-            shutdown_handle,
-        ))
+            workers: Box::pin(workers),
+        })
     }
 
     fn init_token_mngr(

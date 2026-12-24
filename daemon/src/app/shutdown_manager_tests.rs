@@ -17,8 +17,8 @@ mod register;
 async fn shutdown_impl_runs_state_shutdown_after_panic() {
     let mut mgr = new_shutdown_manager();
     register_core_handles(&mut mgr, spawn_panicking_handle());
-    let (_tmp, state, state_handle) = init_app_state().await;
-    mgr.with_app_state(state, state_handle).unwrap();
+    let fixture = init_app_state().await;
+    mgr.with_app_state(fixture.state, fixture.workers).unwrap();
 
     let err = mgr
         .shutdown_impl()
@@ -133,11 +133,13 @@ fn register_core_handles(mgr: &mut ShutdownManager, token_refresh: JoinHandle<()
         .unwrap();
 }
 
-async fn init_app_state() -> (
-    test_dirs::TempDir,
-    Arc<AppState>,
-    Pin<Box<dyn Future<Output = ()> + Send>>,
-) {
+struct AppStateFixture {
+    _tmp: test_dirs::TempDir,
+    state: Arc<AppState>,
+    workers: Pin<Box<dyn Future<Output = ()> + Send>>,
+}
+
+async fn init_app_state() -> AppStateFixture {
     let tmp = test_dirs::temp("shutdown_impl_tests").unwrap();
     let layout = Layout::new(tmp.to_dir());
 
@@ -152,7 +154,7 @@ async fn init_app_state() -> (
         .await
         .unwrap();
 
-    let (state, state_handle) = AppState::init(
+    let spawned = AppState::init(
         &layout,
         Capacities::default(),
         Arc::new(http::Client::new("doesntmatter").unwrap()),
@@ -160,7 +162,11 @@ async fn init_app_state() -> (
     )
     .await
     .unwrap();
-    (tmp, Arc::new(state), Box::pin(state_handle))
+    AppStateFixture {
+        _tmp: tmp,
+        state: Arc::new(spawned.state),
+        workers: spawned.workers,
+    }
 }
 
 fn new_shutdown_manager() -> ShutdownManager {
