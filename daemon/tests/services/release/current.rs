@@ -1,9 +1,8 @@
 // internal crates
 use crate::mocks::backend::{PanicBackend, StubBackend};
-use crate::test_utils::filesys::dirs as test_dirs;
+use crate::services::release::service_fixture::setup;
 use backend_api::models as backend_client;
 use miru_daemon::authn::errors::{AuthnErr, MockError as AuthnMockError};
-use miru_daemon::disk::{Deployments, FileRules, Releases};
 use miru_daemon::filesys::Overwrite;
 use miru_daemon::http::errors::{HTTPErr, RequestFailed};
 use miru_daemon::http::request::Params as HttpParams;
@@ -14,35 +13,6 @@ use miru_daemon::sync::SyncErr;
 
 // external crates
 use chrono::{DateTime, Utc};
-
-struct Stores {
-    _dir: test_dirs::TempDir,
-    dpl: Deployments,
-    rls: Releases,
-    rules: FileRules,
-}
-
-async fn setup(name: &str) -> Stores {
-    let dir = test_dirs::temp(name).unwrap();
-    let dpl_stor = Deployments::spawn(16, dir.file("deployments.json"), 1000)
-        .await
-        .unwrap()
-        .handle;
-    let rls_stor = Releases::spawn(16, dir.file("releases.json"), 1000)
-        .await
-        .unwrap()
-        .handle;
-    let fr_stor = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
-        .await
-        .unwrap()
-        .handle;
-    Stores {
-        _dir: dir,
-        dpl: dpl_stor,
-        rls: rls_stor,
-        rules: fr_stor,
-    }
-}
 
 pub mod get_current_release {
     use super::*;

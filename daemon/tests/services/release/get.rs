@@ -3,10 +3,9 @@ use crate::mocks::{
     backend::{PanicBackend, StubBackend},
     http_client::network_err,
 };
-use crate::test_utils::filesys::dirs as test_dirs;
+use crate::services::release::service_fixture::setup;
 use backend_api::models as backend_client;
 use miru_daemon::authn::errors::{AuthnErr, MockError as AuthnMockError};
-use miru_daemon::disk::{FileRules, Releases};
 use miru_daemon::filesys::Overwrite;
 use miru_daemon::http::errors::{HTTPErr, RequestFailed};
 use miru_daemon::http::request::Params as HttpParams;
@@ -16,29 +15,6 @@ use miru_daemon::services::release as rls_svc;
 use miru_daemon::services::ServiceErr;
 use miru_daemon::sync::errors::MockErr as SyncMockErr;
 use miru_daemon::sync::SyncErr;
-
-struct Stores {
-    _dir: test_dirs::TempDir,
-    rls: Releases,
-    rules: FileRules,
-}
-
-async fn setup(name: &str) -> Stores {
-    let dir = test_dirs::temp(name).unwrap();
-    let rls_stor = Releases::spawn(16, dir.file("releases.json"), 1000)
-        .await
-        .unwrap()
-        .handle;
-    let fr_stor = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
-        .await
-        .unwrap()
-        .handle;
-    Stores {
-        _dir: dir,
-        rls: rls_stor,
-        rules: fr_stor,
-    }
-}
 
 pub mod get_release {
     use super::*;
