@@ -137,76 +137,44 @@ pub mod after_shutdown {
 
     #[tokio::test]
     async fn read_fails() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("test-file");
-
-        let actor = SharedTokenFile::spawn_with_default(64, file, Token::default())
-            .await
-            .unwrap();
-
-        actor.handle.shutdown().await.unwrap();
-        actor.worker_task.await.unwrap();
+        let state_file = stopped_state_file().await;
 
         assert!(matches!(
-            actor.handle.read().await.unwrap_err(),
+            state_file.read().await.unwrap_err(),
             FileSysErr::SendActorMessageErr { .. }
         ));
     }
 
     #[tokio::test]
     async fn write_fails() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("test-file");
-
-        let actor = SharedTokenFile::spawn_with_default(64, file, Token::default())
-            .await
-            .unwrap();
-
-        actor.handle.shutdown().await.unwrap();
-        actor.worker_task.await.unwrap();
+        let state_file = stopped_state_file().await;
 
         assert!(matches!(
-            actor.handle.write(Token::default()).await.unwrap_err(),
+            state_file.write(Token::default()).await.unwrap_err(),
             FileSysErr::SendActorMessageErr { .. }
         ));
     }
 
     #[tokio::test]
     async fn patch_fails() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("test-file");
-
-        let actor = SharedTokenFile::spawn_with_default(64, file, Token::default())
-            .await
-            .unwrap();
-
-        actor.handle.shutdown().await.unwrap();
-        actor.worker_task.await.unwrap();
+        let state_file = stopped_state_file().await;
 
         let updates = Updates {
             token: Some("new-token".to_string()),
             expires_at: None,
         };
         assert!(matches!(
-            actor.handle.patch(updates).await.unwrap_err(),
+            state_file.patch(updates).await.unwrap_err(),
             FileSysErr::SendActorMessageErr { .. }
         ));
     }
 
     #[tokio::test]
     async fn double_shutdown_fails() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let file = dir.file("test-file");
-
-        let actor = SharedTokenFile::spawn_with_default(64, file, Token::default())
-            .await
-            .unwrap();
-
-        actor.handle.shutdown().await.unwrap();
-        actor.worker_task.await.unwrap();
+        let state_file = stopped_state_file().await;
 
         assert!(matches!(
-            actor.handle.shutdown().await.unwrap_err(),
+            state_file.shutdown().await.unwrap_err(),
             FileSysErr::SendActorMessageErr { .. }
         ));
     }
@@ -228,6 +196,20 @@ pub mod after_shutdown {
             read.unwrap_err(),
             FileSysErr::ReceiveActorMessageErr { .. }
         ));
+    }
+
+    async fn stopped_state_file() -> SharedTokenFile {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = dir.file("test-file");
+
+        let actor = SharedTokenFile::spawn_with_default(64, file, Token::default())
+            .await
+            .unwrap();
+
+        actor.handle.shutdown().await.unwrap();
+        actor.worker_task.await.unwrap();
+
+        actor.handle
     }
 }
 
