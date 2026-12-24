@@ -101,20 +101,20 @@ impl Fixture {
     }
 
     /// The first report the calibration uploader sends.
-    pub async fn uploaded_report(&mut self) -> Report {
+    pub async fn uploaded_report(&self) -> Report {
         self.await_started().await;
         self.sender.reports().remove(0)
     }
 
     /// Waits until the calibration uploader has sent one.
-    pub async fn uploaded_invalidation(&mut self) -> Invalidation {
+    pub async fn uploaded_invalidation(&self) -> Invalidation {
         while self.sender.invalidations().is_empty() {
             self.await_started().await;
         }
         self.sender.invalidations().remove(0)
     }
 
-    async fn await_started(&mut self) {
+    async fn await_started(&self) {
         tokio::time::timeout(Duration::from_secs(60), self.sender.wait_started())
             .await
             .unwrap();

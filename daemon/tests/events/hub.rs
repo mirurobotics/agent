@@ -36,11 +36,11 @@ mod publish {
 
     #[tokio::test]
     async fn returns_event_with_monotonic_ids() {
-        let fixture = make_hub("hub_publish_mono").await;
+        let Fixture { dir: _dir, hub } = make_hub("hub_publish_mono").await;
 
-        let event1 = fixture.hub.publish(make_event("test.a")).await.unwrap();
-        let event2 = fixture.hub.publish(make_event("test.b")).await.unwrap();
-        let event3 = fixture.hub.publish(make_event("test.c")).await.unwrap();
+        let event1 = hub.publish(make_event("test.a")).await.unwrap();
+        let event2 = hub.publish(make_event("test.b")).await.unwrap();
+        let event3 = hub.publish(make_event("test.c")).await.unwrap();
 
         assert_eq!(event1.id, 1);
         assert_eq!(event2.id, 2);
@@ -49,20 +49,16 @@ mod publish {
 
     #[tokio::test]
     async fn preserves_event_type() {
-        let fixture = make_hub("hub_publish_type").await;
+        let Fixture { dir: _dir, hub } = make_hub("hub_publish_type").await;
 
-        let env = fixture
-            .hub
-            .publish(make_event(DEPLOYMENT_DEPLOYED))
-            .await
-            .unwrap();
+        let env = hub.publish(make_event(DEPLOYMENT_DEPLOYED)).await.unwrap();
         assert_eq!(env.event_type, DEPLOYMENT_DEPLOYED);
     }
 
     #[tokio::test]
     async fn try_publish_does_not_panic_on_success() {
-        let fixture = make_hub("hub_try_publish").await;
-        fixture.hub.try_publish(make_event("test.ok")).await;
+        let Fixture { dir: _dir, hub } = make_hub("hub_try_publish").await;
+        hub.try_publish(make_event("test.ok")).await;
     }
 
     #[tokio::test]
@@ -104,12 +100,12 @@ mod replay {
 
     #[tokio::test]
     async fn replays_all_from_zero() {
-        let fixture = make_hub("hub_replay_zero").await;
+        let Fixture { dir: _dir, hub } = make_hub("hub_replay_zero").await;
 
-        fixture.hub.publish(make_event("a")).await.unwrap();
-        fixture.hub.publish(make_event("b")).await.unwrap();
+        hub.publish(make_event("a")).await.unwrap();
+        hub.publish(make_event("b")).await.unwrap();
 
-        let events = fixture.hub.replay_after(0).await.unwrap();
+        let events = hub.replay_after(0).await.unwrap();
         assert_eq!(events.len(), 2);
         assert_eq!(events[0].id, 1);
         assert_eq!(events[1].id, 2);
@@ -117,13 +113,13 @@ mod replay {
 
     #[tokio::test]
     async fn replays_after_cursor() {
-        let fixture = make_hub("hub_replay_cursor").await;
+        let Fixture { dir: _dir, hub } = make_hub("hub_replay_cursor").await;
 
-        fixture.hub.publish(make_event("a")).await.unwrap();
-        fixture.hub.publish(make_event("b")).await.unwrap();
-        fixture.hub.publish(make_event("c")).await.unwrap();
+        hub.publish(make_event("a")).await.unwrap();
+        hub.publish(make_event("b")).await.unwrap();
+        hub.publish(make_event("c")).await.unwrap();
 
-        let events = fixture.hub.replay_after(1).await.unwrap();
+        let events = hub.replay_after(1).await.unwrap();
         assert_eq!(events.len(), 2);
         assert_eq!(events[0].id, 2);
         assert_eq!(events[1].id, 3);
@@ -131,11 +127,11 @@ mod replay {
 
     #[tokio::test]
     async fn replays_empty_when_cursor_at_latest() {
-        let fixture = make_hub("hub_replay_empty").await;
+        let Fixture { dir: _dir, hub } = make_hub("hub_replay_empty").await;
 
-        fixture.hub.publish(make_event("a")).await.unwrap();
+        hub.publish(make_event("a")).await.unwrap();
 
-        let events = fixture.hub.replay_after(1).await.unwrap();
+        let events = hub.replay_after(1).await.unwrap();
         assert!(events.is_empty());
     }
 }
@@ -146,10 +142,10 @@ mod subscribe {
 
     #[tokio::test]
     async fn receives_live_events() {
-        let fixture = make_hub("hub_sub_live").await;
-        let mut rx = fixture.hub.subscribe();
+        let Fixture { dir: _dir, hub } = make_hub("hub_sub_live").await;
+        let mut rx = hub.subscribe();
 
-        let published = fixture.hub.publish(make_event("live.event")).await.unwrap();
+        let published = hub.publish(make_event("live.event")).await.unwrap();
         let received = rx.recv().await.unwrap();
 
         assert_eq!(received.id, published.id);
@@ -158,11 +154,11 @@ mod subscribe {
 
     #[tokio::test]
     async fn receives_multiple_events_in_order() {
-        let fixture = make_hub("hub_sub_order").await;
-        let mut rx = fixture.hub.subscribe();
+        let Fixture { dir: _dir, hub } = make_hub("hub_sub_order").await;
+        let mut rx = hub.subscribe();
 
-        fixture.hub.publish(make_event("first")).await.unwrap();
-        fixture.hub.publish(make_event("second")).await.unwrap();
+        hub.publish(make_event("first")).await.unwrap();
+        hub.publish(make_event("second")).await.unwrap();
 
         let event1 = rx.recv().await.unwrap();
         let event2 = rx.recv().await.unwrap();
@@ -174,11 +170,11 @@ mod subscribe {
 
     #[tokio::test]
     async fn multiple_subscribers_receive_same_event() {
-        let fixture = make_hub("hub_sub_multi").await;
-        let mut rx1 = fixture.hub.subscribe();
-        let mut rx2 = fixture.hub.subscribe();
+        let Fixture { dir: _dir, hub } = make_hub("hub_sub_multi").await;
+        let mut rx1 = hub.subscribe();
+        let mut rx2 = hub.subscribe();
 
-        let published = fixture.hub.publish(make_event("shared")).await.unwrap();
+        let published = hub.publish(make_event("shared")).await.unwrap();
 
         let event1 = rx1.recv().await.unwrap();
         let event2 = rx2.recv().await.unwrap();
@@ -191,10 +187,10 @@ mod subscribe {
 
     #[tokio::test]
     async fn subscriber_before_any_events_receives_first_live() {
-        let fixture = make_hub("hub_sub_fresh").await;
-        let mut rx = fixture.hub.subscribe();
+        let Fixture { dir: _dir, hub } = make_hub("hub_sub_fresh").await;
+        let mut rx = hub.subscribe();
 
-        let published = fixture.hub.publish(make_event("first.ever")).await.unwrap();
+        let published = hub.publish(make_event("first.ever")).await.unwrap();
         let received = rx.recv().await.unwrap();
 
         assert_eq!(received.id, published.id);
@@ -209,13 +205,9 @@ mod shutdown {
 
     #[tokio::test]
     async fn shutdown_completes_without_error() {
-        let fixture = make_hub("hub_shutdown").await;
-        fixture
-            .hub
-            .publish(make_event("before_shutdown"))
-            .await
-            .unwrap();
-        fixture.hub.shutdown().await.unwrap();
+        let Fixture { dir: _dir, hub } = make_hub("hub_shutdown").await;
+        hub.publish(make_event("before_shutdown")).await.unwrap();
+        hub.shutdown().await.unwrap();
     }
 
     #[tokio::test]
@@ -238,12 +230,10 @@ mod shutdown {
 
     #[tokio::test]
     async fn publish_pending_at_shutdown_returns_receive_error() {
-        let fixture = make_hub("hub_pending_at_shutdown").await;
+        let Fixture { dir: _dir, hub } = make_hub("hub_pending_at_shutdown").await;
 
-        let (stopped, published) = tokio::join!(
-            fixture.hub.shutdown(),
-            fixture.hub.publish(make_event("too.late")),
-        );
+        let (stopped, published) =
+            tokio::join!(hub.shutdown(), hub.publish(make_event("too.late")));
 
         stopped.unwrap();
         assert!(matches!(

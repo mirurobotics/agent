@@ -142,7 +142,7 @@ impl Harness {
         sleeps.iter().map(Duration::as_secs).collect()
     }
 
-    async fn await_started(&mut self) {
+    async fn await_started(&self) {
         guard(self.sender.wait_started()).await;
     }
 
