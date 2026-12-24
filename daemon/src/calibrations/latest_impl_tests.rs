@@ -60,8 +60,9 @@ fn removed_duplicates_keeps_newer_split_any_order() {
         vec![keys.joined.clone(), keys.split.clone()],
     ];
 
+    let newer = std::slice::from_ref(&keys.joined);
     for index in orders {
-        assert_eq!(removed_duplicates(index), [keys.joined.clone()]);
+        assert_eq!(removed_duplicates(index), newer);
     }
 }
 
