@@ -6,9 +6,9 @@ async fn create_failure_maps_to_request_failed() {
     let key = "big.bin";
     let src = temp_file_with(b"multipart-body").await;
 
-    let s3 = store_with(vec![ReplayEvent::new(create_req(), access_denied_resp())]);
+    let mock = store_with(vec![ReplayEvent::new(create_req(), access_denied_resp())]);
 
-    let err = s3
+    let err = mock
         .store
         .put_multipart(source_of(&src).await, &obj(key), &HashMap::new())
         .await
@@ -21,13 +21,13 @@ async fn part_failure_triggers_abort() {
     let key = "big.bin";
     let src = temp_file_with(b"multipart-body").await;
 
-    let s3 = store_with(vec![
+    let mock = store_with(vec![
         ReplayEvent::new(create_req(), create_resp()),
         ReplayEvent::new(upload_part_req(1), access_denied_resp()),
         ReplayEvent::new(abort_req(), resp(204, &[])),
     ]);
 
-    let err = s3
+    let err = mock
         .store
         .put_multipart(source_of(&src).await, &obj(key), &HashMap::new())
         .await
@@ -35,7 +35,7 @@ async fn part_failure_triggers_abort() {
     assert!(matches!(err, S3Err::RequestFailedErr(_)));
 
     assert_eq!(
-        actual_shapes(&s3.replay),
+        actual_shapes(&mock.replay),
         vec![create_shape(), upload_part_shape(1), abort_shape()]
     );
 }
@@ -45,14 +45,14 @@ async fn complete_failure_triggers_abort() {
     let key = "big.bin";
     let src = temp_file_with(b"multipart-body").await;
 
-    let s3 = store_with(vec![
+    let mock = store_with(vec![
         ReplayEvent::new(create_req(), create_resp()),
         ReplayEvent::new(upload_part_req(1), upload_part_resp("\"etag-part-1\"")),
         ReplayEvent::new(complete_req(), access_denied_resp()),
         ReplayEvent::new(abort_req(), resp(204, &[])),
     ]);
 
-    let err = s3
+    let err = mock
         .store
         .put_multipart(source_of(&src).await, &obj(key), &HashMap::new())
         .await
@@ -60,7 +60,7 @@ async fn complete_failure_triggers_abort() {
     assert!(matches!(err, S3Err::RequestFailedErr(_)));
 
     assert_eq!(
-        actual_shapes(&s3.replay),
+        actual_shapes(&mock.replay),
         vec![
             create_shape(),
             upload_part_shape(1),
@@ -75,13 +75,13 @@ async fn failing_abort_does_not_mask_original_error() {
     let key = "big.bin";
     let src = temp_file_with(b"multipart-body").await;
 
-    let s3 = store_with(vec![
+    let mock = store_with(vec![
         ReplayEvent::new(create_req(), create_resp()),
         ReplayEvent::new(upload_part_req(1), access_denied_resp()),
         ReplayEvent::new(abort_req(), access_denied_resp()),
     ]);
 
-    let err = s3
+    let err = mock
         .store
         .put_multipart(source_of(&src).await, &obj(key), &HashMap::new())
         .await
@@ -92,7 +92,7 @@ async fn failing_abort_does_not_mask_original_error() {
     assert_eq!(err.operation, "upload_part");
 
     assert_eq!(
-        actual_shapes(&s3.replay),
+        actual_shapes(&mock.replay),
         vec![create_shape(), upload_part_shape(1), abort_shape()]
     );
 }
@@ -110,12 +110,12 @@ async fn source_truncated_after_open_maps_to_local_io_err() {
         .await
         .unwrap();
 
-    let s3 = store_with(vec![
+    let mock = store_with(vec![
         ReplayEvent::new(create_req(), create_resp()),
         ReplayEvent::new(abort_req(), resp(204, &[])),
     ]);
 
-    let err = s3
+    let err = mock
         .store
         .put_multipart(source, &obj("big.bin"), &HashMap::new())
         .await
@@ -123,7 +123,7 @@ async fn source_truncated_after_open_maps_to_local_io_err() {
 
     assert!(matches!(err, S3Err::LocalIoErr(_)));
     assert_eq!(
-        actual_shapes(&s3.replay),
+        actual_shapes(&mock.replay),
         vec![create_shape(), abort_shape()]
     );
 }
@@ -142,9 +142,9 @@ async fn create_without_upload_id_maps_to_invalid_response() {
     )))
     .unwrap();
 
-    let s3 = store_with(vec![ReplayEvent::new(create_req(), no_id_resp)]);
+    let mock = store_with(vec![ReplayEvent::new(create_req(), no_id_resp)]);
 
-    let err = s3
+    let err = mock
         .store
         .put_multipart(source_of(&src).await, &obj(key), &HashMap::new())
         .await
@@ -162,13 +162,13 @@ async fn part_without_etag_maps_to_invalid_response() {
         .body(SdkBody::empty())
         .unwrap();
 
-    let s3 = store_with(vec![
+    let mock = store_with(vec![
         ReplayEvent::new(create_req(), create_resp()),
         ReplayEvent::new(upload_part_req(1), part_no_etag),
         ReplayEvent::new(abort_req(), resp(204, &[])),
     ]);
 
-    let err = s3
+    let err = mock
         .store
         .put_multipart(source_of(&src).await, &obj(key), &HashMap::new())
         .await
@@ -176,7 +176,7 @@ async fn part_without_etag_maps_to_invalid_response() {
     assert!(matches!(err, S3Err::InvalidResponseErr(_)));
 
     assert_eq!(
-        actual_shapes(&s3.replay),
+        actual_shapes(&mock.replay),
         vec![create_shape(), upload_part_shape(1), abort_shape()]
     );
 }

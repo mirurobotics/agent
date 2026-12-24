@@ -12,7 +12,7 @@ async fn resume_skips_landed_parts() {
     let temp_file = two_part_file().await;
     let src = source_of(&temp_file).await;
 
-    let s3 = store_with(vec![
+    let mock = store_with(vec![
         ReplayEvent::new(
             list_parts_req(),
             list_parts_resp(&[(1, "\"landed-1\"", PART_SIZE)], None),
@@ -21,51 +21,51 @@ async fn resume_skips_landed_parts() {
         ReplayEvent::new(complete_req(), complete_resp()),
     ]);
 
-    s3.store
+    mock.store
         .resume_multipart_upload(src, &obj("big.bin"), UPLOAD_ID)
         .await
         .unwrap();
 
     assert_eq!(
-        actual_shapes(&s3.replay),
+        actual_shapes(&mock.replay),
         vec![list_parts_shape(), upload_part_shape(2), complete_shape()]
     );
 
-    assert_complete_manifest(&s3.replay, &[(1, "landed-1"), (2, "fresh-2")]);
+    assert_complete_manifest(&mock.replay, &[(1, "landed-1"), (2, "fresh-2")]);
 }
 
 #[tokio::test]
 async fn open_upload_is_found() {
-    let s3 = store_with(vec![ReplayEvent::new(
+    let mock = store_with(vec![ReplayEvent::new(
         list_parts_req(),
         list_parts_resp(&[], None),
     )]);
 
-    let found = s3
+    let found = mock
         .store
         .has_multipart_upload(&obj("big.bin"), UPLOAD_ID)
         .await
         .unwrap();
 
     assert!(found);
-    assert_eq!(actual_shapes(&s3.replay), vec![list_parts_shape()]);
+    assert_eq!(actual_shapes(&mock.replay), vec![list_parts_shape()]);
 }
 
 #[tokio::test]
 async fn completed_or_aborted_upload_is_not_found() {
-    let s3 = store_with(vec![ReplayEvent::new(
+    let mock = store_with(vec![ReplayEvent::new(
         list_parts_req(),
         resp_xml(404, NO_SUCH_UPLOAD_XML),
     )]);
 
-    let found = s3
+    let found = mock
         .store
         .has_multipart_upload(&obj("big.bin"), UPLOAD_ID)
         .await
         .unwrap();
 
     assert!(!found);
-    assert_eq!(actual_shapes(&s3.replay), vec![list_parts_shape()]);
+    assert_eq!(actual_shapes(&mock.replay), vec![list_parts_shape()]);
 }
 
 #[tokio::test]
@@ -75,7 +75,7 @@ async fn resume_merges_paginated_list_parts() {
 
     let page2_req = req("GET", &list_parts_page2_query());
 
-    let s3 = store_with(vec![
+    let mock = store_with(vec![
         ReplayEvent::new(
             list_parts_req(),
             list_parts_resp(&[(1, "\"landed-1\"", PART_SIZE)], Some(1)),
@@ -87,13 +87,13 @@ async fn resume_merges_paginated_list_parts() {
         ReplayEvent::new(complete_req(), complete_resp()),
     ]);
 
-    s3.store
+    mock.store
         .resume_multipart_upload(src, &obj("big.bin"), UPLOAD_ID)
         .await
         .unwrap();
 
     assert_eq!(
-        actual_shapes(&s3.replay),
+        actual_shapes(&mock.replay),
         vec![
             list_parts_shape(),
             list_parts_page2_shape(),
@@ -101,7 +101,7 @@ async fn resume_merges_paginated_list_parts() {
         ]
     );
 
-    let requests = s3.replay.actual_requests().collect::<Vec<_>>();
+    let requests = mock.replay.actual_requests().collect::<Vec<_>>();
     assert!(requests[1]
         .uri()
         .to_string()
@@ -113,20 +113,20 @@ async fn resume_zero_landed_uploads_all() {
     let temp_file = two_part_file().await;
     let src = source_of(&temp_file).await;
 
-    let s3 = store_with(vec![
+    let mock = store_with(vec![
         ReplayEvent::new(list_parts_req(), list_parts_resp(&[], None)),
         ReplayEvent::new(upload_part_req(1), upload_part_resp("\"fresh-1\"")),
         ReplayEvent::new(upload_part_req(2), upload_part_resp("\"fresh-2\"")),
         ReplayEvent::new(complete_req(), complete_resp()),
     ]);
 
-    s3.store
+    mock.store
         .resume_multipart_upload(src, &obj("big.bin"), UPLOAD_ID)
         .await
         .unwrap();
 
     assert_eq!(
-        actual_shapes(&s3.replay),
+        actual_shapes(&mock.replay),
         vec![
             list_parts_shape(),
             upload_part_shape(1),
@@ -141,7 +141,7 @@ async fn resume_all_landed_uploads_nothing() {
     let temp_file = two_part_file().await;
     let src = source_of(&temp_file).await;
 
-    let s3 = store_with(vec![
+    let mock = store_with(vec![
         ReplayEvent::new(
             list_parts_req(),
             list_parts_resp(
@@ -152,17 +152,17 @@ async fn resume_all_landed_uploads_nothing() {
         ReplayEvent::new(complete_req(), complete_resp()),
     ]);
 
-    s3.store
+    mock.store
         .resume_multipart_upload(src, &obj("big.bin"), UPLOAD_ID)
         .await
         .unwrap();
 
     assert_eq!(
-        actual_shapes(&s3.replay),
+        actual_shapes(&mock.replay),
         vec![list_parts_shape(), complete_shape()]
     );
 
-    assert_complete_manifest(&s3.replay, &[(1, "landed-1"), (2, "landed-2")]);
+    assert_complete_manifest(&mock.replay, &[(1, "landed-1"), (2, "landed-2")]);
 }
 
 #[tokio::test]
@@ -172,18 +172,18 @@ async fn resume_uploads_a_listed_part_without_an_etag_again() {
     let listed = list_parts_xml(&[(1, "\"landed-1\"", PART_SIZE), (2, "", 1024)], None)
         .replace("<ETag></ETag>", "");
 
-    let s3 = store_with(vec![
+    let mock = store_with(vec![
         ReplayEvent::new(list_parts_req(), resp_xml(200, &listed)),
         ReplayEvent::new(upload_part_req(2), upload_part_resp("\"fresh-2\"")),
         ReplayEvent::new(complete_req(), complete_resp()),
     ]);
 
-    s3.store
+    mock.store
         .resume_multipart_upload(src, &obj("big.bin"), UPLOAD_ID)
         .await
         .unwrap();
 
-    assert_complete_manifest(&s3.replay, &[(1, "landed-1"), (2, "fresh-2")]);
+    assert_complete_manifest(&mock.replay, &[(1, "landed-1"), (2, "fresh-2")]);
 }
 
 async fn two_part_file() -> test_files::TempFile {

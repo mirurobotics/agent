@@ -10,27 +10,27 @@ pub mod delete {
         #[tokio::test]
         async fn delete_removes_object() {
             let key = "blobs/data.bin";
-            let s3 = store_expecting(
+            let mock = store_expecting(
                 req("DELETE", "blobs/data.bin?x-id=DeleteObject"),
                 resp(204, &[]),
             );
 
-            s3.store.delete(&obj(key)).await.unwrap();
+            mock.store.delete(&obj(key)).await.unwrap();
 
-            s3.replay.assert_requests_match(IGNORED_HEADERS);
+            mock.replay.assert_requests_match(IGNORED_HEADERS);
         }
 
         #[tokio::test]
         async fn delete_missing_key_is_idempotent() {
             let key = "blobs/never-existed.bin";
-            let s3 = store_expecting(
+            let mock = store_expecting(
                 req("DELETE", "blobs/never-existed.bin?x-id=DeleteObject"),
                 resp(204, &[]),
             );
 
-            s3.store.delete(&obj(key)).await.unwrap();
+            mock.store.delete(&obj(key)).await.unwrap();
 
-            s3.replay.assert_requests_match(IGNORED_HEADERS);
+            mock.replay.assert_requests_match(IGNORED_HEADERS);
         }
     }
 
@@ -39,12 +39,12 @@ pub mod delete {
 
         #[tokio::test]
         async fn delete_403_maps_to_request_failed() {
-            let s3 = store_expecting(
+            let mock = store_expecting(
                 req("DELETE", "denied.txt?x-id=DeleteObject"),
                 access_denied_resp(),
             );
 
-            let err = s3.store.delete(&obj("denied.txt")).await.unwrap_err();
+            let err = mock.store.delete(&obj("denied.txt")).await.unwrap_err();
 
             assert!(matches!(err, S3Err::RequestFailedErr(_)));
         }
@@ -60,9 +60,9 @@ pub mod exists {
         #[tokio::test]
         async fn head_200_returns_true() {
             let key = "blobs/data.bin";
-            let s3 = store_expecting(req("HEAD", "blobs/data.bin"), resp(200, &[]));
+            let mock = store_expecting(req("HEAD", "blobs/data.bin"), resp(200, &[]));
 
-            assert!(s3.store.exists(&obj(key)).await.unwrap());
+            assert!(mock.store.exists(&obj(key)).await.unwrap());
         }
     }
 
@@ -72,9 +72,9 @@ pub mod exists {
         #[tokio::test]
         async fn head_404_returns_false() {
             let key = "missing.txt";
-            let s3 = store_expecting(req("HEAD", "missing.txt"), resp(404, &[]));
+            let mock = store_expecting(req("HEAD", "missing.txt"), resp(404, &[]));
 
-            assert!(!s3.store.exists(&obj(key)).await.unwrap());
+            assert!(!mock.store.exists(&obj(key)).await.unwrap());
         }
     }
 
@@ -83,9 +83,9 @@ pub mod exists {
 
         #[tokio::test]
         async fn head_403_propagates_as_request_failed() {
-            let s3 = store_expecting(req("HEAD", "denied.txt"), resp(403, &[]));
+            let mock = store_expecting(req("HEAD", "denied.txt"), resp(403, &[]));
 
-            let err = s3.store.exists(&obj("denied.txt")).await.unwrap_err();
+            let err = mock.store.exists(&obj("denied.txt")).await.unwrap_err();
 
             assert!(matches!(err, S3Err::RequestFailedErr(_)));
         }

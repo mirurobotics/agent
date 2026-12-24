@@ -27,17 +27,17 @@ pub mod single {
     async fn put_sends_file_body_bytes() {
         let key = "artifacts/hello.txt";
         let src = temp_file_with(b"hello world").await;
-        let s3 = store_expecting(
+        let mock = store_expecting(
             req("PUT", "artifacts/hello.txt?x-id=PutObject"),
             resp(200, &[]),
         );
 
-        s3.store
+        mock.store
             .put_singlepart(source_of(&src, key).await, &obj(key), &HashMap::new())
             .await
             .unwrap();
 
-        let requests = s3.replay.actual_requests().collect::<Vec<_>>();
+        let requests = mock.replay.actual_requests().collect::<Vec<_>>();
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].method(), "PUT");
         assert_eq!(
@@ -60,17 +60,17 @@ pub mod single {
     async fn put_empty_file_succeeds() {
         let key = "artifacts/empty.txt";
         let src = temp_file_with(b"").await;
-        let s3 = store_expecting(
+        let mock = store_expecting(
             req("PUT", "artifacts/empty.txt?x-id=PutObject"),
             resp(200, &[]),
         );
 
-        s3.store
+        mock.store
             .put_singlepart(source_of(&src, key).await, &obj(key), &HashMap::new())
             .await
             .unwrap();
 
-        let requests = s3.replay.actual_requests().collect::<Vec<_>>();
+        let requests = mock.replay.actual_requests().collect::<Vec<_>>();
         assert_eq!(requests.len(), 1);
         assert_eq!(requests[0].method(), "PUT");
         assert_eq!(
@@ -88,17 +88,17 @@ pub mod single {
             ("device_id".to_string(), "dvc_1".to_string()),
             ("digest".to_string(), "sha256:abc".to_string()),
         ]);
-        let s3 = store_expecting(
+        let mock = store_expecting(
             req("PUT", "artifacts/hello.txt?x-id=PutObject"),
             resp(200, &[]),
         );
 
-        s3.store
+        mock.store
             .put_singlepart(source_of(&src, key).await, &obj(key), &metadata)
             .await
             .unwrap();
 
-        let requests = s3.replay.actual_requests().collect::<Vec<_>>();
+        let requests = mock.replay.actual_requests().collect::<Vec<_>>();
         let header = |name: &str| requests[0].headers().get(name);
         assert_eq!(header("x-amz-meta-device_id"), Some("dvc_1"));
         assert_eq!(header("x-amz-meta-digest"), Some("sha256:abc"));
@@ -108,17 +108,17 @@ pub mod single {
     async fn put_is_create_only() {
         let key = "artifacts/hello.txt";
         let src = temp_file_with(b"hello world").await;
-        let s3 = store_expecting(
+        let mock = store_expecting(
             req("PUT", "artifacts/hello.txt?x-id=PutObject"),
             resp(200, &[]),
         );
 
-        s3.store
+        mock.store
             .put_singlepart(source_of(&src, key).await, &obj(key), &HashMap::new())
             .await
             .unwrap();
 
-        let requests = s3.replay.actual_requests().collect::<Vec<_>>();
+        let requests = mock.replay.actual_requests().collect::<Vec<_>>();
         assert_eq!(requests[0].headers().get("if-none-match"), Some("*"));
     }
 
@@ -126,17 +126,17 @@ pub mod single {
     async fn put_of_an_existing_object_counts_as_uploaded() {
         let key = "artifacts/hello.txt";
         let src = temp_file_with(b"hello world").await;
-        let s3 = store_expecting(
+        let mock = store_expecting(
             req("PUT", "artifacts/hello.txt?x-id=PutObject"),
             precondition_failed_resp(),
         );
 
-        s3.store
+        mock.store
             .put_singlepart(source_of(&src, key).await, &obj(key), &HashMap::new())
             .await
             .unwrap();
 
-        assert_eq!(s3.replay.actual_requests().count(), 1);
+        assert_eq!(mock.replay.actual_requests().count(), 1);
     }
 
     async fn source_of(temp_file: &test_files::TempFile, key: &str) -> Source {
@@ -150,12 +150,12 @@ pub mod access_denied {
     #[tokio::test]
     async fn put_403_maps_to_request_failed() {
         let src = temp_file_with(b"x").await;
-        let s3 = store_expecting(
+        let mock = store_expecting(
             req("PUT", "denied.txt?x-id=PutObject"),
             access_denied_resp(),
         );
 
-        let err = s3
+        let err = mock
             .store
             .put(src.to_file(), &obj("denied.txt"), &HashMap::new())
             .await
@@ -180,10 +180,10 @@ pub mod source_missing {
 
     #[tokio::test]
     async fn put_missing_source_maps_to_filesys_err() {
-        let s3 = store_with(vec![]);
+        let mock = store_with(vec![]);
         let missing = missing_file();
 
-        let err = s3
+        let err = mock
             .store
             .put(missing, &obj("k"), &HashMap::new())
             .await
@@ -193,15 +193,15 @@ pub mod source_missing {
             err,
             S3Err::FileSysErr(FileSysErr::PathDoesNotExistErr(_))
         ));
-        assert_eq!(actual_shapes(&s3.replay), vec![]);
+        assert_eq!(actual_shapes(&mock.replay), vec![]);
     }
 
     #[tokio::test]
     async fn put_unopenable_source_maps_to_local_io_err() {
         let src = File::new("/tmp/bad\0name.bin");
-        let s3 = store_with(vec![]);
+        let mock = store_with(vec![]);
 
-        let err = s3
+        let err = mock
             .store
             .put(src, &obj("k"), &HashMap::new())
             .await
@@ -214,7 +214,7 @@ pub mod source_missing {
             (inner.operation.as_str(), &inner.object),
             ("open_source", &obj("k"))
         );
-        assert_eq!(actual_shapes(&s3.replay), vec![]);
+        assert_eq!(actual_shapes(&mock.replay), vec![]);
     }
 }
 

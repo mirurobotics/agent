@@ -153,15 +153,15 @@ mod routing {
     #[tokio::test]
     async fn small_file_routes_to_single_put() {
         let src = temp_file_with(b"tiny").await;
-        let s3 = store_expecting(req("PUT", "small.bin?x-id=PutObject"), resp(200, &[]));
+        let mock = store_expecting(req("PUT", "small.bin?x-id=PutObject"), resp(200, &[]));
 
-        s3.store
+        mock.store
             .put(src.to_file(), &obj("small.bin"), &HashMap::new())
             .await
             .unwrap();
 
         assert_eq!(
-            actual_shapes(&s3.replay),
+            actual_shapes(&mock.replay),
             vec![shape("PUT", "small.bin?x-id=PutObject")]
         );
     }
@@ -171,20 +171,20 @@ mod routing {
         let big: Vec<u8> = (0..(PART_SIZE + 1024)).map(|i| i as u8).collect();
         let src = temp_file_with(&big).await;
 
-        let s3 = store_with(vec![
+        let mock = store_with(vec![
             ReplayEvent::new(create_req(), create_resp()),
             ReplayEvent::new(upload_part_req(1), upload_part_resp("\"etag-part-1\"")),
             ReplayEvent::new(upload_part_req(2), upload_part_resp("\"etag-part-2\"")),
             ReplayEvent::new(complete_req(), complete_resp()),
         ]);
 
-        s3.store
+        mock.store
             .put(src.to_file(), &obj("big.bin"), &HashMap::new())
             .await
             .unwrap();
 
         assert_eq!(
-            actual_shapes(&s3.replay),
+            actual_shapes(&mock.replay),
             vec![
                 create_shape(),
                 upload_part_shape(1),
@@ -193,9 +193,9 @@ mod routing {
             ]
         );
 
-        assert_complete_manifest(&s3.replay, &[(1, "etag-part-1"), (2, "etag-part-2")]);
+        assert_complete_manifest(&mock.replay, &[(1, "etag-part-1"), (2, "etag-part-2")]);
 
-        let requests = s3.replay.actual_requests().collect::<Vec<_>>();
+        let requests = mock.replay.actual_requests().collect::<Vec<_>>();
         assert!(
             recorded_payload(requests[1]).await == big[..PART_SIZE as usize],
             "part 1 must be the first PART_SIZE bytes of the source"
