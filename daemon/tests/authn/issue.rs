@@ -15,19 +15,29 @@ use serde::{Serialize, Serializer};
 use serde_json::Value;
 use uuid::Uuid;
 
-async fn generate_keys() -> (test_dirs::TempDir, filesys::File, filesys::File) {
+struct KeyFiles {
+    _dir: test_dirs::TempDir,
+    private_key: filesys::File,
+    public_key: filesys::File,
+}
+
+async fn generate_keys() -> KeyFiles {
     let dir = test_dirs::temp("authn_issue_test").unwrap();
-    let private_key_file = dir.file("private_key.pem");
-    let public_key_file = dir.file("public_key.pem");
+    let private_key = dir.file("private_key.pem");
+    let public_key = dir.file("public_key.pem");
     rsa::gen_key_pair(
         rsa::KeySize::Rsa2048,
-        &private_key_file,
-        &public_key_file,
+        &private_key,
+        &public_key,
         Overwrite::Allow,
     )
     .await
     .unwrap();
-    (dir, private_key_file, public_key_file)
+    KeyFiles {
+        _dir: dir,
+        private_key,
+        public_key,
+    }
 }
 
 mod encode_part {
@@ -52,7 +62,7 @@ mod issue_token {
 
     #[tokio::test]
     async fn happy_path_returns_token_and_records_one_call() {
-        let (_dir, private_key_file, public_key_file) = generate_keys().await;
+        let keys = generate_keys().await;
         let expires_at = Utc::now() + Duration::days(1);
         let mock_client = MockClient {
             issue_device_token_fn: Box::new(move || {
@@ -64,7 +74,7 @@ mod issue_token {
             ..Default::default()
         };
 
-        let token: Token = issue_token(&mock_client, &private_key_file, &public_key_file)
+        let token: Token = issue_token(&mock_client, &keys.private_key, &keys.public_key)
             .await
             .unwrap();
 
@@ -83,7 +93,7 @@ mod issue_token {
 
     #[tokio::test]
     async fn invalid_rfc3339_returns_timestamp_conversion_err() {
-        let (_dir, private_key_file, public_key_file) = generate_keys().await;
+        let keys = generate_keys().await;
         let mock_client = MockClient {
             issue_device_token_fn: Box::new(|| {
                 Ok(TokenResponse {
@@ -94,7 +104,7 @@ mod issue_token {
             ..Default::default()
         };
 
-        let result = issue_token(&mock_client, &private_key_file, &public_key_file).await;
+        let result = issue_token(&mock_client, &keys.private_key, &keys.public_key).await;
 
         assert!(matches!(result, Err(AuthnErr::TimestampConversionErr(_))));
         assert_eq!(mock_client.call_count(Call::IssueDeviceToken), 1);
@@ -102,13 +112,13 @@ mod issue_token {
 
     #[tokio::test]
     async fn bubbles_http_err_from_backend() {
-        let (_dir, private_key_file, public_key_file) = generate_keys().await;
+        let keys = generate_keys().await;
         let mock_client = MockClient {
             issue_device_token_fn: Box::new(|| Err(app_err())),
             ..Default::default()
         };
 
-        let result = issue_token(&mock_client, &private_key_file, &public_key_file).await;
+        let result = issue_token(&mock_client, &keys.private_key, &keys.public_key).await;
 
         assert!(matches!(result, Err(AuthnErr::HTTPErr(_))));
         assert_eq!(mock_client.call_count(Call::IssueDeviceToken), 1);
@@ -142,16 +152,16 @@ mod mint_jwt {
 
     #[tokio::test]
     async fn has_three_parts() {
-        let (_dir, private_key_file, public_key_file) = generate_keys().await;
-        let jwt = mint_jwt(&private_key_file, &public_key_file).await.unwrap();
+        let keys = generate_keys().await;
+        let jwt = mint_jwt(&keys.private_key, &keys.public_key).await.unwrap();
 
         assert_eq!(3, jwt.split('.').count());
     }
 
     #[tokio::test]
     async fn header_decodes_to_rs512_with_kid() {
-        let (_dir, private_key_file, public_key_file) = generate_keys().await;
-        let jwt = mint_jwt(&private_key_file, &public_key_file).await.unwrap();
+        let keys = generate_keys().await;
+        let jwt = mint_jwt(&keys.private_key, &keys.public_key).await.unwrap();
         let parts: Vec<&str> = jwt.split('.').collect();
         let header_bytes = base64::decode_bytes_url_safe_no_pad(parts[0]).unwrap();
         let header: Value = serde_json::from_slice(&header_bytes).unwrap();
@@ -160,7 +170,7 @@ mod mint_jwt {
         assert_eq!("JWT", header["typ"]);
 
         let kid = header["kid"].as_str().unwrap();
-        let public_key = rsa::read_public_key(&public_key_file).await.unwrap();
+        let public_key = rsa::read_public_key(&keys.public_key).await.unwrap();
         let expected_kid = rsa::fingerprint(&public_key).unwrap();
         assert_eq!(kid, expected_kid);
         assert_eq!(kid.len(), 64);
@@ -168,9 +178,9 @@ mod mint_jwt {
 
     #[tokio::test]
     async fn payload_decodes_with_jti_iat_exp() {
-        let (_dir, private_key_file, public_key_file) = generate_keys().await;
+        let keys = generate_keys().await;
         let before = Utc::now().timestamp();
-        let jwt = mint_jwt(&private_key_file, &public_key_file).await.unwrap();
+        let jwt = mint_jwt(&keys.private_key, &keys.public_key).await.unwrap();
         let after = Utc::now().timestamp();
         let parts: Vec<&str> = jwt.split('.').collect();
         let payload_bytes = base64::decode_bytes_url_safe_no_pad(parts[1]).unwrap();
@@ -192,30 +202,30 @@ mod mint_jwt {
 
     #[tokio::test]
     async fn signature_verifies_with_public_key() {
-        let (_dir, private_key_file, public_key_file) = generate_keys().await;
-        let jwt = mint_jwt(&private_key_file, &public_key_file).await.unwrap();
+        let keys = generate_keys().await;
+        let jwt = mint_jwt(&keys.private_key, &keys.public_key).await.unwrap();
         let parts: Vec<&str> = jwt.split('.').collect();
         let signing_input = format!("{}.{}", parts[0], parts[1]);
         let signature = base64::decode_bytes_url_safe_no_pad(parts[2]).unwrap();
 
         assert!(
-            rsa::verify_rs512(&public_key_file, signing_input.as_bytes(), &signature,)
+            rsa::verify_rs512(&keys.public_key, signing_input.as_bytes(), &signature,)
                 .await
                 .unwrap()
         );
 
         let mut tampered = signing_input.into_bytes();
         tampered[0] ^= 0x01;
-        assert!(!rsa::verify_rs512(&public_key_file, &tampered, &signature)
+        assert!(!rsa::verify_rs512(&keys.public_key, &tampered, &signature)
             .await
             .unwrap());
     }
 
     #[tokio::test]
     async fn generates_unique_jti_across_calls() {
-        let (_dir, private_key_file, public_key_file) = generate_keys().await;
-        let jwt_a = mint_jwt(&private_key_file, &public_key_file).await.unwrap();
-        let jwt_b = mint_jwt(&private_key_file, &public_key_file).await.unwrap();
+        let keys = generate_keys().await;
+        let jwt_a = mint_jwt(&keys.private_key, &keys.public_key).await.unwrap();
+        let jwt_b = mint_jwt(&keys.private_key, &keys.public_key).await.unwrap();
 
         let parts_a: Vec<&str> = jwt_a.split('.').collect();
         let parts_b: Vec<&str> = jwt_b.split('.').collect();
