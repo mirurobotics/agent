@@ -14,7 +14,6 @@ use miru_daemon::models::{FileRule, FileRuleRetention, FileRuleUpload};
 
 // external crates
 use chrono::{DateTime, Utc};
-use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
@@ -22,7 +21,6 @@ const TEST_TIMEOUT: Duration = Duration::from_secs(5);
 
 struct Harness {
     executor: Arc<MockUploadExecutor>,
-    started_rx: UnboundedReceiver<()>,
     uploader: Arc<Uploader>,
     sink: UploadStableFileSink,
     worker_task: JoinHandle<()>,
@@ -30,7 +28,7 @@ struct Harness {
 
 impl Harness {
     fn start() -> Self {
-        let (executor, started_rx) = MockUploadExecutor::new();
+        let executor = MockUploadExecutor::new();
         let uploader_actor = Uploader::spawn(
             16,
             executor.clone(),
@@ -46,7 +44,6 @@ impl Harness {
 
         Self {
             executor,
-            started_rx,
             uploader,
             sink,
             worker_task: uploader_actor.worker_task,
@@ -57,11 +54,9 @@ impl Harness {
         self.sink.on_stable_file(stable, rule).await;
     }
 
-    async fn await_uploads(&mut self, count: usize) -> Vec<Job> {
+    async fn await_uploads(&self, count: usize) -> Vec<Job> {
         for _ in 0..count {
-            within(self.started_rx.recv())
-                .await
-                .expect("executor should have been driven");
+            within(self.executor.wait_started()).await;
         }
         self.executor.recorded_calls()
     }
@@ -74,7 +69,7 @@ impl Harness {
 
 #[tokio::test]
 async fn stable_file_becomes_upload_job() {
-    let mut harness = Harness::start();
+    let harness = Harness::start();
 
     let stable = stable_file("a.log", "dpl_1", "rule_1");
     let rule = upload_rule();
@@ -102,7 +97,7 @@ async fn stable_file_becomes_upload_job() {
 // The upload-bearing file proves the sink ran, so the test can't pass by processing nothing.
 #[tokio::test]
 async fn retention_only_stable_file_becomes_no_job() {
-    let mut harness = Harness::start();
+    let harness = Harness::start();
 
     let skipped = stable_file("retention-only.log", "dpl_1", "rule_keep");
     let uploaded = stable_file("uploaded.log", "dpl_1", "rule_upload");
@@ -120,7 +115,7 @@ async fn retention_only_stable_file_becomes_no_job() {
 
 #[tokio::test]
 async fn each_stable_file_becomes_a_job_in_order() {
-    let mut harness = Harness::start();
+    let harness = Harness::start();
 
     let a = stable_file("a.log", "dpl_1", "rule_1");
     let b = stable_file("b.log", "dpl_1", "rule_1");

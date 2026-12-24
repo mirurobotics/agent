@@ -25,14 +25,14 @@ async fn scan_persists_snapshot() {
 
 #[tokio::test]
 async fn deployed_rule_discovers_and_evaluates() {
-    let (dir, clock, mut scanner) = single_rule(0).await;
+    let mut fxtr = single_rule(0).await;
 
-    write(&dir, "new.mcap", b"aaa").await;
+    write(&fxtr.dir, "new.mcap", b"aaa").await;
 
-    scan_once(&mut scanner).await;
-    assert_eq!(ledger_count(&scanner).await, 0);
-    tick(&mut scanner, &clock, 1).await;
-    assert_eq!(ledger_count(&scanner).await, 1);
+    scan_once(&mut fxtr.scanner).await;
+    assert_eq!(ledger_count(&fxtr.scanner).await, 0);
+    tick(&mut fxtr.scanner, &fxtr.clock, 1).await;
+    assert_eq!(ledger_count(&fxtr.scanner).await, 1);
 }
 
 // A non-deployed scanner keeps evaluating its existing candidate pool but does
@@ -40,30 +40,32 @@ async fn deployed_rule_discovers_and_evaluates() {
 // leaves the scanner in place.
 #[tokio::test]
 async fn inactive_scanner_evaluates_but_does_not_discover() {
-    let (dir, clock, mut scanner, sink) = single_rule_with_sink(10).await;
+    let mut fxtr = single_rule(10).await;
 
-    write(&dir, "first.mcap", b"aaa").await;
-    scan_once(&mut scanner).await;
+    write(&fxtr.dir, "first.mcap", b"aaa").await;
+    scan_once(&mut fxtr.scanner).await;
 
-    scanner.clear_rules().await.unwrap();
-    write(&dir, "second.mcap", b"bbb").await;
+    fxtr.scanner.clear_rules().await.unwrap();
+    write(&fxtr.dir, "second.mcap", b"bbb").await;
 
-    clock.advance(10);
-    scan_once(&mut scanner).await;
-    sink.assert_one_stable("first.mcap");
-    assert!(!active_rule_ids(&scanner).await.contains(DEFAULT_RULE_ID));
+    fxtr.clock.advance(10);
+    scan_once(&mut fxtr.scanner).await;
+    fxtr.sink.assert_one_stable("first.mcap");
+    assert!(!active_rule_ids(&fxtr.scanner)
+        .await
+        .contains(DEFAULT_RULE_ID));
 }
 
 // An inactive scanner with no remaining candidates is removed from the active
 // rule set on the next scan (get_rules no longer reflects it).
 #[tokio::test]
 async fn inactive_empty_scanner_is_pruned() {
-    let (_dir, _clock, mut scanner) = single_rule(0).await;
-    assert_eq!(active_rule_ids(&scanner).await.len(), 1);
+    let mut fxtr = single_rule(0).await;
+    assert_eq!(active_rule_ids(&fxtr.scanner).await.len(), 1);
 
-    scanner.clear_rules().await.unwrap();
-    scan_once(&mut scanner).await;
-    assert!(scanner.get_rules().await.unwrap().is_empty());
+    fxtr.scanner.clear_rules().await.unwrap();
+    scan_once(&mut fxtr.scanner).await;
+    assert!(fxtr.scanner.get_rules().await.unwrap().is_empty());
 }
 
 // Two distinct rules matching the same file do NOT share dedup state, so
@@ -74,7 +76,8 @@ async fn distinct_rules_do_not_share_dedup() {
     let glob = mcap_glob(&dir);
 
     let clock = StepClock::new(1000);
-    let (mut scanner, sink) = new_scanner_with_sink(&clock);
+    let sink = RecordingSink::new();
+    let mut scanner = new_scanner_with_sink(&clock, &sink);
     let rules = vec![upload_rule("c1", &glob, 0), upload_rule("c2", &glob, 0)];
     deploy(&mut scanner, rules).await;
     write(&dir, "shared.mcap", b"sss").await;

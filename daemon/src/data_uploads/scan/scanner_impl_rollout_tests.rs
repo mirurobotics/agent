@@ -11,7 +11,8 @@ async fn update_rules_refreshes_deployment_carrying_state() {
     let glob = mcap_glob(&dir);
 
     let clock = StepClock::new(1000);
-    let (mut scanner, sink) = new_scanner_with_sink(&clock);
+    let sink = RecordingSink::new();
+    let mut scanner = new_scanner_with_sink(&clock, &sink);
     deploy(&mut scanner, vec![upload_rule(DEFAULT_RULE_ID, &glob, 0)]).await;
 
     write(&dir, "carry.mcap", b"ccc").await;
@@ -72,7 +73,8 @@ async fn update_rules_keeps_old_scanner_until_drained() {
     let dir = test_dirs::temp("testing").unwrap();
     let glob = mcap_glob(&dir);
     let clock = StepClock::new(1000);
-    let (mut scanner, sink) = new_scanner_with_sink(&clock);
+    let sink = RecordingSink::new();
+    let mut scanner = new_scanner_with_sink(&clock, &sink);
 
     deploy(&mut scanner, vec![upload_rule("legacy-rule", &glob, 10)]).await;
     write(&dir, "legacy.mcap", b"legacy").await;
@@ -109,14 +111,18 @@ async fn update_rules_keeps_old_scanner_until_drained() {
 // and silently never uploaded.
 #[tokio::test]
 async fn update_rules_repush_does_not_swallow_new_files() {
-    let (dir, clock, mut scanner) = single_rule(0).await;
-    let glob = mcap_glob(&dir);
+    let mut fxtr = single_rule(0).await;
+    let glob = mcap_glob(&fxtr.dir);
 
-    write(&dir, "late.mcap", b"aaa").await;
+    write(&fxtr.dir, "late.mcap", b"aaa").await;
 
-    deploy(&mut scanner, vec![upload_rule(DEFAULT_RULE_ID, &glob, 0)]).await;
+    deploy(
+        &mut fxtr.scanner,
+        vec![upload_rule(DEFAULT_RULE_ID, &glob, 0)],
+    )
+    .await;
 
-    scan_once(&mut scanner).await;
-    tick(&mut scanner, &clock, 100).await;
-    assert_eq!(ledger_count(&scanner).await, 1);
+    scan_once(&mut fxtr.scanner).await;
+    tick(&mut fxtr.scanner, &fxtr.clock, 100).await;
+    assert_eq!(ledger_count(&fxtr.scanner).await, 1);
 }

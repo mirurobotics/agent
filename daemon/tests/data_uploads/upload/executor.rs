@@ -34,7 +34,7 @@ mod prepare;
 // ============================ MockUploadExecutor ================================= //
 #[tokio::test]
 async fn mock_follows_script() {
-    let (mock, _started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     mock.push_step(MockStep::Ok);
     mock.push_step(MockStep::Err);
     let job_a = make_job("a.log");
@@ -51,7 +51,7 @@ async fn mock_follows_script() {
 
 #[tokio::test]
 async fn mock_empty_script_defaults_to_ok() {
-    let (mock, _started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     let job = make_job("a.log");
 
     attempt(mock.as_ref(), &job).await.unwrap();

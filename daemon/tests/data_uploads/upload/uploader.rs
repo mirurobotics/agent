@@ -43,13 +43,13 @@ struct ClockedUploader {
 
 #[tokio::test]
 async fn processes_enqueued_job() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     let uploader_actor = spawn_uploader(mock.clone());
     let uploader = uploader_actor.handle;
     let job = make_job("a.log");
 
     timed(uploader.enqueue(job.clone())).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
 
     assert_eq!(mock.recorded_calls(), vec![job]);
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
@@ -60,7 +60,7 @@ async fn processes_enqueued_job() {
 
 #[tokio::test]
 async fn in_flight_job_holds_its_capacity_slot() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     let (release_tx, release_rx) = oneshot::channel();
     mock.push_step(MockStep::Hang(release_rx));
     mock.push_step(MockStep::Ok);
@@ -73,7 +73,7 @@ async fn in_flight_job_holds_its_capacity_slot() {
     let job_a = make_job("a.log");
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
     let err = timed(uploader.enqueue(make_job("b.log")))
         .await
         .unwrap_err();
@@ -83,7 +83,7 @@ async fn in_flight_job_holds_its_capacity_slot() {
     );
 
     release_tx.send(scripted_err()).unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
 
     timed(uploader.shutdown()).await.unwrap();
     timed(clocked.actor.worker_task).await.unwrap();
@@ -92,7 +92,7 @@ async fn in_flight_job_holds_its_capacity_slot() {
 
 #[tokio::test]
 async fn waiting_job_is_skipped_and_enqueue_wakes_idle_wait() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     mock.push_step(MockStep::Err);
     mock.push_step(MockStep::Ok);
     let uploader_actor = spawn_frozen(mock.clone(), UploaderOptions::default());
@@ -101,9 +101,9 @@ async fn waiting_job_is_skipped_and_enqueue_wakes_idle_wait() {
     let job_b = make_job("b.log");
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
     assert_eq!(timed(uploader.len()).await.unwrap(), 1);
 
     timeout(Duration::from_secs(1), uploader.shutdown())
@@ -116,13 +116,13 @@ async fn waiting_job_is_skipped_and_enqueue_wakes_idle_wait() {
 
 #[tokio::test]
 async fn arc_handle_delegates_to_uploader() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     let uploader_actor = spawn_uploader(mock.clone());
     let uploader = Arc::new(uploader_actor.handle);
     let job = make_job("a.log");
 
     timed(uploader.enqueue(job.clone())).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
 
     timed(uploader.shutdown()).await.unwrap();
@@ -132,14 +132,14 @@ async fn arc_handle_delegates_to_uploader() {
 
 #[tokio::test]
 async fn len_reports_queued_jobs() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     let (release_tx, release_rx) = oneshot::channel();
     mock.push_step(MockStep::Hang(release_rx));
     let uploader_actor = spawn_uploader(mock.clone());
     let uploader = uploader_actor.handle;
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
     timed(uploader.enqueue(make_job("b.log"))).await.unwrap();
     timed(uploader.enqueue(make_job("c.log"))).await.unwrap();
 

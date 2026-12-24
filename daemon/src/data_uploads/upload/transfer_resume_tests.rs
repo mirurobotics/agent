@@ -23,10 +23,10 @@ async fn saved_upload_resumes_and_skips_landed_parts() {
         ]);
 
         let checkpoint = saved("mpu_old", SIZE);
-        let (result, prepared) = run(&creds, &replay, temp_file.file(), checkpoint.clone()).await;
+        let attempt = run(&creds, &replay, temp_file.file(), checkpoint.clone()).await;
 
-        result.unwrap();
-        assert_eq!(prepared, checkpoint);
+        attempt.result.unwrap();
+        assert_eq!(attempt.prepared, checkpoint);
         assert_eq!(
             sent(&replay),
             [
@@ -50,10 +50,10 @@ async fn gone_upload_starts_a_new_one_on_the_same_key() {
     let replay = replay(resps);
 
     let checkpoint = saved("mpu_old", SIZE);
-    let (result, prepared) = run(&s3(), &replay, temp_file.file(), checkpoint).await;
+    let attempt = run(&s3(), &replay, temp_file.file(), checkpoint).await;
 
-    result.unwrap();
-    assert_eq!(prepared, saved("mpu_new", SIZE));
+    attempt.result.unwrap();
+    assert_eq!(attempt.prepared, saved("mpu_new", SIZE));
     assert_eq!(sent(&replay)[1], "POST ?uploads");
 }
 
@@ -67,10 +67,10 @@ async fn changed_size_or_part_size_starts_a_new_upload() {
     for checkpoint in [saved("mpu_old", SIZE + 1), other_part_size] {
         let replay = replay(new_upload_resps("mpu_new"));
 
-        let (result, prepared) = run(&s3(), &replay, temp_file.file(), checkpoint).await;
+        let attempt = run(&s3(), &replay, temp_file.file(), checkpoint).await;
 
-        result.unwrap();
-        assert_eq!(prepared, saved("mpu_new", SIZE));
+        attempt.result.unwrap();
+        assert_eq!(attempt.prepared, saved("mpu_new", SIZE));
         assert_eq!(sent(&replay)[0], "POST ?uploads");
     }
 }
@@ -83,10 +83,10 @@ async fn failed_check_keeps_the_saved_upload() {
     let replay = replay(vec![s3_access_denied_resp(), s3_access_denied_resp()]);
 
     let checkpoint = saved("mpu_old", SIZE);
-    let (result, prepared) = run(&s3(), &replay, temp_file.file(), checkpoint.clone()).await;
+    let attempt = run(&s3(), &replay, temp_file.file(), checkpoint.clone()).await;
 
-    result.unwrap_err();
-    assert_eq!(prepared, checkpoint);
+    attempt.result.unwrap_err();
+    assert_eq!(attempt.prepared, checkpoint);
     assert_eq!(
         sent(&replay),
         [
@@ -114,12 +114,17 @@ fn new_upload_resps(id: &str) -> Vec<http::Response<SdkBody>> {
     ]
 }
 
+struct Attempt {
+    result: Result<(), UploadErr>,
+    prepared: UploadCheckpoint,
+}
+
 async fn run(
     creds: &UploadCredentials,
     replay: &StaticReplayClient,
     file: &File,
     mut checkpoint: UploadCheckpoint,
-) -> (Result<(), UploadErr>, UploadCheckpoint) {
+) -> Attempt {
     let transfer = SdkTransfer::with_http_client(replay.clone());
     if let Ok(TransferMethod::Multipart(multipart)) = transfer
         .reuse_or_create_multipart(creds, &checkpoint, file)
@@ -128,7 +133,10 @@ async fn run(
         checkpoint.multipart = Some(multipart);
     }
     let result = transfer.transfer(creds, &checkpoint, file).await;
-    (result, checkpoint)
+    Attempt {
+        result,
+        prepared: checkpoint,
+    }
 }
 
 fn saved(id: &str, size: u64) -> UploadCheckpoint {

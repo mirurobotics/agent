@@ -32,35 +32,35 @@ mod clear_rules {
     // pool).
     #[tokio::test]
     async fn clear_rules_still_evaluates_remaining_candidates() {
-        let (dir, clock, mut scanner, sink) = single_rule_with_sink(0).await;
-        write(&dir, "drain.mcap", b"aaa").await;
+        let mut fxtr = single_rule(0).await;
+        write(&fxtr.dir, "drain.mcap", b"aaa").await;
 
-        scan_once(&mut scanner).await;
-        scanner.clear_rules().await.unwrap();
+        scan_once(&mut fxtr.scanner).await;
+        fxtr.scanner.clear_rules().await.unwrap();
 
-        assert_eq!(active_rule_ids(&scanner).await.len(), 1);
+        assert_eq!(active_rule_ids(&fxtr.scanner).await.len(), 1);
 
-        tick(&mut scanner, &clock, 1).await;
-        sink.assert_one_stable("drain.mcap");
+        tick(&mut fxtr.scanner, &fxtr.clock, 1).await;
+        fxtr.sink.assert_one_stable("drain.mcap");
 
-        assert!(scanner.get_rules().await.unwrap().is_empty());
+        assert!(fxtr.scanner.get_rules().await.unwrap().is_empty());
     }
 
     // An inactive scanner whose candidate becomes Unstable (deleted) has no remaining
     // candidates and is pruned on the next scan (drain-then-prune).
     #[tokio::test]
     async fn clear_rules_drains_unstable_candidate_then_prunes() {
-        let (dir, clock, mut scanner) = single_rule(5).await;
-        let file = write(&dir, "drain.mcap", b"aaa").await;
+        let mut fxtr = single_rule(5).await;
+        let file = write(&fxtr.dir, "drain.mcap", b"aaa").await;
 
-        scan_once(&mut scanner).await;
-        scanner.clear_rules().await.unwrap();
-        assert_eq!(active_rule_ids(&scanner).await.len(), 1);
+        scan_once(&mut fxtr.scanner).await;
+        fxtr.scanner.clear_rules().await.unwrap();
+        assert_eq!(active_rule_ids(&fxtr.scanner).await.len(), 1);
 
         files::delete(&file).await.unwrap();
-        clock.advance(5);
-        scan_once(&mut scanner).await;
-        assert!(scanner.get_rules().await.unwrap().is_empty());
+        fxtr.clock.advance(5);
+        scan_once(&mut fxtr.scanner).await;
+        assert!(fxtr.scanner.get_rules().await.unwrap().is_empty());
     }
 }
 
@@ -145,7 +145,8 @@ mod update_rules {
         let dir = test_dirs::temp("testing").unwrap();
         let glob = mcap_glob(&dir);
         let clock = StepClock::new(1000);
-        let (mut scanner, sink) = new_scanner_with_sink(&clock);
+        let sink = RecordingSink::new();
+        let mut scanner = new_scanner_with_sink(&clock, &sink);
 
         deploy(&mut scanner, vec![upload_rule("old", &glob, 0)]).await;
 

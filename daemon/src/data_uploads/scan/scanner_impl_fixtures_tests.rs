@@ -68,35 +68,34 @@ impl StableFileSink for RecordingSink {
 
 pub(super) const DEFAULT_RULE_ID: &str = "r";
 
-pub(super) async fn single_rule(window: i64) -> (test_dirs::TempDir, StepClock, ScannerImpl) {
+pub(super) struct ScannerFixture {
+    pub(super) dir: test_dirs::TempDir,
+    pub(super) clock: StepClock,
+    pub(super) scanner: ScannerImpl,
+    pub(super) sink: RecordingSink,
+}
+
+pub(super) async fn single_rule(window: i64) -> ScannerFixture {
     let dir = test_dirs::temp("testing").unwrap();
     let glob = mcap_glob(&dir);
     let clock = StepClock::new(1000);
-    let mut scanner = new_scanner(&clock);
+    let sink = RecordingSink::new();
+    let mut scanner = new_scanner_with_sink(&clock, &sink);
     deploy_single_rule(&mut scanner, &glob, window).await;
-    (dir, clock, scanner)
+    ScannerFixture {
+        dir,
+        clock,
+        scanner,
+        sink,
+    }
 }
 
 pub(super) fn new_scanner(clock: &StepClock) -> ScannerImpl {
-    let (scanner, _sink) = new_scanner_with_sink(clock);
-    scanner
+    new_scanner_with_sink(clock, &RecordingSink::new())
 }
 
-pub(super) async fn single_rule_with_sink(
-    window: i64,
-) -> (test_dirs::TempDir, StepClock, ScannerImpl, RecordingSink) {
-    let dir = test_dirs::temp("testing").unwrap();
-    let glob = mcap_glob(&dir);
-    let clock = StepClock::new(1000);
-    let (mut scanner, sink) = new_scanner_with_sink(&clock);
-    deploy_single_rule(&mut scanner, &glob, window).await;
-    (dir, clock, scanner, sink)
-}
-
-pub(super) fn new_scanner_with_sink(clock: &StepClock) -> (ScannerImpl, RecordingSink) {
-    let sink = RecordingSink::new();
-    let scanner = new_scanner_with_sinks(clock, vec![Arc::new(sink.clone())]);
-    (scanner, sink)
+pub(super) fn new_scanner_with_sink(clock: &StepClock, sink: &RecordingSink) -> ScannerImpl {
+    new_scanner_with_sinks(clock, vec![Arc::new(sink.clone())])
 }
 
 pub(super) fn new_scanner_with_sinks(

@@ -23,11 +23,11 @@ async fn scan_prunes_ledger_via_discovery() {
 
     let dir = test_dirs::temp("testing").unwrap();
     let live = write(&dir, "live.mcap", b"aaaa").await;
-    let (state, stale) = padded_state(&dir, &live, 0);
+    let padded = padded_state(&dir, &live, 0);
     scanner.scanners.insert(
         DEFAULT_RULE_ID.to_string(),
         RuleScanner::from_state(
-            state,
+            padded.state,
             Options {
                 prune_threshold: LEDGER_PRUNE_THRESHOLD,
             },
@@ -45,7 +45,7 @@ async fn scan_prunes_ledger_via_discovery() {
         .ledger;
     assert_eq!(ledger.len(), 1);
     assert!(ledger.contains_key(&live));
-    assert!(!ledger.contains_key(&stale[0]));
+    assert!(!ledger.contains_key(&padded.stale[0]));
 }
 
 // The prune result rides the scan pass's existing persist: after one
@@ -56,13 +56,13 @@ async fn scan_prune_is_persisted() {
     let dir = test_dirs::temp("testing").unwrap();
     let state_path = dir.file("scanner.json");
     let live = write(&dir, "live.mcap", b"aaaa").await;
-    let (coll_state, stale) = padded_state(&dir, &live, 0);
-    let padded = ScannerSnapshot {
-        rules: HashMap::from([(DEFAULT_RULE_ID.to_string(), coll_state)]),
+    let padded = padded_state(&dir, &live, 0);
+    let snapshot = ScannerSnapshot {
+        rules: HashMap::from([(DEFAULT_RULE_ID.to_string(), padded.state)]),
         deployed: HashSet::from([DEFAULT_RULE_ID.to_string()]),
     };
     let mut snapshot_file = state_file(&state_path).await;
-    snapshot_file.patch(padded).await.unwrap();
+    snapshot_file.patch(snapshot).await.unwrap();
 
     let clock = StepClock::new(1000);
     let mut scanner = ScannerImpl::new(ScannerArgs {
@@ -77,7 +77,7 @@ async fn scan_prune_is_persisted() {
     let state = snapshot.rules.get(DEFAULT_RULE_ID).unwrap();
     assert_eq!(state.ledger.len(), 1);
     assert!(state.ledger.contains_key(&live));
-    assert!(!state.ledger.contains_key(&stale[0]));
+    assert!(!state.ledger.contains_key(&padded.stale[0]));
 }
 
 // An undeployed collection is never glob-pruned: scan() runs discovery
@@ -96,9 +96,9 @@ async fn undeployed_collection_is_not_pruned() {
 
     let dir = test_dirs::temp("testing").unwrap();
     let live = write(&dir, "live.mcap", b"aaaa").await;
-    let (mut state, stale) = padded_state(&dir, &live, 10_000);
+    let mut padded = padded_state(&dir, &live, 10_000);
     let waiting = dir.file("waiting.mcap");
-    state.candidates.insert(
+    padded.state.candidates.insert(
         waiting.clone(),
         Candidate {
             file: waiting.clone(),
@@ -111,7 +111,7 @@ async fn undeployed_collection_is_not_pruned() {
     scanner.scanners.insert(
         DEFAULT_RULE_ID.to_string(),
         RuleScanner::from_state(
-            state,
+            padded.state,
             Options {
                 prune_threshold: LEDGER_PRUNE_THRESHOLD,
             },
@@ -127,14 +127,19 @@ async fn undeployed_collection_is_not_pruned() {
         .state()
         .ledger;
     assert_eq!(ledger.len(), LEDGER_PRUNE_THRESHOLD + 1);
-    assert!(ledger.contains_key(&stale[0]));
+    assert!(ledger.contains_key(&padded.stale[0]));
 }
 
-fn padded_state(dir: &Dir, live: &File, window: i64) -> (RuleState, Vec<File>) {
+struct PaddedState {
+    state: RuleState,
+    stale: Vec<File>,
+}
+
+fn padded_state(dir: &Dir, live: &File, window: i64) -> PaddedState {
     let mut state = RuleState::new(config("d", DEFAULT_RULE_ID, &mcap_glob(dir), window));
     state.ledger.insert(live.clone(), ledger_entry(live));
     let stale = seed_stale(&mut state, dir, LEDGER_PRUNE_THRESHOLD);
-    (state, stale)
+    PaddedState { state, stale }
 }
 
 fn seed_stale(state: &mut RuleState, dir: &Dir, count: usize) -> Vec<File> {
