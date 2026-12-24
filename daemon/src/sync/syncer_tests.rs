@@ -198,22 +198,20 @@ pub mod shutdown {
                 event_hub,
                 sys_metadata_cache: dir.file("system_metadata.json"),
             },
-        )
-        .unwrap();
+        );
 
         syncer_actor.handle.shutdown().await.unwrap();
         syncer_actor.worker_task.await.unwrap();
     }
 
     #[tokio::test]
-    async fn command_dropped_by_the_worker_returns_receive_err() {
-        let (sender, mut receiver) = mpsc::channel(1);
-        let syncer = Syncer::new(sender);
-        let worker_task = tokio::spawn(async move { drop(receiver.recv().await) });
+    async fn sync_pending_at_shutdown_returns_receive_err() {
+        let fixture = Fixture::new("sync_pending_at_shutdown").await;
 
-        let err = syncer.sync().await.unwrap_err();
-        assert!(matches!(err, SyncErr::ReceiveActorMessageErr(_)));
-        worker_task.await.unwrap();
+        let (stopped, synced) = tokio::join!(fixture.syncer.shutdown(), fixture.syncer.sync());
+
+        stopped.unwrap();
+        assert!(matches!(synced, Err(SyncErr::ReceiveActorMessageErr(_))));
     }
 }
 

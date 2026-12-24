@@ -251,16 +251,16 @@ impl Syncer {
     pub fn spawn(
         buffer_size: usize,
         args: SyncerArgs<http::Client, authn::TokenManager>,
-    ) -> Result<SpawnedActor<Self>, SyncErr> {
+    ) -> SpawnedActor<Self> {
         let (sender, receiver) = mpsc::channel(buffer_size);
         let worker = Worker {
             syncer: SyncerImpl::new(args),
             receiver,
         };
-        Ok(SpawnedActor {
+        SpawnedActor {
             handle: Self { sender },
             worker_task: tokio::spawn(worker.run()),
-        })
+        }
     }
 
     pub fn new(sender: mpsc::Sender<Command>) -> Self {

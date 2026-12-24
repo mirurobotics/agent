@@ -142,7 +142,7 @@ pub mod routes {
             let latest_cals = latest_store(&dir, latest_capacity).await;
             let cal_uploader = cal_uploader(
                 &dir,
-                MockCalibrationSender::new().sender,
+                MockCalibrationSender::new(),
                 options,
                 latest_cals.clone(),
             );

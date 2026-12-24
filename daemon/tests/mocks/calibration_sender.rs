@@ -11,7 +11,7 @@ use miru_daemon::http::errors::{HTTPErr, RequestFailed};
 use miru_daemon::http::request::Params;
 
 // external crates
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{oneshot, Semaphore};
 use uuid::Uuid;
 
 /// One scripted result for a `MockCalibrationSender` call.
@@ -29,17 +29,12 @@ pub enum Step {
     Hang(oneshot::Receiver<()>),
 }
 
-pub struct ObservedSender {
-    pub sender: Arc<MockCalibrationSender>,
-    pub started: mpsc::UnboundedReceiver<()>,
-}
-
 /// Both calls take the next step; an empty script succeeds.
 pub struct MockCalibrationSender {
     script: Mutex<VecDeque<Step>>,
     sent: Mutex<Vec<Report>>,
     invalidated: Mutex<Vec<Invalidation>>,
-    started_tx: mpsc::UnboundedSender<()>,
+    started: Semaphore,
 }
 
 impl Sender for MockCalibrationSender {
@@ -55,19 +50,18 @@ impl Sender for MockCalibrationSender {
 }
 
 impl MockCalibrationSender {
-    /// `started` is signalled at the start of every call, after the call is recorded.
-    pub fn new() -> ObservedSender {
-        let (started_tx, started) = mpsc::unbounded_channel();
-        let mock = Self {
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self {
             script: Mutex::new(VecDeque::new()),
             sent: Mutex::new(Vec::new()),
             invalidated: Mutex::new(Vec::new()),
-            started_tx,
-        };
-        ObservedSender {
-            sender: Arc::new(mock),
-            started,
-        }
+            started: Semaphore::new(0),
+        })
+    }
+
+    /// Returns once per call, after the call is recorded.
+    pub async fn wait_started(&self) {
+        self.started.acquire().await.unwrap().forget();
     }
 
     pub fn push(&self, step: Step) {
@@ -102,7 +96,7 @@ impl MockCalibrationSender {
 
     async fn play_next_step(&self) -> Result<(), CalibrationsErr> {
         let step = self.script.lock().unwrap().pop_front();
-        let _ = self.started_tx.send(());
+        self.started.add_permits(1);
         match step {
             None | Some(Step::Ok) => Ok(()),
             Some(Step::Terminal) => Err(request_failed(422)),

@@ -27,7 +27,7 @@ use miru_daemon::queue::Persistence;
 use chrono::{DateTime, TimeDelta, Utc};
 use futures::future::BoxFuture;
 use futures::FutureExt;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
@@ -43,7 +43,6 @@ struct Harness {
     layout: CalibrationsLayout,
     latest_layout: LatestCalsLayout,
     sender: Arc<MockCalibrationSender>,
-    started: mpsc::UnboundedReceiver<()>,
     sleep: Arc<SleepController>,
     clock: Arc<Mutex<DateTime<Utc>>>,
     uploader: Option<Uploader>,
@@ -56,13 +55,12 @@ impl Harness {
         let dir = test_dirs::temp("cal_uploader_test").unwrap();
         let layout = layout(&dir);
         let latest_layout = latest_cals_layout(&dir);
-        let observed = MockCalibrationSender::new();
+        let sender = MockCalibrationSender::new();
         Self {
             dir,
             layout,
             latest_layout,
-            sender: observed.sender,
-            started: observed.started,
+            sender,
             sleep: Arc::new(SleepController::new()),
             clock: Arc::new(Mutex::new(received_at())),
             uploader: None,
@@ -145,7 +143,7 @@ impl Harness {
     }
 
     async fn await_started(&mut self) {
-        guard(self.started.recv()).await.unwrap();
+        guard(self.sender.wait_started()).await;
     }
 
     async fn await_drained(&self, sent: &[&str]) {

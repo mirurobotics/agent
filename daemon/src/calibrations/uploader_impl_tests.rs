@@ -44,7 +44,7 @@ impl Fixture {
         Self {
             _dir: dir,
             layout,
-            sender: MockCalibrationSender::new().sender,
+            sender: MockCalibrationSender::new(),
             clock: Arc::new(Mutex::new(received_at())),
         }
     }

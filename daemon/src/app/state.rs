@@ -60,17 +60,16 @@ impl AppState {
 
         let event_hub_actor =
             events::EventHub::spawn(layout.events_log_file(), Default::default()).await?;
-        let event_hub = event_hub_actor.handle;
 
         let syncer_args = build_syncer_args(
             storage.clone(),
             http_client.clone(),
             token_mngr.clone(),
             dpl_retry_policy,
-            event_hub.clone(),
+            event_hub_actor.handle.clone(),
             layout.system_metadata(),
         );
-        let syncer_actor = sync::Syncer::spawn(64, syncer_args)?;
+        let syncer_actor = sync::Syncer::spawn(64, syncer_args);
         let syncer = Arc::new(syncer_actor.handle);
 
         let (deleter, uploader, scanner, [scanner_handle, deleter_handle, uploader_handle]) =
@@ -102,7 +101,7 @@ impl AppState {
                 deleter,
                 uploader,
                 token_mngr,
-                event_hub,
+                event_hub: event_hub_actor.handle,
                 cal_uploader: Arc::new(cal_actors.uploader.handle),
                 latest_cals: cal_actors.latest.handle,
             },

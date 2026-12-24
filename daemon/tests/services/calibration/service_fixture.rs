@@ -21,7 +21,6 @@ use miru_daemon::services::ServiceErr;
 
 // external crates
 use chrono::{DateTime, Utc};
-use tokio::sync::mpsc;
 
 pub struct Fixture {
     dir: test_dirs::TempDir,
@@ -29,7 +28,6 @@ pub struct Fixture {
     /// The latest store the calibration uploader writes.
     pub latest: LatestStore,
     pub sender: Arc<MockCalibrationSender>,
-    started: mpsc::UnboundedReceiver<()>,
     pub deployments: disk::Deployments,
 }
 
@@ -45,13 +43,13 @@ impl Fixture {
             QueueSnapshotFile::new_with_default(calibrations.queue(), Default::default())
                 .await
                 .unwrap();
-        let observed = MockCalibrationSender::new();
+        let sender = MockCalibrationSender::new();
         let latest = latest_store(&dir, latest_capacity).await;
         let args = UploaderArgs {
             snapshot_file: Some(snapshot_file),
             reports: calibrations.reports(),
             latest: latest.clone(),
-            sender: observed.sender.clone(),
+            sender: sender.clone(),
             options,
             sleep_fn: tokio::time::sleep,
             now_fn: Utc::now,
@@ -65,8 +63,7 @@ impl Fixture {
             dir,
             cal_uploader,
             latest,
-            sender: observed.sender,
-            started: observed.started,
+            sender,
             deployments,
         }
     }
@@ -118,9 +115,8 @@ impl Fixture {
     }
 
     async fn await_started(&mut self) {
-        tokio::time::timeout(Duration::from_secs(60), self.started.recv())
+        tokio::time::timeout(Duration::from_secs(60), self.sender.wait_started())
             .await
-            .unwrap()
             .unwrap();
     }
 }

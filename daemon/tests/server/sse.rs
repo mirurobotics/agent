@@ -59,7 +59,7 @@ impl Fixture {
         let latest_cals = latest_store(&dir, latest::DEFAULT_CAPACITY).await;
         let cal_uploader = cal_uploader(
             &dir,
-            MockCalibrationSender::new().sender,
+            MockCalibrationSender::new(),
             UploaderOptions::default(),
             latest_cals.clone(),
         );
