@@ -12,6 +12,11 @@ use miru_daemon::services::events as events_svc;
 use chrono::Utc;
 use tokio_stream::StreamExt;
 
+struct Fixture {
+    _dir: test_dirs::TempDir,
+    hub: EventHub,
+}
+
 fn make_event(event_type: &str) -> EventArgs {
     EventArgs {
         event_type: event_type.to_string(),
@@ -20,17 +25,17 @@ fn make_event(event_type: &str) -> EventArgs {
     }
 }
 
-async fn make_hub(name: &str) -> (test_dirs::TempDir, EventHub) {
+async fn make_hub(name: &str) -> Fixture {
     let dir = test_dirs::temp(name).unwrap();
     let log_file = dir.file("events.jsonl");
     let hub = EventHub::spawn(log_file, SpawnOptions::default())
         .await
         .unwrap()
         .handle;
-    (dir, hub)
+    Fixture { _dir: dir, hub }
 }
 
-async fn make_hub_w_retained(name: &str, max_retained: usize) -> (test_dirs::TempDir, EventHub) {
+async fn make_hub_w_retained(name: &str, max_retained: usize) -> Fixture {
     let dir = test_dirs::temp(name).unwrap();
     let log_file = dir.file("events.jsonl");
     let opts = SpawnOptions {
@@ -38,7 +43,7 @@ async fn make_hub_w_retained(name: &str, max_retained: usize) -> (test_dirs::Tem
         ..SpawnOptions::default()
     };
     let hub = EventHub::spawn(log_file, opts).await.unwrap().handle;
-    (dir, hub)
+    Fixture { _dir: dir, hub }
 }
 
 async fn collect_n<S>(
@@ -66,7 +71,7 @@ mod replay {
 
     #[tokio::test]
     async fn cursor_zero_replays_all_events() {
-        let (_dir, hub) = make_hub("svc_sub_replay_all").await;
+        let Fixture { _dir, hub } = make_hub("svc_sub_replay_all").await;
 
         hub.publish(make_event("a")).await.unwrap();
         hub.publish(make_event("b")).await.unwrap();
@@ -83,7 +88,7 @@ mod replay {
 
     #[tokio::test]
     async fn cursor_after_some_replays_remaining() {
-        let (_dir, hub) = make_hub("svc_sub_replay_partial").await;
+        let Fixture { _dir, hub } = make_hub("svc_sub_replay_partial").await;
 
         hub.publish(make_event("a")).await.unwrap();
         hub.publish(make_event("b")).await.unwrap();
@@ -98,7 +103,7 @@ mod replay {
 
     #[tokio::test]
     async fn cursor_none_skips_replay() {
-        let (_dir, hub) = make_hub("svc_sub_no_replay").await;
+        let Fixture { _dir, hub } = make_hub("svc_sub_no_replay").await;
 
         hub.publish(make_event("old")).await.unwrap();
         hub.publish(make_event("old")).await.unwrap();
@@ -114,7 +119,7 @@ mod replay {
 
     #[tokio::test]
     async fn expired_cursor_returns_error() {
-        let (_dir, hub) = make_hub_w_retained("svc_sub_expired", 4).await;
+        let Fixture { _dir, hub } = make_hub_w_retained("svc_sub_expired", 4).await;
 
         for i in 0..6 {
             hub.publish(make_event(&format!("evt-{i}"))).await.unwrap();
@@ -131,7 +136,7 @@ mod live {
 
     #[tokio::test]
     async fn receives_live_events_after_subscribe() {
-        let (_dir, hub) = make_hub("svc_sub_live").await;
+        let Fixture { _dir, hub } = make_hub("svc_sub_live").await;
 
         let mut stream = events_svc::subscribe(&hub, None, None).await.unwrap();
 
@@ -148,7 +153,7 @@ mod live {
     // The dedup filter needs a publish racing the replay, which a test can't trigger reliably.
     #[tokio::test]
     async fn replay_then_live_delivers_all_without_duplicates() {
-        let (_dir, hub) = make_hub("svc_sub_dedup").await;
+        let Fixture { _dir, hub } = make_hub("svc_sub_dedup").await;
 
         hub.publish(make_event("a")).await.unwrap();
         hub.publish(make_event("b")).await.unwrap();
@@ -170,7 +175,7 @@ mod live {
 
     #[tokio::test]
     async fn post_subscribe_publish_is_captured_by_live_stream() {
-        let (_dir, hub) = make_hub("svc_sub_gap").await;
+        let Fixture { _dir, hub } = make_hub("svc_sub_gap").await;
 
         hub.publish(make_event("a")).await.unwrap();
         hub.publish(make_event("b")).await.unwrap();
@@ -195,7 +200,7 @@ mod filter {
 
     #[tokio::test]
     async fn filters_replay_events_by_type() {
-        let (_dir, hub) = make_hub("svc_sub_filter_replay").await;
+        let Fixture { _dir, hub } = make_hub("svc_sub_filter_replay").await;
 
         hub.publish(make_event("type.a")).await.unwrap();
         hub.publish(make_event("type.b")).await.unwrap();
@@ -212,7 +217,7 @@ mod filter {
 
     #[tokio::test]
     async fn filters_live_events_by_type() {
-        let (_dir, hub) = make_hub("svc_sub_filter_live").await;
+        let Fixture { _dir, hub } = make_hub("svc_sub_filter_live").await;
 
         let filter = Some(HashSet::from(["type.a".to_string()]));
         let mut stream = events_svc::subscribe(&hub, None, filter).await.unwrap();
@@ -228,7 +233,7 @@ mod filter {
 
     #[tokio::test]
     async fn no_filter_returns_all_types() {
-        let (_dir, hub) = make_hub("svc_sub_no_filter").await;
+        let Fixture { _dir, hub } = make_hub("svc_sub_no_filter").await;
 
         hub.publish(make_event("type.a")).await.unwrap();
         hub.publish(make_event("type.b")).await.unwrap();

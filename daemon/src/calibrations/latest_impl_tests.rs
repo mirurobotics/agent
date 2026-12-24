@@ -10,6 +10,11 @@ use miru_daemon::models::InstanceFormat;
 use chrono::TimeDelta;
 use uuid::Uuid;
 
+struct DuplicateKeys {
+    split: ReportMetadata,
+    joined: ReportMetadata,
+}
+
 // ============================ TAKE ENTRY ============================ //
 #[test]
 fn take_entry_removes_the_entry_with_the_same_key() {
@@ -25,13 +30,13 @@ fn take_entry_removes_the_entry_with_the_same_key() {
 
 #[test]
 fn take_entry_removes_another_split_of_the_key() {
-    let (split, joined) = duplicate_keys();
+    let keys = duplicate_keys();
     let leg = reported("leg", None, None);
-    let mut index: Index = vec![split.clone(), leg.clone()];
+    let mut index: Index = vec![keys.split.clone(), leg.clone()];
 
-    let taken = take_entry(&mut index, &joined);
+    let taken = take_entry(&mut index, &keys.joined);
 
-    assert_eq!(taken, Some(split));
+    assert_eq!(taken, Some(keys.split));
     assert_eq!(index, [leg]);
 }
 
@@ -49,27 +54,28 @@ fn take_entry_leaves_the_index_for_a_new_key() {
 // ========================== REMOVED DUPLICATES ========================== //
 #[test]
 fn removed_duplicates_keeps_newer_split_any_order() {
-    let (split, joined) = duplicate_keys();
+    let keys = duplicate_keys();
     let orders = [
-        vec![split.clone(), joined.clone()],
-        vec![joined.clone(), split.clone()],
+        vec![keys.split.clone(), keys.joined.clone()],
+        vec![keys.joined.clone(), keys.split.clone()],
     ];
 
+    let newer = std::slice::from_ref(&keys.joined);
     for index in orders {
-        assert_eq!(removed_duplicates(index), std::slice::from_ref(&joined));
+        assert_eq!(removed_duplicates(index), newer);
     }
 }
 
 #[test]
 fn removed_duplicates_keeps_the_first_listed_on_a_tie() {
-    let (split, joined) = duplicate_keys();
+    let keys = duplicate_keys();
     let tied = ReportMetadata {
-        reported_at: split.reported_at,
-        ..joined
+        reported_at: keys.split.reported_at,
+        ..keys.joined
     };
     let cases = [
-        (vec![tied.clone(), split.clone()], &tied),
-        (vec![split.clone(), tied.clone()], &split),
+        (vec![tied.clone(), keys.split.clone()], &tied),
+        (vec![keys.split.clone(), tied.clone()], &keys.split),
     ];
 
     for (index, first) in cases {
@@ -132,14 +138,14 @@ fn not_found_names_the_report() {
     assert_eq!(err.to_string(), want);
 }
 
-fn duplicate_keys() -> (ReportMetadata, ReportMetadata) {
+fn duplicate_keys() -> DuplicateKeys {
     let split = reported("arm", Some("left"), None);
     let joined = ReportMetadata {
         component: "arm-left".to_string(),
         role: None,
         ..same_key(&split)
     };
-    (split, joined)
+    DuplicateKeys { split, joined }
 }
 
 fn same_key(metadata: &ReportMetadata) -> ReportMetadata {

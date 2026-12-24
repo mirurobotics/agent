@@ -84,6 +84,12 @@ mod tests {
     // external crates
     use uuid::Uuid;
 
+    struct Fixture {
+        _dir: test_dirs::TempDir,
+        store: LatestStore,
+        arm: Report,
+    }
+
     #[test]
     fn a_blank_reason_is_refused() {
         for reason in ["", " \n"] {
@@ -104,32 +110,32 @@ mod tests {
 
     #[tokio::test]
     async fn the_component_resolves_to_its_entry() {
-        let (_dir, store, arm) = store_with_arm().await;
+        let fixture = store_with_arm().await;
 
-        let entry = resolve_latest_entry(&store, "arm".to_string(), None)
+        let entry = resolve_latest_entry(&fixture.store, "arm".to_string(), None)
             .await
             .unwrap();
 
-        assert_eq!(entry, arm.metadata);
+        assert_eq!(entry, fixture.arm.metadata);
     }
 
     #[tokio::test]
     async fn the_entry_resolves_when_its_report_id_is_given() {
-        let (_dir, store, arm) = store_with_arm().await;
-        let report_id = Some(arm.metadata.report_id);
+        let fixture = store_with_arm().await;
+        let report_id = Some(fixture.arm.metadata.report_id);
 
-        let entry = resolve_latest_entry(&store, "arm".to_string(), report_id)
+        let entry = resolve_latest_entry(&fixture.store, "arm".to_string(), report_id)
             .await
             .unwrap();
 
-        assert_eq!(entry, arm.metadata);
+        assert_eq!(entry, fixture.arm.metadata);
     }
 
     #[tokio::test]
     async fn a_component_without_an_entry_is_not_found() {
-        let (_dir, store, _) = store_with_arm().await;
+        let fixture = store_with_arm().await;
 
-        let err = resolve_latest_entry(&store, "leg".to_string(), None)
+        let err = resolve_latest_entry(&fixture.store, "leg".to_string(), None)
             .await
             .unwrap_err();
 
@@ -138,21 +144,25 @@ mod tests {
 
     #[tokio::test]
     async fn a_report_id_that_isnt_the_entry_is_not_found() {
-        let (_dir, store, _) = store_with_arm().await;
+        let fixture = store_with_arm().await;
         let report_id = Some(Uuid::new_v4());
 
-        let err = resolve_latest_entry(&store, "arm".to_string(), report_id)
+        let err = resolve_latest_entry(&fixture.store, "arm".to_string(), report_id)
             .await
             .unwrap_err();
 
         assert_eq!(err.to_string(), "no latest calibration of arm matches");
     }
 
-    async fn store_with_arm() -> (test_dirs::TempDir, LatestStore, Report) {
+    async fn store_with_arm() -> Fixture {
         let dir = test_dirs::temp("resolve_latest_entry").unwrap();
         let store = latest_store(&dir, latest::DEFAULT_CAPACITY).await;
         let arm = report("arm");
         store.put(arm.metadata.clone(), &arm.data).await.unwrap();
-        (dir, store, arm)
+        Fixture {
+            _dir: dir,
+            store,
+            arm,
+        }
     }
 }

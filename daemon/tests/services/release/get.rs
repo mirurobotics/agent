@@ -3,10 +3,9 @@ use crate::mocks::{
     backend::{PanicBackend, StubBackend},
     http_client::network_err,
 };
-use crate::test_utils::filesys::dirs as test_dirs;
+use crate::services::release::service_fixture::setup;
 use backend_api::models as backend_client;
 use miru_daemon::authn::errors::{AuthnErr, MockError as AuthnMockError};
-use miru_daemon::disk::{FileRules, Releases};
 use miru_daemon::filesys::Overwrite;
 use miru_daemon::http::errors::{HTTPErr, RequestFailed};
 use miru_daemon::http::request::Params as HttpParams;
@@ -17,31 +16,19 @@ use miru_daemon::services::ServiceErr;
 use miru_daemon::sync::errors::MockErr as SyncMockErr;
 use miru_daemon::sync::SyncErr;
 
-async fn setup(name: &str) -> (test_dirs::TempDir, Releases, FileRules) {
-    let dir = test_dirs::temp(name).unwrap();
-    let rls_stor = Releases::spawn(16, dir.file("releases.json"), 1000)
-        .await
-        .unwrap()
-        .handle;
-    let fr_stor = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
-        .await
-        .unwrap()
-        .handle;
-    (dir, rls_stor, fr_stor)
-}
-
 pub mod get_release {
     use super::*;
 
     #[tokio::test]
     async fn returns_release_by_id() {
-        let (_dir, rls_stor, fr_stor) = setup("get_rls_by_id").await;
+        let stores = setup("get_rls_by_id").await;
         let rls = Release {
             id: "rls_1".to_string(),
             version: "1.0.0".to_string(),
             ..Default::default()
         };
-        rls_stor
+        stores
+            .rls
             .write(
                 "rls_1".to_string(),
                 rls.clone(),
@@ -51,9 +38,14 @@ pub mod get_release {
             .await
             .unwrap();
 
-        let result = rls_svc::get(&rls_stor, &fr_stor, &PanicBackend, "rls_1".to_string())
-            .await
-            .unwrap();
+        let result = rls_svc::get(
+            &stores.rls,
+            &stores.rules,
+            &PanicBackend,
+            "rls_1".to_string(),
+        )
+        .await
+        .unwrap();
         assert_eq!(result.id, "rls_1");
         assert_eq!(result.version, "1.0.0");
     }
@@ -64,13 +56,14 @@ pub mod get_release_fallback {
 
     #[tokio::test]
     async fn cache_hit_no_backend_call() {
-        let (_dir, rls_stor, fr_stor) = setup("fb_rls_cache_hit").await;
+        let stores = setup("fb_rls_cache_hit").await;
         let rls = Release {
             id: "rls_1".to_string(),
             version: "1.0.0".to_string(),
             ..Default::default()
         };
-        rls_stor
+        stores
+            .rls
             .write(
                 "rls_1".to_string(),
                 rls.clone(),
@@ -80,15 +73,20 @@ pub mod get_release_fallback {
             .await
             .unwrap();
 
-        let result = rls_svc::get(&rls_stor, &fr_stor, &PanicBackend, "rls_1".to_string())
-            .await
-            .unwrap();
+        let result = rls_svc::get(
+            &stores.rls,
+            &stores.rules,
+            &PanicBackend,
+            "rls_1".to_string(),
+        )
+        .await
+        .unwrap();
         assert_eq!(result.id, "rls_1");
     }
 
     #[tokio::test]
     async fn cache_miss_backend_hit_caches_value() {
-        let (_dir, rls_stor, fr_stor) = setup("fb_rls_backend_hit").await;
+        let stores = setup("fb_rls_backend_hit").await;
         let backend_rls = backend_client::Release {
             id: "rls_1".to_string(),
             version: "1.0.0".to_string(),
@@ -98,22 +96,27 @@ pub mod get_release_fallback {
         };
         let stub = StubBackend::new().with_release(Ok(backend_rls));
 
-        let result = rls_svc::get(&rls_stor, &fr_stor, &stub, "rls_1".to_string())
+        let result = rls_svc::get(&stores.rls, &stores.rules, &stub, "rls_1".to_string())
             .await
             .unwrap();
         assert_eq!(result.id, "rls_1");
         assert_eq!(result.version, "1.0.0");
         assert_eq!(stub.release_calls(), 1);
 
-        let result2 = rls_svc::get(&rls_stor, &fr_stor, &PanicBackend, "rls_1".to_string())
-            .await
-            .unwrap();
+        let result2 = rls_svc::get(
+            &stores.rls,
+            &stores.rules,
+            &PanicBackend,
+            "rls_1".to_string(),
+        )
+        .await
+        .unwrap();
         assert_eq!(result2.id, "rls_1");
     }
 
     #[tokio::test]
     async fn cache_miss_backend_404_propagates_http_err() {
-        let (_dir, rls_stor, fr_stor) = setup("fb_rls_404").await;
+        let stores = setup("fb_rls_404").await;
         let err = ServiceErr::HTTPErr(HTTPErr::RequestFailed(RequestFailed {
             request: HttpParams::get("http://test/cache-miss").meta().unwrap(),
             status: reqwest::StatusCode::NOT_FOUND,
@@ -122,7 +125,7 @@ pub mod get_release_fallback {
         }));
         let stub = StubBackend::new().with_release(Err(err));
 
-        let result = rls_svc::get(&rls_stor, &fr_stor, &stub, "rls_1".to_string()).await;
+        let result = rls_svc::get(&stores.rls, &stores.rules, &stub, "rls_1".to_string()).await;
         assert!(matches!(
             result,
             Err(ServiceErr::HTTPErr(HTTPErr::RequestFailed(_)))
@@ -131,7 +134,7 @@ pub mod get_release_fallback {
 
     #[tokio::test]
     async fn cache_miss_backend_500_returns_error() {
-        let (_dir, rls_stor, fr_stor) = setup("fb_rls_500").await;
+        let stores = setup("fb_rls_500").await;
         let err = ServiceErr::HTTPErr(HTTPErr::RequestFailed(RequestFailed {
             request: HttpParams::get("http://test/cache-miss").meta().unwrap(),
             status: reqwest::StatusCode::INTERNAL_SERVER_ERROR,
@@ -140,7 +143,7 @@ pub mod get_release_fallback {
         }));
         let stub = StubBackend::new().with_release(Err(err));
 
-        let result = rls_svc::get(&rls_stor, &fr_stor, &stub, "rls_1".to_string()).await;
+        let result = rls_svc::get(&stores.rls, &stores.rules, &stub, "rls_1".to_string()).await;
         assert!(matches!(
             result,
             Err(ServiceErr::HTTPErr(HTTPErr::RequestFailed(_)))
@@ -149,24 +152,24 @@ pub mod get_release_fallback {
 
     #[tokio::test]
     async fn cache_miss_backend_network_err_returns_error() {
-        let (_dir, rls_stor, fr_stor) = setup("fb_rls_network").await;
+        let stores = setup("fb_rls_network").await;
         let err = ServiceErr::HTTPErr(network_err());
         let stub = StubBackend::new().with_release(Err(err));
 
-        let result = rls_svc::get(&rls_stor, &fr_stor, &stub, "rls_1".to_string()).await;
+        let result = rls_svc::get(&stores.rls, &stores.rules, &stub, "rls_1".to_string()).await;
         assert!(matches!(result, Err(ServiceErr::HTTPErr(_))));
     }
 
     #[tokio::test]
     async fn cache_miss_token_err_propagates_authn_err() {
-        let (_dir, rls_stor, fr_stor) = setup("fb_rls_token").await;
+        let stores = setup("fb_rls_token").await;
         let err = ServiceErr::SyncErr(SyncErr::AuthnErr(AuthnErr::MockError(AuthnMockError {
             is_network_conn_err: false,
             trace: miru_daemon::trace!(),
         })));
         let stub = StubBackend::new().with_release(Err(err));
 
-        let result = rls_svc::get(&rls_stor, &fr_stor, &stub, "rls_1".to_string()).await;
+        let result = rls_svc::get(&stores.rls, &stores.rules, &stub, "rls_1".to_string()).await;
         assert!(matches!(
             result,
             Err(ServiceErr::SyncErr(SyncErr::AuthnErr(_)))
@@ -175,13 +178,13 @@ pub mod get_release_fallback {
 
     #[tokio::test]
     async fn cache_miss_non_authn_sync_err_propagates() {
-        let (_dir, rls_stor, fr_stor) = setup("fb_rls_sync_err").await;
+        let stores = setup("fb_rls_sync_err").await;
         let err = ServiceErr::SyncErr(SyncErr::MockErr(SyncMockErr {
             is_network_conn_err: false,
         }));
         let stub = StubBackend::new().with_release(Err(err));
 
-        let result = rls_svc::get(&rls_stor, &fr_stor, &stub, "rls_1".to_string()).await;
+        let result = rls_svc::get(&stores.rls, &stores.rules, &stub, "rls_1".to_string()).await;
         assert!(matches!(
             result,
             Err(ServiceErr::SyncErr(SyncErr::MockErr(_)))
