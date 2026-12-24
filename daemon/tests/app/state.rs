@@ -1,6 +1,4 @@
 // standard crates
-use std::future::Future;
-use std::pin::Pin;
 use std::sync::Arc;
 
 // internal crates
@@ -21,8 +19,6 @@ use miru_daemon::sync::SyncerExt;
 
 // external crates
 use chrono::Utc;
-
-type Workers = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 struct TestEnv {
     _dir: test_dirs::TempDir,
@@ -78,18 +74,14 @@ impl TestEnv {
         .unwrap();
     }
 
-    async fn init(&self) -> Result<SpawnedAppState<Workers>, ServerErr> {
-        let spawned = AppState::init(
+    async fn init(&self) -> Result<SpawnedAppState, ServerErr> {
+        AppState::init(
             &self.layout,
             Capacities::default(),
             Arc::new(http::Client::new("doesntmatter").unwrap()),
             fsm::RetryPolicy::default(),
         )
-        .await?;
-        Ok(SpawnedAppState {
-            state: spawned.state,
-            workers: Box::pin(spawned.workers),
-        })
+        .await
     }
 
     async fn assert_storage_shut_down(&self) {

@@ -165,7 +165,7 @@ async fn init_app_state() -> AppStateFixture {
     AppStateFixture {
         _tmp: tmp,
         state: Arc::new(spawned.state),
-        workers: Box::pin(spawned.workers),
+        workers: spawned.workers,
     }
 }
 

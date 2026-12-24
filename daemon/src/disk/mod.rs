@@ -1,5 +1,6 @@
 // standard crates
 use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 pub mod agent_version;
@@ -92,9 +93,9 @@ pub struct Storage {
     pub git_commits: Arc<GitCommits>,
 }
 
-pub struct SpawnedStorage<WorkersT> {
+pub struct SpawnedStorage {
     pub storage: Storage,
-    pub workers: WorkersT,
+    pub workers: Pin<Box<dyn Future<Output = ()> + Send>>,
 }
 
 impl Storage {
@@ -102,7 +103,7 @@ impl Storage {
         layout: &StorLayout,
         capacities: Capacities,
         device_id: String,
-    ) -> Result<SpawnedStorage<impl Future<Output = ()>>, StorErr> {
+    ) -> Result<SpawnedStorage, StorErr> {
         let device_actor = init_device_storage(layout, device_id).await?;
         let cfg_inst_actors = init_cfg_inst_storage(layout, capacities).await?;
         let deployment_actor = init_deployment_storage(layout, capacities).await?;
@@ -137,7 +138,7 @@ impl Storage {
                 file_rules: Arc::new(file_rule_actor.handle),
                 git_commits: Arc::new(git_commit_actor.handle),
             },
-            workers,
+            workers: Box::pin(workers),
         })
     }
 

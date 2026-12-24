@@ -1,5 +1,6 @@
 // standard crates
 use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 // internal crates
@@ -42,9 +43,9 @@ pub struct AppState {
     pub latest_cals: calibrations::LatestStore,
 }
 
-pub struct SpawnedAppState<WorkersT> {
+pub struct SpawnedAppState {
     pub state: AppState,
-    pub workers: WorkersT,
+    pub workers: Pin<Box<dyn Future<Output = ()> + Send>>,
 }
 
 impl AppState {
@@ -53,13 +54,13 @@ impl AppState {
         capacities: disk::Capacities,
         http_client: Arc<http::Client>,
         dpl_retry_policy: fsm::RetryPolicy,
-    ) -> Result<SpawnedAppState<impl Future<Output = ()>>, server::ServerErr> {
+    ) -> Result<SpawnedAppState, server::ServerErr> {
         let auth_files = setup_auth_files(layout).await?;
 
         let device_id = disk::resolve_device_id(layout).await?;
 
-        let stor = disk::Storage::init(layout, capacities, device_id).await?;
-        let storage = Arc::new(stor.storage);
+        let spawned = disk::Storage::init(layout, capacities, device_id).await?;
+        let storage = Arc::new(spawned.storage);
 
         let token_mngr_actor = Self::init_token_mngr(http_client.clone(), auth_files)?;
         let token_mngr = Arc::new(token_mngr_actor.handle);
@@ -95,7 +96,7 @@ impl AppState {
                 cal_uploader_handle,
                 latest_cals_handle,
             ];
-            futures::future::join(futures::future::join_all(handles), stor.workers).await;
+            futures::future::join(futures::future::join_all(handles), spawned.workers).await;
         };
 
         Ok(SpawnedAppState {
@@ -111,7 +112,7 @@ impl AppState {
                 cal_uploader,
                 latest_cals,
             },
-            workers,
+            workers: Box::pin(workers),
         })
     }
 

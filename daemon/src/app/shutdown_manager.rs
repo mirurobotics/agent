@@ -22,7 +22,7 @@ use tracing::{error, info};
 
 struct AppStateShutdownParams {
     state: Arc<AppState>,
-    state_handle: Pin<Box<dyn Future<Output = ()> + Send>>,
+    workers: Pin<Box<dyn Future<Output = ()> + Send>>,
 }
 
 pub(super) struct ShutdownManager {
@@ -70,7 +70,7 @@ impl ShutdownManager {
     pub(super) fn with_app_state(
         &mut self,
         state: Arc<AppState>,
-        state_handle: Pin<Box<dyn Future<Output = ()> + Send>>,
+        workers: Pin<Box<dyn Future<Output = ()> + Send>>,
     ) -> Result<(), ServerErr> {
         if self.app_state.is_some() {
             return Err(ServerErr::ShutdownMngrDuplicateArgErr(
@@ -80,10 +80,7 @@ impl ShutdownManager {
                 },
             ));
         }
-        self.app_state = Some(AppStateShutdownParams {
-            state,
-            state_handle,
-        });
+        self.app_state = Some(AppStateShutdownParams { state, workers });
         Ok(())
     }
 
@@ -232,7 +229,7 @@ impl ShutdownManager {
         };
 
         record_shutdown(first_err, "app state", app_state.state.shutdown().await);
-        app_state.state_handle.await;
+        app_state.workers.await;
     }
 }
 

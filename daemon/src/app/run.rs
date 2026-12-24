@@ -123,7 +123,7 @@ async fn init_app_state(
     )
     .await?;
     let app_state = Arc::new(spawned.state);
-    shutdown_manager.with_app_state(app_state.clone(), Box::pin(spawned.workers))?;
+    shutdown_manager.with_app_state(app_state.clone(), spawned.workers)?;
 
     Ok(app_state)
 }
