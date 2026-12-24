@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 // internal crates
 use crate::test_utils::{calibrations::report, filesys::dirs as test_dirs};
-use miru_daemon::app::state::AppState;
+use miru_daemon::app::state::{AppState, SpawnedAppState};
 use miru_daemon::authn::{Token, TokenManagerExt};
 use miru_daemon::calibrations::Filter;
 use miru_daemon::data_uploads::retention::DeleterExt;
@@ -22,7 +22,7 @@ use miru_daemon::sync::SyncerExt;
 // external crates
 use chrono::Utc;
 
-type ShutdownHandle = Pin<Box<dyn Future<Output = ()> + Send>>;
+type Workers = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 struct TestEnv {
     _dir: test_dirs::TempDir,
@@ -78,15 +78,18 @@ impl TestEnv {
         .unwrap();
     }
 
-    async fn init(&self) -> Result<(AppState, ShutdownHandle), ServerErr> {
-        let (state, handle) = AppState::init(
+    async fn init(&self) -> Result<SpawnedAppState<Workers>, ServerErr> {
+        let spawned = AppState::init(
             &self.layout,
             Capacities::default(),
             Arc::new(http::Client::new("doesntmatter").unwrap()),
             fsm::RetryPolicy::default(),
         )
         .await?;
-        Ok((state, Box::pin(handle)))
+        Ok(SpawnedAppState {
+            state: spawned.state,
+            workers: Box::pin(spawned.workers),
+        })
     }
 
     async fn assert_storage_shut_down(&self) {

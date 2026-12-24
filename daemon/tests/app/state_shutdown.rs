@@ -14,9 +14,9 @@ const HANG_GUARD: Duration = Duration::from_secs(60);
 async fn success_device_offline() {
     let env = TestEnv::valid().await;
 
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
     state.shutdown().await.unwrap();
-    state_handle.await;
+    workers.await;
 }
 
 #[tokio::test]
@@ -24,12 +24,12 @@ async fn success_device_online() {
     let env = TestEnv::valid().await;
 
     let before_shutdown = Utc::now();
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     set_device_online(&state).await;
 
     state.shutdown().await.unwrap();
-    state_handle.await;
+    workers.await;
 
     let device_file = env.layout.device();
     let device = files::read_json::<Device>(&device_file).await.unwrap();
@@ -41,7 +41,7 @@ async fn success_device_online() {
 #[tokio::test]
 async fn scanner_shutdown_error_does_not_abort_teardown() {
     let env = TestEnv::valid().await;
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     set_device_online(&state).await;
 
@@ -49,7 +49,7 @@ async fn scanner_shutdown_error_does_not_abort_teardown() {
 
     let err = state.shutdown().await.expect_err("scanner error surfaces");
     assert!(matches!(err, ServerErr::ScanErr(_)));
-    state_handle.await;
+    workers.await;
 
     env.assert_storage_shut_down().await;
 }
@@ -57,7 +57,7 @@ async fn scanner_shutdown_error_does_not_abort_teardown() {
 #[tokio::test]
 async fn cal_uploader_shutdown_err_does_not_abort_teardown() {
     let env = TestEnv::valid().await;
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     set_device_online(&state).await;
 
@@ -68,7 +68,7 @@ async fn cal_uploader_shutdown_err_does_not_abort_teardown() {
         .await
         .expect_err("calibration uploader error surfaces");
     assert!(matches!(err, ServerErr::CalibrationsErr(_)));
-    state_handle.await;
+    workers.await;
 
     env.assert_storage_shut_down().await;
 }
@@ -76,7 +76,7 @@ async fn cal_uploader_shutdown_err_does_not_abort_teardown() {
 #[tokio::test]
 async fn latest_cals_shutdown_error_does_not_abort_teardown() {
     let env = TestEnv::valid().await;
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     set_device_online(&state).await;
 
@@ -87,7 +87,7 @@ async fn latest_cals_shutdown_error_does_not_abort_teardown() {
         .await
         .expect_err("latest store error surfaces");
     assert!(matches!(err, ServerErr::CalibrationsErr(_)));
-    state_handle.await;
+    workers.await;
 
     env.assert_storage_shut_down().await;
 }
@@ -95,7 +95,7 @@ async fn latest_cals_shutdown_error_does_not_abort_teardown() {
 #[tokio::test]
 async fn uploader_shutdown_error_does_not_abort_teardown() {
     let env = TestEnv::valid().await;
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     set_device_online(&state).await;
 
@@ -103,7 +103,7 @@ async fn uploader_shutdown_error_does_not_abort_teardown() {
 
     let err = state.shutdown().await.expect_err("uploader error surfaces");
     assert!(matches!(err, ServerErr::UploadErr(_)));
-    state_handle.await;
+    workers.await;
 
     env.assert_storage_shut_down().await;
 }
@@ -111,7 +111,7 @@ async fn uploader_shutdown_error_does_not_abort_teardown() {
 #[tokio::test]
 async fn syncer_shutdown_error_does_not_abort_teardown() {
     let env = TestEnv::valid().await;
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     set_device_online(&state).await;
 
@@ -119,7 +119,7 @@ async fn syncer_shutdown_error_does_not_abort_teardown() {
 
     let err = state.shutdown().await.expect_err("syncer error surfaces");
     assert!(matches!(err, ServerErr::SyncErr(_)));
-    state_handle.await;
+    workers.await;
 
     env.assert_storage_shut_down().await;
 }
@@ -127,7 +127,7 @@ async fn syncer_shutdown_error_does_not_abort_teardown() {
 #[tokio::test]
 async fn event_hub_shutdown_error_does_not_abort_teardown() {
     let env = TestEnv::valid().await;
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     set_device_online(&state).await;
 
@@ -138,7 +138,7 @@ async fn event_hub_shutdown_error_does_not_abort_teardown() {
         .await
         .expect_err("event hub error surfaces");
     assert!(matches!(err, ServerErr::EventsErr(_)));
-    state_handle.await;
+    workers.await;
 
     env.assert_storage_shut_down().await;
 }
@@ -146,19 +146,19 @@ async fn event_hub_shutdown_error_does_not_abort_teardown() {
 #[tokio::test]
 async fn storage_shutdown_error_does_not_abort_teardown() {
     let env = TestEnv::valid().await;
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     state.storage.shutdown().await.unwrap();
 
     let err = state.shutdown().await.expect_err("storage error surfaces");
     assert!(matches!(err, ServerErr::DiskErr(_)));
-    state_handle.await;
+    workers.await;
 }
 
 #[tokio::test]
 async fn token_mngr_shutdown_error_is_surfaced() {
     let env = TestEnv::valid().await;
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     set_device_online(&state).await;
 
@@ -169,7 +169,7 @@ async fn token_mngr_shutdown_error_is_surfaced() {
         .await
         .expect_err("token manager error surfaces");
     assert!(matches!(err, ServerErr::AuthnErr(_)));
-    state_handle.await;
+    workers.await;
 
     env.assert_storage_shut_down().await;
 }
@@ -178,10 +178,10 @@ async fn token_mngr_shutdown_error_is_surfaced() {
 async fn success_with_scanner_enabled() {
     let env = TestEnv::valid().await;
 
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     state.shutdown().await.unwrap();
-    tokio::time::timeout(HANG_GUARD, state_handle)
+    tokio::time::timeout(HANG_GUARD, workers)
         .await
         .expect("every actor task, including the scanner's, should join after shutdown");
 }
@@ -189,7 +189,7 @@ async fn success_with_scanner_enabled() {
 #[tokio::test]
 async fn returns_first_error_with_multiple_failures() {
     let env = TestEnv::valid().await;
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     state.syncer.shutdown().await.unwrap();
     state.token_mngr.shutdown().await.unwrap();
@@ -200,22 +200,20 @@ async fn returns_first_error_with_multiple_failures() {
         "the syncer shuts down before the token manager, so its error should be returned"
     );
 
-    tokio::time::timeout(HANG_GUARD, state_handle)
-        .await
-        .unwrap();
+    tokio::time::timeout(HANG_GUARD, workers).await.unwrap();
 }
 
 #[tokio::test]
 async fn continues_past_storage_substore_failure() {
     let env = TestEnv::valid().await;
-    let (state, state_handle) = env.init().await.unwrap();
+    let SpawnedAppState { state, workers } = env.init().await.unwrap();
 
     state.storage.git_commits.shutdown().await.unwrap();
 
     let err = state.shutdown().await.unwrap_err();
     assert!(matches!(err, ServerErr::DiskErr(_)));
 
-    tokio::time::timeout(HANG_GUARD, state_handle)
+    tokio::time::timeout(HANG_GUARD, workers)
         .await
         .expect("the other stores and the token manager should still shut down");
 }

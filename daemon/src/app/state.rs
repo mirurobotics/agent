@@ -42,19 +42,24 @@ pub struct AppState {
     pub latest_cals: calibrations::LatestStore,
 }
 
+pub struct SpawnedAppState<WorkersT> {
+    pub state: AppState,
+    pub workers: WorkersT,
+}
+
 impl AppState {
     pub async fn init(
         layout: &disk::Layout,
         capacities: disk::Capacities,
         http_client: Arc<http::Client>,
         dpl_retry_policy: fsm::RetryPolicy,
-    ) -> Result<(Self, impl Future<Output = ()>), server::ServerErr> {
+    ) -> Result<SpawnedAppState<impl Future<Output = ()>>, server::ServerErr> {
         let auth_files = setup_auth_files(layout).await?;
 
         let device_id = disk::resolve_device_id(layout).await?;
 
-        let (stor, storage_handle) = disk::Storage::init(layout, capacities, device_id).await?;
-        let storage = Arc::new(stor);
+        let stor = disk::Storage::init(layout, capacities, device_id).await?;
+        let storage = Arc::new(stor.storage);
 
         let token_mngr_actor = Self::init_token_mngr(http_client.clone(), auth_files)?;
         let token_mngr = Arc::new(token_mngr_actor.handle);
@@ -79,7 +84,7 @@ impl AppState {
         let (latest_cals, cal_uploader, [latest_cals_handle, cal_uploader_handle]) =
             Self::init_calibrations(layout, http_client.clone(), token_mngr.clone()).await;
 
-        let shutdown_handle = async move {
+        let workers = async move {
             let handles = [
                 token_mngr_actor.worker_task,
                 syncer_handle,
@@ -90,11 +95,11 @@ impl AppState {
                 cal_uploader_handle,
                 latest_cals_handle,
             ];
-            futures::future::join(futures::future::join_all(handles), storage_handle).await;
+            futures::future::join(futures::future::join_all(handles), stor.workers).await;
         };
 
-        Ok((
-            AppState {
+        Ok(SpawnedAppState {
+            state: AppState {
                 storage,
                 http_client,
                 syncer,
@@ -106,8 +111,8 @@ impl AppState {
                 cal_uploader,
                 latest_cals,
             },
-            shutdown_handle,
-        ))
+            workers,
+        })
     }
 
     fn init_token_mngr(

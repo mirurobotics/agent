@@ -25,9 +25,10 @@ impl Fixture {
             id: DEVICE_ID.to_string(),
             ..Device::default()
         };
-        let (device, _) = disk::Device::spawn_with_default(16, dir.file("device.json"), device)
+        let device = disk::Device::spawn_with_default(16, dir.file("device.json"), device)
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         let cache_file = dir.file("system_metadata.json");
         Self {
             _dir: dir,

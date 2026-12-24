@@ -37,7 +37,6 @@ use crate::filesys::Overwrite;
 use crate::models;
 use crate::shutdown::record_shutdown;
 
-use tokio::task::JoinHandle;
 use tracing::{error, info};
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
@@ -93,13 +92,18 @@ pub struct Storage {
     pub git_commits: Arc<GitCommits>,
 }
 
+pub struct SpawnedStorage<WorkersT> {
+    pub storage: Storage,
+    pub workers: WorkersT,
+}
+
 impl Storage {
     pub async fn init(
         layout: &StorLayout,
         capacities: Capacities,
         device_id: String,
-    ) -> Result<(Storage, impl Future<Output = ()>), StorErr> {
-        let (device, device_handle) = init_device_storage(layout, device_id).await?;
+    ) -> Result<SpawnedStorage<impl Future<Output = ()>>, StorErr> {
+        let device_actor = init_device_storage(layout, device_id).await?;
         let cfg_inst_actors = init_cfg_inst_storage(layout, capacities).await?;
         let deployment_actor = init_deployment_storage(layout, capacities).await?;
         let release_actor = Releases::spawn(64, layout.releases(), capacities.releases).await?;
@@ -108,9 +112,9 @@ impl Storage {
         let git_commit_actor =
             GitCommits::spawn(64, layout.git_commits(), capacities.git_commits).await?;
 
-        let shutdown_handle = async move {
+        let workers = async move {
             let handles = [
-                device_handle,
+                device_actor.worker_task,
                 cfg_inst_actors.index.worker_task,
                 cfg_inst_actors.content.worker_task,
                 deployment_actor.worker_task,
@@ -121,9 +125,9 @@ impl Storage {
             futures::future::join_all(handles).await;
         };
 
-        Ok((
-            Storage {
-                device,
+        Ok(SpawnedStorage {
+            storage: Storage {
+                device: Arc::new(device_actor.handle),
                 cfg_insts: CfgInstStor {
                     index: Arc::new(cfg_inst_actors.index.handle),
                     content: Arc::new(cfg_inst_actors.content.handle),
@@ -133,8 +137,8 @@ impl Storage {
                 file_rules: Arc::new(file_rule_actor.handle),
                 git_commits: Arc::new(git_commit_actor.handle),
             },
-            shutdown_handle,
-        ))
+            workers,
+        })
     }
 
     pub async fn shutdown(&self) -> Result<(), StorErr> {
@@ -215,8 +219,8 @@ impl Storage {
 async fn init_device_storage(
     layout: &StorLayout,
     device_id: String,
-) -> Result<(Arc<DeviceStorage>, JoinHandle<()>), StorErr> {
-    let (device_storage, device_handle) = DeviceStorage::spawn_with_default(
+) -> Result<SpawnedActor<DeviceStorage>, StorErr> {
+    let device_actor = DeviceStorage::spawn_with_default(
         64,
         layout.device(),
         models::Device {
@@ -228,14 +232,15 @@ async fn init_device_storage(
     )
     .await?;
 
-    device_storage
+    device_actor
+        .handle
         .patch(models::device::Updates {
             status: Some(models::DeviceStatus::Offline),
             ..models::device::Updates::empty()
         })
         .await?;
 
-    Ok((Arc::new(device_storage), device_handle))
+    Ok(device_actor)
 }
 
 struct CfgInstActors {

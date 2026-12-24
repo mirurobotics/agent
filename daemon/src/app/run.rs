@@ -115,15 +115,15 @@ async fn init_app_state(
     options: &AppOptions,
     shutdown_manager: &mut ShutdownManager,
 ) -> Result<Arc<AppState>, ServerErr> {
-    let (app_state, app_state_handle) = AppState::init(
+    let spawned = AppState::init(
         &options.storage.layout,
         options.storage.capacities,
         Arc::new(http::Client::new(&options.backend_host.as_url())?),
         options.dpl_retry_policy,
     )
     .await?;
-    let app_state = Arc::new(app_state);
-    shutdown_manager.with_app_state(app_state.clone(), Box::pin(app_state_handle))?;
+    let app_state = Arc::new(spawned.state);
+    shutdown_manager.with_app_state(app_state.clone(), Box::pin(spawned.workers))?;
 
     Ok(app_state)
 }
