@@ -65,8 +65,7 @@ pub mod handle_mqtt_error {
 
         let before_patch = Utc::now();
         let state = mqtt::State {
-            client: connection.client,
-            eventloop: connection.eventloop,
+            connection,
             err_streak: 2,
         };
         let state = handle_error(
@@ -82,7 +81,7 @@ pub mod handle_mqtt_error {
 
         assert_eq!(state.err_streak, 3);
 
-        assert_ne!(state.client.created_at, created_at);
+        assert_ne!(state.connection.client.created_at, created_at);
 
         let device = fixture.device_file.read().await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);
@@ -106,8 +105,7 @@ pub mod handle_mqtt_error {
 
         let before_patch = Utc::now();
         let state = mqtt::State {
-            client: connection.client,
-            eventloop: connection.eventloop,
+            connection,
             err_streak: 5,
         };
         let state = handle_error(
@@ -124,7 +122,7 @@ pub mod handle_mqtt_error {
 
         assert_eq!(state.err_streak, 6);
 
-        assert_eq!(state.client.created_at, created_at);
+        assert_eq!(state.connection.client.created_at, created_at);
 
         let device = fixture.device_file.read().await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);
@@ -146,8 +144,7 @@ pub mod handle_mqtt_error {
 
         let before_patch = Utc::now();
         let state = mqtt::State {
-            client: connection.client,
-            eventloop: connection.eventloop,
+            connection,
             err_streak: 1,
         };
         let state = handle_error(
@@ -163,7 +160,7 @@ pub mod handle_mqtt_error {
 
         assert_eq!(state.err_streak, 1);
 
-        assert_eq!(state.client.created_at, created_at);
+        assert_eq!(state.connection.client.created_at, created_at);
 
         let device = fixture.device_file.read().await.unwrap();
         assert_eq!(device.status, DeviceStatus::Offline);

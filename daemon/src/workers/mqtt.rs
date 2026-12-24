@@ -23,7 +23,7 @@ use crate::sync::{
 use crate::workers::mqtt_events::{handle_event, handle_syncer_event};
 
 // external crates
-use rumqttc::{Event, EventLoop};
+use rumqttc::Event;
 use secrecy::SecretString;
 use tokio::sync::watch;
 use tracing::{debug, error, info};
@@ -85,22 +85,24 @@ pub async fn run_impl<F, Fut, TokenManagerT: TokenManagerExt, SyncerT: SyncerExt
 {
     info!("Running mqtt worker");
 
-    let mut startup = init_state(options, token_mngr, syncer, device_stor).await;
+    let startup = init_state(options, token_mngr, syncer, device_stor).await;
+    let mut state = startup.state;
+    let mut syncer_subscriber = startup.syncer_subscriber;
 
     loop {
         tokio::select! {
-            event = next_sync_event(&mut startup.syncer_subscriber) => {
+            event = next_sync_event(&mut syncer_subscriber) => {
                 if let Some(event) = event {
-                    handle_syncer_event(&event, &startup.device.id, &startup.state.client).await;
+                    handle_syncer_event(&event, &startup.device.id, &state.connection.client).await;
                 } else {
                     error!("syncer event stream ended; disabling event subscription");
-                    startup.syncer_subscriber = None;
+                    syncer_subscriber = None;
                 }
             }
 
-            mqtt_result = poll(&mut startup.state.eventloop) => {
-                startup.state = handle_poll_result(
-                    startup.state,
+            mqtt_result = poll(&mut state.connection.eventloop) => {
+                state = handle_poll_result(
+                    state,
                     mqtt_result,
                     &startup.device,
                     token_mngr,
@@ -111,9 +113,8 @@ pub async fn run_impl<F, Fut, TokenManagerT: TokenManagerExt, SyncerT: SyncerExt
             }
         }
 
-        let cooldown_secs = cooldown::calc(&options.backoff, startup.state.err_streak);
-        let cooldown_duration = Duration::from_secs(cooldown_secs as u64);
-        sleep_fn(cooldown_duration).await;
+        let cooldown_secs = cooldown::calc(&options.backoff, state.err_streak);
+        sleep_fn(Duration::from_secs(cooldown_secs as u64)).await;
     }
 }
 
@@ -152,8 +153,7 @@ async fn init_state<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
 
     Startup {
         state: State {
-            client: connection.client,
-            eventloop: connection.eventloop,
+            connection,
             err_streak: 0,
         },
         device,
@@ -172,7 +172,14 @@ async fn handle_poll_result<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
 ) -> State {
     match mqtt_result {
         Ok(event) => {
-            handle_event(&event, &state.client, syncer, &device.id, device_stor).await;
+            handle_event(
+                &event,
+                &state.connection.client,
+                syncer,
+                &device.id,
+                device_stor,
+            )
+            .await;
             state.err_streak = 0;
             state
         }
@@ -191,8 +198,7 @@ async fn handle_poll_result<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
 }
 
 pub struct State {
-    pub client: mqtt::Client,
-    pub eventloop: EventLoop,
+    pub connection: mqtt::Connection,
     pub err_streak: u32,
 }
 
@@ -218,15 +224,13 @@ pub async fn handle_error<TokenManagerT: TokenManagerExt>(
         if let Err(err) = token_mngr.refresh_token().await {
             error!("error refreshing token for backend sync worker: {err:?}");
         }
-        let connection = init_client(
+        state.connection = init_client(
             &device.id,
             &device.session_id,
             token_mngr,
             broker_address.clone(),
         )
         .await;
-        state.client = connection.client;
-        state.eventloop = connection.eventloop;
         state
     } else if err.is_network_conn_err() {
         debug!("network connection error while polling backend for sync command via mqtt: {err:?}");
@@ -300,8 +304,7 @@ mod tests {
                 .unwrap();
         let connection = mqtt::Connection::new(&test_mqtt::options());
         let state = State {
-            client: connection.client,
-            eventloop: connection.eventloop,
+            connection,
             err_streak: 3,
         };
 

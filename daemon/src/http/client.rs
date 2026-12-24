@@ -44,10 +44,8 @@ impl ClientI for Client {
         params: request::Params<'_>,
     ) -> Result<response::TextResponse, HTTPErr> {
         let req = self.build_request(params)?;
-        let meta = req.meta.clone();
         let resp = self.send(req).await?;
-        let text = response::handle(resp).await?;
-        Ok(response::TextResponse { text, meta })
+        response::handle(resp).await
     }
 }
 
