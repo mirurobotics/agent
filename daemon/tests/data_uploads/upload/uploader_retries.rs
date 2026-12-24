@@ -15,8 +15,8 @@ async fn failed_upload_moves_on_to_next_job() {
     mock.push_step(MockStep::Hang(release_rx));
     mock.push_step(MockStep::Ok);
     mock.push_step(MockStep::Ok);
-    let (uploader, handle, _sleeps) =
-        spawn_with_test_clock(mock.clone(), UploaderOptions::default());
+    let clocked = spawn_with_test_clock(mock.clone(), UploaderOptions::default());
+    let uploader = clocked.actor.handle;
     let job_a = make_job("a.log");
     let job_b = make_job("b.log");
 
@@ -29,7 +29,7 @@ async fn failed_upload_moves_on_to_next_job() {
     }
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
     assert_eq!(
         mock.recorded_calls(),
         vec![job_a.clone(), job_b, job_a],
@@ -51,7 +51,8 @@ async fn attempt_cap_drops_job() {
         },
         ..UploaderOptions::default()
     };
-    let (uploader, handle, _sleeps) = spawn_with_test_clock(mock.clone(), options);
+    let clocked = spawn_with_test_clock(mock.clone(), options);
+    let uploader = clocked.actor.handle;
     let job_a = make_job("a.log");
     let job_b = make_job("b.log");
 
@@ -65,7 +66,7 @@ async fn attempt_cap_drops_job() {
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
     let expected = vec![job_a.clone(), job_a.clone(), job_a, job_b];
     assert_eq!(mock.recorded_calls(), expected);
 }
@@ -75,7 +76,8 @@ async fn terminal_failure_drops_job_without_requeue() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     mock.push_step(MockStep::TerminalErr);
     mock.push_step(MockStep::Ok);
-    let (uploader, handle) = spawn_uploader(mock.clone());
+    let uploader_actor = spawn_uploader(mock.clone());
+    let uploader = uploader_actor.handle;
     let job_a = make_job("a.log");
     let job_b = make_job("b.log");
 
@@ -87,7 +89,7 @@ async fn terminal_failure_drops_job_without_requeue() {
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(uploader_actor.worker_task).await.unwrap();
     assert_eq!(mock.recorded_calls(), vec![job_a, job_b]);
 }
 
@@ -110,7 +112,8 @@ async fn retry_backoff_follows_expected_sequence() {
         },
         ..UploaderOptions::default()
     };
-    let (uploader, handle, sleeps) = spawn_with_test_clock(mock.clone(), options);
+    let clocked = spawn_with_test_clock(mock.clone(), options);
+    let uploader = clocked.actor.handle;
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     for _ in 0..5 {
@@ -118,14 +121,14 @@ async fn retry_backoff_follows_expected_sequence() {
     }
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
     let expected = vec![
         Duration::from_secs(1),
         Duration::from_secs(2),
         Duration::from_secs(4),
         Duration::from_secs(4),
     ];
-    assert_eq!(*sleeps.lock().unwrap(), expected);
+    assert_eq!(*clocked.sleeps.lock().unwrap(), expected);
 }
 
 #[tokio::test(start_paused = true)]
@@ -148,7 +151,8 @@ async fn long_failures_do_not_consume_attempt_budget() {
         },
         ..UploaderOptions::default()
     };
-    let (uploader, handle, _sleeps) = spawn_with_test_clock(mock.clone(), options);
+    let clocked = spawn_with_test_clock(mock.clone(), options);
+    let uploader = clocked.actor.handle;
     let job_a = make_job("a.log");
     let job_b = make_job("b.log");
 
@@ -164,7 +168,7 @@ async fn long_failures_do_not_consume_attempt_budget() {
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
     let expected = vec![job_a.clone(), job_a.clone(), job_a, job_b];
     assert_eq!(mock.recorded_calls(), expected);
 }
@@ -174,8 +178,8 @@ async fn counted_failure_past_max_job_age_drops_job() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     mock.push_step(MockStep::Err);
     mock.push_step(MockStep::Ok);
-    let (uploader, handle, _sleeps) =
-        spawn_with_test_clock(mock.clone(), UploaderOptions::default());
+    let clocked = spawn_with_test_clock(mock.clone(), UploaderOptions::default());
+    let uploader = clocked.actor.handle;
     let mut job_a = make_job("a.log");
     job_a.first_observed_at = Utc::now() - TimeDelta::days(8);
     let job_b = make_job("b.log");
@@ -188,6 +192,6 @@ async fn counted_failure_past_max_job_age_drops_job() {
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
     assert_eq!(mock.recorded_calls(), vec![job_a, job_b]);
 }
