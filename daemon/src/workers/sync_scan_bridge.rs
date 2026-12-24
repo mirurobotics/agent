@@ -75,11 +75,8 @@ async fn resolve_and_push<ScannerT: ScannerExt>(scanner: &ScannerT, storage: &St
             .await
             .map_err(disk_err_to_scan_err);
     match result {
-        Ok(Some(deployed)) => {
-            if let Err(err) = scanner
-                .update_rules(deployed.deployment, deployed.rules)
-                .await
-            {
+        Ok(Some(disk::DeployedFileRules { deployment, rules })) => {
+            if let Err(err) = scanner.update_rules(deployment, rules).await {
                 error!("sync-scan bridge: failed to update scanner rules: {err:?}");
             }
         }
