@@ -25,6 +25,23 @@ async fn resume_expired_upload_maps_to_no_such_upload() {
 }
 
 #[tokio::test]
+async fn resume_list_parts_failure_maps_to_request_failed() {
+    let temp_file = two_part_file().await;
+    let src = source_of(&temp_file).await;
+
+    let s3 = store_expecting(list_parts_req(), access_denied_resp());
+
+    let err = s3
+        .store
+        .resume_multipart_upload(src, &obj("big.bin"), UPLOAD_ID)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, S3Err::RequestFailedErr(_)));
+
+    assert_eq!(actual_shapes(&s3.replay), vec![list_parts_shape()]);
+}
+
+#[tokio::test]
 async fn resume_part_failure_does_not_abort() {
     let temp_file = two_part_file().await;
     let src = source_of(&temp_file).await;
