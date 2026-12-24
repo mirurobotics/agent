@@ -210,6 +210,25 @@ pub mod after_shutdown {
             FileSysErr::SendActorMessageErr { .. }
         ));
     }
+
+    #[tokio::test]
+    async fn read_queued_behind_shutdown_fails() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = dir.file("test-file");
+
+        let state_file = SharedTokenFile::spawn_with_default(64, file, Token::default())
+            .await
+            .unwrap()
+            .handle;
+
+        let (stopped, read) = tokio::join!(state_file.shutdown(), state_file.read());
+
+        stopped.unwrap();
+        assert!(matches!(
+            read.unwrap_err(),
+            FileSysErr::ReceiveActorMessageErr { .. }
+        ));
+    }
 }
 
 pub mod read {
