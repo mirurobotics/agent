@@ -3,7 +3,7 @@ use crate::mocks::{
     backend::{PanicBackend, StubBackend},
     http_client::network_err,
 };
-use crate::test_utils::filesys::dirs as test_dirs;
+use crate::services::deployment::service_fixture::{make_deployment, setup, Fixture};
 use backend_api::models as backend_client;
 use miru_daemon::authn::errors::{AuthnErr, MockError as AuthnMockError};
 use miru_daemon::disk::Deployments;
@@ -18,33 +18,6 @@ use miru_daemon::sync::SyncErr;
 
 // external crates
 use chrono::{DateTime, Utc};
-
-struct Fixture {
-    _dir: test_dirs::TempDir,
-    dpl_stor: Deployments,
-}
-
-async fn setup(name: &str) -> Fixture {
-    let dir = test_dirs::temp(name).unwrap();
-    let (dpl_stor, _) = Deployments::spawn(16, dir.file("deployments.json"), 1000)
-        .await
-        .unwrap();
-    Fixture {
-        _dir: dir,
-        dpl_stor,
-    }
-}
-
-fn make_deployment(id: &str, activity: DplActivity) -> Deployment {
-    Deployment {
-        id: id.to_string(),
-        activity_status: activity,
-        error_status: DplErrStatus::None,
-        target_status: DplTarget::Deployed,
-        created_at: DateTime::<Utc>::UNIX_EPOCH,
-        ..Default::default()
-    }
-}
 
 pub mod get_deployment {
     use super::*;
