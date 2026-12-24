@@ -18,12 +18,18 @@ use miru_daemon::services::ServiceErr;
 use miru_daemon::sync::errors::MockErr as SyncMockErr;
 use miru_daemon::sync::SyncErr;
 
-async fn setup(name: &str) -> (test_dirs::TempDir, GitCommits) {
+struct Fixture {
+    dir: test_dirs::TempDir,
+    stor: GitCommits,
+}
+
+async fn setup(name: &str) -> Fixture {
     let dir = test_dirs::temp(name).unwrap();
-    let (stor, _) = GitCommits::spawn(16, dir.file("git_commits.json"), 1000)
+    let stor = GitCommits::spawn(16, dir.file("git_commits.json"), 1000)
         .await
-        .unwrap();
-    (dir, stor)
+        .unwrap()
+        .handle;
+    Fixture { dir, stor }
 }
 
 fn backend_value(id: &str) -> backend_client::GitCommit {
@@ -86,7 +92,7 @@ pub mod get_git_commit {
 
     #[tokio::test]
     async fn cache_hit_no_backend_call() {
-        let (_dir, stor) = setup("gc_cache_hit").await;
+        let Fixture { dir: _dir, stor } = setup("gc_cache_hit").await;
         let cached = GitCommit::from(backend_value("gc_1"));
         stor.write_if_absent("gc_1".to_string(), cached.clone(), |_, _| false)
             .await
@@ -100,7 +106,7 @@ pub mod get_git_commit {
 
     #[tokio::test]
     async fn cache_miss_fetches_and_caches() {
-        let (_dir, stor) = setup("gc_cache_miss").await;
+        let Fixture { dir: _dir, stor } = setup("gc_cache_miss").await;
         let stub = StubBackend::new().with_git_commit(Ok(backend_value("gc_1")));
 
         let result = git_cmt_svc::get(&stor, &stub, "gc_1".to_string())
@@ -118,7 +124,7 @@ pub mod get_git_commit {
 
     #[tokio::test]
     async fn backend_errors_propagate_and_cache_nothing() {
-        let (_dir, stor) = setup("gc_backend_errors").await;
+        let Fixture { dir: _dir, stor } = setup("gc_backend_errors").await;
         for (name, err, is_expected) in backend_errors() {
             let stub = StubBackend::new().with_git_commit(Err(err));
 
@@ -136,7 +142,7 @@ pub mod get_git_commit {
 
     #[tokio::test]
     async fn cache_read_failure_errors_without_backend_call() {
-        let (_dir, stor) = setup("gc_cache_read_failure").await;
+        let Fixture { dir: _dir, stor } = setup("gc_cache_read_failure").await;
         stor.shutdown().await.unwrap();
         let stub = StubBackend::new();
 
@@ -147,7 +153,7 @@ pub mod get_git_commit {
 
     #[tokio::test]
     async fn cache_write_failure_still_returns_value() {
-        let (dir, stor) = setup("gc_cache_write_failure").await;
+        let Fixture { dir, stor } = setup("gc_cache_write_failure").await;
         let stor = Arc::new(stor);
         let stub = StubBackend::new()
             .with_git_commit(Ok(backend_value("gc_1")))
@@ -162,9 +168,10 @@ pub mod get_git_commit {
         let result = git_cmt_svc::get(&stor, &stub, "gc_1".to_string()).await;
         assert_eq!(result.unwrap(), GitCommit::from(backend_value("gc_1")));
 
-        let (reopened, _) = GitCommits::spawn(16, dir.file("git_commits.json"), 1000)
+        let reopened = GitCommits::spawn(16, dir.file("git_commits.json"), 1000)
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         assert!(reopened
             .read_optional("gc_1".to_string())
             .await

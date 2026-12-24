@@ -317,25 +317,25 @@ mod poll_error_classification {
             ConnectAddress::new(MqttHost::new("127.0.0.1").unwrap(), Protocol::TCP, 1).unwrap(),
         );
 
-        let (_, mut eventloop) = miru_daemon::mqtt::Client::new(&opts);
+        let mut connection = miru_daemon::mqtt::Connection::new(&opts);
 
-        let err = poll(&mut eventloop).await.unwrap_err();
+        let err = poll(&mut connection.eventloop).await.unwrap_err();
         assert!(err.is_network_conn_err());
     }
 }
 
 mod mqtt_client_new {
     use crate::test_utils::mqtt as test_mqtt;
-    use miru_daemon::mqtt::Client;
+    use miru_daemon::mqtt::Connection;
 
     #[tokio::test]
     async fn created_at_is_recent() {
         let before = chrono::Utc::now();
         let opts = test_mqtt::options();
-        let (client, _eventloop) = Client::new(&opts);
+        let connection = Connection::new(&opts);
         let after = chrono::Utc::now();
 
-        assert!(client.created_at >= before);
-        assert!(client.created_at <= after);
+        assert!(connection.client.created_at >= before);
+        assert!(connection.client.created_at <= after);
     }
 }

@@ -2,19 +2,19 @@
 use std::path::PathBuf;
 
 // internal crates
+use super::shared::SpawnedCache;
 use crate::shared_cache_tests;
 use crate::test_utils::filesys::dirs as test_dirs;
-use miru_daemon::cache::DirCache;
+use miru_daemon::cache::{DirCache, DirCacheImpl};
 use miru_daemon::filesys::{files, Overwrite, PathExt, WriteOptions};
 
 // external crates
-use tokio::task::JoinHandle;
 #[allow(unused_imports)]
 use tracing::{debug, error, info, trace, warn};
 
 type TestCache = DirCache<String, String>;
 
-async fn spawn_cache() -> (test_dirs::TempDir, TestCache, JoinHandle<()>) {
+async fn spawn_cache() -> SpawnedCache<DirCacheImpl<String, String>> {
     spawn_cache_with_capacity(1000).await
 }
 
@@ -34,7 +34,7 @@ async fn spawn() {
 async fn prune_invalid_entries() {
     let tmp = test_dirs::temp("testing").unwrap();
     let dir = tmp.subdir(PathBuf::from("cache"));
-    let (cache, _) = TestCache::spawn(32, dir.clone(), 10).await.unwrap();
+    let cache = TestCache::spawn(32, dir.clone(), 10).await.unwrap().handle;
 
     let invalid_json_file = dir.file("invalid.json");
     files::write_string(
@@ -65,11 +65,13 @@ async fn prune_invalid_entries() {
     }
 }
 
-async fn spawn_cache_with_capacity(
-    capacity: usize,
-) -> (test_dirs::TempDir, TestCache, JoinHandle<()>) {
+async fn spawn_cache_with_capacity(capacity: usize) -> SpawnedCache<DirCacheImpl<String, String>> {
     let tmp = test_dirs::temp("testing").unwrap();
     let dir = tmp.subdir(PathBuf::from("cache"));
-    let (cache, handle) = TestCache::spawn(32, dir, capacity).await.unwrap();
-    (tmp, cache, handle)
+    let actor = TestCache::spawn(32, dir, capacity).await.unwrap();
+    SpawnedCache {
+        _dir: tmp,
+        cache: actor.handle,
+        worker_task: actor.worker_task,
+    }
 }

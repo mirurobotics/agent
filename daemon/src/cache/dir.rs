@@ -1,4 +1,5 @@
 // internal crates
+use crate::actor::SpawnedActor;
 use crate::cache::{
     command::Command,
     dir_impl::DirCacheImpl,
@@ -10,7 +11,6 @@ use crate::filesys::dir::Dir;
 
 // external crates
 use tokio::sync::mpsc;
-use tokio::task::JoinHandle;
 
 pub type DirCache<K, V> = Cache<DirCacheImpl<K, V>, K, V>;
 
@@ -23,13 +23,15 @@ where
         buffer_size: usize,
         dir: Dir,
         capacity: usize,
-    ) -> Result<(Self, JoinHandle<()>), CacheErr> {
+    ) -> Result<SpawnedActor<Self>, CacheErr> {
         let (sender, receiver) = mpsc::channel::<Command<K, V>>(buffer_size);
         let worker = Worker {
             cache: DirCacheImpl::new(dir, capacity).await?,
             receiver,
         };
-        let worker_handle = tokio::spawn(worker.run());
-        Ok((Self::new(sender), worker_handle))
+        Ok(SpawnedActor {
+            handle: Self::new(sender),
+            worker_task: tokio::spawn(worker.run()),
+        })
     }
 }

@@ -39,19 +39,20 @@ impl Drop for RustLogGuard {
 
 #[tokio::test]
 async fn test_build_layers_stdout_debug() {
-    let (_tmp, log_dir) = build_layers_tempdir("miru_test_build_layers_stdout").await;
+    let dir = test_dirs::temp("miru_test_build_layers_stdout").unwrap();
     let options = Options {
         stdout: true,
         log_level: LogLevel::Debug,
-        log_dir,
+        log_dir: dir.path().clone(),
     };
-    let (layer, _worker, handle, _locked) = logs::build_layers(options).unwrap();
+    let log_layers = logs::build_layers(options).unwrap();
 
-    handle
+    log_layers
+        .reload_handle
         .reload(EnvFilter::new("warn"))
         .expect("reload on freshly-built handle should succeed");
 
-    let subscriber = Registry::default().with(layer);
+    let subscriber = Registry::default().with(log_layers.composite);
     tracing::subscriber::with_default(subscriber, || {
         tracing::warn!("hello from build_layers stdout test");
     });
@@ -59,19 +60,20 @@ async fn test_build_layers_stdout_debug() {
 
 #[tokio::test]
 async fn test_build_layers_file_only_warn() {
-    let (_tmp, log_dir) = build_layers_tempdir("miru_test_build_layers_file").await;
+    let dir = test_dirs::temp("miru_test_build_layers_file").unwrap();
     let options = Options {
         stdout: false,
         log_level: LogLevel::Warn,
-        log_dir,
+        log_dir: dir.path().clone(),
     };
-    let (layer, _worker, handle, _locked) = logs::build_layers(options).unwrap();
+    let log_layers = logs::build_layers(options).unwrap();
 
-    handle
+    log_layers
+        .reload_handle
         .reload(EnvFilter::new("error"))
         .expect("reload on freshly-built handle should succeed");
 
-    let subscriber = Registry::default().with(layer);
+    let subscriber = Registry::default().with(log_layers.composite);
     tracing::subscriber::with_default(subscriber, || {
         tracing::error!("hello from build_layers file-only test");
     });
@@ -79,8 +81,8 @@ async fn test_build_layers_file_only_warn() {
 
 #[tokio::test]
 async fn test_build_layers_open_log_file_err_if_dir_is_file() {
-    let (_tmp, root) = build_layers_tempdir("miru_test_build_layers_bad_dir").await;
-    let log_dir = root.join("not-a-dir");
+    let dir = test_dirs::temp("miru_test_build_layers_bad_dir").unwrap();
+    let log_dir = dir.path().join("not-a-dir");
     std::fs::write(&log_dir, b"").unwrap();
     let options = Options {
         stdout: false,
@@ -104,15 +106,15 @@ async fn test_build_layers_respects_rust_log_when_set() {
         std::env::set_var("RUST_LOG", "info");
     }
 
-    let (_tmp, log_dir) = build_layers_tempdir("miru_test_build_layers_rustlog_set").await;
+    let dir = test_dirs::temp("miru_test_build_layers_rustlog_set").unwrap();
     let options = Options {
         stdout: false,
         log_level: LogLevel::Debug,
-        log_dir,
+        log_dir: dir.path().clone(),
     };
-    let (_layer, _worker, _handle, env_filter_locked) = logs::build_layers(options).unwrap();
+    let log_layers = logs::build_layers(options).unwrap();
     assert!(
-        env_filter_locked,
+        log_layers.env_filter_locked,
         "build_layers should report env_filter_locked=true when RUST_LOG is set"
     );
 }
@@ -122,15 +124,15 @@ async fn test_build_layers_respects_rust_log_when_set() {
 async fn test_build_layers_uses_options_when_rust_log_unset() {
     let _guard = RustLogGuard::cleared();
 
-    let (_tmp, log_dir) = build_layers_tempdir("miru_test_build_layers_rustlog_unset").await;
+    let dir = test_dirs::temp("miru_test_build_layers_rustlog_unset").unwrap();
     let options = Options {
         stdout: false,
         log_level: LogLevel::Debug,
-        log_dir,
+        log_dir: dir.path().clone(),
     };
-    let (_layer, _worker, _handle, env_filter_locked) = logs::build_layers(options).unwrap();
+    let log_layers = logs::build_layers(options).unwrap();
     assert!(
-        !env_filter_locked,
+        !log_layers.env_filter_locked,
         "build_layers should report env_filter_locked=false when RUST_LOG is unset"
     );
 }
@@ -140,27 +142,27 @@ async fn test_build_layers_uses_options_when_rust_log_unset() {
 async fn test_build_layers_reload_handle_changes_filter() {
     let _guard = RustLogGuard::cleared();
 
-    let (_tmp, log_dir) = build_layers_tempdir("miru_test_build_layers_reload").await;
+    let dir = test_dirs::temp("miru_test_build_layers_reload").unwrap();
     let options = Options {
         stdout: true,
         log_level: LogLevel::Warn,
-        log_dir,
+        log_dir: dir.path().clone(),
     };
-    let (layer, _worker, handle, env_filter_locked) = logs::build_layers(options).unwrap();
+    let log_layers = logs::build_layers(options).unwrap();
     assert!(
-        !env_filter_locked,
+        !log_layers.env_filter_locked,
         "RUST_LOG was cleared, env filter should not be locked"
     );
 
     let buf: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
-    let writer = CapturingWriter(buf.clone());
     let subscriber = Registry::default()
-        .with(layer)
-        .with(fmt::layer().with_writer(writer));
+        .with(log_layers.composite)
+        .with(fmt::layer().with_writer(CapturingWriter(buf.clone())));
 
     tracing::subscriber::with_default(subscriber, || {
         tracing::debug!("before-reload");
-        handle
+        log_layers
+            .reload_handle
             .reload(EnvFilter::new("debug"))
             .expect("reload should succeed on a non-locked filter");
         tracing::debug!("after-reload");
@@ -175,10 +177,4 @@ async fn test_build_layers_reload_handle_changes_filter() {
         captured.contains("after-reload"),
         "post-reload debug event should be emitted: {captured}"
     );
-}
-
-async fn build_layers_tempdir(prefix: &str) -> (test_dirs::TempDir, PathBuf) {
-    let dir = test_dirs::temp(prefix).unwrap();
-    let path = dir.path().clone();
-    (dir, path)
 }

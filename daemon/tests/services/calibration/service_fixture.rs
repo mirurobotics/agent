@@ -56,9 +56,10 @@ impl Fixture {
         };
         let cal_uploader = Uploader::spawn(64, args).handle;
         let deployments_file = Layout::new(dir.to_dir()).deployments();
-        let (deployments, _) = disk::Deployments::spawn(64, deployments_file, 1000)
+        let deployments = disk::Deployments::spawn(64, deployments_file, 1000)
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         Self {
             dir,
             cal_uploader,

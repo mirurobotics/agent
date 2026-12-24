@@ -21,8 +21,8 @@ pub mod handle {
         let params = Params::get(&url);
         let req = client.build_request(params).unwrap();
         let resp = client.send(req).await.unwrap();
-        let text = response::handle(resp).await.unwrap();
-        assert_eq!(text, "hello");
+        let body = response::handle(resp).await.unwrap();
+        assert_eq!(body.text, "hello");
     }
 
     #[tokio::test]
@@ -33,8 +33,8 @@ pub mod handle {
         let params = Params::get(&url);
         let req = client.build_request(params).unwrap();
         let resp = client.send(req).await.unwrap();
-        let text = response::handle(resp).await.unwrap();
-        assert_eq!(text, "");
+        let body = response::handle(resp).await.unwrap();
+        assert_eq!(body.text, "");
     }
 
     #[tokio::test]

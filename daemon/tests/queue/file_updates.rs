@@ -5,7 +5,7 @@ pub mod ack {
     use super::*;
 
     pub async fn persist_failure_still_acks<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-        let (_dir, path) = temp_path(tmp);
+        let TempPath { _dir, path } = temp_path(tmp);
         let mut queue = FileQueue::<J>::from_snapshot(
             DEFAULT_CAPACITY,
             open::<J>(&path).await,
@@ -76,7 +76,7 @@ pub mod update_job {
     }
 
     pub async fn persists<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-        let (_dir, path) = temp_path(tmp);
+        let TempPath { _dir, path } = temp_path(tmp);
         let mut queue = FileQueue::<J>::from_snapshot(
             DEFAULT_CAPACITY,
             open::<J>(&path).await,
@@ -135,7 +135,7 @@ pub mod retry {
     }
 
     pub async fn order_survives_a_reload<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-        let (_dir, path) = temp_path(tmp);
+        let TempPath { _dir, path } = temp_path(tmp);
         let id;
 
         {
@@ -161,7 +161,7 @@ pub mod retry {
     }
 
     pub async fn attempt_state_survives_reload<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-        let (_dir, path) = temp_path(tmp);
+        let TempPath { _dir, path } = temp_path(tmp);
         let deadline = now() + TimeDelta::hours(1);
 
         {

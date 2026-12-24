@@ -3,7 +3,7 @@ use super::*;
 
 #[tokio::test]
 async fn happy_path_writes_marker_and_updates_backend() {
-    let (layout, _tmp) = prepare_layout("reconcile_impl_happy").await;
+    let TempLayout { layout, _tmp } = prepare_layout("reconcile_impl_happy").await;
     let mock = make_mock_client(backend_device("dvc_ri1", "happy"));
 
     let version = "v3.4.5";
@@ -22,7 +22,7 @@ async fn happy_path_writes_marker_and_updates_backend() {
 
 #[tokio::test]
 async fn returns_authn_err_when_private_key_missing() {
-    let (layout, _tmp) = prepare_layout("reconcile_impl_no_pk").await;
+    let TempLayout { layout, _tmp } = prepare_layout("reconcile_impl_no_pk").await;
     files::delete(&layout.auth().private_key()).await.unwrap();
 
     let mock = make_mock_client(backend_device("dvc_ri2", "no_pk"));
@@ -37,7 +37,7 @@ async fn returns_authn_err_when_private_key_missing() {
 
 #[tokio::test]
 async fn returns_http_err_when_get_device_fails() {
-    let (layout, _tmp) = prepare_layout("reconcile_impl_get_fail").await;
+    let TempLayout { layout, _tmp } = prepare_layout("reconcile_impl_get_fail").await;
     let mock = make_mock_client(backend_device("dvc_ri3", "get_fail"));
     mock.set_get_device(|| Err(network_err()));
 
@@ -52,7 +52,7 @@ async fn returns_http_err_when_get_device_fails() {
 
 #[tokio::test]
 async fn returns_storage_err_when_reset_fails() {
-    let (layout, _tmp) = prepare_layout("reconcile_impl_reset_fail").await;
+    let TempLayout { layout, _tmp } = prepare_layout("reconcile_impl_reset_fail").await;
     test_files::block_with_dir(&layout.device()).await;
 
     let mock = make_mock_client(backend_device("dvc_ri4", "reset_fail"));
@@ -67,7 +67,7 @@ async fn returns_storage_err_when_reset_fails() {
 
 #[tokio::test]
 async fn returns_http_err_when_update_device_fails() {
-    let (layout, _tmp) = prepare_layout("reconcile_impl_update_fail").await;
+    let TempLayout { layout, _tmp } = prepare_layout("reconcile_impl_update_fail").await;
     let mock = make_mock_client(backend_device("dvc_ri5", "update_fail"));
     mock.set_update_device(|| Err(network_err()));
 
@@ -92,7 +92,7 @@ async fn returns_http_err_when_update_device_fails() {
 
 #[tokio::test]
 async fn preserves_customized_settings() {
-    let (layout, _tmp) = prepare_layout("reconcile_impl_preserves_settings").await;
+    let TempLayout { layout, _tmp } = prepare_layout("reconcile_impl_preserves_settings").await;
 
     let staging = Settings {
         backend: Backend {
@@ -127,7 +127,7 @@ async fn preserves_customized_settings() {
 
 #[tokio::test]
 async fn falls_back_to_defaults_when_settings_missing() {
-    let (layout, _tmp) = prepare_layout("reconcile_impl_settings_missing").await;
+    let TempLayout { layout, _tmp } = prepare_layout("reconcile_impl_settings_missing").await;
 
     let mock = make_mock_client(backend_device("dvc_sm1", "missing"));
     reconcile_impl(mock.as_ref(), &layout, "v1.0.0")
@@ -142,7 +142,7 @@ async fn falls_back_to_defaults_when_settings_missing() {
 
 #[tokio::test]
 async fn falls_back_to_defaults_when_settings_corrupt() {
-    let (layout, _tmp) = prepare_layout("reconcile_impl_settings_corrupt").await;
+    let TempLayout { layout, _tmp } = prepare_layout("reconcile_impl_settings_corrupt").await;
 
     test_files::seed(&layout.settings(), "not-json").await;
 

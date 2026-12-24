@@ -1,7 +1,7 @@
 // internal crates
 use super::*;
 
-pub async fn read_missing<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn read_missing<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -11,7 +11,7 @@ where
     ));
 }
 
-pub async fn read_exists<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn read_exists<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -33,7 +33,7 @@ where
     assert!(entry.last_accessed < after_read);
 }
 
-pub async fn read_optional_missing<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn read_optional_missing<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -42,7 +42,7 @@ where
     assert_eq!(read_value, None);
 }
 
-pub async fn read_optional_exists<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn read_optional_exists<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -63,7 +63,7 @@ where
     assert!(entry.last_accessed < after_read);
 }
 
-pub async fn read_entry_missing<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn read_entry_missing<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -76,7 +76,7 @@ where
     ));
 }
 
-pub async fn read_entry_exists<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn read_entry_exists<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -105,7 +105,7 @@ where
     assert_eq!(read_entry, expected_entry);
 }
 
-pub async fn read_entry_optional_missing<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn read_entry_optional_missing<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -116,7 +116,7 @@ where
     assert!(result.is_none());
 }
 
-pub async fn read_entry_optional_exists<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn read_entry_optional_exists<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {

@@ -8,7 +8,7 @@ use crate::test_utils::mqtt as test_mqtt;
 use miru_daemon::errors::Error;
 use miru_daemon::mqtt::client::{poll, Publish};
 use miru_daemon::mqtt::options::{ConnectAddress, Credentials, Options, Protocol, Timeouts};
-use miru_daemon::mqtt::{Client, ClientI, MQTTError};
+use miru_daemon::mqtt::{ClientI, Connection, MQTTError};
 use miru_daemon::network::MqttHost;
 
 // external crates
@@ -29,7 +29,8 @@ async fn test_mqtt_client() {
         ConnectAddress::new(MqttHost::new("127.0.0.1").unwrap(), Protocol::TCP, 18831).unwrap(),
     );
 
-    let (client, mut eventloop) = Client::new(&options);
+    let mut connection = Connection::new(&options);
+    let client = connection.client;
 
     let topic = "a/unique/topic/string/for/miru";
 
@@ -46,7 +47,7 @@ async fn test_mqtt_client() {
         .await
         .unwrap();
 
-    poll(&mut eventloop).await.unwrap();
+    poll(&mut connection.eventloop).await.unwrap();
 
     client.unsubscribe(topic).await.unwrap();
 
@@ -57,9 +58,9 @@ async fn test_mqtt_client() {
 async fn invalid_broker_url() {
     let options = mqtt_options();
 
-    let (_, mut eventloop) = Client::new(&options);
+    let mut connection = Connection::new(&options);
 
-    let err = poll(&mut eventloop).await.unwrap_err();
+    let err = poll(&mut connection.eventloop).await.unwrap_err();
     assert!(matches!(err, MQTTError::NetworkConnectionErr(_)));
     assert!(err.is_network_conn_err());
 }
@@ -77,9 +78,9 @@ async fn invalid_username_or_password() {
         ConnectAddress::new(MqttHost::new("127.0.0.1").unwrap(), Protocol::TCP, 18832).unwrap(),
     );
 
-    let (_, mut eventloop) = Client::new(&options);
+    let mut connection = Connection::new(&options);
 
-    let err = poll(&mut eventloop).await.unwrap_err();
+    let err = poll(&mut connection.eventloop).await.unwrap_err();
     assert!(matches!(err, MQTTError::AuthenticationErr(_)));
     assert!(err.is_authentication_error());
 }
@@ -87,10 +88,11 @@ async fn invalid_username_or_password() {
 // No broker needed for the tests below — they exercise client-side error paths only.
 #[tokio::test]
 async fn publish_err() {
-    let (client, eventloop) = Client::new(&mqtt_options());
-    drop(eventloop);
+    let connection = Connection::new(&mqtt_options());
+    drop(connection.eventloop);
 
-    let err = client
+    let err = connection
+        .client
         .publish(Publish {
             topic: "test",
             qos: QoS::AtLeastOnce,
@@ -105,10 +107,11 @@ async fn publish_err() {
 
 #[tokio::test]
 async fn subscribe_err() {
-    let (client, eventloop) = Client::new(&mqtt_options());
-    drop(eventloop);
+    let connection = Connection::new(&mqtt_options());
+    drop(connection.eventloop);
 
-    let err = client
+    let err = connection
+        .client
         .subscribe("test", QoS::AtLeastOnce)
         .await
         .unwrap_err();
@@ -118,20 +121,20 @@ async fn subscribe_err() {
 
 #[tokio::test]
 async fn unsubscribe_err() {
-    let (client, eventloop) = Client::new(&mqtt_options());
-    drop(eventloop);
+    let connection = Connection::new(&mqtt_options());
+    drop(connection.eventloop);
 
-    let err = client.unsubscribe("test").await.unwrap_err();
+    let err = connection.client.unsubscribe("test").await.unwrap_err();
     assert!(matches!(err, MQTTError::UnsubscribeErr(_)));
     assert!(err.is_network_conn_err());
 }
 
 #[tokio::test]
 async fn disconnect_err() {
-    let (client, eventloop) = Client::new(&mqtt_options());
-    drop(eventloop);
+    let connection = Connection::new(&mqtt_options());
+    drop(connection.eventloop);
 
-    let err = client.disconnect().await.unwrap_err();
+    let err = connection.client.disconnect().await.unwrap_err();
     assert!(matches!(err, MQTTError::DisconnectErr(_)));
     assert!(err.is_network_conn_err());
 }
@@ -144,7 +147,8 @@ async fn publish_timeout() {
     });
     options.capacity = 1;
 
-    let (client, _eventloop) = Client::new(&options);
+    let connection = Connection::new(&options);
+    let client = connection.client;
 
     client
         .publish(Publish {

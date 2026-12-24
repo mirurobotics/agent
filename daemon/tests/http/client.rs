@@ -10,6 +10,7 @@ use miru_daemon::http::{self, ClientI, HTTPErr};
 
 // external crates
 use axum::http::header;
+use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::Router;
 use serde::Deserialize;
@@ -30,15 +31,15 @@ fn router() -> Router {
 
 const FIXED_DATE: &str = "Tue, 20 Oct 2026 02:58:04 GMT";
 
-async fn fixed_date() -> ([(header::HeaderName, &'static str); 1], &'static str) {
+async fn fixed_date() -> impl IntoResponse {
     ([(header::DATE, FIXED_DATE)], "ok")
 }
 
-async fn cached_date() -> ([(header::HeaderName, &'static str); 2], &'static str) {
+async fn cached_date() -> impl IntoResponse {
     ([(header::DATE, FIXED_DATE), (header::AGE, "600")], "ok")
 }
 
-async fn bad_date() -> ([(header::HeaderName, &'static str); 1], &'static str) {
+async fn bad_date() -> impl IntoResponse {
     ([(header::DATE, "not a date")], "ok")
 }
 
@@ -120,8 +121,8 @@ pub mod execute {
         let client = http::Client::new(&server.base_url).unwrap();
         let url = format!("{}/ok", server.base_url);
         let params = Params::get(&url);
-        let (text, _) = client.execute(params).await.unwrap();
-        assert_eq!(text, "ok");
+        let resp = client.execute(params).await.unwrap();
+        assert_eq!(resp.text, "ok");
     }
 
     #[tokio::test]
@@ -207,8 +208,8 @@ pub mod arc_delegation {
         let client = Arc::new(http::Client::new(&server.base_url).unwrap());
         let url = format!("{}/ok", server.base_url);
         let params = Params::get(&url);
-        let (text, _) = client.execute(params).await.unwrap();
-        assert_eq!(text, "ok");
+        let resp = client.execute(params).await.unwrap();
+        assert_eq!(resp.text, "ok");
     }
 }
 

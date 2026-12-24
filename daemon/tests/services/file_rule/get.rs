@@ -18,12 +18,18 @@ use miru_daemon::services::ServiceErr;
 use miru_daemon::sync::errors::MockErr as SyncMockErr;
 use miru_daemon::sync::SyncErr;
 
-async fn setup(name: &str) -> (test_dirs::TempDir, FileRules) {
+struct Fixture {
+    dir: test_dirs::TempDir,
+    stor: FileRules,
+}
+
+async fn setup(name: &str) -> Fixture {
     let dir = test_dirs::temp(name).unwrap();
-    let (stor, _) = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
+    let stor = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
         .await
-        .unwrap();
-    (dir, stor)
+        .unwrap()
+        .handle;
+    Fixture { dir, stor }
 }
 
 fn backend_value(id: &str) -> backend_client::BaseFileRule {
@@ -90,7 +96,7 @@ pub mod get_file_rule {
 
     #[tokio::test]
     async fn cache_hit_no_backend_call() {
-        let (_dir, stor) = setup("fr_cache_hit").await;
+        let Fixture { dir: _dir, stor } = setup("fr_cache_hit").await;
         let cached = FileRule::from(backend_value("fr_1"));
         stor.write_if_absent("fr_1".to_string(), cached.clone(), |_, _| false)
             .await
@@ -104,7 +110,7 @@ pub mod get_file_rule {
 
     #[tokio::test]
     async fn cache_miss_fetches_and_caches() {
-        let (_dir, stor) = setup("fr_cache_miss").await;
+        let Fixture { dir: _dir, stor } = setup("fr_cache_miss").await;
         let stub = StubBackend::new().with_file_rule(Ok(backend_value("fr_1")));
 
         let result = file_rule_svc::get(&stor, &stub, "fr_1".to_string())
@@ -122,7 +128,7 @@ pub mod get_file_rule {
 
     #[tokio::test]
     async fn backend_errors_propagate_and_cache_nothing() {
-        let (_dir, stor) = setup("fr_backend_errors").await;
+        let Fixture { dir: _dir, stor } = setup("fr_backend_errors").await;
         for (name, err, is_expected) in backend_errors() {
             let stub = StubBackend::new().with_file_rule(Err(err));
 
@@ -140,7 +146,7 @@ pub mod get_file_rule {
 
     #[tokio::test]
     async fn cache_read_failure_errors_without_backend_call() {
-        let (_dir, stor) = setup("fr_cache_read_failure").await;
+        let Fixture { dir: _dir, stor } = setup("fr_cache_read_failure").await;
         stor.shutdown().await.unwrap();
         let stub = StubBackend::new();
 
@@ -151,7 +157,7 @@ pub mod get_file_rule {
 
     #[tokio::test]
     async fn cache_write_failure_still_returns_value() {
-        let (dir, stor) = setup("fr_cache_write_failure").await;
+        let Fixture { dir, stor } = setup("fr_cache_write_failure").await;
         let stor = Arc::new(stor);
         let stub = StubBackend::new()
             .with_file_rule(Ok(backend_value("fr_1")))
@@ -166,9 +172,10 @@ pub mod get_file_rule {
         let result = file_rule_svc::get(&stor, &stub, "fr_1".to_string()).await;
         assert_eq!(result.unwrap(), FileRule::from(backend_value("fr_1")));
 
-        let (reopened, _) = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
+        let reopened = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         assert!(reopened
             .read_optional("fr_1".to_string())
             .await

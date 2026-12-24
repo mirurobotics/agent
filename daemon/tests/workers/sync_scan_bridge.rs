@@ -29,15 +29,18 @@ impl Stores {
     async fn new() -> Self {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
-        let (deployments, _) = disk::Deployments::spawn(64, layout.deployments(), 1000)
+        let deployments = disk::Deployments::spawn(64, layout.deployments(), 1000)
             .await
-            .unwrap();
-        let (releases, _) = disk::Releases::spawn(64, layout.releases(), 1000)
+            .unwrap()
+            .handle;
+        let releases = disk::Releases::spawn(64, layout.releases(), 1000)
             .await
-            .unwrap();
-        let (file_rules, _) = disk::FileRules::spawn(64, layout.file_rules(), 1000)
+            .unwrap()
+            .handle;
+        let file_rules = disk::FileRules::spawn(64, layout.file_rules(), 1000)
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         Self {
             _dir: dir,
             deployments: Arc::new(deployments),
@@ -169,8 +172,7 @@ struct Bridge {
     stores: Arc<Stores>,
     scanner: Arc<MockScanner>,
     syncer: Arc<MockSyncer>,
-    handle: JoinHandle<()>,
-    _shutdown: oneshot::Sender<()>,
+    worker: BridgeWorker,
 }
 
 impl Bridge {
@@ -180,28 +182,32 @@ impl Bridge {
         scanner: Arc<MockScanner>,
         syncer: Arc<MockSyncer>,
     ) -> Bridge {
-        let (handle, shutdown) = spawn_bridge(scanner.clone(), syncer.clone(), stores.clone());
+        let worker = spawn_bridge(scanner.clone(), syncer.clone(), stores.clone());
         Bridge {
             stores,
             scanner,
             syncer,
-            handle,
-            _shutdown: shutdown,
+            worker,
         }
     }
 }
 
 impl Drop for Bridge {
     fn drop(&mut self) {
-        self.handle.abort();
+        self.worker.handle.abort();
     }
+}
+
+struct BridgeWorker {
+    handle: JoinHandle<()>,
+    shutdown_tx: oneshot::Sender<()>,
 }
 
 fn spawn_bridge(
     scanner: Arc<MockScanner>,
     syncer: Arc<MockSyncer>,
     stores: Arc<Stores>,
-) -> (JoinHandle<()>, oneshot::Sender<()>) {
+) -> BridgeWorker {
     let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
     let shutdown_signal = Box::pin(async move {
         let _ = shutdown_rx.await;
@@ -214,7 +220,10 @@ fn spawn_bridge(
     let handle = tokio::spawn(async move {
         sync_scan_bridge::run(scanner.as_ref(), syncer.as_ref(), &storage, shutdown_signal).await;
     });
-    (handle, shutdown_tx)
+    BridgeWorker {
+        handle,
+        shutdown_tx,
+    }
 }
 
 #[path = "sync_scan_bridge_run.rs"]
