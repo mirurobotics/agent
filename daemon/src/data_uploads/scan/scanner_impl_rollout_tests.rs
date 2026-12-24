@@ -7,13 +7,12 @@ use crate::data_uploads::scan::scanner_impl::tests::*;
 // immutable per id, so the deployment is all a re-push can change.
 #[tokio::test]
 async fn update_rules_refreshes_deployment_carrying_state() {
-    let dir = test_dirs::temp("testing").unwrap();
-    let glob = mcap_glob(&dir);
-
-    let clock = StepClock::new(1000);
-    let sink = RecordingSink::new();
-    let mut scanner = new_scanner_with_sink(&clock, &sink);
-    deploy(&mut scanner, vec![upload_rule(DEFAULT_RULE_ID, &glob, 0)]).await;
+    let ScannerFixture {
+        dir,
+        clock,
+        mut scanner,
+        sink,
+    } = single_rule(0).await;
 
     write(&dir, "carry.mcap", b"ccc").await;
     scan_once(&mut scanner).await;
@@ -21,7 +20,7 @@ async fn update_rules_refreshes_deployment_carrying_state() {
     assert_eq!(ledger_count(&scanner).await, 1);
     let delivered_before = sink.count();
 
-    let same_rule = vec![upload_rule(DEFAULT_RULE_ID, &glob, 0)];
+    let same_rule = vec![upload_rule(DEFAULT_RULE_ID, &mcap_glob(&dir), 0)];
     scanner
         .update_rules(deployment("d2"), same_rule)
         .await
