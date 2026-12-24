@@ -29,7 +29,7 @@ impl Fixture {
         let dir = test_dirs::temp(name).unwrap();
         let storage = Arc::new(create_storage(dir.dir()).await);
         let mock_client = Arc::new(MockClient::default());
-        let (token_mngr, _handle) = create_token_manager(dir.dir(), mock_client).await;
+        let token_mngr_actor = create_token_manager(dir.dir(), mock_client).await;
         let (sender, _receiver) = mpsc::channel(1);
         let syncer = Arc::new(Syncer::new(sender));
         let http_client = Arc::new(miru_daemon::http::Client::new("http://localhost:1").unwrap());
@@ -50,7 +50,7 @@ impl Fixture {
             storage,
             http_client,
             syncer,
-            token_mngr: Arc::new(token_mngr),
+            token_mngr: Arc::new(token_mngr_actor.handle),
             event_hub,
             cal_uploader: Arc::new(cal_uploader),
             latest_cals,

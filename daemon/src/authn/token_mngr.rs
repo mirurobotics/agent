@@ -2,6 +2,7 @@
 use std::sync::Arc;
 
 // internal crates
+use crate::actor::SpawnedActor;
 use crate::authn::{errors::*, token, token::Token, token_mngr_impl::TokenManagerImpl};
 use crate::filesys::{file::File, state_file::StateFile};
 use crate::http;
@@ -10,7 +11,6 @@ use crate::trace;
 // external crates
 use tokio::sync::mpsc::{self, Receiver, Sender};
 use tokio::sync::oneshot;
-use tokio::task::JoinHandle;
 use tracing::{error, info};
 
 macro_rules! dispatch {
@@ -111,7 +111,7 @@ impl TokenManager {
         token_file: TokenFile,
         private_key_file: File,
         public_key_file: File,
-    ) -> Result<(Self, JoinHandle<()>), AuthnErr> {
+    ) -> Result<SpawnedActor<Self>, AuthnErr> {
         let (sender, receiver) = mpsc::channel(buffer_size);
         let worker = Worker {
             token_mngr: TokenManagerImpl::new(
@@ -122,8 +122,10 @@ impl TokenManager {
             )?,
             receiver,
         };
-        let worker_handle = tokio::spawn(worker.run());
-        Ok((Self { sender }, worker_handle))
+        Ok(SpawnedActor {
+            handle: Self { sender },
+            worker_task: tokio::spawn(worker.run()),
+        })
     }
 
     async fn send_command<R>(

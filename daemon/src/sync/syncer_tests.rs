@@ -59,8 +59,8 @@ impl Fixture {
     async fn new_with_backoff(name: &str, backoff: cooldown::Backoff) -> Self {
         let dir = test_dirs::temp(name).unwrap();
         let auth_client = Arc::new(MockClient::default());
-        let (token_mngr, _) = create_token_manager(dir.dir(), auth_client.clone()).await;
-        let token_mngr = Arc::new(token_mngr);
+        let token_mngr_actor = create_token_manager(dir.dir(), auth_client.clone()).await;
+        let token_mngr = Arc::new(token_mngr_actor.handle);
         let http_client = Arc::new(MockClient::default());
         let storage = Arc::new(create_storage(dir.dir()).await);
         let sys_metadata_cache = dir.file("system_metadata.json");
@@ -173,7 +173,7 @@ pub mod shutdown {
     async fn shutdown() {
         let dir = test_dirs::temp("spawn").unwrap();
         let auth_client = Arc::new(MockClient::default());
-        let (token_mngr, _) = create_token_manager(dir.dir(), auth_client.clone()).await;
+        let token_mngr_actor = create_token_manager(dir.dir(), auth_client.clone()).await;
 
         let storage = Arc::new(create_storage(dir.dir()).await);
 
@@ -188,7 +188,7 @@ pub mod shutdown {
             SyncerArgs {
                 storage: storage.clone(),
                 http_client: http_client.clone(),
-                token_mngr: Arc::new(token_mngr),
+                token_mngr: Arc::new(token_mngr_actor.handle),
                 deploy_opts: apply::DeployOpts {
                     retry_policy: fsm::RetryPolicy::default(),
                 },

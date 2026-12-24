@@ -14,7 +14,13 @@ use miru_daemon::http;
 use chrono::{Duration, Utc};
 use tokio::task::JoinHandle;
 
-async fn setup(mock_client: MockClient) -> (test_dirs::TempDir, TokenManager, JoinHandle<()>) {
+struct Fixture {
+    dir: test_dirs::TempDir,
+    token_mngr: TokenManager,
+    worker_task: JoinHandle<()>,
+}
+
+async fn setup(mock_client: MockClient) -> Fixture {
     let dir = test_dirs::temp("testing").unwrap();
     let token_file = TokenFile::new_with_default(dir.file("token.json"), Token::default())
         .await
@@ -27,7 +33,7 @@ async fn setup(mock_client: MockClient) -> (test_dirs::TempDir, TokenManager, Jo
     files::write_string(&public_key_file, "public_key", WriteOptions::default())
         .await
         .unwrap();
-    let (token_mngr, worker_handle) = TokenManager::spawn(
+    let actor = TokenManager::spawn(
         32,
         Arc::new(mock_client),
         token_file,
@@ -35,12 +41,14 @@ async fn setup(mock_client: MockClient) -> (test_dirs::TempDir, TokenManager, Jo
         public_key_file,
     )
     .unwrap();
-    (dir, token_mngr, worker_handle)
+    Fixture {
+        dir,
+        token_mngr: actor.handle,
+        worker_task: actor.worker_task,
+    }
 }
 
-async fn setup_with_rsa(
-    mock_client: MockClient,
-) -> (test_dirs::TempDir, TokenManager, JoinHandle<()>) {
+async fn setup_with_rsa(mock_client: MockClient) -> Fixture {
     let dir = test_dirs::temp("testing").unwrap();
     let token_file = TokenFile::new_with_default(dir.file("token.json"), Token::default())
         .await
@@ -55,7 +63,7 @@ async fn setup_with_rsa(
     )
     .await
     .unwrap();
-    let (token_mngr, worker_handle) = TokenManager::spawn(
+    let actor = TokenManager::spawn(
         32,
         Arc::new(mock_client),
         token_file,
@@ -63,7 +71,11 @@ async fn setup_with_rsa(
         public_key_file,
     )
     .unwrap();
-    (dir, token_mngr, worker_handle)
+    Fixture {
+        dir,
+        token_mngr: actor.handle,
+        worker_task: actor.worker_task,
+    }
 }
 
 pub mod spawn {
@@ -145,9 +157,9 @@ pub mod spawn {
 
     #[tokio::test]
     async fn success() {
-        let (_dir, token_mngr, worker_handle) = setup_with_rsa(MockClient::default()).await;
-        token_mngr.shutdown().await.unwrap();
-        worker_handle.await.unwrap();
+        let fixture = setup_with_rsa(MockClient::default()).await;
+        fixture.token_mngr.shutdown().await.unwrap();
+        fixture.worker_task.await.unwrap();
     }
 }
 
@@ -156,18 +168,18 @@ pub mod shutdown {
 
     #[tokio::test]
     async fn shutdown() {
-        let (_dir, token_mngr, worker_handle) = setup(MockClient::default()).await;
-        token_mngr.shutdown().await.unwrap();
-        worker_handle.await.unwrap();
+        let fixture = setup(MockClient::default()).await;
+        fixture.token_mngr.shutdown().await.unwrap();
+        fixture.worker_task.await.unwrap();
     }
 
     #[tokio::test]
     async fn after_shutdown() {
-        let (_dir, token_mngr, worker_handle) = setup(MockClient::default()).await;
-        token_mngr.shutdown().await.unwrap();
-        worker_handle.await.unwrap();
+        let fixture = setup(MockClient::default()).await;
+        fixture.token_mngr.shutdown().await.unwrap();
+        fixture.worker_task.await.unwrap();
 
-        let result = token_mngr.shutdown().await;
+        let result = fixture.token_mngr.shutdown().await;
         assert!(matches!(result, Err(AuthnErr::SendActorMessageErr(_))));
     }
 }
@@ -177,20 +189,20 @@ pub mod get_token {
 
     #[tokio::test]
     async fn success() {
-        let (_dir, token_mngr, worker_handle) = setup(MockClient::default()).await;
-        let token = token_mngr.get_token().await.unwrap();
+        let fixture = setup(MockClient::default()).await;
+        let token = fixture.token_mngr.get_token().await.unwrap();
         assert_eq!(token.as_ref(), &Token::default());
-        token_mngr.shutdown().await.unwrap();
-        worker_handle.await.unwrap();
+        fixture.token_mngr.shutdown().await.unwrap();
+        fixture.worker_task.await.unwrap();
     }
 
     #[tokio::test]
     async fn after_shutdown() {
-        let (_dir, token_mngr, worker_handle) = setup(MockClient::default()).await;
-        token_mngr.shutdown().await.unwrap();
-        worker_handle.await.unwrap();
+        let fixture = setup(MockClient::default()).await;
+        fixture.token_mngr.shutdown().await.unwrap();
+        fixture.worker_task.await.unwrap();
 
-        let result = token_mngr.get_token().await;
+        let result = fixture.token_mngr.get_token().await;
         assert!(matches!(result, Err(AuthnErr::SendActorMessageErr(_))));
     }
 }
@@ -203,12 +215,12 @@ pub mod arc_delegation {
 
     #[tokio::test]
     async fn get_token_via_arc() {
-        let (_dir, token_mngr, worker_handle) = setup(MockClient::default()).await;
-        let arc_mngr = Arc::new(token_mngr);
+        let fixture = setup(MockClient::default()).await;
+        let arc_mngr = Arc::new(fixture.token_mngr);
         let token = arc_mngr.get_token().await.unwrap();
         assert_eq!(token.as_ref(), &Token::default());
         arc_mngr.shutdown().await.unwrap();
-        worker_handle.await.unwrap();
+        fixture.worker_task.await.unwrap();
     }
 
     #[tokio::test]
@@ -223,20 +235,20 @@ pub mod arc_delegation {
             }),
             ..Default::default()
         };
-        let (_dir, token_mngr, worker_handle) = setup_with_rsa(mock_client).await;
-        let arc_mngr = Arc::new(token_mngr);
+        let fixture = setup_with_rsa(mock_client).await;
+        let arc_mngr = Arc::new(fixture.token_mngr);
         arc_mngr.refresh_token().await.unwrap();
         let token = arc_mngr.get_token().await.unwrap();
         assert_eq!(token.token, "arc-token");
         arc_mngr.shutdown().await.unwrap();
-        worker_handle.await.unwrap();
+        fixture.worker_task.await.unwrap();
     }
 
     #[tokio::test]
     async fn shutdown_via_arc() {
-        let (_dir, token_mngr, worker_handle) = setup(MockClient::default()).await;
-        let arc_mngr = Arc::new(token_mngr);
+        let fixture = setup(MockClient::default()).await;
+        let arc_mngr = Arc::new(fixture.token_mngr);
         arc_mngr.shutdown().await.unwrap();
-        worker_handle.await.unwrap();
+        fixture.worker_task.await.unwrap();
     }
 }

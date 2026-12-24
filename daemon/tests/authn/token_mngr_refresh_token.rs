@@ -3,11 +3,11 @@ use super::*;
 
 #[tokio::test]
 async fn after_shutdown() {
-    let (_dir, token_mngr, worker_handle) = setup(MockClient::default()).await;
-    token_mngr.shutdown().await.unwrap();
-    worker_handle.await.unwrap();
+    let fixture = setup(MockClient::default()).await;
+    fixture.token_mngr.shutdown().await.unwrap();
+    fixture.worker_task.await.unwrap();
 
-    let result = token_mngr.refresh_token().await;
+    let result = fixture.token_mngr.refresh_token().await;
     assert!(matches!(result, Err(AuthnErr::SendActorMessageErr(_))));
 }
 
@@ -22,12 +22,12 @@ async fn invalid_timestamp() {
         }),
         ..Default::default()
     };
-    let (_dir, token_mngr, worker_handle) = setup_with_rsa(mock_client).await;
+    let fixture = setup_with_rsa(mock_client).await;
 
-    let result = token_mngr.refresh_token().await.unwrap_err();
+    let result = fixture.token_mngr.refresh_token().await.unwrap_err();
     assert!(matches!(result, AuthnErr::TimestampConversionErr(_)));
-    token_mngr.shutdown().await.unwrap();
-    worker_handle.await.unwrap();
+    fixture.token_mngr.shutdown().await.unwrap();
+    fixture.worker_task.await.unwrap();
 }
 
 #[tokio::test]
@@ -41,12 +41,12 @@ async fn invalid_private_key() {
         }),
         ..Default::default()
     };
-    let (_dir, token_mngr, worker_handle) = setup(mock_client).await;
+    let fixture = setup(mock_client).await;
 
-    let result = token_mngr.refresh_token().await.unwrap_err();
+    let result = fixture.token_mngr.refresh_token().await.unwrap_err();
     assert!(matches!(result, AuthnErr::CryptErr(_)));
-    token_mngr.shutdown().await.unwrap();
-    worker_handle.await.unwrap();
+    fixture.token_mngr.shutdown().await.unwrap();
+    fixture.worker_task.await.unwrap();
 }
 
 #[tokio::test]
@@ -55,12 +55,12 @@ async fn http_client_error() {
         issue_device_token_fn: Box::new(|| Err(app_err())),
         ..Default::default()
     };
-    let (_dir, token_mngr, worker_handle) = setup_with_rsa(mock_client).await;
+    let fixture = setup_with_rsa(mock_client).await;
 
-    let result = token_mngr.refresh_token().await.unwrap_err();
+    let result = fixture.token_mngr.refresh_token().await.unwrap_err();
     assert!(matches!(result, AuthnErr::HTTPErr(_)));
-    token_mngr.shutdown().await.unwrap();
-    worker_handle.await.unwrap();
+    fixture.token_mngr.shutdown().await.unwrap();
+    fixture.worker_task.await.unwrap();
 }
 
 #[tokio::test]
@@ -75,14 +75,14 @@ async fn success() {
         }),
         ..Default::default()
     };
-    let (_dir, token_mngr, worker_handle) = setup_with_rsa(mock_client).await;
+    let fixture = setup_with_rsa(mock_client).await;
 
-    token_mngr.refresh_token().await.unwrap();
-    let token = token_mngr.get_token().await.unwrap();
+    fixture.token_mngr.refresh_token().await.unwrap();
+    let token = fixture.token_mngr.get_token().await.unwrap();
     assert_eq!(token.token, "token");
     assert_eq!(token.expires_at, expires_at);
-    token_mngr.shutdown().await.unwrap();
-    worker_handle.await.unwrap();
+    fixture.token_mngr.shutdown().await.unwrap();
+    fixture.worker_task.await.unwrap();
 }
 
 #[tokio::test]
@@ -97,19 +97,22 @@ async fn success_token_file_deleted() {
         }),
         ..Default::default()
     };
-    let (dir, token_mngr, worker_handle) = setup_with_rsa(mock_client).await;
+    let fixture = setup_with_rsa(mock_client).await;
 
-    files::delete(&dir.file("token.json")).await.unwrap();
+    files::delete(&fixture.dir.file("token.json"))
+        .await
+        .unwrap();
 
-    token_mngr
+    fixture
+        .token_mngr
         .refresh_token()
         .await
         .expect("the refresh should use the token in memory");
-    let token = token_mngr.get_token().await.unwrap();
+    let token = fixture.token_mngr.get_token().await.unwrap();
     assert_eq!(token.token, "token");
     assert_eq!(token.expires_at, expires_at);
-    token_mngr.shutdown().await.unwrap();
-    worker_handle.await.unwrap();
+    fixture.token_mngr.shutdown().await.unwrap();
+    fixture.worker_task.await.unwrap();
 }
 
 #[tokio::test]
@@ -126,15 +129,15 @@ async fn sequential_refreshes_update_token() {
         }),
         ..Default::default()
     };
-    let (_dir, token_mngr, worker_handle) = setup_with_rsa(mock_client).await;
+    let fixture = setup_with_rsa(mock_client).await;
 
-    token_mngr.refresh_token().await.unwrap();
-    let token = token_mngr.get_token().await.unwrap();
+    fixture.token_mngr.refresh_token().await.unwrap();
+    let token = fixture.token_mngr.get_token().await.unwrap();
     assert_eq!(token.token, "token-0");
 
-    token_mngr.refresh_token().await.unwrap();
-    let token = token_mngr.get_token().await.unwrap();
+    fixture.token_mngr.refresh_token().await.unwrap();
+    let token = fixture.token_mngr.get_token().await.unwrap();
     assert_eq!(token.token, "token-1");
-    token_mngr.shutdown().await.unwrap();
-    worker_handle.await.unwrap();
+    fixture.token_mngr.shutdown().await.unwrap();
+    fixture.worker_task.await.unwrap();
 }
