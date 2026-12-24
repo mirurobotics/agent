@@ -165,6 +165,27 @@ async fn resume_all_landed_uploads_nothing() {
     assert_complete_manifest(&s3.replay, &[(1, "landed-1"), (2, "landed-2")]);
 }
 
+#[tokio::test]
+async fn resume_uploads_a_listed_part_without_an_etag_again() {
+    let temp_file = two_part_file().await;
+    let src = source_of(&temp_file).await;
+    let listed = list_parts_xml(&[(1, "\"landed-1\"", PART_SIZE), (2, "", 1024)], None)
+        .replace("<ETag></ETag>", "");
+
+    let s3 = store_with(vec![
+        ReplayEvent::new(list_parts_req(), resp_xml(200, &listed)),
+        ReplayEvent::new(upload_part_req(2), upload_part_resp("\"fresh-2\"")),
+        ReplayEvent::new(complete_req(), complete_resp()),
+    ]);
+
+    s3.store
+        .resume_multipart_upload(src, &obj("big.bin"), UPLOAD_ID)
+        .await
+        .unwrap();
+
+    assert_complete_manifest(&s3.replay, &[(1, "landed-1"), (2, "fresh-2")]);
+}
+
 async fn two_part_file() -> test_files::TempFile {
     let bytes = vec![7u8; (PART_SIZE + 1024) as usize];
     temp_file_with(&bytes).await
