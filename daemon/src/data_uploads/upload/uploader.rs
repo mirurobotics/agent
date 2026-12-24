@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 // internal crates
+use crate::actor::SpawnedActor;
 use crate::data_uploads::{
     retention::DeleterExt,
     upload::{
@@ -21,7 +22,6 @@ use crate::trace;
 use chrono::{DateTime, Utc};
 use tokio::sync::mpsc::{self, Receiver, Sender};
 use tokio::sync::oneshot;
-use tokio::task::JoinHandle;
 use tokio::time::Instant;
 use tracing::{error, info};
 
@@ -228,7 +228,7 @@ impl Uploader {
         snapshot_file: Option<QueueSnapshotFile>,
         sleep_fn: F,
         now_fn: N,
-    ) -> Result<(Self, JoinHandle<()>), UploadErr>
+    ) -> Result<SpawnedActor<Self>, UploadErr>
     where
         ExecutorT: UploadExecutor + 'static,
         D: DeleterExt + 'static,
@@ -242,8 +242,10 @@ impl Uploader {
             uploader: UploaderImpl::new(executor, deleter, options, snapshot_file, now_fn),
             sleep_fn,
         };
-        let worker_handle = tokio::spawn(worker.run());
-        Ok((Self { sender }, worker_handle))
+        Ok(SpawnedActor {
+            handle: Self { sender },
+            worker_task: tokio::spawn(worker.run()),
+        })
     }
 
     async fn send_command<R>(

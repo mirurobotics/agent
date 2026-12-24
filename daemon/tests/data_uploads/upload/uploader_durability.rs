@@ -11,7 +11,8 @@ async fn job_stays_on_disk_during_attempt() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     let (release_tx, release_rx) = oneshot::channel();
     mock.push_step(MockStep::Hang(release_rx));
-    let (uploader, handle) = spawn_persisted(mock.clone(), open(&path).await);
+    let uploader_actor = spawn_persisted(mock.clone(), open(&path).await);
+    let uploader = uploader_actor.handle;
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
@@ -20,7 +21,7 @@ async fn job_stays_on_disk_during_attempt() {
 
     release_tx.send(Ok(())).unwrap();
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(uploader_actor.worker_task).await.unwrap();
 }
 
 #[tokio::test]
@@ -30,7 +31,8 @@ async fn confirmed_job_leaves_disk() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     let (release_tx, release_rx) = oneshot::channel();
     mock.push_step(MockStep::Hang(release_rx));
-    let (uploader, handle) = spawn_persisted(mock.clone(), open(&path).await);
+    let uploader_actor = spawn_persisted(mock.clone(), open(&path).await);
+    let uploader = uploader_actor.handle;
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
@@ -40,7 +42,7 @@ async fn confirmed_job_leaves_disk() {
     assert!(on_disk(&path).await.is_empty());
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(uploader_actor.worker_task).await.unwrap();
 }
 
 #[tokio::test]
@@ -50,12 +52,13 @@ async fn shutdown_mid_attempt_leaves_job_queued() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     let (_release_tx, release_rx) = oneshot::channel();
     mock.push_step(MockStep::Hang(release_rx));
-    let (uploader, handle) = spawn_persisted(mock.clone(), open(&path).await);
+    let uploader_actor = spawn_persisted(mock.clone(), open(&path).await);
+    let uploader = uploader_actor.handle;
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(uploader_actor.worker_task).await.unwrap();
 
     assert_eq!(on_disk(&path).await, vec!["sha256:a.log".to_string()]);
 }
@@ -69,15 +72,17 @@ async fn restart_resumes_the_interrupted_job() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     let (_release_tx, release_rx) = oneshot::channel();
     mock.push_step(MockStep::Hang(release_rx));
-    let (uploader, handle) = spawn_persisted(mock.clone(), open(&path).await);
+    let uploader_actor = spawn_persisted(mock.clone(), open(&path).await);
+    let uploader = uploader_actor.handle;
     timed(uploader.enqueue(job.clone())).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(uploader_actor.worker_task).await.unwrap();
 
     let (mock2, mut started2_rx) = MockUploadExecutor::new();
     mock2.push_step(MockStep::Ok);
-    let (uploader2, handle2) = spawn_persisted(mock2.clone(), open(&path).await);
+    let uploader2_actor = spawn_persisted(mock2.clone(), open(&path).await);
+    let uploader2 = uploader2_actor.handle;
     timed(started2_rx.recv()).await.unwrap();
     await_drained(&uploader2).await;
 
@@ -85,7 +90,7 @@ async fn restart_resumes_the_interrupted_job() {
     assert!(on_disk(&path).await.is_empty());
 
     timed(uploader2.shutdown()).await.unwrap();
-    timed(handle2).await.unwrap();
+    timed(uploader2_actor.worker_task).await.unwrap();
 }
 
 #[tokio::test]
@@ -98,7 +103,8 @@ async fn saved_upload_reaches_disk_mid_attempt() {
         upload_checkpoint(),
         Box::new(MockStep::Hang(release_rx)),
     ));
-    let (uploader, handle) = spawn_persisted(mock.clone(), open(&path).await);
+    let uploader_actor = spawn_persisted(mock.clone(), open(&path).await);
+    let uploader = uploader_actor.handle;
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
@@ -108,7 +114,7 @@ async fn saved_upload_reaches_disk_mid_attempt() {
     assert_eq!(saved, Some(upload_checkpoint()));
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(uploader_actor.worker_task).await.unwrap();
 }
 
 #[tokio::test]
@@ -122,7 +128,8 @@ async fn failed_attempt_requeues_with_its_saved_upload() {
         Box::new(MockStep::Err),
     ));
     mock.push_step(MockStep::Ok);
-    let (uploader, handle, _sleeps) = spawn_persisted_with_clock(mock.clone(), open(&path).await);
+    let clocked = spawn_persisted_with_clock(mock.clone(), open(&path).await);
+    let uploader = clocked.actor.handle;
 
     timed(uploader.enqueue(job.clone())).await.unwrap();
     await_drained(&uploader).await;
@@ -132,7 +139,7 @@ async fn failed_attempt_requeues_with_its_saved_upload() {
     assert_eq!(mock.recorded_calls(), vec![job, expected]);
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
 }
 
 #[tokio::test]
@@ -141,7 +148,8 @@ async fn terminal_failure_removes_job_from_disk() {
     let path = dir.to_dir().file("upload_queue.json");
     let (mock, mut started_rx) = MockUploadExecutor::new();
     mock.push_step(MockStep::TerminalErr);
-    let (uploader, handle) = spawn_persisted(mock.clone(), open(&path).await);
+    let uploader_actor = spawn_persisted(mock.clone(), open(&path).await);
+    let uploader = uploader_actor.handle;
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
@@ -150,13 +158,13 @@ async fn terminal_failure_removes_job_from_disk() {
     assert!(on_disk(&path).await.is_empty());
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(uploader_actor.worker_task).await.unwrap();
 }
 
 fn spawn_persisted(
     mock: Arc<MockUploadExecutor>,
     snapshot: QueueSnapshotFile,
-) -> (Uploader, JoinHandle<()>) {
+) -> SpawnedActor<Uploader> {
     Uploader::spawn(
         16,
         mock,
@@ -187,17 +195,18 @@ async fn deadline_past_max_backoff_pulled_back_before_sleep() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     mock.push_step(MockStep::Ok);
 
-    let (uploader, handle, sleeps) = spawn_persisted_with_clock(mock.clone(), open(&path).await);
+    let clocked = spawn_persisted_with_clock(mock.clone(), open(&path).await);
+    let uploader = clocked.actor.handle;
 
     timed(started_rx.recv()).await.unwrap();
     assert_eq!(
-        *sleeps.lock().unwrap(),
+        *clocked.sleeps.lock().unwrap(),
         vec![Duration::from_secs(3600)],
         "the stranded deadline should have been pulled back to the horizon"
     );
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
 }
 
 #[tokio::test]
@@ -208,17 +217,18 @@ async fn a_deadline_inside_the_max_backoff_is_left_alone() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     mock.push_step(MockStep::Ok);
 
-    let (uploader, handle, sleeps) = spawn_persisted_with_clock(mock.clone(), open(&path).await);
+    let clocked = spawn_persisted_with_clock(mock.clone(), open(&path).await);
+    let uploader = clocked.actor.handle;
 
     timed(started_rx.recv()).await.unwrap();
-    let waited = sleeps.lock().unwrap().first().copied().unwrap();
+    let waited = clocked.sleeps.lock().unwrap().first().copied().unwrap();
     assert!(
         waited > Duration::from_secs(30) && waited <= Duration::from_secs(60),
         "an in-range backoff must be honored, waited {waited:?}"
     );
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
 }
 
 async fn seed(path: &File, deadline: DateTime<Utc>) -> Job {
@@ -241,14 +251,13 @@ async fn seed(path: &File, deadline: DateTime<Utc>) -> Job {
 fn spawn_persisted_with_clock(
     mock: Arc<MockUploadExecutor>,
     snapshot: QueueSnapshotFile,
-) -> (Uploader, JoinHandle<()>, Arc<Mutex<Vec<Duration>>>) {
-    let (uploader, handle, sleeps, _clock) = spawn_with_deleter(
+) -> ClockedUploader {
+    spawn_with_deleter(
         mock,
         MockDeleter::new(),
         UploaderOptions::default(),
         Some(snapshot),
-    );
-    (uploader, handle, sleeps)
+    )
 }
 
 async fn open(path: &File) -> QueueSnapshotFile {

@@ -15,7 +15,8 @@ async fn network_failures_never_drop_job() {
         },
         ..UploaderOptions::default()
     };
-    let (uploader, handle, _sleeps) = spawn_with_test_clock(mock.clone(), options);
+    let clocked = spawn_with_test_clock(mock.clone(), options);
+    let uploader = clocked.actor.handle;
     let job = make_job("a.log");
 
     timed(uploader.enqueue(job.clone())).await.unwrap();
@@ -25,7 +26,7 @@ async fn network_failures_never_drop_job() {
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
     assert_eq!(mock.recorded_calls(), vec![job; 7]);
 }
 
@@ -46,7 +47,8 @@ async fn network_failure_uses_flat_cooldown() {
         },
         ..UploaderOptions::default()
     };
-    let (uploader, handle, sleeps) = spawn_with_test_clock(mock.clone(), options);
+    let clocked = spawn_with_test_clock(mock.clone(), options);
+    let uploader = clocked.actor.handle;
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     for _ in 0..3 {
@@ -54,9 +56,9 @@ async fn network_failure_uses_flat_cooldown() {
     }
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
     assert_eq!(
-        *sleeps.lock().unwrap(),
+        *clocked.sleeps.lock().unwrap(),
         vec![Duration::from_secs(1), Duration::from_secs(1)],
         "a network failure should wait the flat base period, not [1s, 2s]"
     );
@@ -69,8 +71,8 @@ async fn network_failure_requeues_at_tail() {
     mock.push_step(MockStep::Hang(release_rx));
     mock.push_step(MockStep::Ok);
     mock.push_step(MockStep::Ok);
-    let (uploader, handle, _sleeps) =
-        spawn_with_test_clock(mock.clone(), UploaderOptions::default());
+    let clocked = spawn_with_test_clock(mock.clone(), UploaderOptions::default());
+    let uploader = clocked.actor.handle;
     let job_a = make_job("a.log");
     let job_b = make_job("b.log");
 
@@ -83,7 +85,7 @@ async fn network_failure_requeues_at_tail() {
     }
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
     assert_eq!(
         mock.recorded_calls(),
         vec![job_a.clone(), job_b, job_a],
@@ -120,7 +122,8 @@ async fn network_failures_do_not_consume_attempt_budget() {
         },
         ..UploaderOptions::default()
     };
-    let (uploader, handle, _sleeps) = spawn_with_test_clock(mock.clone(), options);
+    let clocked = spawn_with_test_clock(mock.clone(), options);
+    let uploader = clocked.actor.handle;
     let job_a = make_job("a.log");
     let job_b = make_job("b.log");
 
@@ -133,7 +136,7 @@ async fn network_failures_do_not_consume_attempt_budget() {
     timed(started_rx.recv()).await.unwrap();
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
     let mut expected = vec![job_a; 5];
     expected.push(job_b);
     assert_eq!(mock.recorded_calls(), expected);
@@ -144,8 +147,8 @@ async fn network_failure_past_max_job_age_drops_job() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     mock.push_step(MockStep::NetworkErr);
     mock.push_step(MockStep::Ok);
-    let (uploader, handle, _sleeps) =
-        spawn_with_test_clock(mock.clone(), UploaderOptions::default());
+    let clocked = spawn_with_test_clock(mock.clone(), UploaderOptions::default());
+    let uploader = clocked.actor.handle;
     let mut job_a = make_job("a.log");
     job_a.first_observed_at = Utc::now() - TimeDelta::days(8);
     let job_b = make_job("b.log");
@@ -158,6 +161,6 @@ async fn network_failure_past_max_job_age_drops_job() {
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
     assert_eq!(mock.recorded_calls(), vec![job_a, job_b]);
 }
