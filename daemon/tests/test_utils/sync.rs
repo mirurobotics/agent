@@ -37,28 +37,34 @@ pub async fn create_token_manager(
 }
 
 pub async fn create_storage(dir: &filesys::Dir) -> Storage {
-    let (cfg_inst_stor, _) = CfgInsts::spawn(16, dir.file("cfg_inst_cache.json"), 1000)
+    let cfg_inst_stor = CfgInsts::spawn(16, dir.file("cfg_inst_cache.json"), 1000)
         .await
-        .unwrap();
-    let (content_stor, _) = CfgInstContent::spawn(16, dir.subdir("cfg_inst_content_cache"), 1000)
+        .unwrap()
+        .handle;
+    let content_stor = CfgInstContent::spawn(16, dir.subdir("cfg_inst_content_cache"), 1000)
         .await
-        .unwrap();
-    let (deployment_stor, _) = Deployments::spawn(16, dir.file("deployment_cache.json"), 1000)
+        .unwrap()
+        .handle;
+    let deployment_stor = Deployments::spawn(16, dir.file("deployment_cache.json"), 1000)
         .await
-        .unwrap();
+        .unwrap()
+        .handle;
     let (device_stor, _) =
         disk::Device::spawn_with_default(64, dir.file("device.json"), Device::default())
             .await
             .unwrap();
-    let (release_stor, _) = Releases::spawn(16, dir.file("releases_cache.json"), 1000)
+    let release_stor = Releases::spawn(16, dir.file("releases_cache.json"), 1000)
         .await
-        .unwrap();
-    let (git_commit_stor, _) = GitCommits::spawn(16, dir.file("git_commits_cache.json"), 1000)
+        .unwrap()
+        .handle;
+    let git_commit_stor = GitCommits::spawn(16, dir.file("git_commits_cache.json"), 1000)
         .await
-        .unwrap();
-    let (file_rule_stor, _) = FileRules::spawn(16, dir.file("file_rules_cache.json"), 1000)
+        .unwrap()
+        .handle;
+    let file_rule_stor = FileRules::spawn(16, dir.file("file_rules_cache.json"), 1000)
         .await
-        .unwrap();
+        .unwrap()
+        .handle;
 
     Storage {
         device: Arc::new(device_stor),

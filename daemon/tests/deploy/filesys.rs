@@ -23,14 +23,15 @@ impl Fixture {
         let temp_dir = test_dirs::temp("deploy-filesys-test").unwrap();
         let resources_dir = temp_dir.subdir("resources");
 
-        let (cfg_inst_index, _) =
-            disk::CfgInsts::spawn(16, resources_dir.file("ci_index.json"), 1000)
-                .await
-                .unwrap();
-        let (cfg_inst_content, _) =
+        let cfg_inst_index = disk::CfgInsts::spawn(16, resources_dir.file("ci_index.json"), 1000)
+            .await
+            .unwrap()
+            .handle;
+        let cfg_inst_content =
             disk::CfgInstContent::spawn(16, resources_dir.subdir("content"), 1000)
                 .await
-                .unwrap();
+                .unwrap()
+                .handle;
 
         Self {
             cfg_inst_index,

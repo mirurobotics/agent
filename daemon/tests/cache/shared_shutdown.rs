@@ -1,10 +1,10 @@
 // internal crates
 use super::*;
 
-pub async fn shutdown<ImplT>((_tmp, cache, worker_handle): SpawnedCache<ImplT>)
+pub async fn shutdown<ImplT>(fixture: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
-    cache.shutdown().await.unwrap();
-    worker_handle.await.unwrap();
+    fixture.cache.shutdown().await.unwrap();
+    fixture.worker_task.await.unwrap();
 }

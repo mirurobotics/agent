@@ -69,15 +69,18 @@ mod tests {
         async fn new() -> Self {
             let dir = test_dirs::temp("testing").unwrap();
             let layout = Layout::new(dir.to_dir());
-            let (deployments, _) = disk::Deployments::spawn(64, layout.deployments(), 1000)
+            let deployments = disk::Deployments::spawn(64, layout.deployments(), 1000)
                 .await
-                .unwrap();
-            let (releases, _) = disk::Releases::spawn(64, layout.releases(), 1000)
+                .unwrap()
+                .handle;
+            let releases = disk::Releases::spawn(64, layout.releases(), 1000)
                 .await
-                .unwrap();
-            let (file_rules, _) = disk::FileRules::spawn(64, layout.file_rules(), 1000)
+                .unwrap()
+                .handle;
+            let file_rules = disk::FileRules::spawn(64, layout.file_rules(), 1000)
                 .await
-                .unwrap();
+                .unwrap()
+                .handle;
             Self {
                 _dir: dir,
                 deployments,

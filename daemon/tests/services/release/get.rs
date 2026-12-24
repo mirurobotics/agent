@@ -19,12 +19,14 @@ use miru_daemon::sync::SyncErr;
 
 async fn setup(name: &str) -> (test_dirs::TempDir, Releases, FileRules) {
     let dir = test_dirs::temp(name).unwrap();
-    let (rls_stor, _) = Releases::spawn(16, dir.file("releases.json"), 1000)
+    let rls_stor = Releases::spawn(16, dir.file("releases.json"), 1000)
         .await
-        .unwrap();
-    let (fr_stor, _) = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
+        .unwrap()
+        .handle;
+    let fr_stor = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
         .await
-        .unwrap();
+        .unwrap()
+        .handle;
     (dir, rls_stor, fr_stor)
 }
 

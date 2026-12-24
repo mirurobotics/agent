@@ -96,9 +96,10 @@ mod tests {
     async fn deployments() -> (test_dirs::TempDir, disk::Deployments) {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
-        let (deployments, _) = disk::Deployments::spawn(64, layout.deployments(), 1000)
+        let deployments = disk::Deployments::spawn(64, layout.deployments(), 1000)
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         (dir, deployments)
     }
 }
