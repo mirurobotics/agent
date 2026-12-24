@@ -8,9 +8,14 @@ use miru_daemon::models::{
 // external crates
 use chrono::{DateTime, Utc};
 
+struct Fixture {
+    _dir: test_dirs::TempDir,
+    storage: Storage,
+}
+
 #[tokio::test]
 async fn write_then_read_round_trips() {
-    let (_tmp, storage) = init_storage().await;
+    let Fixture { _dir, storage } = init_storage().await;
     let original = rule(
         "upl_rule_1",
         "sha256:aaa",
@@ -37,7 +42,7 @@ async fn write_then_read_round_trips() {
 
 #[tokio::test]
 async fn write_if_absent_does_not_overwrite_existing() {
-    let (_tmp, storage) = init_storage().await;
+    let Fixture { _dir, storage } = init_storage().await;
     let first = rule("upl_rule_x", "sha256:first", None);
     let second = rule(
         "upl_rule_x",
@@ -68,13 +73,13 @@ async fn write_if_absent_does_not_overwrite_existing() {
     assert_eq!(loaded, Some(first));
 }
 
-async fn init_storage() -> (test_dirs::TempDir, Storage) {
+async fn init_storage() -> Fixture {
     let dir = test_dirs::temp("file_rules_test").unwrap();
     let layout = Layout::new(dir.to_dir());
     let (storage, _) = Storage::init(&layout, Capacities::default(), "dev".to_string())
         .await
         .unwrap();
-    (dir, storage)
+    Fixture { _dir: dir, storage }
 }
 
 fn rule(id: &str, digest: &str, retention: Option<FileRuleRetention>) -> FileRule {

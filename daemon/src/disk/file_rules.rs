@@ -5,15 +5,21 @@ use crate::models;
 
 pub type FileRules = cache::FileCache<models::FileRuleID, models::FileRule>;
 
+#[derive(Debug)]
+pub struct DeployedFileRules {
+    pub deployment: models::Deployment,
+    pub rules: Vec<models::FileRule>,
+}
+
 pub async fn file_rules_for_deployed(
     deployments: &Deployments,
     releases: &Releases,
     file_rules: &FileRules,
-) -> Result<Option<(models::Deployment, Vec<models::FileRule>)>, super::DiskErr> {
+) -> Result<Option<DeployedFileRules>, super::DiskErr> {
     match super::deployments::find_deployed(deployments).await? {
         Some(deployment) => {
             let rules = file_rules_for_deployment(releases, file_rules, &deployment).await?;
-            Ok(Some((deployment, rules)))
+            Ok(Some(DeployedFileRules { deployment, rules }))
         }
         None => Ok(None),
     }
@@ -152,7 +158,7 @@ mod tests {
 
         async fn file_rules_for_deployed(
             &self,
-        ) -> Result<Option<(Deployment, Vec<FileRule>)>, disk::DiskErr> {
+        ) -> Result<Option<disk::DeployedFileRules>, disk::DiskErr> {
             super::file_rules_for_deployed(&self.deployments, &self.releases, &self.file_rules)
                 .await
         }
@@ -293,7 +299,7 @@ mod tests {
         use super::*;
 
         // file_rules_for_deployed composes find_deployed + file_rules_for_deployment:
-        // a Deployed deployment resolves to (deployment, rules).
+        // a Deployed deployment resolves to the deployment and its rules.
         #[tokio::test]
         async fn deployed_resolves_to_rules() {
             let stores = Stores::new().await;
@@ -301,14 +307,14 @@ mod tests {
             let rule2 = rule_with("r2", "/none/*.mcap", 0);
             stores.seed_deployed("dpl", "rel", &[rule1, rule2]).await;
 
-            let (deployment, rules) = stores
+            let deployed = stores
                 .file_rules_for_deployed()
                 .await
                 .unwrap()
                 .expect("expected a deployed deployment");
-            assert_eq!(deployment.id, "dpl");
+            assert_eq!(deployed.deployment.id, "dpl");
             assert_eq!(
-                ids(&rules),
+                ids(&deployed.rules),
                 BTreeSet::from(["r1".to_string(), "r2".to_string()])
             );
         }

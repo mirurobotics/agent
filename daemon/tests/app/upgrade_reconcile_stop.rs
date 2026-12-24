@@ -9,7 +9,7 @@ use tokio::sync::oneshot;
 
 #[tokio::test]
 async fn stops_during_retry_wait_without_changing_state() {
-    let (layout, _tmp) = prepare_layout("upgrade_stop_retry").await;
+    let TempLayout { layout, _tmp } = prepare_layout("upgrade_stop_retry").await;
     seed_upgrade_state(&layout).await;
     let state_before = read_upgrade_state(&layout).await;
     let keys_before = read_keys(&layout).await;
@@ -56,7 +56,7 @@ async fn stop_during_retry_wait(
 
 #[tokio::test]
 async fn already_requested_stop_skips_reconciliation() {
-    let (layout, _tmp) = prepare_layout("upgrade_stop_before_attempt").await;
+    let TempLayout { layout, _tmp } = prepare_layout("upgrade_stop_before_attempt").await;
     seed_upgrade_state(&layout).await;
     let state_before = read_upgrade_state(&layout).await;
     let keys_before = read_keys(&layout).await;
@@ -91,7 +91,7 @@ async fn read_upgrade_state(layout: &Layout) -> Vec<String> {
 
 #[tokio::test]
 async fn stop_during_attempt_waits_for_reset_and_update() {
-    let (layout, _tmp) = prepare_layout("upgrade_stop_during_attempt").await;
+    let TempLayout { layout, _tmp } = prepare_layout("upgrade_stop_during_attempt").await;
     seed_upgrade_state(&layout).await;
     let keys_before = read_keys(&layout).await;
     let settings_before = files::read_json::<Settings>(&layout.settings())
@@ -160,7 +160,7 @@ async fn assert_disk_reset(layout: &Layout, version: &str, device: &Device, sett
 
 #[tokio::test]
 async fn missing_key_is_validation_error_with_pending_stop() {
-    let (layout, _tmp) = prepare_layout("upgrade_missing_key").await;
+    let TempLayout { layout, _tmp } = prepare_layout("upgrade_missing_key").await;
     files::delete(&layout.auth().private_key()).await.unwrap();
     let mock = make_mock_client(backend_device("dvc_new", "new"));
     let latch = Latch::new();

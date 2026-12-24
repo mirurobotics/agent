@@ -87,10 +87,15 @@ fn jobs<J: QueueJob>(make: fn(&str) -> J, stems: &[&str]) -> Vec<J> {
     stems.iter().copied().map(make).collect()
 }
 
-fn temp_path(name: &str) -> (test_dirs::TempDir, File) {
+struct TempPath {
+    _dir: test_dirs::TempDir,
+    path: File,
+}
+
+fn temp_path(name: &str) -> TempPath {
     let dir = test_dirs::temp(name).unwrap();
     let path = dir.file("queue.json");
-    (dir, path)
+    TempPath { _dir: dir, path }
 }
 
 // ============================== GENERIC CASES ==================================== //

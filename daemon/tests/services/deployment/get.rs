@@ -19,12 +19,20 @@ use miru_daemon::sync::SyncErr;
 // external crates
 use chrono::{DateTime, Utc};
 
-async fn setup(name: &str) -> (test_dirs::TempDir, Deployments) {
+struct Fixture {
+    _dir: test_dirs::TempDir,
+    dpl_stor: Deployments,
+}
+
+async fn setup(name: &str) -> Fixture {
     let dir = test_dirs::temp(name).unwrap();
     let (dpl_stor, _) = Deployments::spawn(16, dir.file("deployments.json"), 1000)
         .await
         .unwrap();
-    (dir, dpl_stor)
+    Fixture {
+        _dir: dir,
+        dpl_stor,
+    }
 }
 
 fn make_deployment(id: &str, activity: DplActivity) -> Deployment {
@@ -43,7 +51,7 @@ pub mod get_deployment {
 
     #[tokio::test]
     async fn returns_deployment_by_id() {
-        let (_dir, dpl_stor) = setup("get_dpl_by_id").await;
+        let Fixture { _dir, dpl_stor } = setup("get_dpl_by_id").await;
         let dpl = make_deployment("dpl_1", DplActivity::Deployed);
         dpl_stor
             .write(
@@ -68,7 +76,7 @@ pub mod get_deployment_fallback {
 
     #[tokio::test]
     async fn cache_hit_no_backend_call() {
-        let (_dir, dpl_stor) = setup("fb_dpl_cache_hit").await;
+        let Fixture { _dir, dpl_stor } = setup("fb_dpl_cache_hit").await;
         let dpl = make_deployment("dpl_1", DplActivity::Deployed);
         dpl_stor
             .write(
@@ -88,7 +96,7 @@ pub mod get_deployment_fallback {
 
     #[tokio::test]
     async fn cache_miss_backend_hit_caches_value() {
-        let (_dir, dpl_stor) = setup("fb_dpl_backend_hit").await;
+        let Fixture { _dir, dpl_stor } = setup("fb_dpl_backend_hit").await;
         let backend_dpl = backend_client::Deployment {
             id: "dpl_1".to_string(),
             description: "test".to_string(),
@@ -132,7 +140,7 @@ pub mod get_deployment_fallback {
 
     #[tokio::test]
     async fn cache_miss_backend_404_propagates_http_err() {
-        let (_dir, dpl_stor) = setup("fb_dpl_404").await;
+        let Fixture { _dir, dpl_stor } = setup("fb_dpl_404").await;
         let err = ServiceErr::HTTPErr(HTTPErr::RequestFailed(RequestFailed {
             request: HttpParams::get("http://test/cache-miss").meta().unwrap(),
             status: reqwest::StatusCode::NOT_FOUND,
@@ -150,7 +158,7 @@ pub mod get_deployment_fallback {
 
     #[tokio::test]
     async fn cache_miss_backend_500_returns_error() {
-        let (_dir, dpl_stor) = setup("fb_dpl_500").await;
+        let Fixture { _dir, dpl_stor } = setup("fb_dpl_500").await;
         let err = ServiceErr::HTTPErr(HTTPErr::RequestFailed(RequestFailed {
             request: HttpParams::get("http://test/cache-miss").meta().unwrap(),
             status: reqwest::StatusCode::INTERNAL_SERVER_ERROR,
@@ -168,7 +176,7 @@ pub mod get_deployment_fallback {
 
     #[tokio::test]
     async fn cache_miss_backend_network_err_returns_error() {
-        let (_dir, dpl_stor) = setup("fb_dpl_network").await;
+        let Fixture { _dir, dpl_stor } = setup("fb_dpl_network").await;
         let err = ServiceErr::HTTPErr(network_err());
         let stub = StubBackend::new().with_deployment(Err(err));
 
@@ -178,7 +186,7 @@ pub mod get_deployment_fallback {
 
     #[tokio::test]
     async fn cache_miss_token_err_propagates_authn_err() {
-        let (_dir, dpl_stor) = setup("fb_dpl_token").await;
+        let Fixture { _dir, dpl_stor } = setup("fb_dpl_token").await;
         let err = ServiceErr::SyncErr(SyncErr::AuthnErr(AuthnErr::MockError(AuthnMockError {
             is_network_conn_err: false,
             trace: miru_daemon::trace!(),
@@ -194,7 +202,7 @@ pub mod get_deployment_fallback {
 
     #[tokio::test]
     async fn cache_miss_non_authn_sync_err_propagates() {
-        let (_dir, dpl_stor) = setup("fb_dpl_sync_err").await;
+        let Fixture { _dir, dpl_stor } = setup("fb_dpl_sync_err").await;
         let err = ServiceErr::SyncErr(SyncErr::MockErr(SyncMockErr {
             is_network_conn_err: false,
         }));
@@ -209,7 +217,7 @@ pub mod get_deployment_fallback {
 
     #[tokio::test]
     async fn cache_miss_backend_missing_cfg_insts_is_sync_err() {
-        let (_dir, dpl_stor) = setup("fb_dpl_missing_cfg_insts").await;
+        let Fixture { _dir, dpl_stor } = setup("fb_dpl_missing_cfg_insts").await;
         let backend_dpl = backend_client::Deployment {
             id: "dpl_1".to_string(),
             description: "test".to_string(),
@@ -234,7 +242,7 @@ pub mod dirty_flag_predicate {
     // `get()` reaches this predicate only in a write race, so the test goes through storage.
     #[tokio::test]
     async fn cache_deployment_preserves_dirty_flag_on_overwrite() {
-        let (_dir, dpl_stor) = setup("dirty_flag_predicate").await;
+        let Fixture { _dir, dpl_stor } = setup("dirty_flag_predicate").await;
 
         seed(&dpl_stor, "dpl_1", true).await;
         assert!(
