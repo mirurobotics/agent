@@ -28,7 +28,7 @@ pub mod next_ready {
     }
 
     pub async fn keeps_entry_on_disk_until_ack<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-        let (_dir, path) = temp_path(tmp);
+        let TempPath { _dir, path } = temp_path(tmp);
         let mut queue = FileQueue::<J>::from_snapshot(
             DEFAULT_CAPACITY,
             open::<J>(&path).await,
@@ -152,7 +152,7 @@ pub mod reset_invalid_deadlines {
     }
 
     pub async fn persists<J: QueueJob>(tmp: &str, make: fn(&str) -> J) {
-        let (_dir, path) = temp_path(tmp);
+        let TempPath { _dir, path } = temp_path(tmp);
         let horizon = now() + TimeDelta::hours(24);
         let beyond = horizon + TimeDelta::seconds(1);
 

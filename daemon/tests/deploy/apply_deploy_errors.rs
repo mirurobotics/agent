@@ -158,8 +158,8 @@ async fn invalid_glob_rejects_deployment() {
             ],
         )
         .await;
-    let (new_file, old_file) = seed_replacement(&fixture, "rls-bad").await;
-    assert_rejected(&fixture, &new_file, &old_file).await;
+    let files = seed_replacement(&fixture, "rls-bad").await;
+    assert_rejected(&fixture, &files).await;
 }
 
 #[tokio::test]
@@ -167,8 +167,8 @@ async fn duplicate_rule_id_rejects_deployment() {
     let fixture = Fixture::new().await;
     let rule = make_file_rule("fr-1", "/logs/*.log");
     fixture.seed_release("rls-dup", &[rule.clone(), rule]).await;
-    let (new_file, old_file) = seed_replacement(&fixture, "rls-dup").await;
-    assert_rejected(&fixture, &new_file, &old_file).await;
+    let files = seed_replacement(&fixture, "rls-dup").await;
+    assert_rejected(&fixture, &files).await;
 }
 
 #[tokio::test]
@@ -201,7 +201,7 @@ async fn valid_rules_deploy() {
     fixture
         .seed_release("rls-ok", &[make_file_rule("fr-ok", "/logs/**/*.log")])
         .await;
-    let (new_file, old_file) = seed_replacement(&fixture, "rls-ok").await;
+    let files = seed_replacement(&fixture, "rls-ok").await;
 
     let outcomes = fixture.apply().await.unwrap();
     assert!(outcomes.iter().all(|outcome| outcome.error.is_none()));
@@ -209,8 +209,11 @@ async fn valid_rules_deploy() {
         outcomes[0].deployment.activity_status,
         DplActivity::Deployed
     );
-    assert!(new_file.exists(), "valid release config should be written");
-    assert!(!old_file.exists(), "old config should be removed");
+    assert!(
+        files.new_file.exists(),
+        "valid release config should be written"
+    );
+    assert!(!files.old_file.exists(), "old config should be removed");
 }
 
 fn make_file_rule(id: &str, glob: &str) -> FileRule {
@@ -224,7 +227,7 @@ fn make_file_rule(id: &str, glob: &str) -> FileRule {
     }
 }
 
-async fn assert_rejected(fixture: &Fixture, new_file: &File, old_file: &File) {
+async fn assert_rejected(fixture: &Fixture, files: &Replacement) {
     let outcomes = fixture.apply().await.unwrap();
 
     assert_eq!(outcomes.len(), 1);
@@ -245,11 +248,22 @@ async fn assert_rejected(fixture: &Fixture, new_file: &File, old_file: &File) {
         outcomes[0].error,
         Some(DeployErr::InvalidFileRules(_))
     ));
-    assert!(!new_file.exists(), "rejected config should not be written");
-    assert!(old_file.exists(), "old config should survive the rejection");
+    assert!(
+        !files.new_file.exists(),
+        "rejected config should not be written"
+    );
+    assert!(
+        files.old_file.exists(),
+        "old config should survive the rejection"
+    );
 }
 
-async fn seed_replacement(fixture: &Fixture, release_id: &str) -> (File, File) {
+struct Replacement {
+    new_file: File,
+    old_file: File,
+}
+
+async fn seed_replacement(fixture: &Fixture, release_id: &str) -> Replacement {
     let ci_old = make_cfg_inst(fixture.fixture_path("old-config.json"));
     fixture
         .seed_cfg_inst(&ci_old, r#"{"old": true}"#.into())
@@ -271,5 +285,8 @@ async fn seed_replacement(fixture: &Fixture, release_id: &str) -> (File, File) {
     dpl.release_id = release_id.to_string();
     fixture.seed_deployment(&dpl).await;
 
-    (File::new(&ci_new.filepath), File::new(&ci_old.filepath))
+    Replacement {
+        new_file: File::new(&ci_new.filepath),
+        old_file: File::new(&ci_old.filepath),
+    }
 }
