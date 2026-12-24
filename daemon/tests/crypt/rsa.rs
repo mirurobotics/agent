@@ -4,38 +4,10 @@ use std::os::unix::fs::PermissionsExt;
 pub use std::path::PathBuf;
 
 // internal crates
-use crate::test_utils::filesys::dirs as test_dirs;
 pub use crate::test_utils::testdata::testdata_dir;
+use crate::test_utils::{filesys::dirs as test_dirs, key_files::KeyFiles};
 use miru_daemon::crypt::{rsa, CryptErr};
 use miru_daemon::filesys::{self, files, Overwrite, PathExt, WriteOptions};
-
-async fn temp_key_pair() -> KeyFiles {
-    let keys = key_files();
-    rsa::gen_key_pair(
-        rsa::KeySize::Rsa2048,
-        &keys.private_key,
-        &keys.public_key,
-        Overwrite::Allow,
-    )
-    .await
-    .unwrap();
-    keys
-}
-
-struct KeyFiles {
-    _dir: test_dirs::TempDir,
-    private_key: filesys::File,
-    public_key: filesys::File,
-}
-
-fn key_files() -> KeyFiles {
-    let dir = test_dirs::temp("crypt_rsa_test").unwrap();
-    KeyFiles {
-        private_key: dir.file("private_key.pem"),
-        public_key: dir.file("public_key.pem"),
-        _dir: dir,
-    }
-}
 
 #[path = "rsa_keys.rs"]
 pub mod keys;
@@ -45,7 +17,7 @@ pub mod read_private_key {
 
     #[tokio::test]
     async fn success() {
-        let keys = key_files();
+        let keys = KeyFiles::missing("crypt_rsa_test");
 
         rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
@@ -131,7 +103,7 @@ pub mod read_public_key {
 
     #[tokio::test]
     async fn success() {
-        let keys = key_files();
+        let keys = KeyFiles::missing("crypt_rsa_test");
 
         rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,

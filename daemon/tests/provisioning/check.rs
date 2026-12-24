@@ -1,32 +1,22 @@
 // internal crates
-use crate::test_utils::filesys::{dirs as test_dirs, files as test_files};
+use crate::test_utils::{
+    filesys::{dirs as test_dirs, files as test_files},
+    layout::TempLayout,
+};
 use miru_daemon::disk::{DiskErr, Layout};
 use miru_daemon::errors::Trace;
 use miru_daemon::filesys::errors::{FileSysErr, PathExistenceErr};
-use miru_daemon::filesys::{dirs, Dir, PathExt};
+use miru_daemon::filesys::{Dir, PathExt};
 use miru_daemon::provisioning::check::{
     self, Report, EXIT_ERROR, EXIT_NOT_PROVISIONED, EXIT_PROVISIONED,
 };
-
-async fn fresh_layout() -> (Layout, test_dirs::TempDir) {
-    let dir = test_dirs::temp("testing").unwrap();
-    let layout = Layout::new(dir.to_dir());
-    dirs::create_if_absent(&layout.auth().root).await.unwrap();
-    (layout, dir)
-}
-
-fn empty_layout() -> (Layout, test_dirs::TempDir) {
-    let dir = test_dirs::temp("testing").unwrap();
-    let layout = Layout::new(dir.to_dir());
-    (layout, dir)
-}
 
 pub mod reports {
     use super::*;
 
     #[tokio::test]
     async fn not_provisioned() {
-        let (layout, _tmp) = empty_layout();
+        let TempLayout { layout, _tmp } = TempLayout::empty("testing");
 
         let report = check::check(&layout);
 
@@ -38,7 +28,7 @@ pub mod reports {
 
     #[tokio::test]
     async fn is_provisioned() {
-        let (layout, _tmp) = fresh_layout().await;
+        let TempLayout { layout, _tmp } = TempLayout::with_auth_dir("testing").await;
         let auth = layout.auth();
         test_files::seed(&auth.private_key(), "private").await;
         test_files::seed(&auth.public_key(), "public").await;

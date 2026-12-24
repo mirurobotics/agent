@@ -6,7 +6,7 @@ pub mod gen_key_pair {
 
     #[tokio::test]
     async fn success_doesnt_exist_overwrite_true() {
-        let keys = key_files();
+        let keys = KeyFiles::missing("crypt_rsa_test");
 
         let result = rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
@@ -23,7 +23,7 @@ pub mod gen_key_pair {
 
     #[tokio::test]
     async fn success_doesnt_exist_overwrite_false() {
-        let keys = key_files();
+        let keys = KeyFiles::missing("crypt_rsa_test");
 
         let result = rsa::gen_key_pair(
             rsa::KeySize::Rsa4096,
@@ -40,7 +40,7 @@ pub mod gen_key_pair {
 
     #[tokio::test]
     async fn success_existing_files_overwrite_true() {
-        let keys = key_files();
+        let keys = KeyFiles::missing("crypt_rsa_test");
         write_stub(&keys.private_key).await;
         write_stub(&keys.public_key).await;
 
@@ -62,7 +62,7 @@ pub mod gen_key_pair {
 
     #[tokio::test]
     async fn failure_existing_files_overwrite_false() {
-        let keys = key_files();
+        let keys = KeyFiles::missing("crypt_rsa_test");
 
         write_stub(&keys.public_key).await;
         rsa::gen_key_pair(
@@ -89,7 +89,7 @@ pub mod gen_key_pair {
     #[cfg(unix)]
     #[tokio::test]
     async fn file_permissions() {
-        let keys = temp_key_pair().await;
+        let keys = KeyFiles::generate("crypt_rsa_test").await;
 
         let private_perms = files::permissions(&keys.private_key).await.unwrap();
         let public_perms = files::permissions(&keys.public_key).await.unwrap();
@@ -107,7 +107,7 @@ pub mod gen_key_pair {
 
     #[tokio::test]
     async fn writes_pkcs8_private_and_spki_public_pem() {
-        let keys = temp_key_pair().await;
+        let keys = KeyFiles::generate("crypt_rsa_test").await;
 
         let private_pem = files::read_string(&keys.private_key).await.unwrap();
         assert!(private_pem.starts_with("-----BEGIN PRIVATE KEY-----"));
@@ -138,7 +138,7 @@ pub mod fingerprint {
 
     #[tokio::test]
     async fn success_deterministic_for_known_key() {
-        let keys = temp_key_pair().await;
+        let keys = KeyFiles::generate("crypt_rsa_test").await;
 
         let public_key = rsa::read_public_key(&keys.public_key).await.unwrap();
         let fp_a = fingerprint(&public_key).unwrap();
@@ -154,20 +154,11 @@ pub mod fingerprint {
 
     #[tokio::test]
     async fn differs_across_keys() {
-        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let priv1 = filesys::File::new(crypt_dir.path().join("priv1.pem"));
-        let pub1 = filesys::File::new(crypt_dir.path().join("pub1.pem"));
-        rsa::gen_key_pair(rsa::KeySize::Rsa2048, &priv1, &pub1, Overwrite::Allow)
-            .await
-            .unwrap();
-        let priv2 = filesys::File::new(crypt_dir.path().join("priv2.pem"));
-        let pub2 = filesys::File::new(crypt_dir.path().join("pub2.pem"));
-        rsa::gen_key_pair(rsa::KeySize::Rsa2048, &priv2, &pub2, Overwrite::Allow)
-            .await
-            .unwrap();
+        let first = KeyFiles::generate("crypt_rsa_test").await;
+        let second = KeyFiles::generate("crypt_rsa_test").await;
 
-        let key1 = rsa::read_public_key(&pub1).await.unwrap();
-        let key2 = rsa::read_public_key(&pub2).await.unwrap();
+        let key1 = rsa::read_public_key(&first.public_key).await.unwrap();
+        let key2 = rsa::read_public_key(&second.public_key).await.unwrap();
         assert_ne!(fingerprint(&key1).unwrap(), fingerprint(&key2).unwrap());
     }
 }

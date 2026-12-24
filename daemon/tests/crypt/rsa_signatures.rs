@@ -6,7 +6,7 @@ pub mod sign {
 
     #[tokio::test]
     async fn round_trip_rs256() {
-        let keys = super::temp_key_pair().await;
+        let keys = KeyFiles::generate("crypt_rsa_test").await;
         let data = b"hello world";
         let signature = rsa::sign_rs256(&keys.private_key, data).await.unwrap();
         assert!(rsa::verify_rs256(&keys.public_key, data, &signature)
@@ -16,7 +16,7 @@ pub mod sign {
 
     #[tokio::test]
     async fn round_trip_rs512() {
-        let keys = super::temp_key_pair().await;
+        let keys = KeyFiles::generate("crypt_rsa_test").await;
         let data = b"hello world";
         let signature = rsa::sign_rs512(&keys.private_key, data).await.unwrap();
         assert!(rsa::verify_rs512(&keys.public_key, data, &signature)
@@ -56,7 +56,7 @@ pub mod verify {
 
     #[tokio::test]
     async fn wrong_data_returns_false() {
-        let keys = super::temp_key_pair().await;
+        let keys = KeyFiles::generate("crypt_rsa_test").await;
         let signature = rsa::sign_rs256(&keys.private_key, b"hello world")
             .await
             .unwrap();
@@ -68,27 +68,20 @@ pub mod verify {
 
     #[tokio::test]
     async fn wrong_key_pair_returns_false() {
-        let dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let priv1 = dir.file("priv1.pem");
-        let pub1 = dir.file("pub1.pem");
-        rsa::gen_key_pair(rsa::KeySize::Rsa2048, &priv1, &pub1, Overwrite::Allow)
-            .await
-            .unwrap();
-        let priv2 = dir.file("priv2.pem");
-        let pub2 = dir.file("pub2.pem");
-        rsa::gen_key_pair(rsa::KeySize::Rsa2048, &priv2, &pub2, Overwrite::Allow)
-            .await
-            .unwrap();
+        let signer = KeyFiles::generate("crypt_rsa_test").await;
+        let other = KeyFiles::generate("crypt_rsa_test").await;
 
         let data = b"hello world";
-        let signature = rsa::sign_rs256(&priv1, data).await.unwrap();
-        let is_valid = rsa::verify_rs256(&pub2, data, &signature).await.unwrap();
+        let signature = rsa::sign_rs256(&signer.private_key, data).await.unwrap();
+        let is_valid = rsa::verify_rs256(&other.public_key, data, &signature)
+            .await
+            .unwrap();
         assert!(!is_valid);
     }
 
     #[tokio::test]
     async fn empty_data() {
-        let keys = super::temp_key_pair().await;
+        let keys = KeyFiles::generate("crypt_rsa_test").await;
         let data = b"";
         let signature = rsa::sign_rs256(&keys.private_key, data).await.unwrap();
         assert!(!signature.is_empty());

@@ -158,8 +158,8 @@ pub async fn read_private_key(private_key_file: &filesys::File) -> Result<RsaKey
 }
 
 fn parse_private_key_pem(pem: &[u8]) -> Result<RsaKeyPair, CryptErr> {
-    let (label, der) = decode_pem(pem)?;
-    private_key_from_der(label, &der)
+    let decoded = decode_pem(pem)?;
+    private_key_from_der(decoded.label, &decoded.der)
 }
 
 fn private_key_from_der(label: &str, der: &[u8]) -> Result<RsaKeyPair, CryptErr> {
@@ -239,11 +239,11 @@ fn public_key_from_spki_der(der: &[u8]) -> Result<PublicKey, CryptErr> {
 }
 
 fn decode_spki_pem(pem: &[u8]) -> Result<Vec<u8>, CryptErr> {
-    let (label, der) = decode_pem(pem)?;
-    if label != SPKI_LABEL {
-        return Err(unsupported_pem_label(label));
+    let decoded = decode_pem(pem)?;
+    if decoded.label != SPKI_LABEL {
+        return Err(unsupported_pem_label(decoded.label));
     }
-    Ok(der)
+    Ok(decoded.der)
 }
 
 fn unsupported_pem_label(label: &str) -> CryptErr {
@@ -253,14 +253,20 @@ fn unsupported_pem_label(label: &str) -> CryptErr {
     })
 }
 
+struct DecodedPem<'a> {
+    label: &'a str,
+    der: Vec<u8>,
+}
+
 // `pem_rfc7468` rejects any bytes after the END line, where PEM files often have newlines.
-fn decode_pem(pem: &[u8]) -> Result<(&str, Vec<u8>), CryptErr> {
-    pem_rfc7468::decode_vec(trim_trailing_whitespace(pem)).map_err(|err| {
+fn decode_pem(pem: &[u8]) -> Result<DecodedPem<'_>, CryptErr> {
+    let (label, der) = pem_rfc7468::decode_vec(trim_trailing_whitespace(pem)).map_err(|err| {
         CryptErr::DecodePEMErr(DecodePEMErr {
             source: err,
             trace: trace!(),
         })
-    })
+    })?;
+    Ok(DecodedPem { label, der })
 }
 
 fn trim_trailing_whitespace(bytes: &[u8]) -> &[u8] {
