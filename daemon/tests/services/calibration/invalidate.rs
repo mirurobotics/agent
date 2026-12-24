@@ -19,7 +19,7 @@ const COMPONENT: &str = "arm-left-pose";
 #[tokio::test]
 async fn invalidate_stamps_the_latest_and_uploads_it() {
     for with_report_id in [false, true] {
-        let mut fixture = Fixture::new().await;
+        let fixture = Fixture::new().await;
         let created = fixture.create(params()).await.unwrap();
         fixture.uploaded_report().await;
         let report_id = with_report_id.then_some(created.report_id);
@@ -46,7 +46,7 @@ async fn invalidate_stamps_the_latest_and_uploads_it() {
 
 #[tokio::test]
 async fn invalidate_returns_invalid_one_and_queues_nothing() {
-    let mut fixture = Fixture::new().await;
+    let fixture = Fixture::new().await;
     let (_hold, hang) = oneshot::channel();
     fixture.sender.push(Step::Ok);
     fixture.sender.push(Step::Hang(hang));

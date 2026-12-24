@@ -41,11 +41,10 @@ impl Fixture {
     fn new() -> Self {
         let dir = test_dirs::temp("calibration_uploader_test").unwrap();
         let layout = layout(&dir);
-        let (sender, _) = MockCalibrationSender::new();
         Self {
             _dir: dir,
             layout,
-            sender,
+            sender: MockCalibrationSender::new(),
             clock: Arc::new(Mutex::new(received_at())),
         }
     }

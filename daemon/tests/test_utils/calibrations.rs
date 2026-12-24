@@ -88,7 +88,7 @@ pub fn report_id(slug: &str) -> Uuid {
 
 /// Returns once the worker has pruned the content no entry names.
 pub async fn latest_store(dir: &TempDir, capacity: usize) -> LatestStore {
-    let (store, _) = LatestStore::spawn(64, latest_cals_layout(dir), capacity);
+    let store = LatestStore::spawn(64, latest_cals_layout(dir), capacity).handle;
     // lint:allow(funccomment) — commands queue behind the prune, so any reply, even an error, means it ran
     let _ = store.list(&Filter::default()).await;
     store
@@ -110,7 +110,7 @@ pub fn cal_uploader<S: Sender + 'static>(
         sleep_fn: tokio::time::sleep,
         now_fn: Utc::now,
     };
-    Uploader::spawn(64, args).0
+    Uploader::spawn(64, args).handle
 }
 
 /// The latest calibrations layout under `dir`.

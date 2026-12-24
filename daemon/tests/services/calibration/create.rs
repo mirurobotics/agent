@@ -13,7 +13,7 @@ use tokio::sync::oneshot;
 
 #[tokio::test]
 async fn queues_the_report_stamped_with_its_id_and_the_time() {
-    let mut fixture = Fixture::new().await;
+    let fixture = Fixture::new().await;
 
     let created = fixture.create(params()).await.unwrap();
 
@@ -38,7 +38,7 @@ async fn queues_the_report_stamped_with_its_id_and_the_time() {
 
 #[tokio::test]
 async fn stamps_the_deployed_deployment() {
-    let mut fixture = Fixture::new().await;
+    let fixture = Fixture::new().await;
     fixture.deploy("dpl_0", DplActivity::Archived).await;
     fixture.deploy("dpl_1", DplActivity::Deployed).await;
 
@@ -50,7 +50,7 @@ async fn stamps_the_deployed_deployment() {
 
 #[tokio::test]
 async fn stamps_no_deployment_when_none_is_deployed() {
-    let mut fixture = Fixture::new().await;
+    let fixture = Fixture::new().await;
     fixture.deploy("dpl_0", DplActivity::Queued).await;
 
     fixture.create(params()).await.unwrap();

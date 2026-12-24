@@ -22,11 +22,10 @@ use crate::server;
 use crate::shutdown::record_shutdown;
 use crate::sync::{self, syncer::SyncerArgs, SyncerExt};
 
-type CalibrationActors = (
-    calibrations::LatestStore,
-    Arc<calibrations::Uploader>,
-    [tokio::task::JoinHandle<()>; 2],
-);
+struct CalibrationActors {
+    latest: SpawnedActor<calibrations::LatestStore>,
+    uploader: SpawnedActor<calibrations::Uploader>,
+}
 
 #[derive(Clone, Debug)]
 pub struct AppState {
@@ -59,7 +58,7 @@ impl AppState {
         let token_mngr_actor = Self::init_token_mngr(http_client.clone(), auth_files)?;
         let token_mngr = Arc::new(token_mngr_actor.handle);
 
-        let (event_hub, event_hub_handle) =
+        let event_hub_actor =
             events::EventHub::spawn(layout.events_log_file(), Default::default()).await?;
 
         let syncer_args = build_syncer_args(
@@ -67,28 +66,28 @@ impl AppState {
             http_client.clone(),
             token_mngr.clone(),
             dpl_retry_policy,
-            event_hub.clone(),
+            event_hub_actor.handle.clone(),
             layout.system_metadata(),
         );
-        let (syncer, syncer_handle) = sync::Syncer::spawn(64, syncer_args)?;
-        let syncer = Arc::new(syncer);
+        let syncer_actor = sync::Syncer::spawn(64, syncer_args);
+        let syncer = Arc::new(syncer_actor.handle);
 
         let data_uploads =
             init_data_uploads(layout, http_client.clone(), token_mngr.clone()).await?;
 
-        let (latest_cals, cal_uploader, [latest_cals_handle, cal_uploader_handle]) =
+        let cal_actors =
             Self::init_calibrations(layout, http_client.clone(), token_mngr.clone()).await;
 
         let shutdown_handle = async move {
             let handles = [
                 token_mngr_actor.worker_task,
-                syncer_handle,
-                event_hub_handle,
+                syncer_actor.worker_task,
+                event_hub_actor.worker_task,
                 data_uploads.scanner.worker_task,
                 data_uploads.deleter.worker_task,
                 data_uploads.uploader.worker_task,
-                cal_uploader_handle,
-                latest_cals_handle,
+                cal_actors.uploader.worker_task,
+                cal_actors.latest.worker_task,
             ];
             futures::future::join(futures::future::join_all(handles), storage_handle).await;
         };
@@ -102,9 +101,9 @@ impl AppState {
                 deleter: data_uploads.deleter.handle,
                 uploader: data_uploads.uploader.handle,
                 token_mngr,
-                event_hub,
-                cal_uploader,
-                latest_cals,
+                event_hub: event_hub_actor.handle,
+                cal_uploader: Arc::new(cal_actors.uploader.handle),
+                latest_cals: cal_actors.latest.handle,
             },
             shutdown_handle,
         ))
@@ -128,19 +127,13 @@ impl AppState {
         http_client: Arc<http::Client>,
         token_mngr: Arc<authn::TokenManager>,
     ) -> CalibrationActors {
-        let (latest_cals, latest_cals_handle) = Self::init_latest_cals(layout);
-        let (cal_uploader, cal_uploader_handle) =
-            Self::init_cal_uploader(layout, http_client, token_mngr, latest_cals.clone()).await;
-        (
-            latest_cals,
-            cal_uploader,
-            [latest_cals_handle, cal_uploader_handle],
-        )
+        let latest = Self::init_latest_cals(layout);
+        let uploader =
+            Self::init_cal_uploader(layout, http_client, token_mngr, latest.handle.clone()).await;
+        CalibrationActors { latest, uploader }
     }
 
-    fn init_latest_cals(
-        layout: &disk::Layout,
-    ) -> (calibrations::LatestStore, tokio::task::JoinHandle<()>) {
+    fn init_latest_cals(layout: &disk::Layout) -> SpawnedActor<calibrations::LatestStore> {
         calibrations::LatestStore::spawn(
             64,
             layout.calibrations().latest(),
@@ -154,7 +147,7 @@ impl AppState {
         http_client: Arc<http::Client>,
         token_mngr: Arc<authn::TokenManager>,
         latest: calibrations::LatestStore,
-    ) -> (Arc<calibrations::Uploader>, tokio::task::JoinHandle<()>) {
+    ) -> SpawnedActor<calibrations::Uploader> {
         let layout = layout.calibrations();
         let snapshot_file = match calibrations::QueueSnapshotFile::new_with_default(
             layout.queue(),
@@ -180,8 +173,7 @@ impl AppState {
             sleep_fn: tokio::time::sleep,
             now_fn: chrono::Utc::now,
         };
-        let (cal_uploader, handle) = calibrations::Uploader::spawn(64, args);
-        (Arc::new(cal_uploader), handle)
+        calibrations::Uploader::spawn(64, args)
     }
 
     pub async fn shutdown(&self) -> Result<(), server::ServerErr> {

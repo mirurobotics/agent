@@ -11,6 +11,11 @@ use tracing::{error, warn};
 
 pub const DEFAULT_MAX_RETAINED: usize = 2_000;
 
+struct LoadedLog {
+    events: Vec<Event>,
+    next_event_id: i64,
+}
+
 pub struct EventStore {
     log_file: filesys::File,
     events: Vec<Event>,
@@ -21,16 +26,19 @@ pub struct EventStore {
 impl EventStore {
     /// Skips malformed lines, so the store comes up even after a partial write or crash.
     pub async fn init(log_file: filesys::File, max_retained: usize) -> Result<Self, EventsErr> {
-        let (events, next_event_id) = if log_file.exists() {
+        let log = if log_file.exists() {
             Self::load_log(&log_file).await?
         } else {
-            (Vec::new(), 1)
+            LoadedLog {
+                events: Vec::new(),
+                next_event_id: 1,
+            }
         };
 
         Ok(Self {
             log_file,
-            events,
-            next_event_id,
+            events: log.events,
+            next_event_id: log.next_event_id,
             max_retained,
         })
     }
@@ -126,7 +134,7 @@ impl EventStore {
         Ok(())
     }
 
-    async fn load_log(log_file: &filesys::File) -> Result<(Vec<Event>, i64), EventsErr> {
+    async fn load_log(log_file: &filesys::File) -> Result<LoadedLog, EventsErr> {
         let mut events = Vec::new();
         let mut next_event_id: i64 = 1;
 
@@ -151,6 +159,9 @@ impl EventStore {
             }
             events.push(event);
         }
-        Ok((events, next_event_id))
+        Ok(LoadedLog {
+            events,
+            next_event_id,
+        })
     }
 }

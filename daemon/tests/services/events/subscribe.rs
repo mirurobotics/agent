@@ -23,9 +23,10 @@ fn make_event(event_type: &str) -> EventArgs {
 async fn make_hub(name: &str) -> (test_dirs::TempDir, EventHub) {
     let dir = test_dirs::temp(name).unwrap();
     let log_file = dir.file("events.jsonl");
-    let (hub, _handle) = EventHub::spawn(log_file, SpawnOptions::default())
+    let hub = EventHub::spawn(log_file, SpawnOptions::default())
         .await
-        .unwrap();
+        .unwrap()
+        .handle;
     (dir, hub)
 }
 
@@ -36,7 +37,7 @@ async fn make_hub_w_retained(name: &str, max_retained: usize) -> (test_dirs::Tem
         max_retained,
         ..SpawnOptions::default()
     };
-    let (hub, _handle) = EventHub::spawn(log_file, opts).await.unwrap();
+    let hub = EventHub::spawn(log_file, opts).await.unwrap().handle;
     (dir, hub)
 }
 
@@ -257,7 +258,7 @@ mod error {
             broadcast_capacity: 2,
             ..SpawnOptions::default()
         };
-        let (hub, _handle) = EventHub::spawn(log_file, opts).await.unwrap();
+        let hub = EventHub::spawn(log_file, opts).await.unwrap().handle;
 
         let mut stream = events_svc::subscribe(&hub, None, None).await.unwrap();
 

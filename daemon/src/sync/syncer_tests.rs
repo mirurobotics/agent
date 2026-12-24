@@ -66,11 +66,12 @@ impl Fixture {
         let sys_metadata_cache = dir.file("system_metadata.json");
 
         let log_file = dir.file("events.jsonl");
-        let (event_hub, _hub_handle) = EventHub::spawn(log_file, SpawnOptions::default())
+        let event_hub = EventHub::spawn(log_file, SpawnOptions::default())
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
 
-        let (syncer, _) = spawn(
+        let syncer = spawn(
             32,
             SyncerArgs {
                 storage: storage.clone(),
@@ -83,8 +84,7 @@ impl Fixture {
                 event_hub,
                 sys_metadata_cache: sys_metadata_cache.clone(),
             },
-        )
-        .unwrap();
+        );
 
         Self {
             _dir: dir,
@@ -156,14 +156,11 @@ impl Fixture {
     }
 }
 
-fn spawn(
-    buffer_size: usize,
-    args: SyncerArgs<MockClient, TokenManager>,
-) -> Result<(Syncer, JoinHandle<()>), SyncErr> {
+fn spawn(buffer_size: usize, args: SyncerArgs<MockClient, TokenManager>) -> Syncer {
     let (sender, receiver) = mpsc::channel(buffer_size);
     let worker = Worker::new(SyncerImpl::new(args), receiver);
-    let worker_handle = tokio::spawn(worker.run());
-    Ok((Syncer::new(sender), worker_handle))
+    tokio::spawn(worker.run());
+    Syncer::new(sender)
 }
 
 pub mod shutdown {
@@ -178,12 +175,13 @@ pub mod shutdown {
         let storage = Arc::new(create_storage(dir.dir()).await);
 
         let log_file = dir.file("events.jsonl");
-        let (event_hub, _hub_handle) = EventHub::spawn(log_file, SpawnOptions::default())
+        let event_hub = EventHub::spawn(log_file, SpawnOptions::default())
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
 
         let http_client = Arc::new(http::Client::new("doesntmatter").unwrap());
-        let (syncer, worker_handler) = Syncer::spawn(
+        let syncer_actor = Syncer::spawn(
             32,
             SyncerArgs {
                 storage: storage.clone(),
@@ -200,11 +198,20 @@ pub mod shutdown {
                 event_hub,
                 sys_metadata_cache: dir.file("system_metadata.json"),
             },
-        )
-        .unwrap();
+        );
 
-        syncer.shutdown().await.unwrap();
-        worker_handler.await.unwrap();
+        syncer_actor.handle.shutdown().await.unwrap();
+        syncer_actor.worker_task.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn sync_pending_at_shutdown_returns_receive_err() {
+        let fixture = Fixture::new("sync_pending_at_shutdown").await;
+
+        let (stopped, synced) = tokio::join!(fixture.syncer.shutdown(), fixture.syncer.sync());
+
+        stopped.unwrap();
+        assert!(matches!(synced, Err(SyncErr::ReceiveActorMessageErr(_))));
     }
 }
 

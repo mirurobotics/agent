@@ -21,7 +21,6 @@ use miru_daemon::services::ServiceErr;
 
 // external crates
 use chrono::{DateTime, Utc};
-use tokio::sync::mpsc;
 
 pub struct Fixture {
     dir: test_dirs::TempDir,
@@ -29,7 +28,6 @@ pub struct Fixture {
     /// The latest store the calibration uploader writes.
     pub latest: LatestStore,
     pub sender: Arc<MockCalibrationSender>,
-    started: mpsc::UnboundedReceiver<()>,
     pub deployments: disk::Deployments,
 }
 
@@ -45,7 +43,7 @@ impl Fixture {
             QueueSnapshotFile::new_with_default(calibrations.queue(), Default::default())
                 .await
                 .unwrap();
-        let (sender, started) = MockCalibrationSender::new();
+        let sender = MockCalibrationSender::new();
         let latest = latest_store(&dir, latest_capacity).await;
         let args = UploaderArgs {
             snapshot_file: Some(snapshot_file),
@@ -56,7 +54,7 @@ impl Fixture {
             sleep_fn: tokio::time::sleep,
             now_fn: Utc::now,
         };
-        let (cal_uploader, _) = Uploader::spawn(64, args);
+        let cal_uploader = Uploader::spawn(64, args).handle;
         let deployments_file = Layout::new(dir.to_dir()).deployments();
         let deployments = disk::Deployments::spawn(64, deployments_file, 1000)
             .await
@@ -67,7 +65,6 @@ impl Fixture {
             cal_uploader,
             latest,
             sender,
-            started,
             deployments,
         }
     }
@@ -105,23 +102,22 @@ impl Fixture {
     }
 
     /// The first report the calibration uploader sends.
-    pub async fn uploaded_report(&mut self) -> Report {
+    pub async fn uploaded_report(&self) -> Report {
         self.await_started().await;
         self.sender.reports().remove(0)
     }
 
     /// Waits until the calibration uploader has sent one.
-    pub async fn uploaded_invalidation(&mut self) -> Invalidation {
+    pub async fn uploaded_invalidation(&self) -> Invalidation {
         while self.sender.invalidations().is_empty() {
             self.await_started().await;
         }
         self.sender.invalidations().remove(0)
     }
 
-    async fn await_started(&mut self) {
-        tokio::time::timeout(Duration::from_secs(60), self.started.recv())
+    async fn await_started(&self) {
+        tokio::time::timeout(Duration::from_secs(60), self.sender.wait_started())
             .await
-            .unwrap()
             .unwrap();
     }
 }

@@ -1,4 +1,5 @@
 // internal crates
+use crate::actor::SpawnedActor;
 use crate::events::{
     errors::{EventsErr, ReceiveActorMessageErr, SendActorMessageErr},
     model::{Event, EventArgs},
@@ -9,7 +10,6 @@ use crate::trace;
 
 // external crates
 use tokio::sync::{broadcast, mpsc, oneshot};
-use tokio::task::JoinHandle;
 use tracing::error;
 
 macro_rules! dispatch {
@@ -109,7 +109,7 @@ impl EventHub {
     pub async fn spawn(
         log_file: filesys::File,
         opts: SpawnOptions,
-    ) -> Result<(Self, JoinHandle<()>), EventsErr> {
+    ) -> Result<SpawnedActor<Self>, EventsErr> {
         let store = EventStore::init(log_file, opts.max_retained).await?;
         let (broadcast_tx, _) = broadcast::channel(opts.broadcast_capacity);
         let (sender, receiver) = mpsc::channel(opts.buffer_size);
@@ -119,15 +119,14 @@ impl EventHub {
             broadcast_tx: broadcast_tx.clone(),
             receiver,
         };
-        let handle = tokio::spawn(worker.run());
 
-        Ok((
-            Self {
+        Ok(SpawnedActor {
+            handle: Self {
                 sender,
                 broadcast_tx,
             },
-            handle,
-        ))
+            worker_task: tokio::spawn(worker.run()),
+        })
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<Event> {

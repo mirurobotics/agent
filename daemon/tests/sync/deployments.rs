@@ -67,10 +67,10 @@ impl Fixture {
             .await
             .unwrap()
             .handle;
-        let log_file = dir.file("events.jsonl");
-        let (event_hub, _hub_handle) = EventHub::spawn(log_file, SpawnOptions::default())
+        let event_hub = EventHub::spawn(dir.file("events.jsonl"), SpawnOptions::default())
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         Self {
             deployment_stor,
             cfg_inst_stor,

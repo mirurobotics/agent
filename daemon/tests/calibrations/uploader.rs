@@ -27,7 +27,7 @@ use miru_daemon::queue::Persistence;
 use chrono::{DateTime, TimeDelta, Utc};
 use futures::future::BoxFuture;
 use futures::FutureExt;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
@@ -43,7 +43,6 @@ struct Harness {
     layout: CalibrationsLayout,
     latest_layout: LatestCalsLayout,
     sender: Arc<MockCalibrationSender>,
-    started: mpsc::UnboundedReceiver<()>,
     sleep: Arc<SleepController>,
     clock: Arc<Mutex<DateTime<Utc>>>,
     uploader: Option<Uploader>,
@@ -56,13 +55,12 @@ impl Harness {
         let dir = test_dirs::temp("cal_uploader_test").unwrap();
         let layout = layout(&dir);
         let latest_layout = latest_cals_layout(&dir);
-        let (sender, started) = MockCalibrationSender::new();
+        let sender = MockCalibrationSender::new();
         Self {
             dir,
             layout,
             latest_layout,
             sender,
-            started,
             sleep: Arc::new(SleepController::new()),
             clock: Arc::new(Mutex::new(received_at())),
             uploader: None,
@@ -91,10 +89,10 @@ impl Harness {
             sleep_fn: self.sleep_fn(),
             now_fn: self.now_fn(),
         };
-        let (uploader, handle) = Uploader::spawn(64, args);
-        self.uploader = Some(uploader);
+        let uploader_actor = Uploader::spawn(64, args);
+        self.uploader = Some(uploader_actor.handle);
         self.store = Some(latest);
-        self.handle = Some(handle);
+        self.handle = Some(uploader_actor.worker_task);
     }
 
     async fn snapshot_file(&self) -> QueueSnapshotFile {
@@ -144,8 +142,8 @@ impl Harness {
         sleeps.iter().map(Duration::as_secs).collect()
     }
 
-    async fn await_started(&mut self) {
-        guard(self.started.recv()).await.unwrap();
+    async fn await_started(&self) {
+        guard(self.sender.wait_started()).await;
     }
 
     async fn await_drained(&self, sent: &[&str]) {
