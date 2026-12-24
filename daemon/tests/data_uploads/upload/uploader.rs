@@ -118,8 +118,7 @@ async fn waiting_job_is_skipped_and_enqueue_wakes_idle_wait() {
 async fn arc_handle_delegates_to_uploader() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     let uploader_actor = spawn_uploader(mock.clone());
-    let uploader = uploader_actor.handle;
-    let uploader = Arc::new(uploader);
+    let uploader = Arc::new(uploader_actor.handle);
     let job = make_job("a.log");
 
     timed(uploader.enqueue(job.clone())).await.unwrap();

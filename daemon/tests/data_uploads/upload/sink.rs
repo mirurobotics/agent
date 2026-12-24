@@ -25,7 +25,7 @@ struct Harness {
     started_rx: UnboundedReceiver<()>,
     uploader: Arc<Uploader>,
     sink: UploadStableFileSink,
-    uploader_handle: JoinHandle<()>,
+    worker_task: JoinHandle<()>,
 }
 
 impl Harness {
@@ -49,7 +49,7 @@ impl Harness {
             started_rx,
             uploader,
             sink,
-            uploader_handle: uploader_actor.worker_task,
+            worker_task: uploader_actor.worker_task,
         }
     }
 
@@ -68,7 +68,7 @@ impl Harness {
 
     async fn shutdown(self) {
         within(self.uploader.shutdown()).await.unwrap();
-        within(self.uploader_handle).await.unwrap();
+        within(self.worker_task).await.unwrap();
     }
 }
 
@@ -144,7 +144,7 @@ async fn enqueue_failure_is_swallowed() {
     harness.deliver(stable, &upload_rule()).await;
 
     assert!(harness.executor.recorded_calls().is_empty());
-    within(harness.uploader_handle).await.unwrap();
+    within(harness.worker_task).await.unwrap();
 }
 
 async fn within<T>(fut: impl Future<Output = T>) -> T {
