@@ -6,7 +6,7 @@ use crate::s3::{
     multipart::*,
     store::tests::{
         access_denied_resp, actual_shapes, obj, precondition_failed_resp, recorded_payload, req,
-        resp, resp_xml, shape, store_expecting, store_with, temp_file_with, uri,
+        resp, resp_xml, shape, store_expecting, store_with, temp_file_with, uri, RequestShape,
     },
 };
 use crate::test_utils::filesys::files as test_files;
@@ -93,22 +93,22 @@ fn abort_req() -> http::Request<SdkBody> {
 // Expected wire shapes for the multipart sequence. These match what the SDK
 // actually emits (create/complete omit the `x-id=...` query param that the
 // ReplayEvent fixtures include for matching).
-fn create_shape() -> (String, String) {
+fn create_shape() -> RequestShape {
     shape("POST", "big.bin?uploads")
 }
 
-fn upload_part_shape(number: i32) -> (String, String) {
+fn upload_part_shape(number: i32) -> RequestShape {
     shape(
         "PUT",
         &format!("big.bin?x-id=UploadPart&partNumber={number}&uploadId={UPLOAD_ID}"),
     )
 }
 
-fn complete_shape() -> (String, String) {
+fn complete_shape() -> RequestShape {
     shape("POST", &format!("big.bin?uploadId={UPLOAD_ID}"))
 }
 
-fn abort_shape() -> (String, String) {
+fn abort_shape() -> RequestShape {
     shape(
         "DELETE",
         &format!("big.bin?x-id=AbortMultipartUpload&uploadId={UPLOAD_ID}"),
@@ -153,16 +153,15 @@ mod routing {
     #[tokio::test]
     async fn small_file_routes_to_single_put() {
         let src = temp_file_with(b"tiny").await;
-        let (store, replay) =
-            store_expecting(req("PUT", "small.bin?x-id=PutObject"), resp(200, &[]));
+        let mock = store_expecting(req("PUT", "small.bin?x-id=PutObject"), resp(200, &[]));
 
-        store
+        mock.store
             .put(src.to_file(), &obj("small.bin"), &HashMap::new())
             .await
             .unwrap();
 
         assert_eq!(
-            actual_shapes(&replay),
+            actual_shapes(&mock.replay),
             vec![shape("PUT", "small.bin?x-id=PutObject")]
         );
     }
@@ -172,20 +171,20 @@ mod routing {
         let big: Vec<u8> = (0..(PART_SIZE + 1024)).map(|i| i as u8).collect();
         let src = temp_file_with(&big).await;
 
-        let (store, replay) = store_with(vec![
+        let mock = store_with(vec![
             ReplayEvent::new(create_req(), create_resp()),
             ReplayEvent::new(upload_part_req(1), upload_part_resp("\"etag-part-1\"")),
             ReplayEvent::new(upload_part_req(2), upload_part_resp("\"etag-part-2\"")),
             ReplayEvent::new(complete_req(), complete_resp()),
         ]);
 
-        store
+        mock.store
             .put(src.to_file(), &obj("big.bin"), &HashMap::new())
             .await
             .unwrap();
 
         assert_eq!(
-            actual_shapes(&replay),
+            actual_shapes(&mock.replay),
             vec![
                 create_shape(),
                 upload_part_shape(1),
@@ -194,9 +193,9 @@ mod routing {
             ]
         );
 
-        assert_complete_manifest(&replay, &[(1, "etag-part-1"), (2, "etag-part-2")]);
+        assert_complete_manifest(&mock.replay, &[(1, "etag-part-1"), (2, "etag-part-2")]);
 
-        let requests = replay.actual_requests().collect::<Vec<_>>();
+        let requests = mock.replay.actual_requests().collect::<Vec<_>>();
         assert!(
             recorded_payload(requests[1]).await == big[..PART_SIZE as usize],
             "part 1 must be the first PART_SIZE bytes of the source"

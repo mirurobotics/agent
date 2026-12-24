@@ -44,6 +44,17 @@ const IGNORED_HEADERS: &[&str] = &[
     "content-length",
 ];
 
+pub(crate) struct ReplayStore {
+    pub(crate) store: Store,
+    pub(crate) replay: StaticReplayClient,
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct RequestShape {
+    pub(crate) method: String,
+    pub(crate) uri: String,
+}
+
 pub(crate) fn obj(key: &str) -> Object {
     Object {
         bucket: BUCKET.to_string(),
@@ -100,13 +111,16 @@ pub(crate) fn resp_xml(status: u16, xml: &str) -> http::Response<SdkBody> {
 pub(crate) fn store_expecting(
     request: http::Request<SdkBody>,
     response: http::Response<SdkBody>,
-) -> (Store, StaticReplayClient) {
+) -> ReplayStore {
     store_with(vec![ReplayEvent::new(request, response)])
 }
 
-pub(crate) fn store_with(events: Vec<ReplayEvent>) -> (Store, StaticReplayClient) {
+pub(crate) fn store_with(events: Vec<ReplayEvent>) -> ReplayStore {
     let replay = StaticReplayClient::new(events);
-    (store_on(replay.clone()), replay)
+    ReplayStore {
+        store: store_on(replay.clone()),
+        replay,
+    }
 }
 
 pub(crate) fn store_on(client: impl HttpClient + 'static) -> Store {
@@ -129,18 +143,24 @@ fn test_credentials() -> Credentials {
     }
 }
 
-pub(crate) fn shape(method: &str, path_and_query: &str) -> (String, String) {
-    (method.to_string(), uri(path_and_query))
+pub(crate) fn shape(method: &str, path_and_query: &str) -> RequestShape {
+    RequestShape {
+        method: method.to_string(),
+        uri: uri(path_and_query),
+    }
 }
 
 pub(crate) fn uri(path_and_query: &str) -> String {
     format!("https://s3.{REGION}.amazonaws.com/{BUCKET}/{path_and_query}")
 }
 
-pub(crate) fn actual_shapes(replay: &StaticReplayClient) -> Vec<(String, String)> {
+pub(crate) fn actual_shapes(replay: &StaticReplayClient) -> Vec<RequestShape> {
     replay
         .actual_requests()
-        .map(|request| (request.method().to_string(), request.uri().to_string()))
+        .map(|request| RequestShape {
+            method: request.method().to_string(),
+            uri: request.uri().to_string(),
+        })
         .collect()
 }
 

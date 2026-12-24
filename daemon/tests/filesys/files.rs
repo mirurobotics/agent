@@ -165,12 +165,12 @@ pub mod sha256_and_crc32c {
             .await
             .unwrap();
 
-        let (digest, crc32c) = files::sha256_and_crc32c(&file).await.unwrap();
+        let digests = files::sha256_and_crc32c(&file).await.unwrap();
         assert_eq!(
-            crc32c, 0xE306_9283,
+            digests.crc32c, 0xE306_9283,
             "CRC-32C's published check value for 123456789"
         );
-        assert_eq!(digest, files::sha256(&file).await.unwrap());
+        assert_eq!(digests.sha256, files::sha256(&file).await.unwrap());
     }
 
     #[tokio::test]
@@ -182,9 +182,9 @@ pub mod sha256_and_crc32c {
             .await
             .unwrap();
 
-        let (digest, crc32c) = files::sha256_and_crc32c(&file).await.unwrap();
-        assert_eq!(crc32c, 0x2228_7E53);
-        assert_eq!(digest, files::sha256(&file).await.unwrap());
+        let digests = files::sha256_and_crc32c(&file).await.unwrap();
+        assert_eq!(digests.crc32c, 0x2228_7E53);
+        assert_eq!(digests.sha256, files::sha256(&file).await.unwrap());
     }
 }
 

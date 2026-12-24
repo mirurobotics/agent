@@ -6,12 +6,13 @@ async fn resume_expired_upload_maps_to_no_such_upload() {
     let temp_file = two_part_file().await;
     let src = source_of(&temp_file).await;
 
-    let (store, replay) = store_with(vec![ReplayEvent::new(
+    let mock = store_with(vec![ReplayEvent::new(
         list_parts_req(),
         resp_xml(404, NO_SUCH_UPLOAD_XML),
     )]);
 
-    let err = store
+    let err = mock
+        .store
         .resume_multipart_upload(src, &obj("big.bin"), UPLOAD_ID)
         .await
         .unwrap_err();
@@ -20,7 +21,7 @@ async fn resume_expired_upload_maps_to_no_such_upload() {
     assert!(matches!(err.code(), Code::ResourceNotFound));
     assert_eq!(err.http_status().as_u16(), 404);
 
-    assert_eq!(actual_shapes(&replay), vec![list_parts_shape()]);
+    assert_eq!(actual_shapes(&mock.replay), vec![list_parts_shape()]);
 }
 
 #[tokio::test]
@@ -28,7 +29,7 @@ async fn resume_part_failure_does_not_abort() {
     let temp_file = two_part_file().await;
     let src = source_of(&temp_file).await;
 
-    let (store, replay) = store_with(vec![
+    let mock = store_with(vec![
         ReplayEvent::new(
             list_parts_req(),
             list_parts_resp(&[(1, "\"landed-1\"", PART_SIZE)], None),
@@ -36,14 +37,15 @@ async fn resume_part_failure_does_not_abort() {
         ReplayEvent::new(upload_part_req(2), access_denied_resp()),
     ]);
 
-    let err = store
+    let err = mock
+        .store
         .resume_multipart_upload(src, &obj("big.bin"), UPLOAD_ID)
         .await
         .unwrap_err();
     assert!(matches!(err, S3Err::RequestFailedErr(_)));
 
     assert_eq!(
-        actual_shapes(&replay),
+        actual_shapes(&mock.replay),
         vec![list_parts_shape(), upload_part_shape(2)]
     );
 }
@@ -53,7 +55,7 @@ async fn resume_of_an_existing_object_is_aborted() {
     let temp_file = two_part_file().await;
     let src = source_of(&temp_file).await;
 
-    let (store, replay) = store_with(vec![
+    let mock = store_with(vec![
         ReplayEvent::new(
             list_parts_req(),
             list_parts_resp(
@@ -65,13 +67,13 @@ async fn resume_of_an_existing_object_is_aborted() {
         ReplayEvent::new(abort_req(), resp(204, &[])),
     ]);
 
-    store
+    mock.store
         .resume_multipart_upload(src, &obj("big.bin"), UPLOAD_ID)
         .await
         .unwrap();
 
     assert_eq!(
-        actual_shapes(&replay),
+        actual_shapes(&mock.replay),
         vec![list_parts_shape(), complete_shape(), abort_shape()]
     );
 }

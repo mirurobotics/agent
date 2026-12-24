@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime};
 
 // internal crates
 use crate::cooldown;
-pub use crate::filesys::file_digests::{sha256, sha256_and_crc32c};
+pub use crate::filesys::file_digests::{sha256, sha256_and_crc32c, FileDigests};
 pub use crate::filesys::file_writes::{append_bytes, write_bytes, write_json, write_string};
 use crate::filesys::{
     dirs,

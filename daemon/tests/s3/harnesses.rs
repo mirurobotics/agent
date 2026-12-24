@@ -23,6 +23,11 @@ const PART: usize = 8 * 1024 * 1024;
 pub const SMALL: usize = 64 * 1024;
 const LARGE: usize = PART + 1024;
 
+pub struct StoredObject {
+    pub metadata: HashMap<String, String>,
+    pub bytes: Vec<u8>,
+}
+
 /// A real bucket, and credentials that can read and write objects in it.
 pub trait RealBucket {
     /// The bucket and credentials from the environment.
@@ -34,7 +39,7 @@ pub trait RealBucket {
     async fn upload_options(&self, obj: &Object) -> Options;
 
     /// The metadata and bytes stored at `obj`, read back outside the store.
-    async fn read(&self, obj: &Object) -> (HashMap<String, String>, Vec<u8>);
+    async fn read(&self, obj: &Object) -> StoredObject;
 
     /// An object at a fresh key, so no two runs share one.
     fn object(&self, name: &str) -> Object {
@@ -56,12 +61,12 @@ pub trait RealBucket {
 
     /// Checks `obj` holds `expected` and the test metadata.
     async fn assert_stored(&self, obj: &Object, expected: &[u8]) {
-        let (stored_metadata, stored) = self.read(obj).await;
-        assert_eq!(stored_metadata, metadata(), "{obj}: metadata");
+        let stored = self.read(obj).await;
+        assert_eq!(stored.metadata, metadata(), "{obj}: metadata");
         assert!(
-            stored == expected,
+            stored.bytes == expected,
             "{obj}: stored {} bytes that don't match the {} uploaded",
-            stored.len(),
+            stored.bytes.len(),
             expected.len()
         );
     }

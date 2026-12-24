@@ -4,11 +4,10 @@
 //! tests upload the way the agent does, with a token downscoped like the
 //! backend's, and read each object back.
 
-// standard crates
-use std::collections::HashMap;
-
 // internal crates
-use crate::s3::harnesses::{env_var, real_bucket_tests, test_bytes, RealBucket, SMALL};
+use crate::s3::harnesses::{
+    env_var, real_bucket_tests, test_bytes, RealBucket, StoredObject, SMALL,
+};
 use miru_daemon::s3::gcs::{self, Token};
 use miru_daemon::s3::{sdk, Object, Options};
 
@@ -47,7 +46,7 @@ impl RealBucket for Gcs {
         Options { config, gcs: true }
     }
 
-    async fn read(&self, obj: &Object) -> (HashMap<String, String>, Vec<u8>) {
+    async fn read(&self, obj: &Object) -> StoredObject {
         let resp = reqwest::Client::new()
             .get(format!("{GCS_URL}/{}/{}", obj.bucket, obj.key))
             .bearer_auth(&self.source_token)
@@ -64,8 +63,8 @@ impl RealBucket for Gcs {
                 Some((key.to_string(), value.to_str().unwrap().to_string()))
             })
             .collect();
-        let stored = resp.bytes().await.unwrap().to_vec();
-        (metadata, stored)
+        let bytes = resp.bytes().await.unwrap().to_vec();
+        StoredObject { metadata, bytes }
     }
 }
 
