@@ -29,24 +29,28 @@ impl Fixture {
         let temp_dir = test_dirs::temp("apply-test").unwrap();
         let resources_dir = temp_dir.subdir("resources");
 
-        let (deployments, _) =
+        let deployments =
             disk::Deployments::spawn(16, resources_dir.file("deployments.json"), 1000)
                 .await
-                .unwrap();
-        let (cfg_insts, _) = disk::CfgInsts::spawn(16, resources_dir.file("ci_index.json"), 1000)
+                .unwrap()
+                .handle;
+        let cfg_insts = disk::CfgInsts::spawn(16, resources_dir.file("ci_index.json"), 1000)
             .await
-            .unwrap();
-        let (cfg_inst_content, _) =
+            .unwrap()
+            .handle;
+        let cfg_inst_content =
             disk::CfgInstContent::spawn(16, resources_dir.subdir("content"), 1000)
                 .await
-                .unwrap();
-        let (releases, _) = disk::Releases::spawn(16, resources_dir.file("releases.json"), 1000)
+                .unwrap()
+                .handle;
+        let releases = disk::Releases::spawn(16, resources_dir.file("releases.json"), 1000)
             .await
-            .unwrap();
-        let (file_rules, _) =
-            disk::FileRules::spawn(16, resources_dir.file("file_rules.json"), 1000)
-                .await
-                .unwrap();
+            .unwrap()
+            .handle;
+        let file_rules = disk::FileRules::spawn(16, resources_dir.file("file_rules.json"), 1000)
+            .await
+            .unwrap()
+            .handle;
 
         Self {
             deployments,

@@ -13,9 +13,10 @@ pub struct Fixture {
 
 pub async fn setup(name: &str) -> Fixture {
     let dir = test_dirs::temp(name).unwrap();
-    let (dpl_stor, _) = Deployments::spawn(16, dir.file("deployments.json"), 1000)
+    let dpl_stor = Deployments::spawn(16, dir.file("deployments.json"), 1000)
         .await
-        .unwrap();
+        .unwrap()
+        .handle;
     Fixture {
         _dir: dir,
         dpl_stor,

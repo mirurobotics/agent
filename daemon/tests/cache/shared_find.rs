@@ -1,7 +1,7 @@
 // internal crates
 use super::*;
 
-pub async fn find_where<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn find_where<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -24,7 +24,7 @@ where
     assert_eq!(found.len(), 9);
 }
 
-pub async fn find_entries_where<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn find_entries_where<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -54,7 +54,7 @@ where
     assert_eq!(found.len(), 9);
 }
 
-pub async fn find_one<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn find_one<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -85,7 +85,7 @@ where
     assert!(matches!(err, CacheErr::FoundTooManyCacheElements(_)));
 }
 
-pub async fn find_one_optional<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn find_one_optional<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -117,7 +117,7 @@ where
     assert!(matches!(err, CacheErr::FoundTooManyCacheElements(_)));
 }
 
-pub async fn find_one_entry<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn find_one_entry<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -146,7 +146,7 @@ where
     assert!(matches!(err, CacheErr::FoundTooManyCacheElements { .. }));
 }
 
-pub async fn find_one_entry_optional<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn find_one_entry_optional<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {

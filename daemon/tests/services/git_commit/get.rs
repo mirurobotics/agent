@@ -25,9 +25,10 @@ struct Fixture {
 
 async fn setup(name: &str) -> Fixture {
     let dir = test_dirs::temp(name).unwrap();
-    let (stor, _) = GitCommits::spawn(16, dir.file("git_commits.json"), 1000)
+    let stor = GitCommits::spawn(16, dir.file("git_commits.json"), 1000)
         .await
-        .unwrap();
+        .unwrap()
+        .handle;
     Fixture { dir, stor }
 }
 
@@ -167,9 +168,10 @@ pub mod get_git_commit {
         let result = git_cmt_svc::get(&stor, &stub, "gc_1".to_string()).await;
         assert_eq!(result.unwrap(), GitCommit::from(backend_value("gc_1")));
 
-        let (reopened, _) = GitCommits::spawn(16, dir.file("git_commits.json"), 1000)
+        let reopened = GitCommits::spawn(16, dir.file("git_commits.json"), 1000)
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         assert!(reopened
             .read_optional("gc_1".to_string())
             .await

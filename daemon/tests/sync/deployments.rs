@@ -43,24 +43,30 @@ struct Fixture {
 impl Fixture {
     async fn new(name: &str) -> Self {
         let dir = test_dirs::temp(name).unwrap();
-        let (deployment_stor, _) = Deployments::spawn(16, dir.file("deployments.json"), 1000)
+        let deployment_stor = Deployments::spawn(16, dir.file("deployments.json"), 1000)
             .await
-            .unwrap();
-        let (cfg_inst_stor, _) = CfgInsts::spawn(16, dir.file("cfg_insts.json"), 1000)
+            .unwrap()
+            .handle;
+        let cfg_inst_stor = CfgInsts::spawn(16, dir.file("cfg_insts.json"), 1000)
             .await
-            .unwrap();
-        let (content_stor, _) = CfgInstContent::spawn(16, dir.subdir("cfg_inst_content"), 1000)
+            .unwrap()
+            .handle;
+        let content_stor = CfgInstContent::spawn(16, dir.subdir("cfg_inst_content"), 1000)
             .await
-            .unwrap();
-        let (release_stor, _) = Releases::spawn(16, dir.file("releases.json"), 1000)
+            .unwrap()
+            .handle;
+        let release_stor = Releases::spawn(16, dir.file("releases.json"), 1000)
             .await
-            .unwrap();
-        let (git_commit_stor, _) = GitCommits::spawn(16, dir.file("git_commits.json"), 1000)
+            .unwrap()
+            .handle;
+        let git_commit_stor = GitCommits::spawn(16, dir.file("git_commits.json"), 1000)
             .await
-            .unwrap();
-        let (file_rule_stor, _) = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
+            .unwrap()
+            .handle;
+        let file_rule_stor = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         let log_file = dir.file("events.jsonl");
         let (event_hub, _hub_handle) = EventHub::spawn(log_file, SpawnOptions::default())
             .await

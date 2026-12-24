@@ -1,7 +1,7 @@
 // internal crates
 use super::*;
 
-pub async fn size<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn size<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -17,7 +17,7 @@ where
     assert_eq!(cache.size().await.unwrap(), 20);
 }
 
-pub async fn entries<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn entries<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -35,7 +35,7 @@ where
     assert_eq!(result[1].value, "value2");
 }
 
-pub async fn values<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn values<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -51,7 +51,7 @@ where
     assert_eq!(result[1], "value2");
 }
 
-pub async fn entry_map<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn entry_map<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -66,7 +66,7 @@ where
     assert_eq!(result["key2"].value, "value2");
 }
 
-pub async fn value_map<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn value_map<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -81,7 +81,7 @@ where
     assert_eq!(result["key2"], "value2");
 }
 
-pub async fn get_dirty_entries<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn get_dirty_entries<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {

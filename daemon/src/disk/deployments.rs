@@ -101,9 +101,10 @@ mod tests {
     async fn deployments() -> Fixture {
         let dir = test_dirs::temp("testing").unwrap();
         let layout = Layout::new(dir.to_dir());
-        let (deployments, _) = disk::Deployments::spawn(64, layout.deployments(), 1000)
+        let deployments = disk::Deployments::spawn(64, layout.deployments(), 1000)
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         Fixture {
             _dir: dir,
             deployments,

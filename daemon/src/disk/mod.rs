@@ -32,6 +32,7 @@ pub use crate::network::{BackendHost, MqttHost};
 use self::device::Device as DeviceStorage;
 use self::errors::DiskErr as StorErr;
 use self::layout::Layout as StorLayout;
+use crate::actor::SpawnedActor;
 use crate::filesys::Overwrite;
 use crate::models;
 use crate::shutdown::record_shutdown;
@@ -99,44 +100,38 @@ impl Storage {
         device_id: String,
     ) -> Result<(Storage, impl Future<Output = ()>), StorErr> {
         let (device, device_handle) = init_device_storage(layout, device_id).await?;
-
-        let (cfg_insts, cfg_inst_handles) = init_cfg_inst_storage(layout, capacities).await?;
-
-        let (deployments, deployment_handle) = init_deployment_storage(layout, capacities).await?;
-
-        let (release_stor, release_handle) =
-            Releases::spawn(64, layout.releases(), capacities.releases).await?;
-        let releases = Arc::new(release_stor);
-
-        let (file_rule_stor, file_rule_handle) =
+        let cfg_inst_actors = init_cfg_inst_storage(layout, capacities).await?;
+        let deployment_actor = init_deployment_storage(layout, capacities).await?;
+        let release_actor = Releases::spawn(64, layout.releases(), capacities.releases).await?;
+        let file_rule_actor =
             FileRules::spawn(64, layout.file_rules(), capacities.file_rules).await?;
-        let file_rules = Arc::new(file_rule_stor);
-
-        let (git_commit_stor, git_commit_handle) =
+        let git_commit_actor =
             GitCommits::spawn(64, layout.git_commits(), capacities.git_commits).await?;
-        let git_commits = Arc::new(git_commit_stor);
 
         let shutdown_handle = async move {
-            let mut handles = vec![device_handle];
-            handles.extend(cfg_inst_handles);
-            handles.extend([
-                deployment_handle,
-                release_handle,
-                file_rule_handle,
-                git_commit_handle,
-            ]);
-
+            let handles = [
+                device_handle,
+                cfg_inst_actors.index.worker_task,
+                cfg_inst_actors.content.worker_task,
+                deployment_actor.worker_task,
+                release_actor.worker_task,
+                file_rule_actor.worker_task,
+                git_commit_actor.worker_task,
+            ];
             futures::future::join_all(handles).await;
         };
 
         Ok((
             Storage {
                 device,
-                cfg_insts,
-                deployments,
-                releases,
-                file_rules,
-                git_commits,
+                cfg_insts: CfgInstStor {
+                    index: Arc::new(cfg_inst_actors.index.handle),
+                    content: Arc::new(cfg_inst_actors.content.handle),
+                },
+                deployments: Arc::new(deployment_actor.handle),
+                releases: Arc::new(release_actor.handle),
+                file_rules: Arc::new(file_rule_actor.handle),
+                git_commits: Arc::new(git_commit_actor.handle),
             },
             shutdown_handle,
         ))
@@ -243,35 +238,35 @@ async fn init_device_storage(
     Ok((Arc::new(device_storage), device_handle))
 }
 
+struct CfgInstActors {
+    index: SpawnedActor<CfgInsts>,
+    content: SpawnedActor<CfgInstContent>,
+}
+
 async fn init_cfg_inst_storage(
     layout: &StorLayout,
     capacities: Capacities,
-) -> Result<(CfgInstStor, [JoinHandle<()>; 2]), StorErr> {
-    let (cfg_inst_stor, cfg_inst_stor_handle) =
-        CfgInsts::spawn(64, layout.config_instance_index(), capacities.cfg_insts).await?;
+) -> Result<CfgInstActors, StorErr> {
+    let index = CfgInsts::spawn(64, layout.config_instance_index(), capacities.cfg_insts).await?;
 
-    let (content_stor, content_stor_handle) = CfgInstContent::spawn(
+    let content = CfgInstContent::spawn(
         64,
         layout.config_instance_content(),
         capacities.cfg_inst_content,
     )
     .await?;
 
-    let cfg_insts = CfgInstStor {
-        index: Arc::new(cfg_inst_stor),
-        content: Arc::new(content_stor),
-    };
-    Ok((cfg_insts, [cfg_inst_stor_handle, content_stor_handle]))
+    Ok(CfgInstActors { index, content })
 }
 
 async fn init_deployment_storage(
     layout: &StorLayout,
     capacities: Capacities,
-) -> Result<(Arc<Deployments>, JoinHandle<()>), StorErr> {
-    let (deployment_stor, deployment_handle) =
+) -> Result<SpawnedActor<Deployments>, StorErr> {
+    let deployment_actor =
         Deployments::spawn(64, layout.deployments(), capacities.deployments).await?;
-    reset_deployment_retry_state(&deployment_stor).await?;
-    Ok((Arc::new(deployment_stor), deployment_handle))
+    reset_deployment_retry_state(&deployment_actor.handle).await?;
+    Ok(deployment_actor)
 }
 
 // The most common reason for a restart is "I fixed the problem, retry now."

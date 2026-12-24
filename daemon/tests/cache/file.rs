@@ -1,27 +1,29 @@
 // internal crates
+use super::shared::SpawnedCache;
 use crate::shared_cache_tests;
 use crate::test_utils::filesys::dirs as test_dirs;
-use miru_daemon::cache::FileCache;
+use miru_daemon::cache::{FileCache, FileCacheImpl};
 use miru_daemon::filesys::PathExt;
 
 // external crates
-use tokio::task::JoinHandle;
 #[allow(unused_imports)]
 use tracing::{debug, error, info, trace, warn};
 
 type TestCache = FileCache<String, String>;
 
-async fn spawn_cache() -> (test_dirs::TempDir, TestCache, JoinHandle<()>) {
+async fn spawn_cache() -> SpawnedCache<FileCacheImpl<String, String>> {
     spawn_cache_with_capacity(1000).await
 }
 
-async fn spawn_cache_with_capacity(
-    capacity: usize,
-) -> (test_dirs::TempDir, TestCache, JoinHandle<()>) {
+async fn spawn_cache_with_capacity(capacity: usize) -> SpawnedCache<FileCacheImpl<String, String>> {
     let tmp = test_dirs::temp("testing").unwrap();
     let file = tmp.file("cache.json");
-    let (cache, handle) = TestCache::spawn(32, file, capacity).await.unwrap();
-    (tmp, cache, handle)
+    let actor = TestCache::spawn(32, file, capacity).await.unwrap();
+    SpawnedCache {
+        _dir: tmp,
+        cache: actor.handle,
+        worker_task: actor.worker_task,
+    }
 }
 
 pub mod spawn {

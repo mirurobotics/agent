@@ -25,9 +25,10 @@ struct Fixture {
 
 async fn setup(name: &str) -> Fixture {
     let dir = test_dirs::temp(name).unwrap();
-    let (stor, _) = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
+    let stor = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
         .await
-        .unwrap();
+        .unwrap()
+        .handle;
     Fixture { dir, stor }
 }
 
@@ -171,9 +172,10 @@ pub mod get_file_rule {
         let result = file_rule_svc::get(&stor, &stub, "fr_1".to_string()).await;
         assert_eq!(result.unwrap(), FileRule::from(backend_value("fr_1")));
 
-        let (reopened, _) = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
+        let reopened = FileRules::spawn(16, dir.file("file_rules.json"), 1000)
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         assert!(reopened
             .read_optional("fr_1".to_string())
             .await

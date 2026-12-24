@@ -1,7 +1,7 @@
 // internal crates
 use super::*;
 
-pub async fn absent_overwrite_false<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn absent_overwrite_false<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -23,7 +23,7 @@ where
     assert_eq!(read_entry.last_accessed, read_entry.created_at);
 }
 
-pub async fn absent_overwrite_true<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn absent_overwrite_true<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -45,7 +45,7 @@ where
     assert_eq!(read_entry.last_accessed, read_entry.created_at);
 }
 
-pub async fn exists_overwrite_false<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn exists_overwrite_false<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -65,7 +65,7 @@ where
     ));
 }
 
-pub async fn exists_overwrite_true<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn exists_overwrite_true<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -92,7 +92,7 @@ where
     assert!(read_entry.last_accessed > read_entry.created_at);
 }
 
-pub async fn trigger_prune<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn trigger_prune<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -104,7 +104,7 @@ where
     }
 }
 
-pub async fn write_if_absent_when_absent<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn write_if_absent_when_absent<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -120,7 +120,7 @@ where
     assert_eq!(entry.value, value);
 }
 
-pub async fn write_if_absent_when_present<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn write_if_absent_when_present<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -145,7 +145,7 @@ where
     assert_eq!(entry.value, "original");
 }
 
-pub async fn delete_missing<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn delete_missing<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -153,7 +153,7 @@ where
     cache.delete(key.clone()).await.unwrap();
 }
 
-pub async fn delete_exists<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn delete_exists<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -169,14 +169,14 @@ where
     assert!(matches!(error, CacheErr::CacheElementNotFound(_)));
 }
 
-pub async fn prune_empty_cache<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn prune_empty_cache<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
     cache.prune().await.unwrap();
 }
 
-pub async fn prune_cache_equal_to_max_size<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn prune_cache_equal_to_max_size<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {
@@ -191,7 +191,7 @@ where
     }
 }
 
-pub async fn prune_remove_oldest_entries<ImplT>((_tmp, cache, _): SpawnedCache<ImplT>)
+pub async fn prune_remove_oldest_entries<ImplT>(SpawnedCache { cache, .. }: SpawnedCache<ImplT>)
 where
     ImplT: CacheImpl<String, String>,
 {

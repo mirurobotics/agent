@@ -12,7 +12,14 @@ use tokio::task::JoinHandle;
 
 pub const PRUNE_CAPACITY: usize = 10;
 
-type SpawnedCache<ImplT> = (TempDir, Cache<ImplT, String, String>, JoinHandle<()>);
+pub struct SpawnedCache<ImplT>
+where
+    ImplT: CacheImpl<String, String>,
+{
+    pub _dir: TempDir,
+    pub cache: Cache<ImplT, String, String>,
+    pub worker_task: JoinHandle<()>,
+}
 
 #[macro_export]
 macro_rules! shared_cache_tests {
