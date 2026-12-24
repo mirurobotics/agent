@@ -1,3 +1,7 @@
+// standard crates
+use std::future::{poll_fn, Future};
+use std::task::Poll;
+
 // internal crates
 use crate::test_utils::{
     filesys::{dirs as test_dirs, files as test_files},
@@ -76,6 +80,24 @@ async fn enqueue_after_shutdown_errors() {
         .await
         .unwrap_err();
     assert!(matches!(err, DeleteErr::SendActorMessageErr(_)));
+}
+
+#[tokio::test]
+async fn command_pending_at_shutdown_returns_receive_err() {
+    let deleter_actor = spawn_deleter();
+    let deleter = deleter_actor.handle;
+
+    let mut shutdown_fut = Box::pin(deleter.shutdown());
+    poll_fn(|context| {
+        assert!(shutdown_fut.as_mut().poll(context).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+    drop(shutdown_fut);
+
+    let err = deleter.len().await.unwrap_err();
+    assert!(matches!(err, DeleteErr::ReceiveActorMessageErr(_)));
+    deleter_actor.worker_task.await.unwrap();
 }
 
 // The attempt budget is enforced through the actor, not just in the
