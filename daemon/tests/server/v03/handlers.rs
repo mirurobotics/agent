@@ -134,14 +134,15 @@ pub mod routes {
                 Arc::new(miru_daemon::http::Client::new(&backend.base_url).unwrap());
 
             let log_file = dir.file("events.jsonl");
-            let (event_hub, _hub_handle) = EventHub::spawn(log_file, SpawnOptions::default())
+            let event_hub = EventHub::spawn(log_file, SpawnOptions::default())
                 .await
-                .unwrap();
+                .unwrap()
+                .handle;
 
             let latest_cals = latest_store(&dir, latest_capacity).await;
             let cal_uploader = cal_uploader(
                 &dir,
-                MockCalibrationSender::new().0,
+                MockCalibrationSender::new().sender,
                 options,
                 latest_cals.clone(),
             );

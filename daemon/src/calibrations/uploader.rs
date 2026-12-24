@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 // internal crates
+use crate::actor::SpawnedActor;
 use crate::calibrations::{
     errors::{CalibrationsErr, ReceiveActorMessageErr, SendActorMessageErr},
     invalidation::Invalidation,
@@ -19,7 +20,6 @@ use crate::trace;
 // external crates
 use chrono::{DateTime, Utc};
 use tokio::sync::{mpsc, oneshot};
-use tokio::task::JoinHandle;
 use tracing::{error, info};
 
 pub struct UploaderArgs<S, F, N> {
@@ -191,7 +191,7 @@ impl Uploader {
     pub fn spawn<S, F, Fut, N>(
         buffer_size: usize,
         args: UploaderArgs<S, F, N>,
-    ) -> (Self, JoinHandle<()>)
+    ) -> SpawnedActor<Self>
     where
         S: Sender + 'static,
         F: Fn(Duration) -> Fut + Send + 'static,
@@ -211,7 +211,10 @@ impl Uploader {
             latest: args.latest,
             sleep_fn: args.sleep_fn,
         };
-        (Self { sender }, tokio::spawn(worker.run()))
+        SpawnedActor {
+            handle: Self { sender },
+            worker_task: tokio::spawn(worker.run()),
+        }
     }
 
     /// Queues `report` durably, then writes it to the latest store.

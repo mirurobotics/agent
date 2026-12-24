@@ -19,15 +19,19 @@ async fn seed_calibrations(layout: &Layout) {
     files::write_string(&cals.reports().file("queued"), "data", opts)
         .await
         .unwrap();
-    let (store, worker) = LatestStore::spawn(64, cals.latest(), latest::DEFAULT_CAPACITY);
-    store.put(report("leg").metadata, "old").await.unwrap();
-    drop(store);
-    worker.await.unwrap();
+    let store_actor = LatestStore::spawn(64, cals.latest(), latest::DEFAULT_CAPACITY);
+    store_actor
+        .handle
+        .put(report("leg").metadata, "old")
+        .await
+        .unwrap();
+    drop(store_actor.handle);
+    store_actor.worker_task.await.unwrap();
 }
 
 async fn latest_entries(layout: &Layout) -> Vec<ReportMetadata> {
     let latest_layout = layout.calibrations().latest();
-    let (store, _) = LatestStore::spawn(64, latest_layout, latest::DEFAULT_CAPACITY);
+    let store = LatestStore::spawn(64, latest_layout, latest::DEFAULT_CAPACITY).handle;
     store.list(&Filter::default()).await.unwrap()
 }
 

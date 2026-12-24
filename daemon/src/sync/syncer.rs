@@ -3,6 +3,7 @@ use std::future;
 use std::sync::Arc;
 
 // internal crates
+use crate::actor::SpawnedActor;
 use crate::authn::{self, TokenManagerExt};
 use crate::cooldown;
 use crate::deploy::apply;
@@ -16,7 +17,6 @@ use crate::trace;
 // external crates
 use chrono::{DateTime, Utc};
 use tokio::sync::{mpsc, oneshot, watch};
-use tokio::task::JoinHandle;
 use tracing::{error, info};
 
 macro_rules! dispatch {
@@ -251,14 +251,16 @@ impl Syncer {
     pub fn spawn(
         buffer_size: usize,
         args: SyncerArgs<http::Client, authn::TokenManager>,
-    ) -> Result<(Self, JoinHandle<()>), SyncErr> {
+    ) -> Result<SpawnedActor<Self>, SyncErr> {
         let (sender, receiver) = mpsc::channel(buffer_size);
         let worker = Worker {
             syncer: SyncerImpl::new(args),
             receiver,
         };
-        let worker_handle = tokio::spawn(worker.run());
-        Ok((Self { sender }, worker_handle))
+        Ok(SpawnedActor {
+            handle: Self { sender },
+            worker_task: tokio::spawn(worker.run()),
+        })
     }
 
     pub fn new(sender: mpsc::Sender<Command>) -> Self {

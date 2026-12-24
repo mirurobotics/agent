@@ -56,13 +56,13 @@ impl Harness {
         let dir = test_dirs::temp("cal_uploader_test").unwrap();
         let layout = layout(&dir);
         let latest_layout = latest_cals_layout(&dir);
-        let (sender, started) = MockCalibrationSender::new();
+        let observed = MockCalibrationSender::new();
         Self {
             dir,
             layout,
             latest_layout,
-            sender,
-            started,
+            sender: observed.sender,
+            started: observed.started,
             sleep: Arc::new(SleepController::new()),
             clock: Arc::new(Mutex::new(received_at())),
             uploader: None,
@@ -91,10 +91,10 @@ impl Harness {
             sleep_fn: self.sleep_fn(),
             now_fn: self.now_fn(),
         };
-        let (uploader, handle) = Uploader::spawn(64, args);
-        self.uploader = Some(uploader);
+        let uploader_actor = Uploader::spawn(64, args);
+        self.uploader = Some(uploader_actor.handle);
         self.store = Some(latest);
-        self.handle = Some(handle);
+        self.handle = Some(uploader_actor.worker_task);
     }
 
     async fn snapshot_file(&self) -> QueueSnapshotFile {

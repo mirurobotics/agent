@@ -5,6 +5,7 @@
 // internal crates
 use crate::test_utils::calibrations::{latest_cals_layout, latest_store, received_at, reported};
 use crate::test_utils::filesys::{dirs as test_dirs, files as test_files};
+use miru_daemon::actor::SpawnedActor;
 use miru_daemon::calibrations::{
     latest, CalibrationsErr, Filter, LatestStore, Report, ReportMetadata,
 };
@@ -15,7 +16,6 @@ use miru_daemon::models::InstanceFormat;
 // external crates
 use chrono::TimeDelta;
 use futures::FutureExt;
-use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 #[path = "latest_invalidate.rs"]
@@ -28,6 +28,11 @@ mod reads;
 mod puts;
 
 const DATA: &str = "offset: 1\n";
+
+struct DuplicateKeys {
+    split: ReportMetadata,
+    joined: ReportMetadata,
+}
 
 struct Fixture {
     dir: test_dirs::TempDir,
@@ -53,7 +58,7 @@ impl Fixture {
         latest_store(&self.dir, latest::DEFAULT_CAPACITY).await
     }
 
-    fn spawn(&self) -> (LatestStore, JoinHandle<()>) {
+    fn spawn(&self) -> SpawnedActor<LatestStore> {
         LatestStore::spawn(64, latest_cals_layout(&self.dir), latest::DEFAULT_CAPACITY)
     }
 
@@ -82,7 +87,7 @@ impl Fixture {
     }
 
     // An agent that keyed the store by component, role and aspect could have left these.
-    async fn write_duplicate_keys(&self) -> (ReportMetadata, ReportMetadata) {
+    async fn write_duplicate_keys(&self) -> DuplicateKeys {
         let split = reported("arm", Some("left"), None);
         let joined = ReportMetadata {
             component: "arm-left".to_string(),
@@ -96,7 +101,7 @@ impl Fixture {
         for report_id in [split.report_id, joined.report_id] {
             self.write_orphan(report_id).await;
         }
-        (split, joined)
+        DuplicateKeys { split, joined }
     }
 
     async fn write_orphan(&self, report_id: Uuid) {
@@ -153,12 +158,12 @@ async fn spawn_keeps_the_contents_when_the_index_is_corrupt() {
 #[tokio::test]
 async fn spawn_keeps_older_split_content_until_put_drops_it() {
     let fixture = Fixture::new().await;
-    let (split, joined) = fixture.write_duplicate_keys().await;
+    let keys = fixture.write_duplicate_keys().await;
 
     fixture.reopen().await;
 
-    assert_eq!(fixture.entries().await, std::slice::from_ref(&joined));
-    let mut both = [split.report_id, joined.report_id];
+    assert_eq!(fixture.entries().await, std::slice::from_ref(&keys.joined));
+    let mut both = [keys.split.report_id, keys.joined.report_id];
     both.sort();
     assert_eq!(fixture.content_ids().await, both);
 
@@ -166,7 +171,7 @@ async fn spawn_keeps_older_split_content_until_put_drops_it() {
     put_all(&fixture.store, &[&leg]).await;
     fixture.reopen().await;
 
-    let mut kept = [joined.report_id, leg.report_id];
+    let mut kept = [keys.joined.report_id, leg.report_id];
     kept.sort();
     assert_eq!(fixture.content_ids().await, kept);
 }
@@ -204,11 +209,13 @@ async fn a_corrupt_index_fails_every_call() {
 #[tokio::test]
 async fn commands_after_shutdown_fail() {
     let fixture = Fixture::new().await;
-    let (store, handle) = fixture.spawn();
-    store.shutdown().await.unwrap();
-    handle
+    let store_actor = fixture.spawn();
+    store_actor.handle.shutdown().await.unwrap();
+    store_actor
+        .worker_task
         .await
         .expect("the worker should exit and drop its receiver");
+    let store = store_actor.handle;
     let arm = reported("arm", None, None);
 
     let errs = [
@@ -229,10 +236,13 @@ async fn commands_after_shutdown_fail() {
 #[tokio::test]
 async fn a_command_queued_behind_shutdown_fails() {
     let fixture = Fixture::new().await;
-    let (store, handle) = fixture.spawn();
+    let store_actor = fixture.spawn();
     let filter = Filter::default();
 
-    let (stopped, listed) = tokio::join!(store.shutdown(), store.list(&filter));
+    let (stopped, listed) = tokio::join!(
+        store_actor.handle.shutdown(),
+        store_actor.handle.list(&filter)
+    );
 
     stopped.unwrap();
     let err = listed.unwrap_err();
@@ -240,7 +250,7 @@ async fn a_command_queued_behind_shutdown_fails() {
         matches!(err, CalibrationsErr::ReceiveActorMessageErr(_)),
         "{err:?}"
     );
-    handle.await.unwrap();
+    store_actor.worker_task.await.unwrap();
 }
 
 #[tokio::test]
@@ -261,11 +271,11 @@ async fn a_caller_giving_up_does_not_stop_the_store() {
 #[tokio::test]
 async fn dropping_every_handle_stops_the_store() {
     let fixture = Fixture::new().await;
-    let (store, handle) = fixture.spawn();
+    let store_actor = fixture.spawn();
 
-    drop(store);
+    drop(store_actor.handle);
 
-    handle.await.unwrap();
+    store_actor.worker_task.await.unwrap();
 }
 
 // =============================== HELPERS ================================ //

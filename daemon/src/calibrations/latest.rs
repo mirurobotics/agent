@@ -1,4 +1,5 @@
 // internal crates
+use crate::actor::SpawnedActor;
 use crate::calibrations::{
     errors::{CalibrationsErr, ReceiveActorMessageErr, SendActorMessageErr},
     latest_impl::{Filter, LatestStoreImpl},
@@ -10,7 +11,6 @@ use crate::trace;
 // external crates
 use chrono::{DateTime, Utc};
 use tokio::sync::{mpsc, oneshot};
-use tokio::task::JoinHandle;
 use tracing::{error, info};
 use uuid::Uuid;
 
@@ -122,13 +122,16 @@ impl LatestStore {
         buffer_size: usize,
         layout: LatestCalsLayout,
         capacity: usize,
-    ) -> (Self, JoinHandle<()>) {
+    ) -> SpawnedActor<Self> {
         let (sender, receiver) = mpsc::channel(buffer_size);
         let worker = Worker {
             receiver,
             store: LatestStoreImpl::new(layout, capacity),
         };
-        (Self { sender }, tokio::spawn(worker.run()))
+        SpawnedActor {
+            handle: Self { sender },
+            worker_task: tokio::spawn(worker.run()),
+        }
     }
 
     /// Rejects a new key past the capacity; a partial failure leaves only content no entry names.

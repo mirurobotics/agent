@@ -34,13 +34,14 @@ impl Fixture {
         let syncer = Arc::new(Syncer::new(sender));
         let http_client = Arc::new(miru_daemon::http::Client::new("http://localhost:1").unwrap());
         let log_file = dir.file("events.jsonl");
-        let (event_hub, _handle) = EventHub::spawn(log_file, SpawnOptions::default())
+        let event_hub = EventHub::spawn(log_file, SpawnOptions::default())
             .await
-            .unwrap();
+            .unwrap()
+            .handle;
         let latest_cals = latest_store(&dir, latest::DEFAULT_CAPACITY).await;
         let cal_uploader = cal_uploader(
             &dir,
-            MockCalibrationSender::new().0,
+            MockCalibrationSender::new().sender,
             UploaderOptions::default(),
             latest_cals.clone(),
         );

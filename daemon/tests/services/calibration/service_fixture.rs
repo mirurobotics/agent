@@ -45,18 +45,18 @@ impl Fixture {
             QueueSnapshotFile::new_with_default(calibrations.queue(), Default::default())
                 .await
                 .unwrap();
-        let (sender, started) = MockCalibrationSender::new();
+        let observed = MockCalibrationSender::new();
         let latest = latest_store(&dir, latest_capacity).await;
         let args = UploaderArgs {
             snapshot_file: Some(snapshot_file),
             reports: calibrations.reports(),
             latest: latest.clone(),
-            sender: sender.clone(),
+            sender: observed.sender.clone(),
             options,
             sleep_fn: tokio::time::sleep,
             now_fn: Utc::now,
         };
-        let (cal_uploader, _) = Uploader::spawn(64, args);
+        let cal_uploader = Uploader::spawn(64, args).handle;
         let deployments_file = Layout::new(dir.to_dir()).deployments();
         let (deployments, _) = disk::Deployments::spawn(64, deployments_file, 1000)
             .await
@@ -65,8 +65,8 @@ impl Fixture {
             dir,
             cal_uploader,
             latest,
-            sender,
-            started,
+            sender: observed.sender,
+            started: observed.started,
             deployments,
         }
     }

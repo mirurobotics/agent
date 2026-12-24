@@ -29,6 +29,11 @@ pub enum Step {
     Hang(oneshot::Receiver<()>),
 }
 
+pub struct ObservedSender {
+    pub sender: Arc<MockCalibrationSender>,
+    pub started: mpsc::UnboundedReceiver<()>,
+}
+
 /// Both calls take the next step; an empty script succeeds.
 pub struct MockCalibrationSender {
     script: Mutex<VecDeque<Step>>,
@@ -50,16 +55,19 @@ impl Sender for MockCalibrationSender {
 }
 
 impl MockCalibrationSender {
-    /// The receiver is signalled at the start of every call, after the call is recorded.
-    pub fn new() -> (Arc<Self>, mpsc::UnboundedReceiver<()>) {
-        let (started_tx, started_rx) = mpsc::unbounded_channel();
+    /// `started` is signalled at the start of every call, after the call is recorded.
+    pub fn new() -> ObservedSender {
+        let (started_tx, started) = mpsc::unbounded_channel();
         let mock = Self {
             script: Mutex::new(VecDeque::new()),
             sent: Mutex::new(Vec::new()),
             invalidated: Mutex::new(Vec::new()),
             started_tx,
         };
-        (Arc::new(mock), started_rx)
+        ObservedSender {
+            sender: Arc::new(mock),
+            started,
+        }
     }
 
     pub fn push(&self, step: Step) {
