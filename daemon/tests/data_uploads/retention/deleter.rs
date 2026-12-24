@@ -3,6 +3,7 @@ use crate::test_utils::{
     filesys::{dirs as test_dirs, files as test_files},
     retention::undeletable_dir_job,
 };
+use miru_daemon::actor::SpawnedActor;
 use miru_daemon::cooldown;
 use miru_daemon::data_uploads::retention::errors::EnqueueErr;
 use miru_daemon::data_uploads::retention::{DeleteErr, Deleter, DeleterArgs, DeleterExt, Job};
@@ -10,12 +11,12 @@ use miru_daemon::filesys::{files, File, PathExt, WriteOptions};
 
 // external crates
 use chrono::{DateTime, Utc};
-use tokio::task::JoinHandle;
 
 #[tokio::test]
 async fn actor_round_trip() {
     let src = temp_file(b"hello world").await;
-    let (deleter, handle) = spawn_deleter();
+    let deleter_actor = spawn_deleter();
+    let deleter = deleter_actor.handle;
 
     deleter.enqueue(make_job(src.file()).await).await.unwrap();
     assert_eq!(deleter.len().await.unwrap(), 1);
@@ -25,7 +26,7 @@ async fn actor_round_trip() {
     assert!(!src.file().exists());
 
     deleter.shutdown().await.unwrap();
-    handle.await.unwrap();
+    deleter_actor.worker_task.await.unwrap();
 }
 
 // A domain error crosses the actor boundary intact: the worker's dispatch
@@ -34,7 +35,7 @@ async fn actor_round_trip() {
 async fn enqueue_on_full_queue_errors_through_the_handle() {
     let src_a = temp_file(b"hello world").await;
     let src_b = temp_file(b"other bytes").await;
-    let (deleter, handle) = Deleter::spawn(
+    let deleter_actor = Deleter::spawn(
         16,
         DeleterArgs {
             queue_capacity: 1,
@@ -42,6 +43,7 @@ async fn enqueue_on_full_queue_errors_through_the_handle() {
         },
     )
     .unwrap();
+    let deleter = deleter_actor.handle;
 
     deleter.enqueue(make_job(src_a.file()).await).await.unwrap();
     let err = deleter
@@ -57,16 +59,17 @@ async fn enqueue_on_full_queue_errors_through_the_handle() {
     assert_eq!(deleter.len().await.unwrap(), 1);
 
     deleter.shutdown().await.unwrap();
-    handle.await.unwrap();
+    deleter_actor.worker_task.await.unwrap();
 }
 
 #[tokio::test]
 async fn enqueue_after_shutdown_errors() {
     let src = temp_file(b"hello world").await;
-    let (deleter, handle) = spawn_deleter();
+    let deleter_actor = spawn_deleter();
+    let deleter = deleter_actor.handle;
 
     deleter.shutdown().await.unwrap();
-    handle.await.unwrap();
+    deleter_actor.worker_task.await.unwrap();
 
     let err = deleter
         .enqueue(make_job(src.file()).await)
@@ -87,7 +90,7 @@ async fn wedged_job_is_given_up_on_through_the_actor() {
         growth_factor: 2,
         max_secs: 0,
     };
-    let (deleter, handle) = Deleter::spawn(
+    let deleter_actor = Deleter::spawn(
         16,
         DeleterArgs {
             attempts: 2,
@@ -96,6 +99,7 @@ async fn wedged_job_is_given_up_on_through_the_actor() {
         },
     )
     .unwrap();
+    let deleter = deleter_actor.handle;
 
     deleter
         .enqueue(undeletable_dir_job(&dir, Utc::now()).await)
@@ -110,10 +114,10 @@ async fn wedged_job_is_given_up_on_through_the_actor() {
     assert_eq!(deleter.len().await.unwrap(), 0);
 
     deleter.shutdown().await.unwrap();
-    handle.await.unwrap();
+    deleter_actor.worker_task.await.unwrap();
 }
 
-fn spawn_deleter() -> (Deleter, JoinHandle<()>) {
+fn spawn_deleter() -> SpawnedActor<Deleter> {
     Deleter::spawn(16, DeleterArgs::default()).unwrap()
 }
 

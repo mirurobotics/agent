@@ -73,7 +73,7 @@ impl AppState {
         let (syncer, syncer_handle) = sync::Syncer::spawn(64, syncer_args)?;
         let syncer = Arc::new(syncer);
 
-        let (deleter, uploader, scanner, [scanner_handle, deleter_handle, uploader_handle]) =
+        let data_uploads =
             init_data_uploads(layout, http_client.clone(), token_mngr.clone()).await?;
 
         let (latest_cals, cal_uploader, [latest_cals_handle, cal_uploader_handle]) =
@@ -84,9 +84,9 @@ impl AppState {
                 token_mngr_actor.worker_task,
                 syncer_handle,
                 event_hub_handle,
-                scanner_handle,
-                deleter_handle,
-                uploader_handle,
+                data_uploads.scanner.worker_task,
+                data_uploads.deleter.worker_task,
+                data_uploads.uploader.worker_task,
                 cal_uploader_handle,
                 latest_cals_handle,
             ];
@@ -98,9 +98,9 @@ impl AppState {
                 storage,
                 http_client,
                 syncer,
-                scanner,
-                deleter,
-                uploader,
+                scanner: Arc::new(data_uploads.scanner.handle),
+                deleter: data_uploads.deleter.handle,
+                uploader: data_uploads.uploader.handle,
                 token_mngr,
                 event_hub,
                 cal_uploader,

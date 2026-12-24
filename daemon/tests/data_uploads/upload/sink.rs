@@ -31,7 +31,7 @@ struct Harness {
 impl Harness {
     fn start() -> Self {
         let (executor, started_rx) = MockUploadExecutor::new();
-        let (uploader, uploader_handle) = Uploader::spawn(
+        let uploader_actor = Uploader::spawn(
             16,
             executor.clone(),
             MockDeleter::new(),
@@ -41,7 +41,7 @@ impl Harness {
             Utc::now,
         )
         .unwrap();
-        let uploader = Arc::new(uploader);
+        let uploader = Arc::new(uploader_actor.handle);
         let sink = UploadStableFileSink::new(uploader.clone());
 
         Self {
@@ -49,7 +49,7 @@ impl Harness {
             started_rx,
             uploader,
             sink,
-            uploader_handle,
+            uploader_handle: uploader_actor.worker_task,
         }
     }
 

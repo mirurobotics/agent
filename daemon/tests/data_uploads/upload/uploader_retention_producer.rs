@@ -6,12 +6,13 @@ async fn confirmed_required_upload_enqueues_a_delete_job() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     mock.push_step(MockStep::Ok);
     let deleter = MockDeleter::new();
-    let (uploader, handle, _sleeps, clock) = spawn_with_deleter(
+    let clocked = spawn_with_deleter(
         mock.clone(),
         deleter.clone(),
         UploaderOptions::default(),
         None,
     );
+    let uploader = clocked.actor.handle;
     let mut job = make_job("a.log");
     job.retention = required(300);
 
@@ -20,8 +21,8 @@ async fn confirmed_required_upload_enqueues_a_delete_job() {
     await_drained(&uploader).await;
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
-    let confirmed_at = *clock.lock().unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
+    let confirmed_at = *clocked.clock.lock().unwrap();
     assert_eq!(
         deleter.recorded_calls(),
         [expected_delete_job(&job, confirmed_at)]
@@ -37,7 +38,7 @@ async fn retried_upload_enqueues_once_at_confirm_time() {
     mock.push_step(MockStep::Err);
     mock.push_step(MockStep::Ok);
     let deleter = MockDeleter::new();
-    let (uploader, handle, sleeps, clock) = spawn_with_deleter(
+    let clocked = spawn_with_deleter(
         mock.clone(),
         deleter.clone(),
         UploaderOptions {
@@ -53,6 +54,7 @@ async fn retried_upload_enqueues_once_at_confirm_time() {
         },
         None,
     );
+    let uploader = clocked.actor.handle;
     let mut job = make_job("a.log");
     job.retention = required(300);
 
@@ -63,9 +65,12 @@ async fn retried_upload_enqueues_once_at_confirm_time() {
     await_drained(&uploader).await;
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
-    assert_eq!(*sleeps.lock().unwrap(), vec![Duration::from_secs(1)]);
-    let confirmed_at = *clock.lock().unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
+    assert_eq!(
+        *clocked.sleeps.lock().unwrap(),
+        vec![Duration::from_secs(1)]
+    );
+    let confirmed_at = *clocked.clock.lock().unwrap();
     assert_eq!(
         deleter.recorded_calls(),
         [expected_delete_job(&job, confirmed_at)]
@@ -79,12 +84,13 @@ async fn unrequired_retention_enqueues_nothing() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     mock.push_step(MockStep::Ok);
     let deleter = MockDeleter::new();
-    let (uploader, handle, _sleeps, _clock) = spawn_with_deleter(
+    let clocked = spawn_with_deleter(
         mock.clone(),
         deleter.clone(),
         UploaderOptions::default(),
         None,
     );
+    let uploader = clocked.actor.handle;
     let mut job = make_job("a.log");
     job.retention = Some(FileRuleRetention {
         require_upload: Some(false),
@@ -96,7 +102,7 @@ async fn unrequired_retention_enqueues_nothing() {
     await_drained(&uploader).await;
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
     assert_eq!(deleter.recorded_calls(), []);
 }
 
@@ -105,19 +111,20 @@ async fn absent_retention_enqueues_nothing() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     mock.push_step(MockStep::Ok);
     let deleter = MockDeleter::new();
-    let (uploader, handle, _sleeps, _clock) = spawn_with_deleter(
+    let clocked = spawn_with_deleter(
         mock.clone(),
         deleter.clone(),
         UploaderOptions::default(),
         None,
     );
+    let uploader = clocked.actor.handle;
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     timed(started_rx.recv()).await.unwrap();
     await_drained(&uploader).await;
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
     assert_eq!(deleter.recorded_calls(), []);
 }
 
@@ -128,12 +135,13 @@ async fn terminal_failure_enqueues_nothing() {
     let (mock, mut started_rx) = MockUploadExecutor::new();
     mock.push_step(MockStep::TerminalErr);
     let deleter = MockDeleter::new();
-    let (uploader, handle, _sleeps, _clock) = spawn_with_deleter(
+    let clocked = spawn_with_deleter(
         mock.clone(),
         deleter.clone(),
         UploaderOptions::default(),
         None,
     );
+    let uploader = clocked.actor.handle;
     let mut job = make_job("a.log");
     job.retention = required(0);
 
@@ -142,7 +150,7 @@ async fn terminal_failure_enqueues_nothing() {
     await_drained(&uploader).await;
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
     assert_eq!(deleter.recorded_calls(), []);
 }
 
@@ -155,12 +163,13 @@ async fn enqueue_failure_is_swallowed_and_worker_continues() {
     mock.push_step(MockStep::Ok);
     let deleter = MockDeleter::new();
     deleter.push_step(DeleterStep::Err);
-    let (uploader, handle, _sleeps, clock) = spawn_with_deleter(
+    let clocked = spawn_with_deleter(
         mock.clone(),
         deleter.clone(),
         UploaderOptions::default(),
         None,
     );
+    let uploader = clocked.actor.handle;
     let mut job_a = make_job("a.log");
     job_a.retention = required(60);
     let mut job_b = make_job("b.log");
@@ -173,9 +182,9 @@ async fn enqueue_failure_is_swallowed_and_worker_continues() {
     await_drained(&uploader).await;
 
     timed(uploader.shutdown()).await.unwrap();
-    timed(handle).await.unwrap();
+    timed(clocked.actor.worker_task).await.unwrap();
     assert_eq!(mock.recorded_calls(), vec![job_a.clone(), job_b.clone()]);
-    let confirmed_at = *clock.lock().unwrap();
+    let confirmed_at = *clocked.clock.lock().unwrap();
     assert_eq!(
         deleter.recorded_calls(),
         [
