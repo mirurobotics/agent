@@ -61,10 +61,7 @@ fn removed_duplicates_keeps_newer_split_any_order() {
     ];
 
     for index in orders {
-        assert_eq!(
-            removed_duplicates(index),
-            std::slice::from_ref(&keys.joined)
-        );
+        assert_eq!(removed_duplicates(index), [keys.joined.clone()]);
     }
 }
 
