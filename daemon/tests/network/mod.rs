@@ -182,7 +182,7 @@ mod backend_host_new {
 
     #[test]
     fn new_or_returns_fallback_on_invalid_input() {
-        let fallback = BackendHost::new("api.mirurobotics.com").unwrap();
+        let fallback = BackendHost::new("staging.mirurobotics.com").unwrap();
         let host = BackendHost::new_or("evilmirurobotics.com", fallback.clone());
         assert_eq!(host, fallback);
     }
