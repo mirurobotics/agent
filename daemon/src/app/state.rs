@@ -98,7 +98,7 @@ impl AppState {
                 storage,
                 http_client,
                 syncer,
-                scanner: Arc::new(data_uploads.scanner.handle),
+                scanner: data_uploads.scanner.handle,
                 deleter: data_uploads.deleter.handle,
                 uploader: data_uploads.uploader.handle,
                 token_mngr,

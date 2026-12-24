@@ -16,7 +16,7 @@ use crate::server;
 pub(super) struct DataUploadActors {
     pub(super) deleter: SpawnedActor<Arc<retention::Deleter>>,
     pub(super) uploader: SpawnedActor<Arc<upload::Uploader>>,
-    pub(super) scanner: SpawnedActor<scan::Scanner>,
+    pub(super) scanner: SpawnedActor<Arc<scan::Scanner>>,
 }
 
 pub(super) async fn init_data_uploads(
@@ -24,26 +24,22 @@ pub(super) async fn init_data_uploads(
     http_client: Arc<http::Client>,
     token_mngr: Arc<authn::TokenManager>,
 ) -> Result<DataUploadActors, server::ServerErr> {
-    let deleter_actor = init_deleter(layout).await?;
-    let deleter = Arc::new(deleter_actor.handle);
-    let uploader_actor = init_uploader(layout, http_client, token_mngr, deleter.clone()).await?;
-    let uploader = Arc::new(uploader_actor.handle);
+    let deleter = init_deleter(layout).await?.into_shared();
+    let uploader = init_uploader(layout, http_client, token_mngr, deleter.handle.clone())
+        .await?
+        .into_shared();
 
     let sinks: Vec<Arc<dyn scan::StableFileSink>> = vec![
-        Arc::new(upload::UploadStableFileSink::new(uploader.clone())),
-        Arc::new(retention::RetentionStableFileSink::new(deleter.clone())),
+        Arc::new(upload::UploadStableFileSink::new(uploader.handle.clone())),
+        Arc::new(retention::RetentionStableFileSink::new(
+            deleter.handle.clone(),
+        )),
     ];
-    let scanner = init_scanner(layout, sinks).await?;
+    let scanner = init_scanner(layout, sinks).await?.into_shared();
 
     Ok(DataUploadActors {
-        deleter: SpawnedActor {
-            handle: deleter,
-            worker_task: deleter_actor.worker_task,
-        },
-        uploader: SpawnedActor {
-            handle: uploader,
-            worker_task: uploader_actor.worker_task,
-        },
+        deleter,
+        uploader,
         scanner,
     })
 }
