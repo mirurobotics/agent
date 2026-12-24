@@ -46,7 +46,7 @@ mod tests {
 
     const DELAYS: [Duration; 2] = [Duration::from_millis(1), Duration::from_millis(2)];
 
-    struct RunOutcome {
+    struct RetryOutcome {
         result: Result<(), &'static str>,
         calls: u32,
     }
@@ -103,7 +103,7 @@ mod tests {
         assert_eq!(outcome.calls, 1);
     }
 
-    async fn run(delays: &[Duration], failures: u32, err: &'static str) -> RunOutcome {
+    async fn run(delays: &[Duration], failures: u32, err: &'static str) -> RetryOutcome {
         let calls = AtomicU32::new(0);
         let result = retry(
             |retries| delays.get(retries as usize).copied(),
@@ -118,7 +118,7 @@ mod tests {
             },
         )
         .await;
-        RunOutcome {
+        RetryOutcome {
             result,
             calls: calls.load(Ordering::SeqCst),
         }
