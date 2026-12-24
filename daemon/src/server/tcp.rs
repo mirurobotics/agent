@@ -55,14 +55,13 @@ pub async fn bind(port: u16) -> Result<BoundListener, ServerErr> {
 
 /// Every request must pass the loopback check (403), then carry `token` (401).
 pub fn serve(
-    listener: TcpListener,
-    port: u16,
+    bound: BoundListener,
     state: Arc<State>,
     token: Arc<BearerToken>,
     shutdown_signal: impl Future<Output = ()> + Send + 'static,
 ) -> JoinHandle<Result<(), ServerErr>> {
-    let router = router(state, port, token);
-    tokio::task::spawn(run(listener, router, shutdown_signal))
+    let router = router(state, bound.port, token);
+    tokio::task::spawn(run(bound.listener, router, shutdown_signal))
 }
 
 fn router(state: Arc<State>, port: u16, token: Arc<BearerToken>) -> Router {

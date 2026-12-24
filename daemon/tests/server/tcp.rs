@@ -91,12 +91,11 @@ fn no_proxy_client() -> reqwest::Client {
 }
 
 async fn start(fixture: &Fixture) -> RunningServer {
-    let BoundListener { listener, port } = tcp::bind(0).await.unwrap();
-    let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let bound = tcp::bind(0).await.unwrap();
+    let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, bound.port));
     let mut shutdown_rx = fixture.shutdown_tx.subscribe();
     let handle = tcp::serve(
-        listener,
-        port,
+        bound,
         fixture.state.clone(),
         fixture.token.clone(),
         async move {

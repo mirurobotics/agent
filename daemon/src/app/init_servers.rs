@@ -106,15 +106,9 @@ async fn start_tcp_server(
     disk::device_api::write(&discovery_file, bound.port, token.secret()).await?;
 
     let mut shutdown_rx = shutdown_tx.subscribe();
-    let handle = tcp::serve(
-        bound.listener,
-        bound.port,
-        server_state,
-        Arc::new(token),
-        async move {
-            let _ = shutdown_rx.recv().await;
-        },
-    );
+    let handle = tcp::serve(bound, server_state, Arc::new(token), async move {
+        let _ = shutdown_rx.recv().await;
+    });
     Ok(TcpServer {
         handle,
         discovery_file,

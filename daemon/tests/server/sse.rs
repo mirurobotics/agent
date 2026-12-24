@@ -4,10 +4,10 @@ use std::time::Duration;
 
 // internal crates
 use crate::mocks::{calibration_sender::MockCalibrationSender, http_client::MockClient};
-use crate::server::reply::Reply;
 use crate::test_utils::{
     calibrations::{cal_uploader, latest_store},
     filesys::dirs as test_dirs,
+    reply::Reply,
     sync::{create_storage, create_token_manager},
 };
 use miru_daemon::calibrations::{latest, UploaderOptions};
@@ -18,7 +18,7 @@ use miru_daemon::server::{routes, State};
 use miru_daemon::sync::Syncer;
 
 // external crates
-use axum::body::{self, Body};
+use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::Router;
 use http_body_util::BodyExt;
@@ -97,10 +97,10 @@ impl Fixture {
         let status = response.status();
 
         if !status.is_success() {
-            let bytes = body::to_bytes(response.into_body(), 65536).await.unwrap();
+            let reply = Reply::read(response).await;
             return SseReply {
                 status,
-                body: String::from_utf8(bytes.to_vec()).unwrap_or_default(),
+                body: String::from_utf8(reply.bytes).unwrap_or_default(),
             };
         }
 

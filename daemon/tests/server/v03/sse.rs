@@ -2,8 +2,8 @@
 use std::time::Duration;
 
 // internal crates
-use crate::server::reply::Reply;
 use crate::server::sse::{deployed, events_request, removed, Fixture, SseReply};
+use crate::test_utils::reply::Reply;
 use miru_daemon::events::hub::SpawnOptions;
 use miru_daemon::events::model::EventArgs;
 

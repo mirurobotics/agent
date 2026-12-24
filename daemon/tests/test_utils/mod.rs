@@ -1,6 +1,7 @@
 pub mod calibrations;
 pub mod filesys;
 pub mod mqtt;
+pub mod reply;
 pub mod retention;
 pub mod sync;
 pub mod testdata;
