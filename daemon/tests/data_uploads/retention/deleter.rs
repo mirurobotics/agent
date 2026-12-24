@@ -1,7 +1,3 @@
-// standard crates
-use std::future::{poll_fn, Future};
-use std::task::Poll;
-
 // internal crates
 use crate::test_utils::{
     filesys::{dirs as test_dirs, files as test_files},
@@ -87,16 +83,10 @@ async fn command_pending_at_shutdown_returns_receive_err() {
     let deleter_actor = spawn_deleter();
     let deleter = deleter_actor.handle;
 
-    let mut shutdown_fut = Box::pin(deleter.shutdown());
-    poll_fn(|context| {
-        assert!(shutdown_fut.as_mut().poll(context).is_pending());
-        Poll::Ready(())
-    })
-    .await;
-    drop(shutdown_fut);
+    let (stopped, len) = tokio::join!(deleter.shutdown(), deleter.len());
 
-    let err = deleter.len().await.unwrap_err();
-    assert!(matches!(err, DeleteErr::ReceiveActorMessageErr(_)));
+    stopped.unwrap();
+    assert!(matches!(len, Err(DeleteErr::ReceiveActorMessageErr(_))));
     deleter_actor.worker_task.await.unwrap();
 }
 
