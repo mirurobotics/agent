@@ -1,12 +1,12 @@
 // internal crates
 use crate::mocks::http_client::{app_err, Call, MockClient};
-use crate::test_utils::filesys::dirs as test_dirs;
+use crate::test_utils::key_files::KeyFiles;
 use backend_api::models::TokenResponse;
 use miru_daemon::authn::errors::AuthnErr;
 use miru_daemon::authn::issue::{encode_part, issue_token, mint_jwt};
 use miru_daemon::authn::Token;
 use miru_daemon::crypt::{base64, rsa};
-use miru_daemon::filesys::{self, files, Overwrite};
+use miru_daemon::filesys::files;
 
 // external crates
 use chrono::{Duration, Utc};
@@ -14,31 +14,6 @@ use serde::ser::Error as _;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
 use uuid::Uuid;
-
-struct KeyFiles {
-    _dir: test_dirs::TempDir,
-    private_key: filesys::File,
-    public_key: filesys::File,
-}
-
-async fn generate_keys() -> KeyFiles {
-    let dir = test_dirs::temp("authn_issue_test").unwrap();
-    let private_key = dir.file("private_key.pem");
-    let public_key = dir.file("public_key.pem");
-    rsa::gen_key_pair(
-        rsa::KeySize::Rsa2048,
-        &private_key,
-        &public_key,
-        Overwrite::Allow,
-    )
-    .await
-    .unwrap();
-    KeyFiles {
-        _dir: dir,
-        private_key,
-        public_key,
-    }
-}
 
 mod encode_part {
     use super::*;
@@ -62,7 +37,7 @@ mod issue_token {
 
     #[tokio::test]
     async fn happy_path_returns_token_and_records_one_call() {
-        let keys = generate_keys().await;
+        let keys = KeyFiles::generate("authn_issue_test").await;
         let expires_at = Utc::now() + Duration::days(1);
         let mock_client = MockClient {
             issue_device_token_fn: Box::new(move || {
@@ -93,7 +68,7 @@ mod issue_token {
 
     #[tokio::test]
     async fn invalid_rfc3339_returns_timestamp_conversion_err() {
-        let keys = generate_keys().await;
+        let keys = KeyFiles::generate("authn_issue_test").await;
         let mock_client = MockClient {
             issue_device_token_fn: Box::new(|| {
                 Ok(TokenResponse {
@@ -112,7 +87,7 @@ mod issue_token {
 
     #[tokio::test]
     async fn bubbles_http_err_from_backend() {
-        let keys = generate_keys().await;
+        let keys = KeyFiles::generate("authn_issue_test").await;
         let mock_client = MockClient {
             issue_device_token_fn: Box::new(|| Err(app_err())),
             ..Default::default()
@@ -126,21 +101,11 @@ mod issue_token {
 
     #[tokio::test]
     async fn bubbles_filesys_err_when_public_key_missing() {
-        let dir = test_dirs::temp("authn_issue_test").unwrap();
-        let private_key_file = dir.file("private_key.pem");
-        let public_key_file = dir.file("public_key.pem");
-        rsa::gen_key_pair(
-            rsa::KeySize::Rsa2048,
-            &private_key_file,
-            &public_key_file,
-            Overwrite::Allow,
-        )
-        .await
-        .unwrap();
-        files::delete(&public_key_file).await.unwrap();
+        let keys = KeyFiles::generate("authn_issue_test").await;
+        files::delete(&keys.public_key).await.unwrap();
         let mock_client = MockClient::default();
 
-        let result = issue_token(&mock_client, &private_key_file, &public_key_file).await;
+        let result = issue_token(&mock_client, &keys.private_key, &keys.public_key).await;
 
         assert!(result.is_err());
         assert_eq!(mock_client.call_count(Call::IssueDeviceToken), 0);
@@ -152,7 +117,7 @@ mod mint_jwt {
 
     #[tokio::test]
     async fn has_three_parts() {
-        let keys = generate_keys().await;
+        let keys = KeyFiles::generate("authn_issue_test").await;
         let jwt = mint_jwt(&keys.private_key, &keys.public_key).await.unwrap();
 
         assert_eq!(3, jwt.split('.').count());
@@ -160,7 +125,7 @@ mod mint_jwt {
 
     #[tokio::test]
     async fn header_decodes_to_rs512_with_kid() {
-        let keys = generate_keys().await;
+        let keys = KeyFiles::generate("authn_issue_test").await;
         let jwt = mint_jwt(&keys.private_key, &keys.public_key).await.unwrap();
         let parts: Vec<&str> = jwt.split('.').collect();
         let header_bytes = base64::decode_bytes_url_safe_no_pad(parts[0]).unwrap();
@@ -178,7 +143,7 @@ mod mint_jwt {
 
     #[tokio::test]
     async fn payload_decodes_with_jti_iat_exp() {
-        let keys = generate_keys().await;
+        let keys = KeyFiles::generate("authn_issue_test").await;
         let before = Utc::now().timestamp();
         let jwt = mint_jwt(&keys.private_key, &keys.public_key).await.unwrap();
         let after = Utc::now().timestamp();
@@ -202,7 +167,7 @@ mod mint_jwt {
 
     #[tokio::test]
     async fn signature_verifies_with_public_key() {
-        let keys = generate_keys().await;
+        let keys = KeyFiles::generate("authn_issue_test").await;
         let jwt = mint_jwt(&keys.private_key, &keys.public_key).await.unwrap();
         let parts: Vec<&str> = jwt.split('.').collect();
         let signing_input = format!("{}.{}", parts[0], parts[1]);
@@ -223,7 +188,7 @@ mod mint_jwt {
 
     #[tokio::test]
     async fn generates_unique_jti_across_calls() {
-        let keys = generate_keys().await;
+        let keys = KeyFiles::generate("authn_issue_test").await;
         let jwt_a = mint_jwt(&keys.private_key, &keys.public_key).await.unwrap();
         let jwt_b = mint_jwt(&keys.private_key, &keys.public_key).await.unwrap();
 
@@ -241,40 +206,20 @@ mod mint_jwt {
 
     #[tokio::test]
     async fn returns_err_when_public_key_file_is_missing() {
-        let dir = test_dirs::temp("authn_issue_test").unwrap();
-        let private_key_file = dir.file("private_key.pem");
-        let public_key_file = dir.file("public_key.pem");
-        rsa::gen_key_pair(
-            rsa::KeySize::Rsa2048,
-            &private_key_file,
-            &public_key_file,
-            Overwrite::Allow,
-        )
-        .await
-        .unwrap();
-        files::delete(&public_key_file).await.unwrap();
+        let keys = KeyFiles::generate("authn_issue_test").await;
+        files::delete(&keys.public_key).await.unwrap();
 
-        let result = mint_jwt(&private_key_file, &public_key_file).await;
+        let result = mint_jwt(&keys.private_key, &keys.public_key).await;
 
         assert!(result.is_err());
     }
 
     #[tokio::test]
     async fn returns_err_when_private_key_file_is_missing() {
-        let dir = test_dirs::temp("authn_issue_test").unwrap();
-        let private_key_file = dir.file("private_key.pem");
-        let public_key_file = dir.file("public_key.pem");
-        rsa::gen_key_pair(
-            rsa::KeySize::Rsa2048,
-            &private_key_file,
-            &public_key_file,
-            Overwrite::Allow,
-        )
-        .await
-        .unwrap();
-        files::delete(&private_key_file).await.unwrap();
+        let keys = KeyFiles::generate("authn_issue_test").await;
+        files::delete(&keys.private_key).await.unwrap();
 
-        let result = mint_jwt(&private_key_file, &public_key_file).await;
+        let result = mint_jwt(&keys.private_key, &keys.public_key).await;
 
         assert!(result.is_err());
     }

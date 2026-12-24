@@ -6,7 +6,7 @@ pub mod sign {
 
     #[tokio::test]
     async fn round_trip_rs256() {
-        let keys = super::temp_key_pair().await;
+        let keys = KeyFiles::generate("crypt_rsa_test").await;
         let data = b"hello world";
         let signature = rsa::sign_rs256(&keys.private_key, data).await.unwrap();
         assert!(rsa::verify_rs256(&keys.public_key, data, &signature)
@@ -16,7 +16,7 @@ pub mod sign {
 
     #[tokio::test]
     async fn round_trip_rs512() {
-        let keys = super::temp_key_pair().await;
+        let keys = KeyFiles::generate("crypt_rsa_test").await;
         let data = b"hello world";
         let signature = rsa::sign_rs512(&keys.private_key, data).await.unwrap();
         assert!(rsa::verify_rs512(&keys.public_key, data, &signature)
@@ -56,7 +56,7 @@ pub mod verify {
 
     #[tokio::test]
     async fn wrong_data_returns_false() {
-        let keys = super::temp_key_pair().await;
+        let keys = KeyFiles::generate("crypt_rsa_test").await;
         let signature = rsa::sign_rs256(&keys.private_key, b"hello world")
             .await
             .unwrap();
@@ -88,7 +88,7 @@ pub mod verify {
 
     #[tokio::test]
     async fn empty_data() {
-        let keys = super::temp_key_pair().await;
+        let keys = KeyFiles::generate("crypt_rsa_test").await;
         let data = b"";
         let signature = rsa::sign_rs256(&keys.private_key, data).await.unwrap();
         assert!(!signature.is_empty());
