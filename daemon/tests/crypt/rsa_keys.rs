@@ -154,20 +154,11 @@ pub mod fingerprint {
 
     #[tokio::test]
     async fn differs_across_keys() {
-        let crypt_dir = test_dirs::temp("crypt_rsa_test").unwrap();
-        let priv1 = filesys::File::new(crypt_dir.path().join("priv1.pem"));
-        let pub1 = filesys::File::new(crypt_dir.path().join("pub1.pem"));
-        rsa::gen_key_pair(rsa::KeySize::Rsa2048, &priv1, &pub1, Overwrite::Allow)
-            .await
-            .unwrap();
-        let priv2 = filesys::File::new(crypt_dir.path().join("priv2.pem"));
-        let pub2 = filesys::File::new(crypt_dir.path().join("pub2.pem"));
-        rsa::gen_key_pair(rsa::KeySize::Rsa2048, &priv2, &pub2, Overwrite::Allow)
-            .await
-            .unwrap();
+        let first = KeyFiles::generate("crypt_rsa_test").await;
+        let second = KeyFiles::generate("crypt_rsa_test").await;
 
-        let key1 = rsa::read_public_key(&pub1).await.unwrap();
-        let key2 = rsa::read_public_key(&pub2).await.unwrap();
+        let key1 = rsa::read_public_key(&first.public_key).await.unwrap();
+        let key2 = rsa::read_public_key(&second.public_key).await.unwrap();
         assert_ne!(fingerprint(&key1).unwrap(), fingerprint(&key2).unwrap());
     }
 }
