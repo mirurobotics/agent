@@ -66,8 +66,8 @@ pub mod version_tests {
 pub mod routes {
     use std::sync::Arc;
 
-    use axum::body::{self, Body};
-    use axum::http::{header, HeaderMap, Request, StatusCode};
+    use axum::body::Body;
+    use axum::http::{header, Request, StatusCode};
     use axum::routing::get;
     use axum::Router;
     use tower::ServiceExt;
@@ -86,6 +86,7 @@ pub mod routes {
     use crate::mocks::calibration_sender::MockCalibrationSender;
     use crate::mocks::http_client::MockClient;
     use crate::mocks::http_server as mock;
+    use crate::server::reply::Reply;
     use crate::test_utils::calibrations::{cal_uploader, latest_store};
     use crate::test_utils::filesys::dirs as test_dirs;
     use crate::test_utils::sync::{create_storage, create_token_manager};
@@ -167,25 +168,17 @@ pub mod routes {
             }
         }
 
-        async fn get(&self, uri: &str) -> (StatusCode, Vec<u8>) {
-            let (status, _, bytes) = self.get_with_headers(uri).await;
-            (status, bytes)
-        }
-
-        async fn get_with_headers(&self, uri: &str) -> (StatusCode, HeaderMap, Vec<u8>) {
+        async fn get(&self, uri: &str) -> Reply {
             let response = self
                 .app
                 .clone()
                 .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
                 .await
                 .unwrap();
-            let status = response.status();
-            let headers = response.headers().clone();
-            let bytes = body::to_bytes(response.into_body(), 16384).await.unwrap();
-            (status, headers, bytes.to_vec())
+            Reply::read(response).await
         }
 
-        async fn post(&self, uri: &str) -> (StatusCode, Vec<u8>) {
+        async fn post(&self, uri: &str) -> Reply {
             let response = self
                 .app
                 .clone()
@@ -198,12 +191,10 @@ pub mod routes {
                 )
                 .await
                 .unwrap();
-            let status = response.status();
-            let bytes = body::to_bytes(response.into_body(), 16384).await.unwrap();
-            (status, bytes.to_vec())
+            Reply::read(response).await
         }
 
-        async fn post_json(&self, uri: &str, body: String) -> (StatusCode, Vec<u8>) {
+        async fn post_json(&self, uri: &str, body: String) -> Reply {
             let response = self
                 .app
                 .clone()
@@ -217,9 +208,7 @@ pub mod routes {
                 )
                 .await
                 .unwrap();
-            let status = response.status();
-            let bytes = body::to_bytes(response.into_body(), 16384).await.unwrap();
-            (status, bytes.to_vec())
+            Reply::read(response).await
         }
     }
 
@@ -230,7 +219,7 @@ pub mod routes {
         async fn get_device_returns_200() {
             let fixture = Fixture::new("handler_get_device").await;
 
-            let (status, bytes) = fixture.get("/v0.2/device").await;
+            let Reply { status, bytes, .. } = fixture.get("/v0.2/device").await;
             assert_eq!(status, StatusCode::OK);
 
             let actual: openapi::Device = serde_json::from_slice(&bytes).unwrap();
@@ -241,7 +230,7 @@ pub mod routes {
         async fn sync_device_returns_500_when_syncer_channel_closed() {
             let fixture = Fixture::new("handler_sync_device").await;
 
-            let (status, bytes) = fixture.post("/v0.2/device/sync").await;
+            let Reply { status, bytes, .. } = fixture.post("/v0.2/device/sync").await;
             assert_eq!(
                 status,
                 StatusCode::INTERNAL_SERVER_ERROR,

@@ -14,7 +14,12 @@ use crate::test_utils::{
 use device_api_v02::models::ApiVersion;
 use miru_daemon::calibrations::{latest, UploaderOptions};
 use miru_daemon::events::hub::{EventHub, SpawnOptions};
-use miru_daemon::server::{auth::BearerToken, routes, tcp, ServerErr, State};
+use miru_daemon::server::{
+    auth::BearerToken,
+    routes,
+    tcp::{self, BoundListener},
+    ServerErr, State,
+};
 use miru_daemon::sync::Syncer;
 
 // external crates
@@ -29,6 +34,11 @@ struct Fixture {
     shutdown_tx: broadcast::Sender<()>,
     token: Arc<BearerToken>,
     _dir: test_dirs::TempDir,
+}
+
+struct RunningServer {
+    addr: SocketAddr,
+    handle: JoinHandle<Result<(), ServerErr>>,
 }
 
 impl Fixture {
@@ -80,8 +90,8 @@ fn no_proxy_client() -> reqwest::Client {
     reqwest::Client::builder().no_proxy().build().unwrap()
 }
 
-async fn start(fixture: &Fixture) -> (SocketAddr, JoinHandle<Result<(), ServerErr>>) {
-    let (listener, port) = tcp::bind(0).await.unwrap();
+async fn start(fixture: &Fixture) -> RunningServer {
+    let BoundListener { listener, port } = tcp::bind(0).await.unwrap();
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let mut shutdown_rx = fixture.shutdown_tx.subscribe();
     let handle = tcp::serve(
@@ -93,7 +103,7 @@ async fn start(fixture: &Fixture) -> (SocketAddr, JoinHandle<Result<(), ServerEr
             let _ = shutdown_rx.recv().await;
         },
     );
-    (addr, handle)
+    RunningServer { addr, handle }
 }
 
 async fn stop(fixture: &Fixture, handle: JoinHandle<Result<(), ServerErr>>) {
@@ -113,7 +123,7 @@ pub mod bind {
 
     #[tokio::test]
     async fn binds_ipv4_loopback_with_os_assigned_port() {
-        let (listener, port) = tcp::bind(0).await.unwrap();
+        let BoundListener { listener, port } = tcp::bind(0).await.unwrap();
         let addr = listener.local_addr().unwrap();
         assert_eq!(addr.ip(), Ipv4Addr::LOCALHOST);
         assert_eq!(addr.port(), port);
@@ -123,14 +133,17 @@ pub mod bind {
     #[tokio::test]
     async fn binds_requested_port() {
         for _ in 0..8 {
-            let (probe, port) = tcp::bind(0).await.unwrap();
+            let BoundListener {
+                listener: probe,
+                port,
+            } = tcp::bind(0).await.unwrap();
             drop(probe);
 
-            let Ok((listener, bound)) = tcp::bind(port).await else {
+            let Ok(rebound) = tcp::bind(port).await else {
                 continue;
             };
-            assert_eq!(bound, port);
-            assert_eq!(listener.local_addr().unwrap().port(), port);
+            assert_eq!(rebound.port, port);
+            assert_eq!(rebound.listener.local_addr().unwrap().port(), port);
             return;
         }
         panic!("could not rebind a port this process just released");
@@ -138,11 +151,15 @@ pub mod bind {
 
     #[tokio::test]
     async fn errors_when_port_in_use() {
-        let (_taken, port) = tcp::bind(0).await.unwrap();
+        let taken = tcp::bind(0).await.unwrap();
 
-        let err = tcp::bind(port).await.expect_err("port is already bound");
+        let err = tcp::bind(taken.port)
+            .await
+            .expect_err("port is already bound");
         assert!(matches!(err, ServerErr::BindTcpListenerErr(_)));
-        assert!(err.to_string().contains(&format!("127.0.0.1:{port}")));
+        assert!(err
+            .to_string()
+            .contains(&format!("127.0.0.1:{}", taken.port)));
     }
 }
 
@@ -156,8 +173,8 @@ pub mod windows_bind {
 
     #[tokio::test]
     async fn rejects_second_bind_to_same_address() {
-        let (_taken, port) = tcp::bind(0).await.unwrap();
-        let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+        let taken = tcp::bind(0).await.unwrap();
+        let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, taken.port));
 
         let reuse = TcpSocket::new_v4().unwrap();
         reuse.set_reuseaddr(true).unwrap();
@@ -172,7 +189,10 @@ pub mod windows_bind {
 
     #[tokio::test]
     async fn wildcard_bind_does_not_take_loopback_connections() {
-        let (agent, port) = tcp::bind(0).await.unwrap();
+        let BoundListener {
+            listener: agent,
+            port,
+        } = tcp::bind(0).await.unwrap();
         let _wildcard = TcpListener::bind((Ipv4Addr::UNSPECIFIED, port))
             .await
             .expect("wildcard bind beside a specific bind must succeed");

@@ -67,9 +67,9 @@ async fn invalid_app_state_initialization() {
 async fn tcp_port_in_use_does_not_abort_startup() {
     let (_dir, layout) = activated_layout().await;
     write_stale_discovery_file(&layout).await;
-    let (_taken, port) = tcp::bind(0).await.unwrap();
+    let taken = tcp::bind(0).await.unwrap();
 
-    let agent = spawn_run(options(&layout, lifecycle(), Some(port)));
+    let agent = spawn_run(options(&layout, lifecycle(), Some(taken.port)));
     agent.stop().await.unwrap();
 
     assert!(!layout.device_api().exists());

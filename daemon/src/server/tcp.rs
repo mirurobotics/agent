@@ -23,8 +23,14 @@ use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use tracing::{info, warn};
 
+#[derive(Debug)]
+pub struct BoundListener {
+    pub listener: TcpListener,
+    pub port: u16,
+}
+
 /// Binds IPv4 loopback only, so the device API is never reachable from the network.
-pub async fn bind(port: u16) -> Result<(TcpListener, u16), ServerErr> {
+pub async fn bind(port: u16) -> Result<BoundListener, ServerErr> {
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let listener = TcpListener::bind(addr).await.map_err(|err| {
         ServerErr::BindTcpListenerErr(BindTcpListenerErr {
@@ -41,7 +47,10 @@ pub async fn bind(port: u16) -> Result<(TcpListener, u16), ServerErr> {
         })
     })?;
     info!("Local device API listening on http://{bound}");
-    Ok((listener, bound.port()))
+    Ok(BoundListener {
+        listener,
+        port: bound.port(),
+    })
 }
 
 /// Every request must pass the loopback check (403), then carry `token` (401).

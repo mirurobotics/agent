@@ -79,14 +79,17 @@ async fn init_tcp_server(
 ) -> Result<(), ServerErr> {
     info!("Initializing tcp server...");
     match start_tcp_server(options, server_state, shutdown_tx).await {
-        Ok((handle, discovery_file)) => {
-            shutdown_manager.with_tcp_server_handle(handle, discovery_file)
-        }
+        Ok(server) => shutdown_manager.with_tcp_server_handle(server.handle, server.discovery_file),
         Err(err) => {
             error!("Failed to start tcp server, continuing without it: {err}");
             Ok(())
         }
     }
+}
+
+struct TcpServer {
+    handle: JoinHandle<Result<(), ServerErr>>,
+    discovery_file: filesys::File,
 }
 
 // bind, mint this run's bearer token, and publish the port and token in the
@@ -96,15 +99,24 @@ async fn start_tcp_server(
     options: &AppOptions,
     server_state: Arc<server::State>,
     shutdown_tx: &broadcast::Sender<()>,
-) -> Result<(JoinHandle<Result<(), ServerErr>>, filesys::File), ServerErr> {
-    let (listener, port) = tcp::bind(options.server.tcp_port).await?;
+) -> Result<TcpServer, ServerErr> {
+    let bound = tcp::bind(options.server.tcp_port).await?;
     let token = BearerToken::generate()?;
     let discovery_file = options.storage.layout.device_api();
-    disk::device_api::write(&discovery_file, port, token.secret()).await?;
+    disk::device_api::write(&discovery_file, bound.port, token.secret()).await?;
 
     let mut shutdown_rx = shutdown_tx.subscribe();
-    let handle = tcp::serve(listener, port, server_state, Arc::new(token), async move {
-        let _ = shutdown_rx.recv().await;
-    });
-    Ok((handle, discovery_file))
+    let handle = tcp::serve(
+        bound.listener,
+        bound.port,
+        server_state,
+        Arc::new(token),
+        async move {
+            let _ = shutdown_rx.recv().await;
+        },
+    );
+    Ok(TcpServer {
+        handle,
+        discovery_file,
+    })
 }

@@ -4,6 +4,7 @@ use std::time::Duration;
 
 // internal crates
 use crate::mocks::{calibration_sender::MockCalibrationSender, http_client::MockClient};
+use crate::server::reply::Reply;
 use crate::test_utils::{
     calibrations::{cal_uploader, latest_store},
     filesys::dirs as test_dirs,
@@ -29,6 +30,11 @@ pub struct Fixture {
     pub app: Router,
     pub shutdown_tx: broadcast::Sender<()>,
     _dir: test_dirs::TempDir,
+}
+
+pub struct SseReply {
+    pub status: StatusCode,
+    pub body: String,
 }
 
 impl Fixture {
@@ -81,24 +87,21 @@ impl Fixture {
         }
     }
 
-    pub async fn request(&self, req: Request<Body>) -> (StatusCode, Vec<u8>) {
-        let response = self.app.clone().oneshot(req).await.unwrap();
-        let status = response.status();
-        let bytes = body::to_bytes(response.into_body(), 65536).await.unwrap();
-        (status, bytes.to_vec())
+    pub async fn request(&self, req: Request<Body>) -> Reply {
+        Reply::read(self.app.clone().oneshot(req).await.unwrap()).await
     }
 
     // SSE streams never end, so this reads frames until the timeout.
-    pub async fn request_sse(&self, req: Request<Body>, timeout: Duration) -> (StatusCode, String) {
+    pub async fn request_sse(&self, req: Request<Body>, timeout: Duration) -> SseReply {
         let response = self.app.clone().oneshot(req).await.unwrap();
         let status = response.status();
 
         if !status.is_success() {
             let bytes = body::to_bytes(response.into_body(), 65536).await.unwrap();
-            return (
+            return SseReply {
                 status,
-                String::from_utf8(bytes.to_vec()).unwrap_or_default(),
-            );
+                body: String::from_utf8(bytes.to_vec()).unwrap_or_default(),
+            };
         }
 
         let mut body = response.into_body();
@@ -113,7 +116,10 @@ impl Fixture {
         })
         .await;
 
-        (status, String::from_utf8(collected).unwrap_or_default())
+        SseReply {
+            status,
+            body: String::from_utf8(collected).unwrap_or_default(),
+        }
     }
 
     pub fn event_hub(&self) -> &EventHub {
@@ -131,7 +137,7 @@ async fn malformed_last_event_id_returns_400() {
         .body(Body::empty())
         .unwrap();
 
-    let (status, bytes) = fixture.request(req).await;
+    let Reply { status, bytes, .. } = fixture.request(req).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     let actual: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(actual["error"]["code"], "malformed_cursor");
@@ -152,7 +158,7 @@ async fn after_param_takes_precedence_over_last_event_id() {
         .body(Body::empty())
         .unwrap();
 
-    let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
+    let SseReply { status, body } = fixture.request_sse(req, Duration::from_millis(200)).await;
     assert_eq!(status, StatusCode::OK);
 
     assert!(
@@ -173,7 +179,7 @@ async fn non_utf8_last_event_id_returns_400() {
         .body(Body::empty())
         .unwrap();
 
-    let (status, bytes) = fixture.request(req).await;
+    let Reply { status, bytes, .. } = fixture.request(req).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     let actual: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(actual["error"]["code"], "malformed_cursor");
@@ -189,7 +195,7 @@ async fn filters_events_by_type() {
 
     let req = events_request("/v0.3/events?after=0&types=deployment.deployed");
 
-    let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
+    let SseReply { status, body } = fixture.request_sse(req, Duration::from_millis(200)).await;
     assert_eq!(status, StatusCode::OK);
 
     assert!(
@@ -215,7 +221,7 @@ async fn multiple_filter() {
         .body(Body::empty())
         .unwrap();
 
-    let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
+    let SseReply { status, body } = fixture.request_sse(req, Duration::from_millis(200)).await;
     assert_eq!(status, StatusCode::OK);
 
     assert!(
@@ -236,7 +242,7 @@ async fn empty_types_param_returns_all_events() {
 
     let req = events_request("/v0.3/events?after=0&types=");
 
-    let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
+    let SseReply { status, body } = fixture.request_sse(req, Duration::from_millis(200)).await;
     assert_eq!(status, StatusCode::OK);
 
     assert!(
@@ -253,7 +259,7 @@ async fn only_commas_types_param_returns_all_events() {
 
     let req = events_request("/v0.3/events?after=0&types=,,,");
 
-    let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
+    let SseReply { status, body } = fixture.request_sse(req, Duration::from_millis(200)).await;
     assert_eq!(status, StatusCode::OK);
 
     assert!(
@@ -275,7 +281,7 @@ async fn types_with_whitespace_are_trimmed() {
         .body(Body::empty())
         .unwrap();
 
-    let (status, body) = fixture.request_sse(req, Duration::from_millis(200)).await;
+    let SseReply { status, body } = fixture.request_sse(req, Duration::from_millis(200)).await;
     assert_eq!(status, StatusCode::OK);
 
     assert!(

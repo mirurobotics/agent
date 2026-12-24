@@ -4,7 +4,7 @@ use super::*;
 #[tokio::test]
 async fn serves_routes_over_loopback() {
     let fixture = Fixture::new("tcp_serves_routes_over_loopback").await;
-    let (addr, handle) = start(&fixture).await;
+    let RunningServer { addr, handle } = start(&fixture).await;
 
     let response = no_proxy_client()
         .get(health_url(addr))
@@ -20,7 +20,7 @@ async fn serves_routes_over_loopback() {
 #[tokio::test]
 async fn rejects_foreign_host() {
     let fixture = Fixture::new("tcp_rejects_foreign_host").await;
-    let (addr, handle) = start(&fixture).await;
+    let RunningServer { addr, handle } = start(&fixture).await;
 
     let response = no_proxy_client()
         .get(health_url(addr))
@@ -39,7 +39,7 @@ async fn rejects_foreign_host() {
 #[tokio::test]
 async fn rejects_missing_token() {
     let fixture = Fixture::new("tcp_rejects_missing_token").await;
-    let (addr, handle) = start(&fixture).await;
+    let RunningServer { addr, handle } = start(&fixture).await;
 
     let response = no_proxy_client()
         .get(health_url(addr))
@@ -61,7 +61,7 @@ async fn rejects_missing_token() {
 #[tokio::test]
 async fn rejects_wrong_token() {
     let fixture = Fixture::new("tcp_rejects_wrong_token").await;
-    let (addr, handle) = start(&fixture).await;
+    let RunningServer { addr, handle } = start(&fixture).await;
 
     let response = no_proxy_client()
         .get(health_url(addr))
@@ -77,7 +77,7 @@ async fn rejects_wrong_token() {
 #[tokio::test]
 async fn foreign_host_with_valid_token_is_403() {
     let fixture = Fixture::new("tcp_foreign_host_with_valid_token").await;
-    let (addr, handle) = start(&fixture).await;
+    let RunningServer { addr, handle } = start(&fixture).await;
 
     let response = no_proxy_client()
         .get(health_url(addr))
@@ -97,7 +97,7 @@ async fn foreign_host_with_valid_token_is_403() {
 #[tokio::test]
 async fn sse_streams_heartbeat_with_token() {
     let fixture = Fixture::new("tcp_sse_streams_heartbeat_with_token").await;
-    let (addr, handle) = start(&fixture).await;
+    let RunningServer { addr, handle } = start(&fixture).await;
 
     let url = format!("http://{addr}/{}/events", ApiVersion::API_VERSION);
     let mut response = no_proxy_client()
@@ -133,7 +133,7 @@ async fn sse_streams_heartbeat_with_token() {
 #[tokio::test]
 async fn sse_without_token_is_401() {
     let fixture = Fixture::new("tcp_sse_without_token_is_401").await;
-    let (addr, handle) = start(&fixture).await;
+    let RunningServer { addr, handle } = start(&fixture).await;
 
     let url = format!("http://{addr}/{}/events", ApiVersion::API_VERSION);
     let response = no_proxy_client().get(url).send().await.unwrap();
