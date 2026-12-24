@@ -3,7 +3,7 @@ use super::*;
 
 #[tokio::test]
 async fn confirmed_required_upload_enqueues_a_delete_job() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     mock.push_step(MockStep::Ok);
     let deleter = MockDeleter::new();
     let clocked = spawn_with_deleter(
@@ -17,7 +17,7 @@ async fn confirmed_required_upload_enqueues_a_delete_job() {
     job.retention = required(300);
 
     timed(uploader.enqueue(job.clone())).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
     await_drained(&uploader).await;
 
     timed(uploader.shutdown()).await.unwrap();
@@ -34,7 +34,7 @@ async fn confirmed_required_upload_enqueues_a_delete_job() {
 // the clock as of the confirming attempt, after the backoff advanced it.
 #[tokio::test]
 async fn retried_upload_enqueues_once_at_confirm_time() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     mock.push_step(MockStep::Err);
     mock.push_step(MockStep::Ok);
     let deleter = MockDeleter::new();
@@ -60,7 +60,7 @@ async fn retried_upload_enqueues_once_at_confirm_time() {
 
     timed(uploader.enqueue(job.clone())).await.unwrap();
     for _ in 0..2 {
-        timed(started_rx.recv()).await.unwrap();
+        timed(mock.wait_started()).await;
     }
     await_drained(&uploader).await;
 
@@ -81,7 +81,7 @@ async fn retried_upload_enqueues_once_at_confirm_time() {
 // retention sink, so the confirm path must not book a second delete job.
 #[tokio::test]
 async fn unrequired_retention_enqueues_nothing() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     mock.push_step(MockStep::Ok);
     let deleter = MockDeleter::new();
     let clocked = spawn_with_deleter(
@@ -98,7 +98,7 @@ async fn unrequired_retention_enqueues_nothing() {
     });
 
     timed(uploader.enqueue(job.clone())).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
     await_drained(&uploader).await;
 
     timed(uploader.shutdown()).await.unwrap();
@@ -108,7 +108,7 @@ async fn unrequired_retention_enqueues_nothing() {
 
 #[tokio::test]
 async fn absent_retention_enqueues_nothing() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     mock.push_step(MockStep::Ok);
     let deleter = MockDeleter::new();
     let clocked = spawn_with_deleter(
@@ -120,7 +120,7 @@ async fn absent_retention_enqueues_nothing() {
     let uploader = clocked.actor.handle;
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
     await_drained(&uploader).await;
 
     timed(uploader.shutdown()).await.unwrap();
@@ -132,7 +132,7 @@ async fn absent_retention_enqueues_nothing() {
 // job no matter what the retention says.
 #[tokio::test]
 async fn terminal_failure_enqueues_nothing() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     mock.push_step(MockStep::TerminalErr);
     let deleter = MockDeleter::new();
     let clocked = spawn_with_deleter(
@@ -146,7 +146,7 @@ async fn terminal_failure_enqueues_nothing() {
     job.retention = required(0);
 
     timed(uploader.enqueue(job)).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
     await_drained(&uploader).await;
 
     timed(uploader.shutdown()).await.unwrap();
@@ -158,7 +158,7 @@ async fn terminal_failure_enqueues_nothing() {
 // confirmed, so a dead deleter must not fail the attempt or the worker.
 #[tokio::test]
 async fn enqueue_failure_is_swallowed_and_worker_continues() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     mock.push_step(MockStep::Ok);
     mock.push_step(MockStep::Ok);
     let deleter = MockDeleter::new();
@@ -176,9 +176,9 @@ async fn enqueue_failure_is_swallowed_and_worker_continues() {
     job_b.retention = required(60);
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
     await_drained(&uploader).await;
 
     timed(uploader.shutdown()).await.unwrap();

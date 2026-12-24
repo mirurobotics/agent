@@ -3,14 +3,14 @@ use super::*;
 
 #[tokio::test]
 async fn shutdown_during_in_flight_upload_returns_promptly() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     let (release_tx, release_rx) = oneshot::channel();
     mock.push_step(MockStep::Hang(release_rx));
     let uploader_actor = spawn_uploader(mock.clone());
     let uploader = uploader_actor.handle;
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
 
     timeout(Duration::from_secs(1), uploader.shutdown())
         .await
@@ -22,7 +22,7 @@ async fn shutdown_during_in_flight_upload_returns_promptly() {
 
 #[tokio::test]
 async fn shutdown_during_backoff_sleep_returns_promptly() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     mock.push_step(MockStep::Err);
     let uploader_actor = Uploader::spawn(
         16,
@@ -37,7 +37,7 @@ async fn shutdown_during_backoff_sleep_returns_promptly() {
     let uploader = uploader_actor.handle;
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
 
     timeout(Duration::from_secs(1), uploader.shutdown())
         .await
@@ -48,13 +48,13 @@ async fn shutdown_during_backoff_sleep_returns_promptly() {
 
 #[tokio::test]
 async fn worker_exits_when_handles_dropped_during_idle_wait() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     mock.push_step(MockStep::Err);
     let uploader_actor = spawn_frozen(mock.clone(), UploaderOptions::default());
     let uploader = uploader_actor.handle;
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
 
     drop(uploader);
     timed(uploader_actor.worker_task).await.unwrap();
@@ -62,7 +62,7 @@ async fn worker_exits_when_handles_dropped_during_idle_wait() {
 
 #[tokio::test]
 async fn enqueue_after_shutdown_returns_send_err() {
-    let (mock, _started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     let uploader_actor = spawn_uploader(mock.clone());
     let uploader = uploader_actor.handle;
 
@@ -79,7 +79,7 @@ async fn enqueue_after_shutdown_returns_send_err() {
 
 #[tokio::test]
 async fn len_after_shutdown_returns_send_err() {
-    let (mock, _started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     let uploader_actor = spawn_uploader(mock.clone());
     let uploader = uploader_actor.handle;
 
@@ -95,7 +95,7 @@ async fn len_after_shutdown_returns_send_err() {
 
 #[tokio::test]
 async fn command_pending_at_shutdown_returns_receive_err() {
-    let (mock, _started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     let uploader_actor = spawn_uploader(mock.clone());
     let uploader = uploader_actor.handle;
 
@@ -117,7 +117,7 @@ async fn command_pending_at_shutdown_returns_receive_err() {
 
 #[tokio::test]
 async fn shutdown_after_worker_exit_returns_send_err() {
-    let (mock, _started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     let uploader_actor = spawn_uploader(mock.clone());
     let uploader = uploader_actor.handle;
 
@@ -133,7 +133,7 @@ async fn shutdown_after_worker_exit_returns_send_err() {
 
 #[tokio::test]
 async fn worker_exits_when_all_handles_dropped() {
-    let (mock, _started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     let uploader_actor = spawn_uploader(mock.clone());
     let uploader = uploader_actor.handle;
 
@@ -143,14 +143,14 @@ async fn worker_exits_when_all_handles_dropped() {
 
 #[tokio::test]
 async fn worker_exits_when_handles_dropped_mid_upload() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     let (release_tx, release_rx) = oneshot::channel();
     mock.push_step(MockStep::Hang(release_rx));
     let uploader_actor = spawn_uploader(mock.clone());
     let uploader = uploader_actor.handle;
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
 
     drop(uploader);
     timed(uploader_actor.worker_task).await.unwrap();

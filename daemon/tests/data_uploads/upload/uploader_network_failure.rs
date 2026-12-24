@@ -3,7 +3,7 @@ use super::*;
 
 #[tokio::test]
 async fn network_failures_never_drop_job() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     for _ in 0..6 {
         mock.push_step(MockStep::NetworkErr);
     }
@@ -21,7 +21,7 @@ async fn network_failures_never_drop_job() {
 
     timed(uploader.enqueue(job.clone())).await.unwrap();
     for _ in 0..7 {
-        timed(started_rx.recv()).await.unwrap();
+        timed(mock.wait_started()).await;
     }
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
 
@@ -32,7 +32,7 @@ async fn network_failures_never_drop_job() {
 
 #[tokio::test]
 async fn network_failure_uses_flat_cooldown() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     mock.push_step(MockStep::NetworkErr);
     mock.push_step(MockStep::NetworkErr);
     mock.push_step(MockStep::Ok);
@@ -52,7 +52,7 @@ async fn network_failure_uses_flat_cooldown() {
 
     timed(uploader.enqueue(make_job("a.log"))).await.unwrap();
     for _ in 0..3 {
-        timed(started_rx.recv()).await.unwrap();
+        timed(mock.wait_started()).await;
     }
 
     timed(uploader.shutdown()).await.unwrap();
@@ -66,7 +66,7 @@ async fn network_failure_uses_flat_cooldown() {
 
 #[tokio::test]
 async fn network_failure_requeues_at_tail() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     let (release_tx, release_rx) = oneshot::channel();
     mock.push_step(MockStep::Hang(release_rx));
     mock.push_step(MockStep::Ok);
@@ -77,11 +77,11 @@ async fn network_failure_requeues_at_tail() {
     let job_b = make_job("b.log");
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
     release_tx.send(scripted_network_err()).unwrap();
     for _ in 0..2 {
-        timed(started_rx.recv()).await.unwrap();
+        timed(mock.wait_started()).await;
     }
 
     timed(uploader.shutdown()).await.unwrap();
@@ -104,7 +104,7 @@ fn scripted_network_err() -> Result<(), UploadErr> {
 
 #[tokio::test]
 async fn network_failures_do_not_consume_attempt_budget() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     for step in [
         MockStep::Err,
         MockStep::NetworkErr,
@@ -129,11 +129,11 @@ async fn network_failures_do_not_consume_attempt_budget() {
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
     for _ in 0..5 {
-        timed(started_rx.recv()).await.unwrap();
+        timed(mock.wait_started()).await;
     }
 
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
 
     timed(uploader.shutdown()).await.unwrap();
     timed(clocked.actor.worker_task).await.unwrap();
@@ -144,7 +144,7 @@ async fn network_failures_do_not_consume_attempt_budget() {
 
 #[tokio::test]
 async fn network_failure_past_max_job_age_drops_job() {
-    let (mock, mut started_rx) = MockUploadExecutor::new();
+    let mock = MockUploadExecutor::new();
     mock.push_step(MockStep::NetworkErr);
     mock.push_step(MockStep::Ok);
     let clocked = spawn_with_test_clock(mock.clone(), UploaderOptions::default());
@@ -154,10 +154,10 @@ async fn network_failure_past_max_job_age_drops_job() {
     let job_b = make_job("b.log");
 
     timed(uploader.enqueue(job_a.clone())).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
 
     timed(uploader.enqueue(job_b.clone())).await.unwrap();
-    timed(started_rx.recv()).await.unwrap();
+    timed(mock.wait_started()).await;
     assert_eq!(timed(uploader.len()).await.unwrap(), 0);
 
     timed(uploader.shutdown()).await.unwrap();

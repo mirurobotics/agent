@@ -6,10 +6,10 @@ async fn new_upload_is_prepared_then_uploaded() {
     let temp_file = two_part_file().await;
     let replay = replay(new_upload_resps("mpu_new"));
 
-    let (result, prepared) = run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
+    let attempt = run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
 
-    result.unwrap();
-    assert_eq!(prepared, saved("mpu_new", SIZE));
+    attempt.result.unwrap();
+    assert_eq!(attempt.prepared, saved("mpu_new", SIZE));
     assert_eq!(
         sent(&replay),
         [
@@ -33,10 +33,10 @@ async fn failed_part_does_not_abort() {
         s3_access_denied_resp(),
     ]);
 
-    let (result, prepared) = run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
+    let attempt = run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
 
-    result.unwrap_err();
-    assert_eq!(prepared, saved("mpu_new", SIZE));
+    attempt.result.unwrap_err();
+    assert_eq!(attempt.prepared, saved("mpu_new", SIZE));
     assert_eq!(
         sent(&replay),
         [
@@ -60,10 +60,10 @@ async fn failed_start_uploads_in_one_run() {
         complete_resp(),
     ]);
 
-    let (result, prepared) = run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
+    let attempt = run(&s3(), &replay, temp_file.file(), upload_checkpoint()).await;
 
-    result.unwrap();
-    assert_eq!(prepared, upload_checkpoint());
+    attempt.result.unwrap();
+    assert_eq!(attempt.prepared, upload_checkpoint());
     assert_eq!(
         sent(&replay),
         [

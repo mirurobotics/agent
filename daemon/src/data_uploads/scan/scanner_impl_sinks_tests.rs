@@ -20,7 +20,8 @@ async fn sink_receives_stable_file_payload() {
     let glob = mcap_glob(&dir);
 
     let clock = StepClock::new(1000);
-    let (mut scanner, sink) = new_scanner_with_sink(&clock);
+    let sink = RecordingSink::new();
+    let mut scanner = new_scanner_with_sink(&clock, &sink);
     let rule = upload_rule("rule-1", &glob, 0);
     scanner
         .update_rules(deployment("dpl-1"), vec![rule])
@@ -120,7 +121,8 @@ async fn ledger_is_persisted_after_dispatch() {
 async fn retention_only_rule_delivers_without_upload() {
     let dir = test_dirs::temp("testing").unwrap();
     let clock = StepClock::new(1000);
-    let (mut scanner, sink) = new_scanner_with_sink(&clock);
+    let sink = RecordingSink::new();
+    let mut scanner = new_scanner_with_sink(&clock, &sink);
     deploy(
         &mut scanner,
         vec![retention_only_rule(DEFAULT_RULE_ID, &mcap_glob(&dir), 0)],
@@ -143,12 +145,12 @@ async fn retention_only_rule_delivers_without_upload() {
 
 #[tokio::test]
 async fn upload_rule_delivers_its_upload_block() {
-    let (dir, clock, mut scanner, sink) = single_rule_with_sink(0).await;
-    write(&dir, "up.mcap", b"aaa").await;
-    scan_once(&mut scanner).await;
-    tick(&mut scanner, &clock, 1).await;
+    let mut fxtr = single_rule(0).await;
+    write(&fxtr.dir, "up.mcap", b"aaa").await;
+    scan_once(&mut fxtr.scanner).await;
+    tick(&mut fxtr.scanner, &fxtr.clock, 1).await;
 
-    let events = sink.events();
+    let events = fxtr.sink.events();
     assert_eq!(events.len(), 1);
     let rule = events[0].1.clone();
     assert_eq!(

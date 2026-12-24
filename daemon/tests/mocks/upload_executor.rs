@@ -10,7 +10,7 @@ use miru_daemon::data_uploads::upload::{
 };
 
 // external crates
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{oneshot, Semaphore};
 
 /// One scripted result for an attempt on a `MockUploadExecutor`.
 pub enum MockStep {
@@ -29,7 +29,7 @@ pub enum MockStep {
 pub struct MockUploadExecutor {
     script: Mutex<VecDeque<MockStep>>,
     pub calls: Mutex<Vec<Job>>,
-    started_tx: mpsc::UnboundedSender<()>,
+    started: Semaphore,
 }
 
 impl UploadExecutor for MockUploadExecutor {
@@ -53,21 +53,21 @@ impl UploadExecutor for MockUploadExecutor {
 }
 
 impl MockUploadExecutor {
-    /// The receiver is notified once per `prepare` and per `upload`, before its result.
-    pub fn new() -> (Arc<Self>, mpsc::UnboundedReceiver<()>) {
-        let (started_tx, started_rx) = mpsc::unbounded_channel();
-        (
-            Arc::new(Self {
-                script: Mutex::new(VecDeque::new()),
-                calls: Mutex::new(Vec::new()),
-                started_tx,
-            }),
-            started_rx,
-        )
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self {
+            script: Mutex::new(VecDeque::new()),
+            calls: Mutex::new(Vec::new()),
+            started: Semaphore::new(0),
+        })
     }
 
     pub fn push_step(&self, step: MockStep) {
         self.script.lock().unwrap().push_back(step);
+    }
+
+    /// Returns once per `prepare` and per `upload`, before its result.
+    pub async fn wait_started(&self) {
+        self.started.acquire().await.unwrap().forget();
     }
 
     /// The job of every attempt, recorded by `prepare`.
@@ -77,7 +77,7 @@ impl MockUploadExecutor {
 
     fn next_step(&self) -> Option<MockStep> {
         let step = self.script.lock().unwrap().pop_front();
-        let _ = self.started_tx.send(());
+        self.started.add_permits(1);
         step
     }
 }
