@@ -4,8 +4,8 @@ use std::os::unix::fs::PermissionsExt;
 pub use std::path::PathBuf;
 
 // internal crates
-use crate::test_utils::{filesys::dirs as test_dirs, key_files::KeyFiles};
 pub use crate::test_utils::testdata::testdata_dir;
+use crate::test_utils::{filesys::dirs as test_dirs, key_files::KeyFiles};
 use miru_daemon::crypt::{rsa, CryptErr};
 use miru_daemon::filesys::{self, files, Overwrite, PathExt, WriteOptions};
 
