@@ -31,7 +31,7 @@ pub trait ClientI: Send + Sync {
     fn execute(
         &self,
         params: request::Params<'_>,
-    ) -> impl std::future::Future<Output = Result<(String, request::Meta), HTTPErr>> + Send;
+    ) -> impl std::future::Future<Output = Result<response::TextResponse, HTTPErr>> + Send;
 }
 
 impl ClientI for Client {
@@ -42,12 +42,12 @@ impl ClientI for Client {
     async fn execute(
         &self,
         params: request::Params<'_>,
-    ) -> Result<(String, request::Meta), HTTPErr> {
+    ) -> Result<response::TextResponse, HTTPErr> {
         let req = self.build_request(params)?;
         let meta = req.meta.clone();
         let resp = self.send(req).await?;
         let text = response::handle(resp).await?;
-        Ok((text, meta))
+        Ok(response::TextResponse { text, meta })
     }
 }
 
@@ -59,7 +59,7 @@ impl<T: ClientI> ClientI for Arc<T> {
     async fn execute(
         &self,
         params: request::Params<'_>,
-    ) -> Result<(String, request::Meta), HTTPErr> {
+    ) -> Result<response::TextResponse, HTTPErr> {
         self.as_ref().execute(params).await
     }
 }
@@ -147,6 +147,6 @@ pub async fn fetch<T>(client: &impl ClientI, params: request::Params<'_>) -> Res
 where
     T: DeserializeOwned,
 {
-    let (text, meta) = client.execute(params).await?;
-    response::parse_json(text, meta)
+    let resp = client.execute(params).await?;
+    response::parse_json(resp.text, resp.meta)
 }

@@ -4,7 +4,7 @@ use crate::test_utils::{filesys::dirs as test_dirs, mqtt as test_mqtt};
 use miru_daemon::authn::Token;
 use miru_daemon::disk::{self, Layout};
 use miru_daemon::models::{Device, DeviceStatus};
-use miru_daemon::mqtt::client::Client;
+use miru_daemon::mqtt::client::Connection;
 use miru_daemon::mqtt::errors::MockErr;
 use miru_daemon::mqtt::MQTTError;
 use miru_daemon::workers::mqtt::{self, handle_error};
@@ -60,13 +60,13 @@ pub mod handle_mqtt_error {
         });
 
         let options = test_mqtt::options();
-        let (client, eventloop) = Client::new(&options);
-        let created_at = client.created_at;
+        let connection = Connection::new(&options);
+        let created_at = connection.client.created_at;
 
         let before_patch = Utc::now();
         let state = mqtt::State {
-            client,
-            eventloop,
+            client: connection.client,
+            eventloop: connection.eventloop,
             err_streak: 2,
         };
         let state = handle_error(
@@ -101,13 +101,13 @@ pub mod handle_mqtt_error {
         });
 
         let options = test_mqtt::options();
-        let (client, eventloop) = Client::new(&options);
-        let created_at = client.created_at;
+        let connection = Connection::new(&options);
+        let created_at = connection.client.created_at;
 
         let before_patch = Utc::now();
         let state = mqtt::State {
-            client,
-            eventloop,
+            client: connection.client,
+            eventloop: connection.eventloop,
             err_streak: 5,
         };
         let state = handle_error(
@@ -141,13 +141,13 @@ pub mod handle_mqtt_error {
         });
 
         let options = test_mqtt::options();
-        let (client, eventloop) = Client::new(&options);
-        let created_at = client.created_at;
+        let connection = Connection::new(&options);
+        let created_at = connection.client.created_at;
 
         let before_patch = Utc::now();
         let state = mqtt::State {
-            client,
-            eventloop,
+            client: connection.client,
+            eventloop: connection.eventloop,
             err_streak: 1,
         };
         let state = handle_error(

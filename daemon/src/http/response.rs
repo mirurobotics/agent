@@ -15,6 +15,12 @@ pub struct Response {
     pub meta: request::Meta,
 }
 
+#[derive(Debug)]
+pub struct TextResponse {
+    pub text: String,
+    pub meta: request::Meta,
+}
+
 pub async fn handle(resp: Response) -> Result<String, HTTPErr> {
     let status = resp.reqwest.status();
     let meta = resp.meta;

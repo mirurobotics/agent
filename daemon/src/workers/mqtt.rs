@@ -85,25 +85,24 @@ pub async fn run_impl<F, Fut, TokenManagerT: TokenManagerExt, SyncerT: SyncerExt
 {
     info!("Running mqtt worker");
 
-    let (mut state, device, mut syncer_subscriber) =
-        init_state(options, token_mngr, syncer, device_stor).await;
+    let mut startup = init_state(options, token_mngr, syncer, device_stor).await;
 
     loop {
         tokio::select! {
-            event = next_sync_event(&mut syncer_subscriber) => {
+            event = next_sync_event(&mut startup.syncer_subscriber) => {
                 if let Some(event) = event {
-                    handle_syncer_event(&event, &device.id, &state.client).await;
+                    handle_syncer_event(&event, &startup.device.id, &startup.state.client).await;
                 } else {
                     error!("syncer event stream ended; disabling event subscription");
-                    syncer_subscriber = None;
+                    startup.syncer_subscriber = None;
                 }
             }
 
-            mqtt_result = poll(&mut state.eventloop) => {
-                state = handle_poll_result(
-                    state,
+            mqtt_result = poll(&mut startup.state.eventloop) => {
+                startup.state = handle_poll_result(
+                    startup.state,
                     mqtt_result,
-                    &device,
+                    &startup.device,
                     token_mngr,
                     syncer,
                     options,
@@ -112,10 +111,16 @@ pub async fn run_impl<F, Fut, TokenManagerT: TokenManagerExt, SyncerT: SyncerExt
             }
         }
 
-        let cooldown_secs = cooldown::calc(&options.backoff, state.err_streak);
+        let cooldown_secs = cooldown::calc(&options.backoff, startup.state.err_streak);
         let cooldown_duration = Duration::from_secs(cooldown_secs as u64);
         sleep_fn(cooldown_duration).await;
     }
+}
+
+struct Startup {
+    state: State,
+    device: Arc<models::Device>,
+    syncer_subscriber: Option<watch::Receiver<SyncEvent>>,
 }
 
 async fn init_state<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
@@ -123,11 +128,7 @@ async fn init_state<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
     token_mngr: &TokenManagerT,
     syncer: &SyncerT,
     device_stor: &disk::Device,
-) -> (
-    State,
-    Arc<models::Device>,
-    Option<watch::Receiver<SyncEvent>>,
-) {
+) -> Startup {
     let syncer_subscriber = match syncer.subscribe().await {
         Ok(subscriber) => Some(subscriber),
         Err(err) => {
@@ -141,7 +142,7 @@ async fn init_state<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
         .await
         .unwrap_or_else(|_| Arc::new(models::Device::default()));
 
-    let (mqtt_client, eventloop) = init_client(
+    let connection = init_client(
         &device.id,
         &device.session_id,
         token_mngr,
@@ -149,13 +150,15 @@ async fn init_state<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
     )
     .await;
 
-    let state = State {
-        client: mqtt_client,
-        eventloop,
-        err_streak: 0,
-    };
-
-    (state, device, syncer_subscriber)
+    Startup {
+        state: State {
+            client: connection.client,
+            eventloop: connection.eventloop,
+            err_streak: 0,
+        },
+        device,
+        syncer_subscriber,
+    }
 }
 
 async fn handle_poll_result<TokenManagerT: TokenManagerExt, SyncerT: SyncerExt>(
@@ -215,15 +218,15 @@ pub async fn handle_error<TokenManagerT: TokenManagerExt>(
         if let Err(err) = token_mngr.refresh_token().await {
             error!("error refreshing token for backend sync worker: {err:?}");
         }
-        let (mqtt_client, eventloop) = init_client(
+        let connection = init_client(
             &device.id,
             &device.session_id,
             token_mngr,
             broker_address.clone(),
         )
         .await;
-        state.client = mqtt_client;
-        state.eventloop = eventloop;
+        state.client = connection.client;
+        state.eventloop = connection.eventloop;
         state
     } else if err.is_network_conn_err() {
         debug!("network connection error while polling backend for sync command via mqtt: {err:?}");
@@ -239,7 +242,7 @@ async fn init_client<TokenManagerT: TokenManagerExt>(
     device_session_id: &str,
     token_mngr: &TokenManagerT,
     broker_address: ConnectAddress,
-) -> (mqtt::Client, EventLoop) {
+) -> mqtt::Connection {
     let token = match token_mngr.get_token().await {
         Ok(token) => token.token.clone(),
         Err(_) => authn::Token::default().token,
@@ -252,13 +255,13 @@ async fn init_client<TokenManagerT: TokenManagerExt>(
     let options = MqttOptions::new(credentials)
         .with_connect_address(broker_address)
         .with_client_id(device_id.to_string());
-    let (mqtt_client, eventloop) = mqtt::Client::new(&options);
+    let connection = mqtt::Connection::new(&options);
 
-    if let Err(err) = mqtt::device::subscribe_all(&mqtt_client, device_id).await {
+    if let Err(err) = mqtt::device::subscribe_all(&connection.client, device_id).await {
         error!("error subscribing to device topic: {err:?}");
     };
 
-    (mqtt_client, eventloop)
+    connection
 }
 
 async fn mark_device_offline(device_stor: &disk::Device) {
@@ -295,10 +298,10 @@ mod tests {
             disk::Device::spawn_with_default(64, layout.device(), device.clone())
                 .await
                 .unwrap();
-        let (client, eventloop) = mqtt::Client::new(&test_mqtt::options());
+        let connection = mqtt::Connection::new(&test_mqtt::options());
         let state = State {
-            client,
-            eventloop,
+            client: connection.client,
+            eventloop: connection.eventloop,
             err_streak: 3,
         };
 

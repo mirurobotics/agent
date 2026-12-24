@@ -106,8 +106,8 @@ pub async fn get_content(
     let request = request::Params::get(&url)
         .with_timeout(CONTENT_TIMEOUT)
         .with_token(params.token);
-    let (text, _meta) = client.execute(request).await?;
-    Ok(text)
+    let resp = client.execute(request).await?;
+    Ok(resp.text)
 }
 
 pub async fn invalidate(

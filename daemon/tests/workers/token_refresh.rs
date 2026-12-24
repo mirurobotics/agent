@@ -23,6 +23,13 @@ const BACKOFF: cooldown::Backoff = cooldown::Backoff {
     max_secs: 12 * 60 * 60,
 };
 
+fn authn_err(is_network_conn_err: bool) -> AuthnErr {
+    AuthnErr::MockError(MockError {
+        is_network_conn_err,
+        trace: trace!(),
+    })
+}
+
 pub mod run_refresh_token_worker {
     use super::*;
 
@@ -113,7 +120,7 @@ pub mod run_refresh_token_worker {
     #[tokio::test]
     async fn network_error() {
         let token_mngr = expired_token_mngr();
-        token_mngr.set_refresh_token(Box::new(|| Err(refresh_err(true))));
+        token_mngr.set_refresh_token(Box::new(|| Err(authn_err(true))));
 
         let worker = Worker::spawn(token_mngr);
 
@@ -132,7 +139,7 @@ pub mod run_refresh_token_worker {
     #[tokio::test]
     async fn non_network_error() {
         let token_mngr = expired_token_mngr();
-        token_mngr.set_refresh_token(Box::new(|| Err(refresh_err(false))));
+        token_mngr.set_refresh_token(Box::new(|| Err(authn_err(false))));
 
         let worker = Worker::spawn(token_mngr);
 
@@ -152,7 +159,7 @@ pub mod run_refresh_token_worker {
     #[tokio::test]
     async fn error_recovery() {
         let token_mngr = expired_token_mngr();
-        token_mngr.set_refresh_token(Box::new(|| Err(refresh_err(false))));
+        token_mngr.set_refresh_token(Box::new(|| Err(authn_err(false))));
 
         let worker = Worker::spawn(token_mngr);
 
@@ -178,13 +185,6 @@ pub mod run_refresh_token_worker {
         }
 
         worker.shutdown().await;
-    }
-
-    fn refresh_err(is_network_conn_err: bool) -> AuthnErr {
-        AuthnErr::MockError(MockError {
-            is_network_conn_err,
-            trace: trace!(),
-        })
     }
 
     fn expired_token_mngr() -> Arc<MockTokenManager> {
@@ -252,5 +252,16 @@ pub mod calc_refresh_wait {
             assert!(actual < expected);
             assert!(actual > expected - Duration::from_secs(5));
         }
+    }
+
+    #[tokio::test]
+    async fn unavailable_token_waits_for_the_backoff() {
+        let token_mngr = MockTokenManager::new(Token::default());
+        token_mngr.fail_next_get_token(authn_err(false));
+
+        let actual = calc_refresh_wait(&token_mngr, REFRESH_ADVANCE_SECS, 2, BACKOFF).await;
+
+        let expected_secs = cooldown::calc(&BACKOFF, 2);
+        assert_eq!(actual, Duration::from_secs(expected_secs as u64));
     }
 }

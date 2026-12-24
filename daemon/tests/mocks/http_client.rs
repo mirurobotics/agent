@@ -8,7 +8,7 @@ use backend_api::models::{
     DeploymentList, Device, GitCommit as BackendGitCommit, Release as BackendRelease,
     TokenResponse, Upload, UploadCredentials, UploadWithCredentials,
 };
-use miru_daemon::http::{self, errors::MockErr, request::Params, HTTPErr};
+use miru_daemon::http::{self, errors::MockErr, request::Params, response::TextResponse, HTTPErr};
 
 // external crates
 use serde::Serialize;
@@ -100,10 +100,7 @@ impl http::ClientI for MockClient {
         "http://mock"
     }
 
-    async fn execute(
-        &self,
-        params: Params<'_>,
-    ) -> Result<(String, miru_daemon::http::request::Meta), HTTPErr> {
+    async fn execute(&self, params: Params<'_>) -> Result<TextResponse, HTTPErr> {
         let meta = params.meta()?;
         let url_str = params.url;
         let path = url_str
@@ -121,7 +118,7 @@ impl http::ClientI for MockClient {
             token: params.token.map(|token| token.to_string()),
         });
         let text = self.handle_route(&call, path)?;
-        Ok((text, meta))
+        Ok(TextResponse { text, meta })
     }
 }
 

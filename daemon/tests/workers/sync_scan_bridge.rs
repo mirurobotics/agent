@@ -169,8 +169,7 @@ struct Bridge {
     stores: Arc<Stores>,
     scanner: Arc<MockScanner>,
     syncer: Arc<MockSyncer>,
-    handle: JoinHandle<()>,
-    _shutdown: oneshot::Sender<()>,
+    worker: BridgeWorker,
 }
 
 impl Bridge {
@@ -180,28 +179,32 @@ impl Bridge {
         scanner: Arc<MockScanner>,
         syncer: Arc<MockSyncer>,
     ) -> Bridge {
-        let (handle, shutdown) = spawn_bridge(scanner.clone(), syncer.clone(), stores.clone());
+        let worker = spawn_bridge(scanner.clone(), syncer.clone(), stores.clone());
         Bridge {
             stores,
             scanner,
             syncer,
-            handle,
-            _shutdown: shutdown,
+            worker,
         }
     }
 }
 
 impl Drop for Bridge {
     fn drop(&mut self) {
-        self.handle.abort();
+        self.worker.handle.abort();
     }
+}
+
+struct BridgeWorker {
+    handle: JoinHandle<()>,
+    shutdown_tx: oneshot::Sender<()>,
 }
 
 fn spawn_bridge(
     scanner: Arc<MockScanner>,
     syncer: Arc<MockSyncer>,
     stores: Arc<Stores>,
-) -> (JoinHandle<()>, oneshot::Sender<()>) {
+) -> BridgeWorker {
     let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
     let shutdown_signal = Box::pin(async move {
         let _ = shutdown_rx.await;
@@ -214,7 +217,10 @@ fn spawn_bridge(
     let handle = tokio::spawn(async move {
         sync_scan_bridge::run(scanner.as_ref(), syncer.as_ref(), &storage, shutdown_signal).await;
     });
-    (handle, shutdown_tx)
+    BridgeWorker {
+        handle,
+        shutdown_tx,
+    }
 }
 
 #[path = "sync_scan_bridge_run.rs"]
