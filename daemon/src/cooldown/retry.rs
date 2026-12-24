@@ -46,32 +46,37 @@ mod tests {
 
     const DELAYS: [Duration; 2] = [Duration::from_millis(1), Duration::from_millis(2)];
 
+    struct RunOutcome {
+        result: Result<(), &'static str>,
+        calls: u32,
+    }
+
     #[tokio::test]
     async fn succeeds_first_try_without_retrying() {
-        let (result, calls) = run(&DELAYS, 0, "transient").await;
-        assert!(result.is_ok());
-        assert_eq!(calls, 1);
+        let outcome = run(&DELAYS, 0, "transient").await;
+        assert!(outcome.result.is_ok());
+        assert_eq!(outcome.calls, 1);
     }
 
     #[tokio::test]
     async fn retries_until_success() {
-        let (result, calls) = run(&DELAYS, 2, "transient").await;
-        assert!(result.is_ok());
-        assert_eq!(calls, 3);
+        let outcome = run(&DELAYS, 2, "transient").await;
+        assert!(outcome.result.is_ok());
+        assert_eq!(outcome.calls, 3);
     }
 
     #[tokio::test]
     async fn returns_last_error_when_delays_run_out() {
-        let (result, calls) = run(&DELAYS, 5, "transient").await;
-        assert_eq!(result, Err("transient"));
-        assert_eq!(calls, 3);
+        let outcome = run(&DELAYS, 5, "transient").await;
+        assert_eq!(outcome.result, Err("transient"));
+        assert_eq!(outcome.calls, 3);
     }
 
     #[tokio::test]
     async fn no_delays_means_a_single_attempt() {
-        let (result, calls) = run(&[], 1, "transient").await;
-        assert!(result.is_err());
-        assert_eq!(calls, 1);
+        let outcome = run(&[], 1, "transient").await;
+        assert!(outcome.result.is_err());
+        assert_eq!(outcome.calls, 1);
     }
 
     #[tokio::test]
@@ -93,16 +98,12 @@ mod tests {
 
     #[tokio::test]
     async fn rejected_error_is_returned_without_retrying() {
-        let (result, calls) = run(&DELAYS, 1, "fatal").await;
-        assert_eq!(result, Err("fatal"));
-        assert_eq!(calls, 1);
+        let outcome = run(&DELAYS, 1, "fatal").await;
+        assert_eq!(outcome.result, Err("fatal"));
+        assert_eq!(outcome.calls, 1);
     }
 
-    async fn run(
-        delays: &[Duration],
-        failures: u32,
-        err: &'static str,
-    ) -> (Result<(), &'static str>, u32) {
+    async fn run(delays: &[Duration], failures: u32, err: &'static str) -> RunOutcome {
         let calls = AtomicU32::new(0);
         let result = retry(
             |retries| delays.get(retries as usize).copied(),
@@ -117,6 +118,9 @@ mod tests {
             },
         )
         .await;
-        (result, calls.load(Ordering::SeqCst))
+        RunOutcome {
+            result,
+            calls: calls.load(Ordering::SeqCst),
+        }
     }
 }

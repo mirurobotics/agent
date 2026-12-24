@@ -212,7 +212,7 @@ impl Store {
         offset: u64,
         len: u64,
     ) -> Result<CompletedPart, S3Err> {
-        let (body, content_md5) = self.body(src, "upload_part", dst, offset, len).await?;
+        let body = self.body(src, "upload_part", dst, offset, len).await?;
 
         let output = self
             .client
@@ -221,8 +221,8 @@ impl Store {
             .key(&dst.key)
             .upload_id(upload_id)
             .part_number(part_number)
-            .body(body)
-            .set_content_md5(content_md5)
+            .body(body.stream)
+            .set_content_md5(body.content_md5)
             .customize()
             .config_override(sdk::timeout(sdk::upload_timeout(len)))
             .send()

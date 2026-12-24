@@ -2,11 +2,8 @@
 //! multipart upload of one object needs, so these tests upload the way the
 //! agent does, with credentials scoped the same way, and read each object back.
 
-// standard crates
-use std::collections::HashMap;
-
 // internal crates
-use crate::s3::harnesses::{env_var, real_bucket_tests, RealBucket};
+use crate::s3::harnesses::{env_var, real_bucket_tests, RealBucket, StoredObject};
 use miru_daemon::s3::{aws, sdk, Config, Credentials, Object, Options};
 
 // external crates
@@ -51,7 +48,7 @@ impl RealBucket for Aws {
         Options { config, gcs: false }
     }
 
-    async fn read(&self, obj: &Object) -> (HashMap<String, String>, Vec<u8>) {
+    async fn read(&self, obj: &Object) -> StoredObject {
         let config = aws_sdk_s3::Config::builder()
             .region(Region::new(self.region.clone()))
             .credentials_provider(self.source.clone())
@@ -64,8 +61,8 @@ impl RealBucket for Aws {
             .await
             .unwrap();
         let metadata = resp.metadata().cloned().unwrap_or_default();
-        let stored = resp.body.collect().await.unwrap().to_vec();
-        (metadata, stored)
+        let bytes = resp.body.collect().await.unwrap().to_vec();
+        StoredObject { metadata, bytes }
     }
 }
 

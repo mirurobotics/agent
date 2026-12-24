@@ -11,6 +11,12 @@ use crc_fast::CrcAlgorithm;
 use tokio::fs::File as TokioFile;
 use tokio::io::AsyncReadExt;
 
+#[derive(Debug)]
+pub struct FileDigests {
+    pub sha256: String,
+    pub crc32c: u32,
+}
+
 /// Returns `sha256:<lowercase-hex>`, streaming the file so memory use stays constant.
 pub async fn sha256(file: &File) -> Result<String, FileSysErr> {
     let mut hasher = digest::Context::new(&digest::SHA256);
@@ -19,7 +25,7 @@ pub async fn sha256(file: &File) -> Result<String, FileSysErr> {
 }
 
 /// Computes both digests in one read.
-pub async fn sha256_and_crc32c(file: &File) -> Result<(String, u32), FileSysErr> {
+pub async fn sha256_and_crc32c(file: &File) -> Result<FileDigests, FileSysErr> {
     let mut hasher = digest::Context::new(&digest::SHA256);
     let mut crc32c = crc_fast::Digest::new(CrcAlgorithm::Crc32Iscsi);
     read_chunks(file, |chunk| {
@@ -27,10 +33,10 @@ pub async fn sha256_and_crc32c(file: &File) -> Result<(String, u32), FileSysErr>
         crc32c.update(chunk);
     })
     .await?;
-    Ok((
-        format_sha256(hasher.finish().as_ref()),
-        crc32c.finalize() as u32,
-    ))
+    Ok(FileDigests {
+        sha256: format_sha256(hasher.finish().as_ref()),
+        crc32c: crc32c.finalize() as u32,
+    })
 }
 
 fn format_sha256(digest: &[u8]) -> String {

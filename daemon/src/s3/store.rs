@@ -21,6 +21,11 @@ pub(super) enum WriteOutcome {
     AlreadyExists,
 }
 
+pub(super) struct UploadBody {
+    pub(super) stream: ByteStream,
+    pub(super) content_md5: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Object {
     pub bucket: String,
@@ -77,14 +82,14 @@ impl Store {
         dst: &Object,
         metadata: &HashMap<String, String>,
     ) -> Result<(), S3Err> {
-        let (body, content_md5) = self.body(&src, "put_object", dst, 0, src.size).await?;
+        let body = self.body(&src, "put_object", dst, 0, src.size).await?;
         let result = self
             .client
             .put_object()
             .bucket(&dst.bucket)
             .key(&dst.key)
-            .body(body)
-            .set_content_md5(content_md5)
+            .body(body.stream)
+            .set_content_md5(body.content_md5)
             .set_metadata((!metadata.is_empty()).then(|| metadata.clone()))
             .if_none_match("*")
             .customize()
@@ -102,14 +107,17 @@ impl Store {
         dst: &Object,
         offset: u64,
         len: u64,
-    ) -> Result<(ByteStream, Option<String>), S3Err> {
+    ) -> Result<UploadBody, S3Err> {
         let content_md5 = if self.gcs {
             Some(src.content_md5(operation, dst, offset, len).await?)
         } else {
             None
         };
-        let body = src.read(operation, dst, offset, len).await?;
-        Ok((body, content_md5))
+        let stream = src.read(operation, dst, offset, len).await?;
+        Ok(UploadBody {
+            stream,
+            content_md5,
+        })
     }
 
     // A failed precondition counts as done only because the control plane gives each object key to
