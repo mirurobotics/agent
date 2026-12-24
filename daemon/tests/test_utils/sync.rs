@@ -4,6 +4,7 @@ use std::sync::Arc;
 // internal crates
 use super::filesys::files as test_files;
 use super::http_client::MockClient;
+use miru_daemon::actor::SpawnedActor;
 use miru_daemon::authn::token_mngr::TokenFile;
 use miru_daemon::authn::{Token, TokenManager};
 use miru_daemon::disk::{
@@ -13,13 +14,10 @@ use miru_daemon::disk::{
 use miru_daemon::filesys;
 use miru_daemon::models::Device;
 
-// external crates
-use tokio::task::JoinHandle;
-
 pub async fn create_token_manager(
     dir: &filesys::Dir,
     http_client: Arc<MockClient>,
-) -> (TokenManager, JoinHandle<()>) {
+) -> SpawnedActor<TokenManager> {
     let token_file = TokenFile::new_with_default(dir.file("token.json"), Token::default())
         .await
         .unwrap();

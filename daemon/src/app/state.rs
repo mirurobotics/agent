@@ -3,6 +3,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 // internal crates
+use crate::actor::SpawnedActor;
 use crate::app::data_uploads::init_data_uploads;
 use crate::authn::{self, token_mngr::TokenFile, TokenManagerExt};
 use crate::calibrations;
@@ -55,8 +56,8 @@ impl AppState {
         let (stor, storage_handle) = disk::Storage::init(layout, capacities, device_id).await?;
         let storage = Arc::new(stor);
 
-        let (token_mngr, token_mngr_handle) =
-            Self::init_token_mngr(http_client.clone(), auth_files)?;
+        let token_mngr_actor = Self::init_token_mngr(http_client.clone(), auth_files)?;
+        let token_mngr = Arc::new(token_mngr_actor.handle);
 
         let (event_hub, event_hub_handle) =
             events::EventHub::spawn(layout.events_log_file(), Default::default()).await?;
@@ -80,7 +81,7 @@ impl AppState {
 
         let shutdown_handle = async move {
             let handles = [
-                token_mngr_handle,
+                token_mngr_actor.worker_task,
                 syncer_handle,
                 event_hub_handle,
                 scanner_handle,
@@ -112,15 +113,14 @@ impl AppState {
     fn init_token_mngr(
         http_client: Arc<http::Client>,
         auth_files: AuthFiles,
-    ) -> Result<(Arc<authn::TokenManager>, tokio::task::JoinHandle<()>), server::ServerErr> {
-        let (token_mngr, handle) = authn::TokenManager::spawn(
+    ) -> Result<SpawnedActor<authn::TokenManager>, server::ServerErr> {
+        Ok(authn::TokenManager::spawn(
             64,
             http_client,
             auth_files.token,
             auth_files.private_key,
             auth_files.public_key,
-        )?;
-        Ok((Arc::new(token_mngr), handle))
+        )?)
     }
 
     async fn init_calibrations(
