@@ -31,7 +31,7 @@ use axum::{
 };
 use chrono::Utc;
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::json;
 use tracing::error;
 
 // =================================== AGENT ======================================= //
@@ -253,26 +253,26 @@ pub async fn get_latest_calibration_content(
 ) -> Response {
     match calibration_svc::get_content(&state.latest_cals, &report_id).await {
         Ok(content) => calibration_content(content),
-        Err(err) => error_response(err.into(), "Error getting calibration content").into_response(),
+        Err(err) => error_response(err.into(), "Error getting calibration content"),
     }
 }
 
 // ================================ UTILITIES ====================================== //
-async fn handle<F, T, E>(service: F, err_msg: &str) -> (StatusCode, Json<Value>)
+async fn handle<F, T, E>(service: F, err_msg: &str) -> Response
 where
     F: Future<Output = Result<T, E>>,
     T: Serialize,
     E: Into<ServerErr>,
 {
     match service.await {
-        Ok(val) => (StatusCode::OK, Json(json!(val))),
+        Ok(val) => (StatusCode::OK, Json(json!(val))).into_response(),
         Err(err) => error_response(err.into(), err_msg),
     }
 }
 
-fn error_response(err: ServerErr, err_msg: &str) -> (StatusCode, Json<Value>) {
+fn error_response(err: ServerErr, err_msg: &str) -> Response {
     error!("{err_msg}: {err:?}");
-    (err.http_status(), Json(json!(to_error_response(err))))
+    (err.http_status(), Json(json!(to_error_response(err)))).into_response()
 }
 
 fn to_error_response(err: impl Error) -> device_server::ErrorResponse {

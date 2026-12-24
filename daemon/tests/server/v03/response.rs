@@ -57,15 +57,15 @@ pub mod device_response {
         let device = device_at(DeviceStatus::Online, DateTime::<Utc>::UNIX_EPOCH);
 
         let actual = response::device(&device, fixed_time());
-        assert_eq!(device_times(&actual), (None, None, None));
+        assert_eq!(device_times(&actual), [None; 3]);
     }
 
-    fn device_times(device: &openapi::Device) -> (Option<i64>, Option<i64>, Option<i64>) {
-        (
+    fn device_times(device: &openapi::Device) -> [Option<i64>; 3] {
+        [
             device.last_synced_secs_ago,
             device.last_connected_secs_ago,
             device.last_disconnected_secs_ago,
-        )
+        ]
     }
 
     fn device_at(status: DeviceStatus, timestamp: DateTime<Utc>) -> Device {

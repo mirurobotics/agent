@@ -25,7 +25,7 @@ async fn get_deployment_returns_200() {
         .await
         .unwrap();
 
-    let (status, bytes) = fixture.get("/v0.3/deployments/dpl-1").await;
+    let Reply { status, bytes, .. } = fixture.get("/v0.3/deployments/dpl-1").await;
     assert_eq!(status, StatusCode::OK);
 
     let actual: openapi::Deployment = serde_json::from_slice(&bytes).unwrap();
@@ -40,7 +40,7 @@ async fn get_deployment_returns_200() {
 async fn get_deployment_returns_404_when_missing() {
     let fixture = Fixture::new("handler_get_dpl_404").await;
 
-    let (status, bytes) = fixture.get("/v0.3/deployments/nonexistent").await;
+    let Reply { status, bytes, .. } = fixture.get("/v0.3/deployments/nonexistent").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 
     let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
@@ -71,7 +71,7 @@ async fn get_current_deployment_returns_200() {
         .await
         .unwrap();
 
-    let (status, bytes) = fixture.get("/v0.3/deployments/current").await;
+    let Reply { status, bytes, .. } = fixture.get("/v0.3/deployments/current").await;
     assert_eq!(status, StatusCode::OK);
 
     let actual: openapi::Deployment = serde_json::from_slice(&bytes).unwrap();
@@ -100,7 +100,7 @@ async fn get_current_deployment_returns_404_when_queued() {
         .await
         .unwrap();
 
-    let (status, _bytes) = fixture.get("/v0.3/deployments/current").await;
+    let Reply { status, .. } = fixture.get("/v0.3/deployments/current").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
@@ -129,7 +129,7 @@ async fn current_route_not_captured_as_deployment_id() {
         .await
         .unwrap();
 
-    let (status, _) = fixture.get("/v0.3/deployments/current").await;
+    let Reply { status, .. } = fixture.get("/v0.3/deployments/current").await;
     assert_eq!(
         status,
         StatusCode::NOT_FOUND,

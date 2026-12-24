@@ -3,6 +3,7 @@ use backend_api::models::{Error as ApiError, ErrorResponse};
 
 // external crates
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use axum::Json;
 use axum::Router;
 use tokio::net::TcpListener;
@@ -49,13 +50,13 @@ pub async fn not_found() -> StatusCode {
     StatusCode::NOT_FOUND
 }
 
-pub async fn unauthorized() -> (StatusCode, Json<ErrorResponse>) {
+pub async fn unauthorized() -> Response {
     let body = ErrorResponse::new(ApiError::new(
         "invalid_jwt_auth".to_string(),
         std::collections::HashMap::new(),
         "invalid token".to_string(),
     ));
-    (StatusCode::UNAUTHORIZED, Json(body))
+    (StatusCode::UNAUTHORIZED, Json(body)).into_response()
 }
 
 pub async fn internal_server_error() -> StatusCode {

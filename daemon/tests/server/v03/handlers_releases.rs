@@ -22,7 +22,7 @@ async fn get_release_returns_200() {
         .await
         .unwrap();
 
-    let (status, bytes) = fixture.get("/v0.3/releases/rls-1").await;
+    let Reply { status, bytes, .. } = fixture.get("/v0.3/releases/rls-1").await;
     assert_eq!(status, StatusCode::OK);
 
     let actual: openapi::Release = serde_json::from_slice(&bytes).unwrap();
@@ -35,7 +35,7 @@ async fn get_release_returns_200() {
 async fn get_release_returns_404_when_missing() {
     let fixture = Fixture::new("handler_get_rls_404").await;
 
-    let (status, bytes) = fixture.get("/v0.3/releases/nonexistent").await;
+    let Reply { status, bytes, .. } = fixture.get("/v0.3/releases/nonexistent").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 
     let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
@@ -82,7 +82,7 @@ async fn get_current_release_returns_200() {
         .await
         .unwrap();
 
-    let (status, bytes) = fixture.get("/v0.3/releases/current").await;
+    let Reply { status, bytes, .. } = fixture.get("/v0.3/releases/current").await;
     assert_eq!(status, StatusCode::OK);
 
     let actual: openapi::Release = serde_json::from_slice(&bytes).unwrap();
@@ -95,7 +95,7 @@ async fn get_current_release_returns_200() {
 async fn get_current_release_returns_404_when_no_deployed() {
     let fixture = Fixture::new("handler_get_cur_rls_404").await;
 
-    let (status, _) = fixture.get("/v0.3/releases/current").await;
+    let Reply { status, .. } = fixture.get("/v0.3/releases/current").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
@@ -130,7 +130,7 @@ mod git_commits {
             .await
             .unwrap();
 
-        let (status, bytes) = fixture.get("/v0.3/git_commits/gc-1").await;
+        let Reply { status, bytes, .. } = fixture.get("/v0.3/git_commits/gc-1").await;
         assert_eq!(status, StatusCode::OK);
 
         let actual: openapi::GitCommit = serde_json::from_slice(&bytes).unwrap();
@@ -143,7 +143,7 @@ mod git_commits {
     async fn get_git_commit_returns_404_when_missing() {
         let fixture = Fixture::new("handler_get_gc_404").await;
 
-        let (status, bytes) = fixture.get("/v0.3/git_commits/nonexistent").await;
+        let Reply { status, bytes, .. } = fixture.get("/v0.3/git_commits/nonexistent").await;
         assert_eq!(status, StatusCode::NOT_FOUND);
 
         let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();
@@ -160,7 +160,7 @@ mod file_rules {
         let rule = upload_rule("fr-1");
         store_rule(&fixture, rule.clone()).await;
 
-        let (status, bytes) = fixture.get("/v0.3/file_rules/fr-1").await;
+        let Reply { status, bytes, .. } = fixture.get("/v0.3/file_rules/fr-1").await;
         assert_eq!(status, StatusCode::OK);
 
         let actual: openapi::BaseFileRule = serde_json::from_slice(&bytes).unwrap();
@@ -171,7 +171,7 @@ mod file_rules {
     async fn get_file_rule_returns_404_when_missing() {
         let fixture = Fixture::new("handler_get_fr_404").await;
 
-        let (status, bytes) = fixture.get("/v0.3/file_rules/nonexistent").await;
+        let Reply { status, bytes, .. } = fixture.get("/v0.3/file_rules/nonexistent").await;
         assert_eq!(status, StatusCode::NOT_FOUND);
 
         let actual: openapi::ErrorResponse = serde_json::from_slice(&bytes).unwrap();

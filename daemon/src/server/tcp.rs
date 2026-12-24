@@ -23,8 +23,14 @@ use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use tracing::{info, warn};
 
+#[derive(Debug)]
+pub struct BoundListener {
+    pub listener: TcpListener,
+    pub port: u16,
+}
+
 /// Binds IPv4 loopback only, so the device API is never reachable from the network.
-pub async fn bind(port: u16) -> Result<(TcpListener, u16), ServerErr> {
+pub async fn bind(port: u16) -> Result<BoundListener, ServerErr> {
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let listener = TcpListener::bind(addr).await.map_err(|err| {
         ServerErr::BindTcpListenerErr(BindTcpListenerErr {
@@ -41,19 +47,21 @@ pub async fn bind(port: u16) -> Result<(TcpListener, u16), ServerErr> {
         })
     })?;
     info!("Local device API listening on http://{bound}");
-    Ok((listener, bound.port()))
+    Ok(BoundListener {
+        listener,
+        port: bound.port(),
+    })
 }
 
 /// Every request must pass the loopback check (403), then carry `token` (401).
 pub fn serve(
-    listener: TcpListener,
-    port: u16,
+    bound: BoundListener,
     state: Arc<State>,
     token: Arc<BearerToken>,
     shutdown_signal: impl Future<Output = ()> + Send + 'static,
 ) -> JoinHandle<Result<(), ServerErr>> {
-    let router = router(state, port, token);
-    tokio::task::spawn(run(listener, router, shutdown_signal))
+    let router = router(state, bound.port, token);
+    tokio::task::spawn(run(bound.listener, router, shutdown_signal))
 }
 
 fn router(state: Arc<State>, port: u16, token: Arc<BearerToken>) -> Router {
