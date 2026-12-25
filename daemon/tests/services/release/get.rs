@@ -1,3 +1,6 @@
+// standard crates
+use std::sync::Arc;
+
 // internal crates
 use crate::mocks::{
     backend::{PanicBackend, StubBackend},
@@ -6,6 +9,7 @@ use crate::mocks::{
 use crate::services::release::service_fixture::setup;
 use backend_api::models as backend_client;
 use miru_daemon::authn::errors::{AuthnErr, MockError as AuthnMockError};
+use miru_daemon::disk::Releases;
 use miru_daemon::filesys::Overwrite;
 use miru_daemon::http::errors::{HTTPErr, RequestFailed};
 use miru_daemon::http::request::Params as HttpParams;
@@ -112,6 +116,48 @@ pub mod get_release_fallback {
         .await
         .unwrap();
         assert_eq!(result2.id, "rls_1");
+    }
+
+    #[tokio::test]
+    async fn cache_read_failure_errors_without_backend_call() {
+        let stores = setup("fb_rls_cache_read_failure").await;
+        stores.rls.shutdown().await.unwrap();
+
+        let result = rls_svc::get(
+            &stores.rls,
+            &stores.rules,
+            &PanicBackend,
+            "rls_1".to_string(),
+        )
+        .await;
+        assert!(matches!(result, Err(ServiceErr::CacheErr(_))));
+    }
+
+    #[tokio::test]
+    async fn cache_write_failure_still_returns_value() {
+        let stores = setup("fb_rls_cache_write_failure").await;
+        let rls_stor = Arc::new(stores.rls);
+        let backend_rls = backend_client::Release {
+            id: "rls_1".to_string(),
+            file_rules: Some(vec![]),
+            ..Default::default()
+        };
+        let stub = StubBackend::new()
+            .with_release(Ok(backend_rls.clone()))
+            .stopping_before_fetch(&rls_stor);
+
+        let result = rls_svc::get(&rls_stor, &stores.rules, &stub, "rls_1".to_string()).await;
+        assert_eq!(
+            result.unwrap(),
+            Release::from_backend(backend_rls, Vec::new())
+        );
+
+        let reopened = Releases::spawn(16, stores.dir.file("releases.json"), 1000)
+            .await
+            .unwrap()
+            .handle;
+        let cached = reopened.read_optional("rls_1".to_string()).await.unwrap();
+        assert!(cached.is_none());
     }
 
     #[tokio::test]

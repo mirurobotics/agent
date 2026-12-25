@@ -27,7 +27,12 @@ macro_rules! shared_cache_tests {
         $crate::cache::shared::cache_suite_emit! {
             $spawn_cache, $spawn_cache_with_capacity,
             shutdown {
-                default: [shutdown],
+                default: [
+                    shutdown,
+                    contents_after_shutdown,
+                    lookups_after_shutdown,
+                    writes_after_shutdown,
+                ],
             },
             contents {
                 default: [

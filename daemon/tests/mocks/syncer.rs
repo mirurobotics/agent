@@ -25,7 +25,7 @@ pub struct MockSyncer {
     // subscriptions
     pub subscribe_rx: watch::Receiver<SyncEvent>,
     pub subscribe_tx: Mutex<Option<watch::Sender<SyncEvent>>>,
-    pub fail_subscribe: AtomicBool,
+    fail_subscribe: bool,
 }
 
 impl Default for MockSyncer {
@@ -35,6 +35,19 @@ impl Default for MockSyncer {
 }
 
 impl MockSyncer {
+    pub fn unsubscribable() -> Self {
+        Self {
+            fail_subscribe: true,
+            ..Self::new()
+        }
+    }
+
+    pub fn with_ended_events() -> Self {
+        let syncer = Self::new();
+        syncer.drop_transmitter();
+        syncer
+    }
+
     pub fn new() -> Self {
         let (tx, rx) = watch::channel(SyncEvent::SyncSuccess);
 
@@ -52,7 +65,7 @@ impl MockSyncer {
 
             subscribe_rx: rx,
             subscribe_tx: Mutex::new(Some(tx)),
-            fail_subscribe: AtomicBool::new(false),
+            fail_subscribe: false,
         }
     }
 
@@ -77,11 +90,6 @@ impl MockSyncer {
     /// Ends the subscription stream once no `get_transmitter` clones are alive.
     pub fn drop_transmitter(&self) {
         *self.subscribe_tx.lock().unwrap() = None;
-    }
-
-    /// Make subsequent `subscribe` calls fail with a mock error.
-    pub fn set_subscribe_fail(&self, fail: bool) {
-        self.fail_subscribe.store(fail, Ordering::Relaxed);
     }
 
     pub fn set_sync<F>(&self, sync_fn: F)
@@ -140,7 +148,7 @@ impl SyncerExt for MockSyncer {
     }
 
     async fn subscribe(&self) -> Result<watch::Receiver<SyncEvent>, SyncErr> {
-        if self.fail_subscribe.load(Ordering::Relaxed) {
+        if self.fail_subscribe {
             return Err(SyncErr::MockErr(MockErr {
                 is_network_conn_err: false,
             }));

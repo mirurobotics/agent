@@ -53,7 +53,7 @@ impl EventStore {
         let json = serde_json::to_string(&event)?;
         files::append_bytes(
             &self.log_file,
-            format!("{json}\n").as_bytes(),
+            format!("\n{json}\n").as_bytes(),
             AppendOptions::SYNC,
         )
         .await?;

@@ -20,7 +20,7 @@ pub fn verify_effective_user(_name: &str) -> Result<(), PrivilegeErr> {
 /// Fails unless both euid and egid match the passwd entry for `name`.
 #[cfg(unix)]
 pub fn verify_effective_user(name: &str) -> Result<(), PrivilegeErr> {
-    let user = lookup_user(name)?;
+    let user = found_user(name, User::from_name(name))?;
     let euid = nix::unistd::geteuid();
     let egid = nix::unistd::getegid();
     let argv0 = std::env::args()
@@ -30,12 +30,12 @@ pub fn verify_effective_user(name: &str) -> Result<(), PrivilegeErr> {
 }
 
 #[cfg(unix)]
-fn lookup_user(name: &str) -> Result<User, PrivilegeErr> {
+fn found_user(name: &str, lookup: nix::Result<Option<User>>) -> Result<User, PrivilegeErr> {
     let not_found = || PrivilegeErr::UserNotFound {
         name: name.to_string(),
         trace: trace!(),
     };
-    match User::from_name(name) {
+    match lookup {
         Ok(Some(user)) => Ok(user),
         Ok(None) => Err(not_found()),
         Err(Errno::ENOENT | Errno::ESRCH) => Err(not_found()),

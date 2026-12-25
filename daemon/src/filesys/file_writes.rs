@@ -21,13 +21,7 @@ pub async fn append_bytes(
         .open(file.path())
         .await
         .map_err(|err| map_io_err_for_open(err, file))?;
-    tokio_file.write_all(buf).await.map_err(|err| {
-        FileSysErr::WriteFileErr(WriteFileErr {
-            source: Box::new(err),
-            file: file.clone(),
-            trace: trace!(),
-        })
-    })?;
+    write_and_flush(&mut tokio_file, buf, file).await?;
     if opts.sync == crate::filesys::Sync::Yes {
         tokio_file.sync_data().await.map_err(|err| {
             FileSysErr::WriteFileErr(WriteFileErr {
@@ -129,14 +123,19 @@ async fn write_bytes_direct(file: &File, buf: &[u8], opts: WriteOptions) -> Resu
         .open(file.path())
         .await
         .map_err(|err| map_io_err_for_create(err, file, opts.overwrite))?;
-    tokio_file.write_all(buf).await.map_err(|err| {
-        FileSysErr::WriteFileErr(WriteFileErr {
-            source: Box::new(err),
-            file: file.clone(),
-            trace: trace!(),
-        })
-    })?;
-    tokio_file.flush().await.map_err(|err| {
+    write_and_flush(&mut tokio_file, buf, file).await
+}
+
+async fn write_and_flush(
+    tokio_file: &mut tokio::fs::File,
+    buf: &[u8],
+    file: &File,
+) -> Result<(), FileSysErr> {
+    let written = match tokio_file.write_all(buf).await {
+        Ok(()) => tokio_file.flush().await,
+        Err(err) => Err(err),
+    };
+    written.map_err(|err| {
         FileSysErr::WriteFileErr(WriteFileErr {
             source: Box::new(err),
             file: file.clone(),

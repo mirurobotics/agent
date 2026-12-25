@@ -30,8 +30,7 @@ async fn shutdown_future_completes_run() {
 async fn subscribe_error_idles_until_shutdown() {
     let stores = Arc::new(Stores::new().await);
     let scanner = Arc::new(MockScanner::default());
-    let syncer = Arc::new(MockSyncer::default());
-    syncer.set_subscribe_fail(true);
+    let syncer = Arc::new(MockSyncer::unsubscribable());
     let mut worker = spawn_bridge(scanner.clone(), syncer, stores);
 
     assert!(

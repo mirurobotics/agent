@@ -1,13 +1,13 @@
 // internal crates
 use crate::errors::harnesses::{assert_error, Expected};
-use crate::mocks::http_client::app_err;
-use miru_daemon::authn::errors::MockError as AuthnMockError;
-use miru_daemon::authn::AuthnErr;
+use crate::mocks::{http_client::app_err, token_manager::authn_err};
 use miru_daemon::cache::errors::CacheElementNotFound;
 use miru_daemon::cache::CacheErr;
 use miru_daemon::calibrations::{CalibrationTooLargeErr, CalibrationsErr};
 use miru_daemon::crypt::errors::InvalidJWTErr;
 use miru_daemon::crypt::CryptErr;
+use miru_daemon::data_uploads::retention::errors::ReceiveActorMessageErr;
+use miru_daemon::data_uploads::retention::DeleteErr;
 use miru_daemon::data_uploads::scan::errors::InternalError as ScanInternalError;
 use miru_daemon::data_uploads::scan::ScanErr;
 use miru_daemon::disk::DiskErr;
@@ -23,13 +23,6 @@ use miru_daemon::sync::SyncErr;
 
 // external crates
 use serde_json::json;
-
-fn authn_err() -> AuthnErr {
-    AuthnErr::MockError(AuthnMockError {
-        is_network_conn_err: false,
-        trace: miru_daemon::trace!(),
-    })
-}
 
 fn calibrations_err() -> CalibrationsErr {
     CalibrationsErr::TooLargeErr(CalibrationTooLargeErr {
@@ -76,6 +69,13 @@ fn events_err() -> EventsErr {
     })
 }
 
+fn delete_err() -> DeleteErr {
+    DeleteErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
+        source: Box::new(std::io::Error::other("deleter stopped")),
+        trace: miru_daemon::trace!(),
+    })
+}
+
 fn scan_err() -> ScanErr {
     ScanErr::InternalError(ScanInternalError {
         message: "scan failure".to_string(),
@@ -94,7 +94,7 @@ mod from_conversions {
 
     #[test]
     fn authn_err_maps_to_server_authn_err() {
-        let err: ServerErr = authn_err().into();
+        let err: ServerErr = authn_err(false).into();
         assert!(matches!(err, ServerErr::AuthnErr(_)));
     }
 
@@ -144,6 +144,12 @@ mod from_conversions {
     fn events_err_maps_to_server_events_err() {
         let err: ServerErr = events_err().into();
         assert!(matches!(err, ServerErr::EventsErr(_)));
+    }
+
+    #[test]
+    fn delete_err_maps_to_server_delete_err() {
+        let err: ServerErr = delete_err().into();
+        assert!(matches!(err, ServerErr::DeleteErr(_)));
     }
 
     #[test]

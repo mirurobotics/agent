@@ -2,10 +2,14 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 // internal crates
 use backend_api::models as backend_client;
+use miru_daemon::cache::{
+    shared::{CacheKey, CacheValue},
+    FileCache,
+};
 use miru_daemon::services::{BackendFetcher, ServiceErr};
 
 type FetchHook = Box<dyn Fn() -> Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync>;
@@ -91,13 +95,17 @@ impl StubBackend {
         *self.file_rule_result.lock().unwrap() = Some(result);
         self
     }
-    /// Lets a test change cache state between a service's cache read and its cache write.
-    pub fn before_fetch<F, Fut>(mut self, hook: F) -> Self
+    /// Makes a service's cache write fail after its cache read succeeded.
+    pub fn stopping_before_fetch<K, V>(mut self, stor: &Arc<FileCache<K, V>>) -> Self
     where
-        F: Fn() -> Fut + Send + Sync + 'static,
-        Fut: Future<Output = ()> + Send + 'static,
+        K: CacheKey,
+        V: CacheValue,
     {
-        self.before_fetch = Some(Box::new(move || Box::pin(hook())));
+        let stor = stor.clone();
+        self.before_fetch = Some(Box::new(move || {
+            let stor = stor.clone();
+            Box::pin(async move { stor.shutdown().await.unwrap() })
+        }));
         self
     }
     async fn run_before_fetch(&self) {
