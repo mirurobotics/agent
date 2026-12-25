@@ -14,12 +14,14 @@ pub const DEFAULT_MAX_RETAINED: usize = 2_000;
 struct LoadedLog {
     events: Vec<Event>,
     next_event_id: i64,
+    ends_mid_line: bool,
 }
 
 pub struct EventStore {
     log_file: filesys::File,
     events: Vec<Event>,
     next_event_id: i64,
+    ends_mid_line: bool,
     max_retained: usize,
 }
 
@@ -32,6 +34,7 @@ impl EventStore {
             LoadedLog {
                 events: Vec::new(),
                 next_event_id: 1,
+                ends_mid_line: false,
             }
         };
 
@@ -39,6 +42,7 @@ impl EventStore {
             log_file,
             events: log.events,
             next_event_id: log.next_event_id,
+            ends_mid_line: log.ends_mid_line,
             max_retained,
         })
     }
@@ -51,12 +55,15 @@ impl EventStore {
             .expect("event ID overflow: exhausted i64 space");
 
         let json = serde_json::to_string(&event)?;
-        files::append_bytes(
+        let line_start = if self.ends_mid_line { "\n" } else { "" };
+        let appended = files::append_bytes(
             &self.log_file,
-            format!("{json}\n").as_bytes(),
+            format!("{line_start}{json}\n").as_bytes(),
             AppendOptions::SYNC,
         )
-        .await?;
+        .await;
+        self.ends_mid_line = appended.is_err();
+        appended?;
 
         self.events.push(event.clone());
 
@@ -162,6 +169,7 @@ impl EventStore {
         Ok(LoadedLog {
             events,
             next_event_id,
+            ends_mid_line: !content.is_empty() && !content.ends_with('\n'),
         })
     }
 }
