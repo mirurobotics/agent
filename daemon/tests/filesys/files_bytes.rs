@@ -254,10 +254,10 @@ pub mod append_bytes {
         ] {
             let result = files::append_bytes(&full_disk(), b"hello", opts).await;
 
-            assert!(
-                matches!(result, Err(FileSysErr::WriteFileErr(_))),
-                "{opts:?}"
-            );
+            let Err(FileSysErr::WriteFileErr(err)) = result else {
+                panic!("{opts:?}: expected WriteFileErr, got {result:?}");
+            };
+            assert_eq!(err.source.kind(), std::io::ErrorKind::StorageFull);
         }
     }
 
