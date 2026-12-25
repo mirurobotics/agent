@@ -5,5 +5,5 @@
 set -e
 cd "$(git rev-parse --show-toplevel)"
 
-cargo install --quiet --locked --git https://github.com/mirurobotics/rusttools --rev 63434a3f18506cdb991a80b6b0a6abf5b8209837 lint-imports
+cargo install --quiet --locked --git https://github.com/mirurobotics/rusttools --rev 90cd85246dd52fa420bddadd254fc414788f3a97 lint-imports
 lint-imports lint "$@"
