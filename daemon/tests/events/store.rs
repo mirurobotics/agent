@@ -3,7 +3,7 @@ use crate::test_utils::filesys::dirs as test_dirs;
 use miru_daemon::events::errors::EventsErr;
 use miru_daemon::events::model::{Event, EventArgs, DEPLOYMENT_DEPLOYED};
 use miru_daemon::events::store::{EventStore, DEFAULT_MAX_RETAINED};
-use miru_daemon::filesys::{self, files, WriteOptions};
+use miru_daemon::filesys::{self, files, PathExt, WriteOptions};
 
 // external crates
 use chrono::Utc;
@@ -124,6 +124,47 @@ mod init {
 // ========================= APPEND ========================= //
 mod append {
     use super::*;
+
+    #[tokio::test]
+    async fn starts_a_new_line_after_a_cut_off_log() {
+        let dir = test_dirs::temp("ev_append_cut_off").unwrap();
+        let log_file = dir.file("events.jsonl");
+        write_cut_off_line(&log_file).await;
+
+        let mut store = make_store(&dir, DEFAULT_MAX_RETAINED).await;
+        let event = store.append(make_event("test.a")).await.unwrap();
+
+        assert_eq!(reloaded_ids(&dir).await, vec![event.id]);
+    }
+
+    #[tokio::test]
+    async fn starts_a_new_line_after_a_failed_append() {
+        let dir = test_dirs::temp("ev_append_failed").unwrap();
+        let log_file = dir.file("events.jsonl");
+        let mut store = make_store(&dir, DEFAULT_MAX_RETAINED).await;
+
+        std::fs::create_dir(log_file.path()).unwrap();
+        let failed = store.append(make_event("test.a")).await;
+        assert!(matches!(failed, Err(EventsErr::FileSysErr(_))));
+
+        std::fs::remove_dir(log_file.path()).unwrap();
+        write_cut_off_line(&log_file).await;
+        let event = store.append(make_event("test.b")).await.unwrap();
+
+        assert_eq!(reloaded_ids(&dir).await, vec![event.id]);
+    }
+
+    async fn write_cut_off_line(log_file: &filesys::File) {
+        files::write_string(log_file, "{\"id\": 1, \"ty", WriteOptions::default())
+            .await
+            .unwrap();
+    }
+
+    async fn reloaded_ids(dir: &filesys::Dir) -> Vec<i64> {
+        let store = make_store(dir, DEFAULT_MAX_RETAINED).await;
+        let events = store.replay_after(0).unwrap();
+        events.iter().map(|event| event.id).collect()
+    }
 
     #[tokio::test]
     async fn assigns_monotonic_ids() {
