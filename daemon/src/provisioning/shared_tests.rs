@@ -47,38 +47,37 @@ mod read_token_from_env {
 mod determine_settings {
     use super::*;
 
-    #[test]
-    fn valid_hosts_override_defaults() {
-        let settings = determine_settings(
-            Some("custom.mirurobotics.com"),
-            Some("mqtt.custom.mirurobotics.com"),
-        );
-
-        let expected = settings::Settings {
-            backend: settings::Backend {
-                host: BackendHost::new("custom.mirurobotics.com").unwrap(),
-            },
-            mqtt_broker: settings::MQTTBroker {
-                host: MqttHost::new("mqtt.custom.mirurobotics.com").unwrap(),
-            },
-            ..Default::default()
-        };
-        assert_eq!(expected, settings);
-    }
+    const DEFAULT_BACKEND: &str = "api.mirurobotics.com";
+    const DEFAULT_BROKER: &str = "mqtt.mirurobotics.com";
+    const BACKEND: &str = "custom.mirurobotics.com";
+    const BROKER: &str = "mqtt.custom.mirurobotics.com";
+    const INVALID: &str = "evil.example.com";
 
     #[test]
-    fn missing_or_invalid_hosts_keep_defaults() {
+    fn each_valid_host_overrides_its_own_default() {
         let cases = [
-            ("missing", None, None),
-            (
-                "invalid",
-                Some("http://evil.example.com"),
-                Some("evil.example.com"),
-            ),
+            (None, None, DEFAULT_BACKEND, DEFAULT_BROKER),
+            (Some(BACKEND), None, BACKEND, DEFAULT_BROKER),
+            (None, Some(BROKER), DEFAULT_BACKEND, BROKER),
+            (Some(BACKEND), Some(BROKER), BACKEND, BROKER),
+            (Some(INVALID), Some(BROKER), DEFAULT_BACKEND, BROKER),
+            (Some(BACKEND), Some(INVALID), BACKEND, DEFAULT_BROKER),
         ];
-        for (name, backend_host, mqtt_broker_host) in cases {
-            let settings = determine_settings(backend_host, mqtt_broker_host);
-            assert_eq!(settings::Settings::default(), settings, "{name}");
+        for (backend_host, mqtt_broker_host, backend, broker) in cases {
+            let expected = settings::Settings {
+                backend: settings::Backend {
+                    host: BackendHost::new(backend).unwrap(),
+                },
+                mqtt_broker: settings::MQTTBroker {
+                    host: MqttHost::new(broker).unwrap(),
+                },
+                ..Default::default()
+            };
+            assert_eq!(
+                expected,
+                determine_settings(backend_host, mqtt_broker_host),
+                "{backend_host:?}, {mqtt_broker_host:?}"
+            );
         }
     }
 }

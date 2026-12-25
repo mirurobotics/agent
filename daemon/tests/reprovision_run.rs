@@ -15,7 +15,6 @@ async fn run_reprovisions_and_deletes_its_logs() {
     let args = ReprovisionArgs {
         backend_host: Some(env.backend_host.clone()),
         mqtt_broker_host: Some("localhost".to_string()),
-        ..Default::default()
     };
 
     let outcome = reprovision::run(&env.layout, args).await;
