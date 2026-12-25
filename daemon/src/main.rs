@@ -64,9 +64,9 @@ fn main() {
     launch_agent(cli_args.console);
 }
 
-fn exit_if_failed(exit_code: i32) {
-    if exit_code != 0 {
-        std::process::exit(exit_code);
+fn exit_if_failed(outcome: RunOutcome) {
+    if outcome == RunOutcome::Failed {
+        std::process::exit(1);
     }
 }
 
@@ -77,9 +77,7 @@ fn launch_agent(console: bool) {
         return;
     }
     let _ = console;
-    if runtime().block_on(run_agent_in_foreground()) == RunOutcome::Failed {
-        std::process::exit(1);
-    }
+    exit_if_failed(runtime().block_on(run_agent_in_foreground()));
 }
 
 async fn run_agent_in_foreground() -> RunOutcome {

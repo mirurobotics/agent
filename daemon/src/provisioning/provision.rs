@@ -10,6 +10,7 @@ use crate::provisioning::{
     session::{self, Session},
     shared,
 };
+use crate::shutdown::RunOutcome;
 use crate::telemetry;
 use crate::trace;
 use crate::version;
@@ -19,7 +20,7 @@ use backend_api::models as backend_client;
 #[allow(unused_imports)]
 use tracing::{debug, error, info, warn};
 
-pub async fn run(layout: &disk::Layout, args: cli::ProvisionArgs) -> i32 {
+pub async fn run(layout: &disk::Layout, args: cli::ProvisionArgs) -> RunOutcome {
     session::report("provision", provision_in_session(layout, args).await)
 }
 

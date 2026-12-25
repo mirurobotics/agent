@@ -1,22 +1,22 @@
-// standard crates
-use std::env;
-
 // internal crates
+use command_env::CommandEnv;
 use miru_daemon::cli::ProvisionArgs;
-use miru_daemon::disk::Layout;
-use miru_daemon::filesys::{Dir, PathExt};
-use miru_daemon::provisioning::{check::EXIT_ERROR, provision};
+use miru_daemon::provisioning::provision;
+use miru_daemon::shutdown::RunOutcome;
+
+#[path = "test_utils/command_env.rs"]
+mod command_env;
 
 #[tokio::test]
-async fn run_fails_without_a_token() {
-    let root = tempfile::tempdir().unwrap();
-    let layout = Layout::new(Dir::new(root.path().join("state")));
-    env::set_var("TMPDIR", root.path());
-    env::set_var("TMP", root.path());
-    env::remove_var("MIRU_PROVISIONING_TOKEN");
+async fn run_without_a_token_fails_and_keeps_its_logs() {
+    let env = CommandEnv::new("provision").await;
+    std::env::remove_var("MIRU_PROVISIONING_TOKEN");
+    let args = ProvisionArgs {
+        backend_host: Some(env.backend_host.clone()),
+        ..Default::default()
+    };
 
-    let code = provision::run(&layout, ProvisionArgs::default()).await;
-
-    assert_eq!(EXIT_ERROR, code);
-    assert!(!layout.device().exists());
+    assert_eq!(RunOutcome::Failed, provision::run(&env.layout, args).await);
+    assert_eq!(None, env.device_name().await);
+    assert_eq!(1, env.log_entries());
 }

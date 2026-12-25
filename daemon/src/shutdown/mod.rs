@@ -12,7 +12,7 @@ use std::future::Future;
 use tokio::sync::watch;
 use tracing::error;
 
-/// How the agent body finished.
+/// How the agent body or a provisioning command finished.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunOutcome {
     /// The body returned normally (including a requested shutdown).

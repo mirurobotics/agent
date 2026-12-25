@@ -10,6 +10,7 @@ use crate::provisioning::{
     session::{self, Session},
     shared,
 };
+use crate::shutdown::RunOutcome;
 use crate::version;
 use backend_api::models as backend_client;
 
@@ -17,7 +18,7 @@ use backend_api::models as backend_client;
 #[allow(unused_imports)]
 use tracing::{debug, error, info, warn};
 
-pub async fn run(layout: &disk::Layout, args: cli::ReprovisionArgs) -> i32 {
+pub async fn run(layout: &disk::Layout, args: cli::ReprovisionArgs) -> RunOutcome {
     session::report("reprovision", reprovision_in_session(layout, args).await)
 }
 

@@ -3,7 +3,8 @@ use crate::disk::settings;
 use crate::filesys::{self, dirs, path::PathExt};
 use crate::http;
 use crate::logs;
-use crate::provisioning::{check, display, errors::*, shared};
+use crate::provisioning::{display, errors::*, shared};
+use crate::shutdown::RunOutcome;
 use backend_api::models as backend_client;
 
 pub(super) struct Session {
@@ -51,15 +52,18 @@ impl Session {
     }
 }
 
-pub(super) fn report(command: &str, result: Result<backend_client::Device, ProvisionErr>) -> i32 {
+pub(super) fn report(
+    command: &str,
+    result: Result<backend_client::Device, ProvisionErr>,
+) -> RunOutcome {
     match result {
         Ok(device) => {
             println!("{}", success_message(command, &device.name));
-            check::EXIT_PROVISIONED
+            RunOutcome::Completed
         }
         Err(err) => {
             println!("{}", failure_message(command, &err));
-            check::EXIT_ERROR
+            RunOutcome::Failed
         }
     }
 }
