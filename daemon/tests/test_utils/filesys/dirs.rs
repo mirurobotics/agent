@@ -1,10 +1,7 @@
 // internal crates
 use miru_daemon::filesys::{
-    errors::{CreateTmpDirErr, FileSysErr},
-    files::write_string,
-    Dir, File, PathExt, WriteOptions,
+    dirs, errors::FileSysErr, files::write_string, Dir, File, PathExt, WriteOptions,
 };
-use miru_daemon::trace;
 
 /// The directory is deleted when this value drops.
 #[derive(Debug)]
@@ -31,15 +28,7 @@ impl std::ops::Deref for TempDir {
 }
 
 pub(crate) fn temp(prefix: &str) -> Result<TempDir, FileSysErr> {
-    let guard = tempfile::Builder::new()
-        .prefix(prefix)
-        .tempdir()
-        .map_err(|err| {
-            FileSysErr::CreateTmpDirErr(CreateTmpDirErr {
-                source: Box::new(err),
-                trace: trace!(),
-            })
-        })?;
+    let guard = dirs::create_temp(prefix)?;
     let dir = Dir::new(guard.path().to_path_buf());
     Ok(TempDir { _guard: guard, dir })
 }

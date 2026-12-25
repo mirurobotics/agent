@@ -24,7 +24,7 @@ impl Session {
         command: &'static str,
         determine_settings: impl FnOnce() -> settings::Settings,
     ) -> Result<Self, ProvisionErr> {
-        let log_dir = dirs::create_temp(&format!("miru-agent-{command}-logs")).await?;
+        let log_dir = dirs::create_temp(&format!("miru-agent-{command}-logs"))?;
         let options = logs::Options {
             // lint:allow(funccomment) — stdout carries the command's output
             stdout: false,

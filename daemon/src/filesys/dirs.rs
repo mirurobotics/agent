@@ -35,7 +35,7 @@ pub fn current() -> Result<Dir, FileSysErr> {
     Ok(Dir::new(current_dir))
 }
 
-pub async fn create_temp(prefix: &str) -> Result<TempDir, FileSysErr> {
+pub fn create_temp(prefix: &str) -> Result<TempDir, FileSysErr> {
     tempfile::Builder::new()
         .prefix(prefix)
         .tempdir()
