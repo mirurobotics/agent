@@ -1,6 +1,8 @@
 // internal crates
-use crate::mocks::http_client::{app_err, network_err};
-use crate::mocks::token_manager::authn_err;
+use crate::mocks::{
+    http_client::{app_err, network_err},
+    token_manager::authn_err,
+};
 use miru_daemon::cache::errors::CacheElementNotFound;
 use miru_daemon::cache::CacheErr;
 use miru_daemon::deploy::errors::EmptyConfigInstancesErr;

@@ -1,7 +1,6 @@
 // internal crates
 use crate::errors::harnesses::{assert_error, Expected};
-use crate::mocks::http_client::app_err;
-use crate::mocks::token_manager::authn_err;
+use crate::mocks::{http_client::app_err, token_manager::authn_err};
 use miru_daemon::cache::errors::CacheElementNotFound;
 use miru_daemon::cache::CacheErr;
 use miru_daemon::calibrations::{CalibrationTooLargeErr, CalibrationsErr};
