@@ -15,8 +15,7 @@ use miru_daemon::data_uploads::upload::{
 use aws_smithy_http_client::test_util::{ReplayEvent, StaticReplayClient};
 use aws_smithy_types::body::SdkBody;
 
-const S3_PUT_URI: &str =
-    "https://s3.us-east-1.amazonaws.com/my-bucket/logs/a.log?x-id=PutObject";
+const S3_PUT_URI: &str = "https://s3.us-east-1.amazonaws.com/my-bucket/logs/a.log?x-id=PutObject";
 
 #[tokio::test]
 async fn end_to_end_with_sdk_transfer_over_replayed_s3() {
