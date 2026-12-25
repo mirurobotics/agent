@@ -8,7 +8,7 @@ use miru_daemon::shutdown::RunOutcome;
 mod command_env;
 
 #[tokio::test]
-async fn run_fails_and_deletes_its_logs_when_the_server_rejects_it() {
+async fn rejected_run_fails_and_deletes_its_logs() {
     let env = CommandEnv::new("provision").await;
     std::env::set_var("MIRU_PROVISIONING_TOKEN", "rejected-token");
     let args = ProvisionArgs {
