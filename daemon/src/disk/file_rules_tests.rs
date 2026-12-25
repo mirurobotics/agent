@@ -63,12 +63,7 @@ impl Stores {
         }
     }
 
-    async fn seed_deployment(
-        &self,
-        dpl_id: &str,
-        activity_status: DplActivity,
-        release_id: &str,
-    ) {
+    async fn seed_deployment(&self, dpl_id: &str, activity_status: DplActivity, release_id: &str) {
         self.deployments
             .write_if_absent(
                 dpl_id.to_string(),
