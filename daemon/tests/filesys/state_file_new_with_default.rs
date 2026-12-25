@@ -85,7 +85,7 @@ async fn transient_read_error_is_retried() {
 
 #[cfg(unix)]
 #[tokio::test]
-async fn unparseable_file_in_a_read_only_dir_is_left_untouched() {
+async fn unparseable_file_in_a_read_only_dir_is_kept() {
     let dir = test_dirs::temp("testing").unwrap();
     let file = dir.file("test-file");
     files::write_string(&file, "invalid-data", WriteOptions::default())
