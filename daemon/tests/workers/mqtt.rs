@@ -1,5 +1,6 @@
 // standard crates
 use std::sync::Arc;
+use std::time::Duration;
 
 // internal crates
 use crate::mocks::{syncer::MockSyncer, token_manager::MockTokenManager};
@@ -81,10 +82,14 @@ pub mod run {
             let device_file = Arc::new(device_file);
             let worker = spawn_worker(device_file.clone(), token_mngr, syncer);
 
-            while device_file.read().await.unwrap().status == DeviceStatus::Online {
-                worker.sleep.await_sleep().await;
-                worker.sleep.release().await;
-            }
+            tokio::time::timeout(Duration::from_secs(5), async {
+                while device_file.read().await.unwrap().status == DeviceStatus::Online {
+                    worker.sleep.await_sleep().await;
+                    worker.sleep.release().await;
+                }
+            })
+            .await
+            .expect("the worker stopped polling the broker");
 
             worker.shutdown().await;
         }

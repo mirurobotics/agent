@@ -118,6 +118,8 @@ pub mod run {
             for i in 0..3 {
                 poller.harness.sleep.await_sleep().await;
                 assert_eq!(poller.syncer.num_sync_calls(), i + 1, "{name}");
+                let num_sleeps = poller.harness.sleep.attempted_sleeps().len();
+                assert!(num_sleeps <= i + 2, "{name}: busy loop");
                 poller.harness.sleep.release().await;
             }
         }
