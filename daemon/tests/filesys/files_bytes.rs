@@ -248,10 +248,8 @@ pub mod append_bytes {
     #[cfg(target_os = "linux")]
     #[tokio::test]
     async fn a_full_disk_fails_the_append() {
-        for opts in [
-            filesys::AppendOptions::default(),
-            filesys::AppendOptions::SYNC,
-        ] {
+        for sync in [filesys::Sync::No, filesys::Sync::Yes] {
+            let opts = filesys::AppendOptions { sync };
             let result = files::append_bytes(&full_disk(), b"hello", opts).await;
 
             let Err(FileSysErr::WriteFileErr(err)) = result else {
