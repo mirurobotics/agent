@@ -28,7 +28,12 @@ async fn provision_in_session(
     layout: &disk::Layout,
     args: cli::ProvisionArgs,
 ) -> Result<backend_client::Device, ProvisionErr> {
-    let session = Session::start("provision", || determine_settings(&args)).await?;
+    let session = Session::start(
+        "provision",
+        args.backend_host.as_deref(),
+        args.mqtt_broker_host.as_deref(),
+    )
+    .await?;
     let result = provision(
         &session.http_client,
         layout,
@@ -122,14 +127,3 @@ async fn provision_with_backend<HTTPClientT: http::ClientI>(
     };
     Ok(http::devices::provision(http_client, params).await?)
 }
-
-pub fn determine_settings(args: &cli::ProvisionArgs) -> settings::Settings {
-    shared::determine_settings(
-        args.backend_host.as_deref(),
-        args.mqtt_broker_host.as_deref(),
-    )
-}
-
-#[cfg(test)]
-#[path = "provision_tests.rs"]
-mod tests;

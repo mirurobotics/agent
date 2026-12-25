@@ -19,7 +19,8 @@ pub(super) struct Session {
 impl Session {
     pub async fn start(
         command: &'static str,
-        determine_settings: impl FnOnce() -> settings::Settings,
+        backend_host: Option<&str>,
+        mqtt_broker_host: Option<&str>,
     ) -> Result<Self, ProvisionErr> {
         let log_dir = dirs::create_temp(&format!("miru-agent-{command}-logs")).await?;
         let options = logs::Options {
@@ -30,7 +31,7 @@ impl Session {
         };
         let log_guard = logs::init(options)?;
 
-        let settings = determine_settings();
+        let settings = shared::determine_settings(backend_host, mqtt_broker_host);
         let http_client = http::Client::new(&settings.backend.host.as_url())?;
         let token = shared::read_token_from_env()?;
 

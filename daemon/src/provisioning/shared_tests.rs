@@ -43,3 +43,42 @@ mod read_token_from_env {
         );
     }
 }
+
+mod determine_settings {
+    use super::*;
+
+    #[test]
+    fn valid_hosts_override_defaults() {
+        let settings = determine_settings(
+            Some("custom.mirurobotics.com"),
+            Some("mqtt.custom.mirurobotics.com"),
+        );
+
+        let expected = settings::Settings {
+            backend: settings::Backend {
+                host: BackendHost::new("custom.mirurobotics.com").unwrap(),
+            },
+            mqtt_broker: settings::MQTTBroker {
+                host: MqttHost::new("mqtt.custom.mirurobotics.com").unwrap(),
+            },
+            ..Default::default()
+        };
+        assert_eq!(expected, settings);
+    }
+
+    #[test]
+    fn missing_or_invalid_hosts_keep_defaults() {
+        let cases = [
+            ("missing", None, None),
+            (
+                "invalid",
+                Some("http://evil.example.com"),
+                Some("evil.example.com"),
+            ),
+        ];
+        for (name, backend_host, mqtt_broker_host) in cases {
+            let settings = determine_settings(backend_host, mqtt_broker_host);
+            assert_eq!(settings::Settings::default(), settings, "{name}");
+        }
+    }
+}
