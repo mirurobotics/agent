@@ -1,3 +1,6 @@
+// standard crates
+use std::sync::Arc;
+
 // internal crates
 use crate::mocks::{syncer::MockSyncer, token_manager::MockTokenManager};
 use crate::test_utils::{filesys::dirs as test_dirs, mqtt as test_mqtt, worker::WorkerHarness};
@@ -75,6 +78,7 @@ pub mod run {
                 _dir,
                 ..
             } = Fixture::new(DeviceStatus::Online).await;
+            let device_file = Arc::new(device_file);
             let worker = spawn_worker(device_file.clone(), token_mngr, syncer);
 
             while device_file.read().await.unwrap().status == DeviceStatus::Online {
@@ -87,7 +91,7 @@ pub mod run {
     }
 
     fn spawn_worker(
-        device_file: disk::Device,
+        device_file: Arc<disk::Device>,
         token_mngr: MockTokenManager,
         syncer: MockSyncer,
     ) -> WorkerHarness {
