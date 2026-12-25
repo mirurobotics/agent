@@ -18,6 +18,8 @@ pub mod filesys;
 pub mod http_client;
 #[path = "../mocks/http_requests.rs"]
 pub mod http_requests;
+#[path = "layout.rs"]
+pub mod layout;
 #[path = "mqtt.rs"]
 pub mod mqtt;
 #[path = "retention.rs"]

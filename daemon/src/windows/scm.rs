@@ -1,7 +1,7 @@
 //! Windows Service Control Manager (SCM) integration.
 //!
 //! [`dispatch`] hands the process to the SCM. The binary owns `ServiceMain`
-//! (next to the agent body) and calls [`run`] from that callback. [`run`]
+//! and calls [`run`] from that callback. [`run`]
 //! registers the control handler, reports the
 //! `StartPending → Running → StopPending → Stopped` lifecycle, and runs the
 //! body. Only [`dispatch`], [`run`], and the [`StatusSink`] impl for
