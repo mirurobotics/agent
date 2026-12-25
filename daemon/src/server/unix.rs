@@ -1,7 +1,7 @@
 // standard crates
 use std::env;
 use std::future::Future;
-use std::os::unix::io::{FromRawFd, RawFd};
+use std::os::fd::{FromRawFd, OwnedFd, RawFd};
 use std::sync::Arc;
 
 // internal crates
@@ -25,8 +25,10 @@ pub(crate) async fn serve(
 ) -> Result<JoinHandle<Result<(), ServerErr>>, ServerErr> {
     let app = routes::router(state);
 
-    let listen_fds = env::var("LISTEN_FDS").ok();
-    let listener = acquire_unix_socket_listener(socket_file, listen_fds, FIRST_SYSTEMD_FD).await?;
+    // SAFETY: fd=3 was handed to us by systemd
+    let systemd_socket = has_systemd_socket(socket_file, env::var("LISTEN_FDS").ok())?
+        .then(|| unsafe { OwnedFd::from_raw_fd(FIRST_SYSTEMD_FD) });
+    let listener = acquire_unix_socket_listener(socket_file, systemd_socket).await?;
 
     let server_handle = tokio::task::spawn(async move {
         axum::serve(listener, app)
@@ -43,12 +45,11 @@ pub(crate) async fn serve(
     Ok(server_handle)
 }
 
-async fn acquire_unix_socket_listener(
+fn has_systemd_socket(
     socket_file: &filesys::File,
     listen_fds: Option<String>,
-    first_systemd_fd: RawFd,
-) -> Result<UnixListener, ServerErr> {
-    let listen_fds = listen_fds
+) -> Result<bool, ServerErr> {
+    let num_fds = listen_fds
         .map_or(Ok(0), |listen_fds| listen_fds.parse::<u32>())
         .map_err(|err| {
             ServerErr::BindUnixSocketErr(BindUnixSocketErr {
@@ -60,10 +61,17 @@ async fn acquire_unix_socket_listener(
                 trace: trace!(),
             })
         })?;
-    if listen_fds == 0 {
+    Ok(num_fds >= 1)
+}
+
+async fn acquire_unix_socket_listener(
+    socket_file: &filesys::File,
+    systemd_socket: Option<OwnedFd>,
+) -> Result<UnixListener, ServerErr> {
+    let Some(systemd_socket) = systemd_socket else {
         return create_unix_socket_listener(socket_file).await;
-    }
-    adopt_systemd_listener(first_systemd_fd).map_err(|err| {
+    };
+    adopt_listener(systemd_socket).map_err(|err| {
         ServerErr::BindUnixSocketErr(BindUnixSocketErr {
             socket_file: socket_file.clone(),
             source: err,
@@ -72,9 +80,8 @@ async fn acquire_unix_socket_listener(
     })
 }
 
-fn adopt_systemd_listener(first_systemd_fd: RawFd) -> std::io::Result<UnixListener> {
-    // SAFETY: the fd was handed to us by systemd
-    let std_listener = unsafe { std::os::unix::net::UnixListener::from_raw_fd(first_systemd_fd) };
+fn adopt_listener(socket: OwnedFd) -> std::io::Result<UnixListener> {
+    let std_listener = std::os::unix::net::UnixListener::from(socket);
     std_listener.set_nonblocking(true)?;
     UnixListener::from_std(std_listener)
 }
