@@ -40,12 +40,11 @@ fn from_filesys_err() {
 
 #[test]
 fn from_cache_err() {
-    let err = crate::cache::CacheErr::CacheElementNotFound(
-        crate::cache::errors::CacheElementNotFound {
+    let err =
+        crate::cache::CacheErr::CacheElementNotFound(crate::cache::errors::CacheElementNotFound {
             msg: "missing".to_string(),
             trace: trace!(),
-        },
-    );
+        });
     assert!(matches!(ScanErr::from(err), ScanErr::CacheErr(_)));
 }
 
