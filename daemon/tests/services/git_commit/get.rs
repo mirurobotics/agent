@@ -157,13 +157,7 @@ pub mod get_git_commit {
         let stor = Arc::new(stor);
         let stub = StubBackend::new()
             .with_git_commit(Ok(backend_value("gc_1")))
-            .before_fetch({
-                let stor = stor.clone();
-                move || {
-                    let stor = stor.clone();
-                    async move { stor.shutdown().await.unwrap() }
-                }
-            });
+            .stopping_before_fetch(&stor);
 
         let result = git_cmt_svc::get(&stor, &stub, "gc_1".to_string()).await;
         assert_eq!(result.unwrap(), GitCommit::from(backend_value("gc_1")));

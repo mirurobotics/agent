@@ -6,7 +6,7 @@ pub struct Stores {
     pub dpl: Deployments,
     pub rls: Releases,
     pub rules: FileRules,
-    pub _dir: test_dirs::TempDir,
+    pub dir: test_dirs::TempDir,
 }
 
 pub async fn setup(name: &str) -> Stores {
@@ -24,6 +24,6 @@ pub async fn setup(name: &str) -> Stores {
             .await
             .unwrap()
             .handle,
-        _dir: dir,
+        dir,
     }
 }

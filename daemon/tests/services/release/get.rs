@@ -144,13 +144,7 @@ pub mod get_release_fallback {
         };
         let stub = StubBackend::new()
             .with_release(Ok(backend_rls.clone()))
-            .before_fetch({
-                let rls_stor = rls_stor.clone();
-                move || {
-                    let rls_stor = rls_stor.clone();
-                    async move { rls_stor.shutdown().await.unwrap() }
-                }
-            });
+            .stopping_before_fetch(&rls_stor);
 
         let result = rls_svc::get(&rls_stor, &stores.rules, &stub, "rls_1".to_string()).await;
         assert_eq!(
@@ -158,7 +152,7 @@ pub mod get_release_fallback {
             Release::from_backend(backend_rls, Vec::new())
         );
 
-        let reopened = Releases::spawn(16, stores._dir.file("releases.json"), 1000)
+        let reopened = Releases::spawn(16, stores.dir.file("releases.json"), 1000)
             .await
             .unwrap()
             .handle;

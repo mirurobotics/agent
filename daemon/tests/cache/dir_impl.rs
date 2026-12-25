@@ -59,13 +59,22 @@ async fn prune_invalid_entries_reduces_below_capacity() {
 async fn corrupt_entry_fails_lookups_but_not_listings() {
     let tmp = test_dirs::temp("testing").unwrap();
     let mut cache = TestCache::new(tmp.to_dir(), 5).await.unwrap();
-    let key = "key".to_string();
-    test_files::seed(&tmp.file("key.json"), "not valid json").await;
+    let key = "corrupt".to_string();
+    test_files::seed(&tmp.file("corrupt.json"), "not valid json").await;
+    cache
+        .write(
+            "valid".to_string(),
+            "value".to_string(),
+            |_, _| false,
+            Overwrite::Allow,
+        )
+        .await
+        .unwrap();
 
     assert!(is_filesys_err(cache.read(&key).await));
     assert!(is_filesys_err(cache.read_optional(&key).await));
     assert!(is_filesys_err(cache.read_entry(&key).await));
-    assert!(cache.values().await.unwrap().is_empty());
+    assert_eq!(cache.values().await.unwrap(), vec!["value"]);
 }
 
 #[tokio::test]

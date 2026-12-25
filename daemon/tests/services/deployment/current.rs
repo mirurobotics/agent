@@ -10,7 +10,7 @@ pub mod get_current_deployment {
 
     #[tokio::test]
     async fn returns_deployed_deployment() {
-        let Fixture { _dir, dpl_stor } = setup("get_cur_dpl").await;
+        let Fixture { dir: _dir, dpl_stor } = setup("get_cur_dpl").await;
         let dpl = make_deployment("dpl_1", DplActivity::Deployed);
         dpl_stor
             .write(
@@ -29,7 +29,7 @@ pub mod get_current_deployment {
 
     #[tokio::test]
     async fn skips_non_deployed() {
-        let Fixture { _dir, dpl_stor } = setup("get_cur_dpl_skip").await;
+        let Fixture { dir: _dir, dpl_stor } = setup("get_cur_dpl_skip").await;
         let queued = make_deployment("dpl_q", DplActivity::Queued);
         dpl_stor
             .write("dpl_q".to_string(), queued, |_, _| false, Overwrite::Allow)
@@ -52,7 +52,7 @@ pub mod get_current_deployment {
 
     #[tokio::test]
     async fn no_deployed_returns_error() {
-        let Fixture { _dir, dpl_stor } = setup("get_cur_dpl_none").await;
+        let Fixture { dir: _dir, dpl_stor } = setup("get_cur_dpl_none").await;
         let queued = make_deployment("dpl_q", DplActivity::Queued);
         dpl_stor
             .write("dpl_q".to_string(), queued, |_, _| false, Overwrite::Allow)
@@ -65,7 +65,7 @@ pub mod get_current_deployment {
 
     #[tokio::test]
     async fn empty_cache_returns_error() {
-        let Fixture { _dir, dpl_stor } = setup("get_cur_dpl_empty").await;
+        let Fixture { dir: _dir, dpl_stor } = setup("get_cur_dpl_empty").await;
 
         let result = dpl_svc::get_current(&dpl_stor).await;
         assert!(matches!(result, Err(ServiceErr::CacheErr(_))));
@@ -73,7 +73,7 @@ pub mod get_current_deployment {
 
     #[tokio::test]
     async fn multiple_deployed_returns_error() {
-        let Fixture { _dir, dpl_stor } = setup("get_cur_dpl_multi").await;
+        let Fixture { dir: _dir, dpl_stor } = setup("get_cur_dpl_multi").await;
         let dpl_a = make_deployment("dpl_a", DplActivity::Deployed);
         dpl_stor
             .write("dpl_a".to_string(), dpl_a, |_, _| false, Overwrite::Allow)
