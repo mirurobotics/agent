@@ -1,5 +1,5 @@
 internal_crates = ["backend_api", "device_api_v02", "device_api_v03", "miru_daemon"]
-min_coverage = 88
+min_coverage = 93
 
 [labels]
 standard = "// standard crates"
