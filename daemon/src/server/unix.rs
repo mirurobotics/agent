@@ -26,7 +26,8 @@ pub(crate) async fn serve(
     let app = routes::router(state);
 
     // SAFETY: fd=3 was handed to us by systemd
-    let systemd_socket = has_systemd_socket(socket_file, env::var("LISTEN_FDS").ok())?
+    let systemd_socket = has_systemd_socket(env::var("LISTEN_FDS").ok())
+        .map_err(|err| bind_err(socket_file, err))?
         .then(|| unsafe { OwnedFd::from_raw_fd(FIRST_SYSTEMD_FD) });
     let listener = acquire_unix_socket_listener(socket_file, systemd_socket).await?;
 
@@ -45,21 +46,14 @@ pub(crate) async fn serve(
     Ok(server_handle)
 }
 
-fn has_systemd_socket(
-    socket_file: &filesys::File,
-    listen_fds: Option<String>,
-) -> Result<bool, ServerErr> {
+fn has_systemd_socket(listen_fds: Option<String>) -> std::io::Result<bool> {
     let num_fds = listen_fds
         .map_or(Ok(0), |listen_fds| listen_fds.parse::<u32>())
         .map_err(|err| {
-            ServerErr::BindUnixSocketErr(BindUnixSocketErr {
-                socket_file: socket_file.clone(),
-                source: std::io::Error::new(
-                    std::io::ErrorKind::InvalidData,
-                    format!("Failed to parse LISTEN_FDS: {err}"),
-                ),
-                trace: trace!(),
-            })
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("Failed to parse LISTEN_FDS: {err}"),
+            )
         })?;
     Ok(num_fds >= 1)
 }
@@ -71,13 +65,7 @@ async fn acquire_unix_socket_listener(
     let Some(systemd_socket) = systemd_socket else {
         return create_unix_socket_listener(socket_file).await;
     };
-    adopt_listener(systemd_socket).map_err(|err| {
-        ServerErr::BindUnixSocketErr(BindUnixSocketErr {
-            socket_file: socket_file.clone(),
-            source: err,
-            trace: trace!(),
-        })
-    })
+    adopt_listener(systemd_socket).map_err(|err| bind_err(socket_file, err))
 }
 
 fn adopt_listener(socket: OwnedFd) -> std::io::Result<UnixListener> {
@@ -90,13 +78,14 @@ async fn create_unix_socket_listener(
     socket_file: &filesys::File,
 ) -> Result<UnixListener, ServerErr> {
     files::delete(socket_file).await?;
-    let socket_path = socket_file.path();
-    tokio::net::UnixListener::bind(socket_path).map_err(|err| {
-        ServerErr::BindUnixSocketErr(BindUnixSocketErr {
-            socket_file: socket_file.clone(),
-            source: err,
-            trace: trace!(),
-        })
+    UnixListener::bind(socket_file.path()).map_err(|err| bind_err(socket_file, err))
+}
+
+fn bind_err(socket_file: &filesys::File, source: std::io::Error) -> ServerErr {
+    ServerErr::BindUnixSocketErr(BindUnixSocketErr {
+        socket_file: socket_file.clone(),
+        source,
+        trace: trace!(),
     })
 }
 

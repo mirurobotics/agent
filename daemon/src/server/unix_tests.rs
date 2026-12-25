@@ -10,9 +10,7 @@ use crate::test_utils::filesys::dirs as test_dirs;
 use tokio::net::UnixStream;
 
 #[test]
-fn systemd_passes_a_socket_when_listen_fds_is_positive() {
-    let dir = test_dirs::temp("testing").unwrap();
-    let socket_file = dir.file("miru.sock");
+fn systemd_passes_a_socket_for_positive_listen_fds() {
     let cases = [
         (None, false),
         (Some("0"), false),
@@ -20,21 +18,16 @@ fn systemd_passes_a_socket_when_listen_fds_is_positive() {
         (Some("2"), true),
     ];
     for (listen_fds, expected) in cases {
-        let passed = has_systemd_socket(&socket_file, listen_fds.map(String::from)).unwrap();
+        let passed = has_systemd_socket(listen_fds.map(String::from)).unwrap();
         assert_eq!(passed, expected, "{listen_fds:?}");
     }
 }
 
 #[test]
 fn malformed_listen_fds_is_an_error() {
-    let dir = test_dirs::temp("testing").unwrap();
+    let err = has_systemd_socket(Some("one".to_string())).unwrap_err();
 
-    let result = has_systemd_socket(&dir.file("miru.sock"), Some("one".to_string()));
-
-    let Err(ServerErr::BindUnixSocketErr(err)) = result else {
-        panic!("expected BindUnixSocketErr, got {result:?}");
-    };
-    assert_eq!(err.source.kind(), std::io::ErrorKind::InvalidData);
+    assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
 }
 
 #[tokio::test]
@@ -59,6 +52,7 @@ async fn adopts_the_systemd_socket() {
     let systemd_path = dir.file("systemd.sock");
     let systemd_socket = std_net::UnixListener::bind(systemd_path.path()).unwrap();
     let socket_file = dir.file("miru.sock");
+    fs::write(socket_file.path(), "in use").unwrap();
 
     let listener = acquire_unix_socket_listener(&socket_file, Some(systemd_socket.into()))
         .await
@@ -68,7 +62,7 @@ async fn adopts_the_systemd_socket() {
     let (client, accepted) = tokio::join!(client, listener.accept());
     client.unwrap();
     accepted.unwrap();
-    assert!(!socket_file.path().exists());
+    assert_eq!(fs::read_to_string(socket_file.path()).unwrap(), "in use");
 }
 
 #[tokio::test]
