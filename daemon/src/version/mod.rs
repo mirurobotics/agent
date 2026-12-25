@@ -16,13 +16,4 @@ pub fn format() -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn format_contains_version_and_commit() {
-        let output = format();
-        assert!(output.starts_with("Version: v"));
-        assert!(output.contains("\nCommit: "));
-    }
-}
+mod tests;
