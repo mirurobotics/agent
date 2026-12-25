@@ -1,0 +1,92 @@
+// internal crates
+use crate::calibrations::{latest, LatestStore, Report};
+use crate::services::calibration::invalidate::{resolve_latest_entry, verify_reason};
+use crate::test_utils::{
+    calibrations::{latest_store, report},
+    filesys::dirs as test_dirs,
+};
+
+// external crates
+use uuid::Uuid;
+
+struct Fixture {
+    _dir: test_dirs::TempDir,
+    store: LatestStore,
+    arm: Report,
+}
+
+#[test]
+fn a_blank_reason_is_refused() {
+    for reason in ["", " \n"] {
+        assert!(verify_reason(reason).is_err(), "{reason:?}");
+    }
+}
+
+#[test]
+fn a_reason_over_512_chars_is_refused() {
+    assert!(verify_reason(&"é".repeat(513)).is_err());
+}
+
+#[test]
+fn a_reason_up_to_512_chars_is_accepted() {
+    assert!(verify_reason("power cycle").is_ok());
+    assert!(verify_reason(&"é".repeat(512)).is_ok());
+}
+
+#[tokio::test]
+async fn the_component_resolves_to_its_entry() {
+    let fixture = store_with_arm().await;
+
+    let entry = resolve_latest_entry(&fixture.store, "arm".to_string(), None)
+        .await
+        .unwrap();
+
+    assert_eq!(entry, fixture.arm.metadata);
+}
+
+#[tokio::test]
+async fn the_entry_resolves_when_its_report_id_is_given() {
+    let fixture = store_with_arm().await;
+    let report_id = Some(fixture.arm.metadata.report_id);
+
+    let entry = resolve_latest_entry(&fixture.store, "arm".to_string(), report_id)
+        .await
+        .unwrap();
+
+    assert_eq!(entry, fixture.arm.metadata);
+}
+
+#[tokio::test]
+async fn a_component_without_an_entry_is_not_found() {
+    let fixture = store_with_arm().await;
+
+    let err = resolve_latest_entry(&fixture.store, "leg".to_string(), None)
+        .await
+        .unwrap_err();
+
+    assert_eq!(err.to_string(), "no latest calibration of leg matches");
+}
+
+#[tokio::test]
+async fn a_report_id_that_isnt_the_entry_is_not_found() {
+    let fixture = store_with_arm().await;
+    let report_id = Some(Uuid::new_v4());
+
+    let err = resolve_latest_entry(&fixture.store, "arm".to_string(), report_id)
+        .await
+        .unwrap_err();
+
+    assert_eq!(err.to_string(), "no latest calibration of arm matches");
+}
+
+async fn store_with_arm() -> Fixture {
+    let dir = test_dirs::temp("resolve_latest_entry").unwrap();
+    let store = latest_store(&dir, latest::DEFAULT_CAPACITY).await;
+    let arm = report("arm");
+    store.put(arm.metadata.clone(), &arm.data).await.unwrap();
+    Fixture {
+        _dir: dir,
+        store,
+        arm,
+    }
+}
