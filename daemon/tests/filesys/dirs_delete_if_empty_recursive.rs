@@ -9,6 +9,18 @@ async fn success_empty() {
 }
 
 #[tokio::test]
+async fn file_at_the_path_is_kept() {
+    let dir = test_dirs::temp("testing").unwrap();
+    let target = dir.subdir("test");
+    test_dirs::block_with_file(&target).await;
+
+    let result = dirs::delete_if_empty_recursive(&target).await;
+
+    assert!(matches!(result, Err(FileSysErr::DeleteDirErr(_))));
+    assert!(target.path().is_file());
+}
+
+#[tokio::test]
 async fn has_files() {
     let dir = test_dirs::temp("testing").unwrap();
     let file = dir.file("test");

@@ -1,4 +1,8 @@
 // standard crates
+#[cfg(unix)]
+use std::ffi::OsStr;
+#[cfg(unix)]
+use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
 
 // internal crates
@@ -180,6 +184,16 @@ pub mod name {
     #[tokio::test]
     async fn empty_path() {
         let file = filesys::File::new(PathBuf::from(""));
+        assert!(matches!(
+            file.name().unwrap_err(),
+            FileSysErr::UnknownFileNameErr { .. }
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn non_utf8_name() {
+        let file = filesys::File::new(OsStr::from_bytes(b"/data/\xff.txt"));
         assert!(matches!(
             file.name().unwrap_err(),
             FileSysErr::UnknownFileNameErr { .. }

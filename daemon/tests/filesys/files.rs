@@ -240,6 +240,22 @@ pub mod glob {
     }
 
     #[test]
+    fn unreadable_directory_skipped() {
+        let tmp = test_dirs::temp("testing").unwrap();
+        for subdir in ["a-unreadable", "b-readable"] {
+            fs::create_dir(tmp.path().join(subdir)).unwrap();
+            fs::write(tmp.path().join(subdir).join("data.txt"), b"x").unwrap();
+        }
+        let _denied = make_unreadable(&tmp.subdir("a-unreadable"));
+
+        let pattern = tmp.path().join("*").join("*.txt");
+        let matches = files::glob(pattern.to_str().unwrap()).unwrap();
+
+        let expected = filesys::File::new(tmp.path().join("b-readable").join("data.txt"));
+        assert_eq!(matches, vec![expected]);
+    }
+
+    #[test]
     fn invalid_glob_returns_error() {
         assert!(matches!(
             files::glob("[unclosed").unwrap_err(),

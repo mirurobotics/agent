@@ -1,4 +1,8 @@
 // standard crates
+#[cfg(unix)]
+use std::ffi::OsStr;
+#[cfg(unix)]
+use std::os::unix::ffi::OsStrExt;
 use std::{env, path::PathBuf};
 
 // internal crates
@@ -114,6 +118,16 @@ pub mod name {
         #[test]
         fn empty_path() {
             let dir = filesys::Dir::new("");
+            assert!(matches!(
+                dir.name().unwrap_err(),
+                FileSysErr::UnknownDirNameErr { .. }
+            ));
+        }
+
+        #[cfg(unix)]
+        #[test]
+        fn non_utf8_name() {
+            let dir = filesys::Dir::new(OsStr::from_bytes(b"/data/\xff"));
             assert!(matches!(
                 dir.name().unwrap_err(),
                 FileSysErr::UnknownDirNameErr { .. }

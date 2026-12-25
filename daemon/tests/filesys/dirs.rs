@@ -1,6 +1,4 @@
 // standard crates
-#[cfg(unix)]
-use std::os::unix::fs::PermissionsExt;
 use std::{collections::HashSet, env, path::PathBuf};
 
 // internal crates
@@ -182,6 +180,13 @@ mod subdirs {
     use super::*;
 
     #[tokio::test]
+    async fn doesnt_exist() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let result = dirs::subdirs(&dir.subdir("nonexistent-dir")).await;
+        assert!(matches!(result, Err(FileSysErr::ReadDirErr(_))));
+    }
+
+    #[tokio::test]
     async fn empty() {
         let dir = test_dirs::temp("testing").unwrap();
         assert_eq!(dirs::subdirs(&dir).await.unwrap().len(), 0);
@@ -207,6 +212,13 @@ mod subdirs {
 
 mod list_files {
     use super::*;
+
+    #[tokio::test]
+    async fn doesnt_exist() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let result = dirs::files(&dir.subdir("nonexistent-dir")).await;
+        assert!(matches!(result, Err(FileSysErr::ReadDirErr(_))));
+    }
 
     #[tokio::test]
     async fn empty() {
@@ -260,97 +272,22 @@ mod is_empty {
         dirs::create(&subdir).await.unwrap();
         assert!(!dirs::is_empty(&dir).await.unwrap());
     }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn file_at_the_path() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let target = dir.subdir("test");
+        test_dirs::block_with_file(&target).await;
+
+        let result = dirs::is_empty(&target).await;
+
+        assert!(matches!(result, Err(FileSysErr::ReadDirErr(_))));
+    }
 }
 
 #[path = "dirs_delete_if_empty_recursive.rs"]
 mod delete_if_empty_recursive;
 
-pub mod set_permissions {
-    use super::*;
-
-    #[tokio::test]
-    async fn doesnt_exist() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let target = dir.subdir("nonexistent-dir");
-        let permissions = std::fs::metadata(dir.path()).unwrap().permissions();
-
-        assert!(matches!(
-            dirs::set_permissions(&target, permissions)
-                .await
-                .unwrap_err(),
-            FileSysErr::PathDoesNotExistErr { .. }
-        ));
-    }
-
-    #[cfg(unix)]
-    #[tokio::test]
-    async fn basic_permissions() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let target = dir.subdir("test-dir");
-        dirs::create(&target).await.unwrap();
-
-        let readonly = std::fs::Permissions::from_mode(0o555);
-        let readwrite = std::fs::Permissions::from_mode(0o755);
-        let restricted = std::fs::Permissions::from_mode(0o700);
-
-        dirs::set_permissions(&target, readonly).await.unwrap();
-        let perms = dirs::permissions(&target).await.unwrap();
-        assert_eq!(perms.mode() & 0o777, 0o555);
-
-        dirs::set_permissions(&target, readwrite).await.unwrap();
-        let perms = dirs::permissions(&target).await.unwrap();
-        assert_eq!(perms.mode() & 0o777, 0o755);
-
-        dirs::set_permissions(&target, restricted).await.unwrap();
-        let perms = dirs::permissions(&target).await.unwrap();
-        assert_eq!(perms.mode() & 0o777, 0o700);
-    }
-
-    #[cfg(unix)]
-    #[tokio::test]
-    async fn all_permission_combinations() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let target = dir.subdir("test-dir");
-        dirs::create(&target).await.unwrap();
-
-        let permissions = [0o500, 0o700, 0o550, 0o555, 0o755, 0o777];
-
-        for mode in permissions {
-            let expected = std::fs::Permissions::from_mode(mode);
-            dirs::set_permissions(&target, expected.clone())
-                .await
-                .unwrap();
-            let actual = dirs::permissions(&target).await.unwrap();
-            assert_eq!(actual.mode() & 0o777, expected.mode() & 0o777);
-        }
-    }
-}
-
-pub mod permissions {
-    use super::*;
-
-    #[tokio::test]
-    async fn doesnt_exist() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let target = dir.subdir("nonexistent-dir");
-
-        assert!(matches!(
-            dirs::permissions(&target).await.unwrap_err(),
-            FileSysErr::PathDoesNotExistErr { .. }
-        ));
-    }
-
-    #[cfg(unix)]
-    #[tokio::test]
-    async fn returns_current_permissions() {
-        let dir = test_dirs::temp("testing").unwrap();
-        let target = dir.subdir("test-dir");
-        dirs::create(&target).await.unwrap();
-
-        dirs::set_permissions(&target, std::fs::Permissions::from_mode(0o750))
-            .await
-            .unwrap();
-        let perms = dirs::permissions(&target).await.unwrap();
-        assert_eq!(perms.mode() & 0o777, 0o750);
-    }
-}
+#[path = "dirs_permissions.rs"]
+pub mod permissions;

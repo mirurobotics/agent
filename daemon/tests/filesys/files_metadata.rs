@@ -12,6 +12,18 @@ async fn doesnt_exist() {
     ));
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn parent_is_a_file() {
+    let dir = test_dirs::temp("testing").unwrap();
+    let parent = dir.subdir("test-file");
+    test_dirs::block_with_file(&parent).await;
+
+    let result = files::metadata(&parent.file("child")).await;
+
+    assert!(matches!(result, Err(FileSysErr::FileMetadataErr(_))));
+}
+
 #[tokio::test]
 async fn success() {
     let dir = test_dirs::temp("testing").unwrap();
@@ -59,6 +71,19 @@ pub mod set_permissions {
                 .unwrap_err(),
             FileSysErr::PathDoesNotExistErr { .. }
         ));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn parent_is_a_file() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let parent = dir.subdir("test-file");
+        test_dirs::block_with_file(&parent).await;
+        let permissions = std::fs::metadata(dir.path()).unwrap().permissions();
+
+        let result = files::set_permissions(&parent.file("child"), permissions).await;
+
+        assert!(matches!(result, Err(FileSysErr::WriteFileErr(_))));
     }
 
     #[cfg(unix)]

@@ -1,5 +1,6 @@
 // internal crates
 use super::*;
+use crate::test_utils::filesys::access::make_read_only;
 
 #[tokio::test]
 async fn doesnt_exist() {
@@ -79,6 +80,21 @@ async fn transient_read_error_is_retried() {
         .unwrap();
     fixer.await.unwrap();
     assert_eq!(state_file.read().as_ref(), &token);
+}
+
+#[tokio::test]
+async fn unparseable_file_in_a_read_only_dir_is_kept() {
+    let dir = test_dirs::temp("testing").unwrap();
+    let file = dir.file("test-file");
+    files::write_string(&file, "invalid-data", WriteOptions::default())
+        .await
+        .unwrap();
+    let _denied = make_read_only(&dir);
+
+    let result = TokenFile::new_with_default(file.clone(), Token::default()).await;
+
+    assert!(matches!(result, Err(FileSysErr::AtomicWriteFileErr(_))));
+    assert_eq!(files::read_string(&file).await.unwrap(), "invalid-data");
 }
 
 #[tokio::test]

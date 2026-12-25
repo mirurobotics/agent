@@ -5,6 +5,31 @@ pub mod read_bytes {
     use super::*;
 
     #[tokio::test]
+    async fn unreadable_file() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = dir.file("test-file");
+        files::write_string(&file, "arglebargle", WriteOptions::default())
+            .await
+            .unwrap();
+        let _denied = make_unreadable(&file);
+
+        let result = files::read_bytes(&file).await;
+
+        assert!(matches!(result, Err(FileSysErr::OpenFileErr(_))));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn directory_at_the_path() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = filesys::File::new(dir.path().clone());
+
+        let result = files::read_bytes(&file).await;
+
+        assert!(matches!(result, Err(FileSysErr::ReadFileErr(_))));
+    }
+
+    #[tokio::test]
     async fn read_doesnt_exist() {
         let file = filesys::File::new(PathBuf::from("doesnt_exist").join("test-file.json"));
         assert!(matches!(
@@ -26,6 +51,31 @@ pub mod read_bytes {
 
 pub mod read_secret_bytes {
     use super::*;
+
+    #[tokio::test]
+    async fn unreadable_file() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = dir.file("test-file");
+        files::write_string(&file, "arglebargle", WriteOptions::default())
+            .await
+            .unwrap();
+        let _denied = make_unreadable(&file);
+
+        let result = files::read_secret_bytes(&file).await;
+
+        assert!(matches!(result, Err(FileSysErr::OpenFileErr(_))));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn directory_at_the_path() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = filesys::File::new(dir.path().clone());
+
+        let result = files::read_secret_bytes(&file).await;
+
+        assert!(matches!(result, Err(FileSysErr::ReadFileErr(_))));
+    }
 
     #[tokio::test]
     async fn read_doesnt_exist() {
