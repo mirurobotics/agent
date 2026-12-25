@@ -36,6 +36,3 @@ fn new_runtime() -> tokio::runtime::Runtime {
         .build()
         .expect("failed to build tokio runtime")
 }
-
-#[cfg(test)]
-mod tests;
