@@ -55,6 +55,16 @@ pub mod headers {
     }
 
     #[test]
+    fn to_map_rejects_a_line_break() {
+        let headers = Headers {
+            host_name: "robot\n1".to_string(),
+            ..Headers::default()
+        };
+        let err = headers.to_map().unwrap_err();
+        assert!(matches!(err, HTTPErr::InvalidHeaderValueErr(_)));
+    }
+
+    #[test]
     fn miru_version_contains_api_version() {
         let headers = Headers::default();
         let map = headers.to_map().unwrap();
@@ -155,6 +165,30 @@ pub mod build {
         let auth = req.reqwest.headers().get("authorization").unwrap();
         assert_eq!(auth, "Bearer tok123");
         assert!(auth.is_sensitive());
+    }
+
+    #[test]
+    fn unsendable_params_are_rejected() {
+        let url = "https://example.com/test";
+        let line_break_in_host = Headers {
+            host_name: "robot\n1".to_string(),
+            ..Headers::default()
+        };
+        let cases = [
+            ("host name", line_break_in_host, Params::get(url)),
+            (
+                "token",
+                Headers::default(),
+                Params::get(url).with_token("tok\n123"),
+            ),
+        ];
+        for (name, headers, params) in cases {
+            let result = request::build(&make_client(), &headers, params);
+            assert!(
+                matches!(result, Err(HTTPErr::InvalidHeaderValueErr(_))),
+                "{name}"
+            );
+        }
     }
 
     #[test]

@@ -1,3 +1,6 @@
+// standard crates
+use std::sync::Arc;
+
 // internal crates
 use crate::mocks::{
     backend::{PanicBackend, StubBackend},
@@ -112,6 +115,44 @@ pub mod get_release_fallback {
         .await
         .unwrap();
         assert_eq!(result2.id, "rls_1");
+    }
+
+    #[tokio::test]
+    async fn cache_read_failure_errors_without_backend_call() {
+        let stores = setup("fb_rls_cache_read_failure").await;
+        stores.rls.shutdown().await.unwrap();
+
+        let result = rls_svc::get(
+            &stores.rls,
+            &stores.rules,
+            &PanicBackend,
+            "rls_1".to_string(),
+        )
+        .await;
+        assert!(matches!(result, Err(ServiceErr::CacheErr(_))));
+    }
+
+    #[tokio::test]
+    async fn cache_write_failure_still_returns_value() {
+        let stores = setup("fb_rls_cache_write_failure").await;
+        let rls_stor = Arc::new(stores.rls);
+        let backend_rls = backend_client::Release {
+            id: "rls_1".to_string(),
+            file_rules: Some(vec![]),
+            ..Default::default()
+        };
+        let stub = StubBackend::new()
+            .with_release(Ok(backend_rls))
+            .before_fetch({
+                let rls_stor = rls_stor.clone();
+                move || {
+                    let rls_stor = rls_stor.clone();
+                    async move { rls_stor.shutdown().await.unwrap() }
+                }
+            });
+
+        let result = rls_svc::get(&rls_stor, &stores.rules, &stub, "rls_1".to_string()).await;
+        assert_eq!(result.unwrap().id, "rls_1");
     }
 
     #[tokio::test]

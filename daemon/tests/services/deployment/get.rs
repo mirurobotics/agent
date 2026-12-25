@@ -1,3 +1,6 @@
+// standard crates
+use std::sync::Arc;
+
 // internal crates
 use crate::mocks::{
     backend::{PanicBackend, StubBackend},
@@ -186,6 +189,38 @@ pub mod get_deployment_fallback {
             result,
             Err(ServiceErr::SyncErr(SyncErr::MockErr(_)))
         ));
+    }
+
+    #[tokio::test]
+    async fn cache_read_failure_errors_without_backend_call() {
+        let Fixture { _dir, dpl_stor } = setup("fb_dpl_cache_read_failure").await;
+        dpl_stor.shutdown().await.unwrap();
+
+        let result = dpl_svc::get(&dpl_stor, &PanicBackend, "dpl_1".to_string()).await;
+        assert!(matches!(result, Err(ServiceErr::CacheErr(_))));
+    }
+
+    #[tokio::test]
+    async fn cache_write_failure_still_returns_value() {
+        let Fixture { _dir, dpl_stor } = setup("fb_dpl_cache_write_failure").await;
+        let dpl_stor = Arc::new(dpl_stor);
+        let backend_dpl = backend_client::Deployment {
+            id: "dpl_1".to_string(),
+            config_instances: Some(vec![]),
+            ..Default::default()
+        };
+        let stub = StubBackend::new()
+            .with_deployment(Ok(backend_dpl))
+            .before_fetch({
+                let dpl_stor = dpl_stor.clone();
+                move || {
+                    let dpl_stor = dpl_stor.clone();
+                    async move { dpl_stor.shutdown().await.unwrap() }
+                }
+            });
+
+        let result = dpl_svc::get(&dpl_stor, &stub, "dpl_1".to_string()).await;
+        assert_eq!(result.unwrap().id, "dpl_1");
     }
 
     #[tokio::test]

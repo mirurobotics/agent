@@ -3,8 +3,8 @@ use std::path::PathBuf;
 
 // internal crates
 use crate::test_utils::filesys::{dirs as test_dirs, files as test_files};
-use miru_daemon::cache::{CacheImpl, DirCacheImpl};
-use miru_daemon::filesys::{Overwrite, PathExt};
+use miru_daemon::cache::{CacheErr, CacheImpl, DirCacheImpl};
+use miru_daemon::filesys::{dirs, Overwrite, PathExt};
 
 // external crates
 #[allow(unused_imports)]
@@ -53,4 +53,37 @@ async fn prune_invalid_entries_reduces_below_capacity() {
     }
 
     assert_eq!(cache.size().await.unwrap(), 3);
+}
+
+#[tokio::test]
+async fn corrupt_entry_fails_lookups_but_not_listings() {
+    let tmp = test_dirs::temp("testing").unwrap();
+    let mut cache = TestCache::new(tmp.to_dir(), 5).await.unwrap();
+    let key = "key".to_string();
+    test_files::seed(&tmp.file("key.json"), "not valid json").await;
+
+    assert!(is_filesys_err(cache.read(&key).await));
+    assert!(is_filesys_err(cache.read_optional(&key).await));
+    assert!(is_filesys_err(cache.read_entry(&key).await));
+    assert!(cache.values().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn removed_dir_is_empty_but_cannot_be_listed() {
+    let tmp = test_dirs::temp("testing").unwrap();
+    let dir = tmp.subdir("cache");
+    let mut cache = TestCache::new(dir.clone(), 5).await.unwrap();
+    dirs::delete(&dir).await.unwrap();
+
+    assert_eq!(cache.size().await.unwrap(), 0);
+    assert!(is_filesys_err(cache.entries().await));
+    assert!(is_filesys_err(cache.values().await));
+    assert!(is_filesys_err(cache.entry_map().await));
+    assert!(is_filesys_err(cache.value_map().await));
+    assert!(is_filesys_err(cache.find_where(|_| true).await));
+    assert!(is_filesys_err(cache.prune_invalid_entries().await));
+}
+
+fn is_filesys_err<T>(result: Result<T, CacheErr>) -> bool {
+    matches!(result, Err(CacheErr::FileSysErr(_)))
 }
