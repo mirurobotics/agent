@@ -3,7 +3,7 @@
 //! [`Latch`] is the process-wide stop latch: one `trigger()` completes every
 //! current and future `wait()` that `app::launch` awaits (activation, upgrade
 //! reconcile, and the long-running agent). [`RunOutcome`] is how that body
-//! or a provisioning command finished; `main` and the Windows SCM map it to an exit code.
+//! or a provisioning command finished; `startup` and the Windows SCM map it to an exit code.
 
 // standard crates
 use std::future::Future;
