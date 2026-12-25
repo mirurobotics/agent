@@ -22,6 +22,18 @@ impl Session {
         determine_settings: impl FnOnce() -> settings::Settings,
     ) -> Result<Self, ProvisionErr> {
         let log_dir = dirs::create_temp(&format!("miru-agent-{command}-logs")).await?;
+        let session = Self::start_in(log_dir.clone(), command, determine_settings);
+        if session.is_err() {
+            delete_log_dir(command, &log_dir).await;
+        }
+        session
+    }
+
+    fn start_in(
+        log_dir: filesys::Dir,
+        command: &'static str,
+        determine_settings: impl FnOnce() -> settings::Settings,
+    ) -> Result<Self, ProvisionErr> {
         let options = logs::Options {
             // lint:allow(funccomment) — stdout carries the command's output
             stdout: false,
@@ -46,9 +58,13 @@ impl Session {
 
     pub async fn finish(self) {
         drop(self.log_guard);
-        if let Err(err) = dirs::delete(&self.log_dir).await {
-            eprintln!("failed to clean up {} log dir: {err}", self.command);
-        }
+        delete_log_dir(self.command, &self.log_dir).await;
+    }
+}
+
+async fn delete_log_dir(command: &str, log_dir: &filesys::Dir) {
+    if let Err(err) = dirs::delete(log_dir).await {
+        eprintln!("failed to clean up {command} log dir: {err}");
     }
 }
 
