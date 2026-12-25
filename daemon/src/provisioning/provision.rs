@@ -42,7 +42,7 @@ async fn provision_in_session(
         args.device_name,
     )
     .await;
-    session.finish().await;
+    session.finish();
     result
 }
 
