@@ -8,6 +8,8 @@ use miru_daemon::cache::CacheErr;
 use miru_daemon::calibrations::{CalibrationTooLargeErr, CalibrationsErr};
 use miru_daemon::crypt::errors::InvalidJWTErr;
 use miru_daemon::crypt::CryptErr;
+use miru_daemon::data_uploads::retention::errors::ReceiveActorMessageErr;
+use miru_daemon::data_uploads::retention::DeleteErr;
 use miru_daemon::data_uploads::scan::errors::InternalError as ScanInternalError;
 use miru_daemon::data_uploads::scan::ScanErr;
 use miru_daemon::disk::DiskErr;
@@ -72,6 +74,13 @@ fn cache_err() -> CacheErr {
 
 fn events_err() -> EventsErr {
     EventsErr::MalformedCursorErr(MalformedCursorErr {
+        trace: miru_daemon::trace!(),
+    })
+}
+
+fn delete_err() -> DeleteErr {
+    DeleteErr::ReceiveActorMessageErr(ReceiveActorMessageErr {
+        source: Box::new(std::io::Error::other("deleter stopped")),
         trace: miru_daemon::trace!(),
     })
 }
@@ -144,6 +153,12 @@ mod from_conversions {
     fn events_err_maps_to_server_events_err() {
         let err: ServerErr = events_err().into();
         assert!(matches!(err, ServerErr::EventsErr(_)));
+    }
+
+    #[test]
+    fn delete_err_maps_to_server_delete_err() {
+        let err: ServerErr = delete_err().into();
+        assert!(matches!(err, ServerErr::DeleteErr(_)));
     }
 
     #[test]
