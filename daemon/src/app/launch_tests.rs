@@ -3,7 +3,7 @@ use crate::app::launch::*;
 use crate::disk::{Layout, Settings};
 use crate::filesys::WriteOptions;
 use crate::network::MqttHost;
-use crate::test_utils::{filesys::files as test_files, layout::TempLayout};
+use crate::test_utils::layout::TempLayout;
 
 #[tokio::test]
 async fn prepare_device_completes_on_shutdown() {
@@ -11,7 +11,7 @@ async fn prepare_device_completes_on_shutdown() {
     latch.trigger();
     let cases = [
         ("before activation", TempLayout::empty("launch")),
-        ("before upgrade", activated_layout().await),
+        ("before upgrade", TempLayout::activated("launch").await),
     ];
     for (name, test) in cases {
         let result = prepare_device(&test.layout, &latch).await;
@@ -29,7 +29,7 @@ async fn prepare_device_fails_on_missing_settings() {
 }
 
 #[tokio::test]
-async fn prepare_device_returns_them_once_up_to_date() {
+async fn prepare_device_returns_settings_once_up_to_date() {
     let test = up_to_date_layout().await;
     write_settings(&test.layout, &custom_settings()).await;
 
@@ -99,18 +99,10 @@ async fn run_app_fails_when_the_app_cannot_start() {
 }
 
 async fn up_to_date_layout() -> TempLayout {
-    let test = activated_layout().await;
+    let test = TempLayout::activated("launch").await;
     disk::agent_version::write(&test.layout.agent_version(), version::VERSION)
         .await
         .unwrap();
-    test
-}
-
-async fn activated_layout() -> TempLayout {
-    let test = TempLayout::empty("launch");
-    let auth = test.layout.auth();
-    test_files::seed(&auth.private_key(), "private").await;
-    test_files::seed(&auth.public_key(), "public").await;
     test
 }
 

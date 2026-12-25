@@ -208,16 +208,9 @@ fn options(layout: &Layout, lifecycle: LifecycleOptions, tcp_port: Option<u16>) 
 }
 
 async fn activated_layout() -> TempLayout {
-    let tmp = TempLayout::empty("testing");
-    let layout = &tmp.layout;
-    let opts = WriteOptions::default();
-    files::write_string(&layout.auth().private_key(), "test", opts)
-        .await
-        .unwrap();
-    files::write_string(&layout.auth().public_key(), "test", opts)
-        .await
-        .unwrap();
-    files::write_json(&layout.device(), &Device::default(), opts)
+    let tmp = TempLayout::activated("testing").await;
+    let device_file = tmp.layout.device();
+    files::write_json(&device_file, &Device::default(), WriteOptions::default())
         .await
         .unwrap();
     tmp
