@@ -3,10 +3,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 // internal crates
-use crate::mocks::{syncer::MockSyncer, token_manager::MockTokenManager};
+use crate::mocks::{
+    syncer::MockSyncer,
+    token_manager::{authn_err, MockTokenManager},
+};
 use crate::test_utils::{filesys::dirs as test_dirs, mqtt as test_mqtt, worker::WorkerHarness};
-use miru_daemon::authn::errors::MockError as AuthnMockError;
-use miru_daemon::authn::{AuthnErr, Token};
+use miru_daemon::authn::Token;
 use miru_daemon::disk::{self, Layout};
 use miru_daemon::models::{Device, DeviceStatus};
 use miru_daemon::mqtt::client::Connection;
@@ -55,24 +57,15 @@ impl Fixture {
     }
 }
 
-fn authn_err() -> AuthnErr {
-    AuthnErr::MockError(AuthnMockError {
-        is_network_conn_err: false,
-        trace: miru_daemon::trace!(),
-    })
-}
-
 pub mod run {
     use super::*;
 
     #[tokio::test]
     async fn keeps_polling_without_syncer_events() {
-        let unsubscribable = MockSyncer::default();
-        unsubscribable.set_subscribe_fail(true);
-        let ended = MockSyncer::default();
-        ended.drop_transmitter();
-
-        for syncer in [unsubscribable, ended] {
+        for syncer in [
+            MockSyncer::unsubscribable(),
+            MockSyncer::with_ended_events(),
+        ] {
             let Fixture {
                 device_file,
                 token_mngr,
@@ -167,8 +160,8 @@ pub mod handle_mqtt_error {
         let fixture = Fixture::new(DeviceStatus::Offline).await;
         fixture
             .token_mngr
-            .set_refresh_token(Box::new(|| Err(authn_err())));
-        fixture.token_mngr.fail_next_get_token(authn_err());
+            .set_refresh_token(Box::new(|| Err(authn_err(false))));
+        fixture.token_mngr.fail_next_get_token(authn_err(false));
         let error = MQTTError::MockErr(MockErr {
             is_authentication_error: true,
             is_network_conn_err: false,

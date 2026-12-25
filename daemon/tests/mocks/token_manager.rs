@@ -2,9 +2,16 @@
 use std::sync::{Arc, Mutex};
 
 // internal crates
-use miru_daemon::authn::{AuthnErr, Token, TokenManagerExt};
+use miru_daemon::authn::{errors::MockError, AuthnErr, Token, TokenManagerExt};
 
 type RefreshTokenFn = Box<dyn Fn() -> Result<(), AuthnErr> + Send + Sync>;
+
+pub fn authn_err(is_network_conn_err: bool) -> AuthnErr {
+    AuthnErr::MockError(MockError {
+        is_network_conn_err,
+        trace: miru_daemon::trace!(),
+    })
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TokenManagerCall {

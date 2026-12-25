@@ -56,6 +56,18 @@ impl MockSyncer {
         }
     }
 
+    pub fn unsubscribable() -> Self {
+        let syncer = Self::new();
+        syncer.set_subscribe_fail(true);
+        syncer
+    }
+
+    pub fn with_ended_events() -> Self {
+        let syncer = Self::new();
+        syncer.drop_transmitter();
+        syncer
+    }
+
     pub fn set_state(&self, state: State) {
         *self.get_sync_state_fn.lock().unwrap() = Box::new(move || state.clone());
     }

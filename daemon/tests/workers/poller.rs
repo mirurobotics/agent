@@ -106,12 +106,11 @@ pub mod run {
 
     #[tokio::test]
     async fn keeps_polling_without_syncer_events() {
-        let unsubscribable = MockSyncer::default();
-        unsubscribable.set_subscribe_fail(true);
-        let ended = MockSyncer::default();
-        ended.drop_transmitter();
-
-        for (name, syncer) in [("unsubscribable", unsubscribable), ("ended", ended)] {
+        let syncers = [
+            ("unsubscribable", MockSyncer::unsubscribable()),
+            ("ended", MockSyncer::with_ended_events()),
+        ];
+        for (name, syncer) in syncers {
             let options = poller::Options::default();
             let poller = Poller::spawn_with(&options, Arc::new(syncer)).await;
 

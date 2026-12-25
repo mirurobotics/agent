@@ -65,6 +65,13 @@ fn publish(topic: String, payload: impl Into<Vec<u8>>) -> Event {
     )))
 }
 
+fn mqtt_err() -> Result<(), Box<MQTTError>> {
+    Err(Box::new(MQTTError::MockErr(MockErr {
+        is_authentication_error: false,
+        is_network_conn_err: false,
+    })))
+}
+
 pub mod handle_syncer_event {
     use super::*;
 
@@ -82,7 +89,7 @@ pub mod handle_syncer_event {
     #[tokio::test]
     async fn a_failed_publish_is_not_retried() {
         let mqtt_client = MockClient {
-            publish_fn: Box::new(publish_err),
+            publish_fn: Box::new(mqtt_err),
             ..MockClient::default()
         };
         handle_syncer_event(&SyncEvent::SyncSuccess, "device_id", &mqtt_client).await;
@@ -109,13 +116,6 @@ pub mod handle_syncer_event {
             );
         }
     }
-}
-
-fn publish_err() -> Result<(), Box<MQTTError>> {
-    Err(Box::new(MQTTError::MockErr(MockErr {
-        is_authentication_error: false,
-        is_network_conn_err: false,
-    })))
 }
 
 pub mod handle_connection_events {
@@ -187,12 +187,7 @@ pub mod handle_connection_events {
     #[tokio::test]
     async fn connack_subscribe_error_still_marks_connected() {
         let mut fixture = Fixture::new(Device::default()).await;
-        fixture.mqtt_client.subscribe_fn = Box::new(|| {
-            Err(Box::new(MQTTError::MockErr(MockErr {
-                is_authentication_error: false,
-                is_network_conn_err: false,
-            })))
-        });
+        fixture.mqtt_client.subscribe_fn = Box::new(mqtt_err);
 
         fixture.handle(&connack(ConnectReturnCode::Success)).await;
 
@@ -287,7 +282,7 @@ pub mod handle_ping_events {
     #[tokio::test]
     async fn a_failed_pong_is_not_retried() {
         let mut fixture = Fixture::new(Device::default()).await;
-        fixture.mqtt_client.publish_fn = Box::new(publish_err);
+        fixture.mqtt_client.publish_fn = Box::new(mqtt_err);
 
         fixture.handle(&ping()).await;
 

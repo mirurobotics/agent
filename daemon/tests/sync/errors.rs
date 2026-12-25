@@ -1,7 +1,6 @@
 // internal crates
 use crate::mocks::http_client::{app_err, network_err};
-use miru_daemon::authn::errors::MockError as AuthnMockError;
-use miru_daemon::authn::AuthnErr;
+use crate::mocks::token_manager::authn_err;
 use miru_daemon::cache::errors::CacheElementNotFound;
 use miru_daemon::cache::CacheErr;
 use miru_daemon::deploy::errors::EmptyConfigInstancesErr;
@@ -14,13 +13,6 @@ use miru_daemon::sync::errors::{
     CfgInstsNotExpandedErr, FileRulesNotExpandedErr, SyncErrors, SyncerInCooldownErr,
 };
 use miru_daemon::sync::SyncErr;
-
-fn authn_err() -> AuthnErr {
-    AuthnErr::MockError(AuthnMockError {
-        is_network_conn_err: false,
-        trace: miru_daemon::trace!(),
-    })
-}
 
 fn deploy_err() -> DeployErr {
     DeployErr::EmptyConfigInstances(EmptyConfigInstancesErr {
@@ -52,7 +44,7 @@ mod from_conversions {
 
     #[test]
     fn authn_err_maps_to_sync_authn_err() {
-        let err: SyncErr = authn_err().into();
+        let err: SyncErr = authn_err(false).into();
         assert!(matches!(err, SyncErr::AuthnErr(_)));
     }
 
