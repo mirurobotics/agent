@@ -1,0 +1,20 @@
+name: Measure coverage
+on:
+  push:
+    branches: [measure/uncovered-regions]
+permissions:
+  contents: read
+env:
+  RUST_LOG: "off"
+  CARGO_PROFILE_DEV_DEBUG: 0
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: taiki-e/install-action@21eb0b6228fa6252dafdd9c82e7516ad2328c775 # cargo-llvm-cov
+      - run: cargo llvm-cov --json --output-path /tmp/c.json --manifest-path Cargo.toml -- --skip s3::aws::harness:: --skip s3::gcs::harness:: --skip s3::gcs::wrong_content_md5_is_rejected
+        working-directory: daemon
+      - run: python3 .github/miss.py /tmp/c.json
