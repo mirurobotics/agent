@@ -1,3 +1,6 @@
+// standard crates
+use std::collections::HashMap;
+
 // internal crates
 use super::*;
 
@@ -191,6 +194,18 @@ mod write_json {
             let read_data: serde_json::Value = files::read_json(&file).await.unwrap();
             assert_eq!(read_data, new_data);
         }
+    }
+
+    #[tokio::test]
+    async fn unserializable_value_writes_nothing() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = dir.file("test-file");
+        let unserializable = HashMap::from([((1, 2), "tuple key")]);
+
+        let result = files::write_json(&file, &unserializable, WriteOptions::default()).await;
+
+        assert!(matches!(result, Err(FileSysErr::ParseJSONErr(_))));
+        assert!(!file.exists());
     }
 
     fn write_json_atomic(
