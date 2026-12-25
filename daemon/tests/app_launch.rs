@@ -1,7 +1,8 @@
 // standard crates
-use std::{fs, path::Path, time::Duration};
+use std::time::Duration;
 
 // internal crates
+use crate::log_files::read_logs;
 use miru_daemon::app::launch::launch;
 use miru_daemon::disk::{self, settings::TCPServer, Layout, Settings};
 use miru_daemon::filesys::{files, Dir, PathExt, WriteOptions};
@@ -10,6 +11,9 @@ use miru_daemon::models::Device;
 use miru_daemon::network::BackendHost;
 use miru_daemon::shutdown::{Latch, RunOutcome};
 use miru_daemon::version;
+
+#[path = "test_utils/log_files.rs"]
+mod log_files;
 
 const DEBUG_PROBE: &str = "logged at debug level";
 
@@ -42,13 +46,6 @@ async fn launch_applies_settings_and_runs_until_shutdown() {
 
     let outcome = launch(&layout, new_log_options(), latch).await;
     assert_eq!(RunOutcome::Failed, outcome, "logging is already set up");
-}
-
-fn read_logs(dir: &Path) -> String {
-    let entries = fs::read_dir(dir).unwrap();
-    entries
-        .map(|entry| fs::read_to_string(entry.unwrap().path()).unwrap())
-        .collect()
 }
 
 async fn seed_offline_device(layout: &Layout) {

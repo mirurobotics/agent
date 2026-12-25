@@ -1,5 +1,8 @@
 // standard crates
-use std::sync::mpsc;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    mpsc, Arc,
+};
 use std::time::Duration;
 
 // internal crates
@@ -14,6 +17,25 @@ fn run_to_exit_code_maps_each_outcome() {
     for (outcome, exit_code) in [(RunOutcome::Completed, 0), (RunOutcome::Failed, 1)] {
         assert_eq!(exit_code, run_to_exit_code(async move { outcome }));
     }
+}
+
+#[test]
+fn completed_command_waits_for_blocking_task() {
+    let is_finished = Arc::new(AtomicBool::new(false));
+    let (report_started, started) = oneshot::channel();
+    let flag = is_finished.clone();
+    let command = async move {
+        tokio::task::spawn_blocking(move || {
+            report_started.send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(200));
+            flag.store(true, Ordering::SeqCst);
+        });
+        started.await.unwrap();
+        RunOutcome::Completed
+    };
+
+    assert_eq!(0, run_to_exit_code(command));
+    assert!(is_finished.load(Ordering::SeqCst));
 }
 
 #[test]

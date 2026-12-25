@@ -1,9 +1,10 @@
 #![cfg(unix)]
 
 // standard crates
-use std::{fs, path::Path, process::Command, thread, time::Duration};
+use std::{process::Command, thread, time::Duration};
 
 // internal crates
+use crate::log_files::read_logs;
 use miru_daemon::disk::Layout;
 use miru_daemon::filesys::Dir;
 use miru_daemon::logs;
@@ -11,6 +12,9 @@ use miru_daemon::startup;
 
 // external crates
 use tokio::signal::unix::{signal, SignalKind};
+
+#[path = "test_utils/log_files.rs"]
+mod log_files;
 
 const HANG_GUARD: Duration = Duration::from_secs(60);
 
@@ -45,13 +49,6 @@ async fn poll_until(is_done: impl Fn() -> bool) {
         }
     };
     tokio::time::timeout(HANG_GUARD, poll).await.unwrap();
-}
-
-fn read_logs(dir: &Path) -> String {
-    let entries = fs::read_dir(dir).into_iter().flatten();
-    entries
-        .map(|entry| fs::read_to_string(entry.unwrap().path()).unwrap())
-        .collect()
 }
 
 fn send_sigterm_to_self() {
