@@ -1,6 +1,6 @@
 //! Windows Service Control Manager (SCM) integration.
 //!
-//! [`dispatch`] hands the process to the SCM. The binary owns `ServiceMain`
+//! [`dispatch`] hands the process to the SCM. `crate::startup` owns `ServiceMain`
 //! and calls [`run`] from that callback. [`run`]
 //! registers the control handler, reports the
 //! `StartPending → Running → StopPending → Stopped` lifecycle, and runs the

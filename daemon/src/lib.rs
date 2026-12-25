@@ -26,6 +26,7 @@ pub mod s3;
 pub mod server;
 pub mod services;
 pub mod shutdown;
+pub mod startup;
 pub mod sync;
 pub mod telemetry;
 pub mod version;
