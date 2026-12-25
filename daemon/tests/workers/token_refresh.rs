@@ -3,12 +3,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 // internal crates
-use crate::mocks::token_manager::{MockTokenManager, TokenManagerCall};
+use crate::mocks::token_manager::{authn_err, MockTokenManager, TokenManagerCall};
 use crate::test_utils::worker::WorkerHarness;
-use miru_daemon::authn::errors::MockError;
-use miru_daemon::authn::{AuthnErr, Token};
+use miru_daemon::authn::Token;
 use miru_daemon::cooldown;
-use miru_daemon::trace;
 use miru_daemon::workers::token_refresh::{
     calc_refresh_wait, run_token_refresh_worker, TokenRefreshWorkerOptions,
 };
@@ -22,13 +20,6 @@ const BACKOFF: cooldown::Backoff = cooldown::Backoff {
     growth_factor: 2,
     max_secs: 12 * 60 * 60,
 };
-
-fn authn_err(is_network_conn_err: bool) -> AuthnErr {
-    AuthnErr::MockError(MockError {
-        is_network_conn_err,
-        trace: trace!(),
-    })
-}
 
 pub mod run_refresh_token_worker {
     use super::*;

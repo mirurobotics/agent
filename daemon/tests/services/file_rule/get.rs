@@ -161,13 +161,7 @@ pub mod get_file_rule {
         let stor = Arc::new(stor);
         let stub = StubBackend::new()
             .with_file_rule(Ok(backend_value("fr_1")))
-            .before_fetch({
-                let stor = stor.clone();
-                move || {
-                    let stor = stor.clone();
-                    async move { stor.shutdown().await.unwrap() }
-                }
-            });
+            .stopping_before_fetch(&stor);
 
         let result = file_rule_svc::get(&stor, &stub, "fr_1".to_string()).await;
         assert_eq!(result.unwrap(), FileRule::from(backend_value("fr_1")));

@@ -158,6 +158,30 @@ pub mod build {
     }
 
     #[test]
+    fn unsendable_params_are_rejected() {
+        let url = "https://example.com/test";
+        let line_break_in_host = Headers {
+            host_name: "robot\n1".to_string(),
+            ..Headers::default()
+        };
+        let cases = [
+            ("host name", line_break_in_host, Params::get(url)),
+            (
+                "token",
+                Headers::default(),
+                Params::get(url).with_token("tok\n123"),
+            ),
+        ];
+        for (name, headers, params) in cases {
+            let result = request::build(&make_client(), &headers, params);
+            assert!(
+                matches!(result, Err(HTTPErr::InvalidHeaderValueErr(_))),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
     fn query_params_set_on_request() {
         let client = make_client();
         let headers = Headers::default();
