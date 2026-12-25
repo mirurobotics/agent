@@ -32,7 +32,7 @@ pub async fn launch(layout: &disk::Layout, log_options: logs::Options, latch: La
         }
     };
 
-    let settings = match await_settings(layout, &latch).await {
+    let settings = match prepare_device(layout, &latch).await {
         ControlFlow::Continue(settings) => settings,
         ControlFlow::Break(outcome) => return outcome,
     };
@@ -44,7 +44,7 @@ pub async fn launch(layout: &disk::Layout, log_options: logs::Options, latch: La
     run_app(build_app_options(layout, settings), latch.wait()).await
 }
 
-async fn await_settings(
+async fn prepare_device(
     layout: &disk::Layout,
     latch: &Latch,
 ) -> ControlFlow<RunOutcome, disk::Settings> {

@@ -3,44 +3,44 @@ use crate::app::launch::*;
 use crate::disk::{Layout, Settings};
 use crate::filesys::WriteOptions;
 use crate::network::MqttHost;
-use crate::test_utils::filesys::{dirs as test_dirs, files as test_files};
+use crate::test_utils::{filesys::files as test_files, layout::TempLayout};
 
 #[tokio::test]
-async fn await_settings_completes_on_shutdown() {
+async fn prepare_device_completes_on_shutdown() {
     let latch = Latch::new();
     latch.trigger();
     let cases = [
-        ("before activation", empty_layout()),
+        ("before activation", TempLayout::empty("launch")),
         ("before upgrade", activated_layout().await),
     ];
     for (name, test) in cases {
-        let result = await_settings(&test.layout, &latch).await;
+        let result = prepare_device(&test.layout, &latch).await;
         assert_eq!(ControlFlow::Break(RunOutcome::Completed), result, "{name}");
     }
 }
 
 #[tokio::test]
-async fn await_settings_fails_on_missing_settings() {
+async fn prepare_device_fails_on_missing_settings() {
     let test = up_to_date_layout().await;
 
-    let result = await_settings(&test.layout, &Latch::new()).await;
+    let result = prepare_device(&test.layout, &Latch::new()).await;
 
     assert_eq!(ControlFlow::Break(RunOutcome::Failed), result);
 }
 
 #[tokio::test]
-async fn await_settings_returns_them_once_up_to_date() {
+async fn prepare_device_returns_them_once_up_to_date() {
     let test = up_to_date_layout().await;
     write_settings(&test.layout, &custom_settings()).await;
 
-    let result = await_settings(&test.layout, &Latch::new()).await;
+    let result = prepare_device(&test.layout, &Latch::new()).await;
 
     assert_eq!(ControlFlow::Continue(custom_settings()), result);
 }
 
 #[tokio::test]
 async fn reconcile_agent_version_fails_without_keys() {
-    let test = empty_layout();
+    let test = TempLayout::empty("launch");
 
     let result = reconcile_agent_version(&test.layout, &Latch::new()).await;
 
@@ -49,7 +49,7 @@ async fn reconcile_agent_version_fails_without_keys() {
 
 #[tokio::test]
 async fn bootstrap_host_falls_back_to_default() {
-    let test = empty_layout();
+    let test = TempLayout::empty("launch");
     let host = get_bootstrap_backend_host(&test.layout).await;
     assert_eq!(BackendHost::default(), host);
 
@@ -60,7 +60,7 @@ async fn bootstrap_host_falls_back_to_default() {
 
 #[test]
 fn build_app_options_maps_every_setting() {
-    let test = empty_layout();
+    let test = TempLayout::empty("launch");
     let broker = MqttHost::new("localhost").unwrap();
     let expected = AppOptions {
         storage: StorageOptions {
@@ -90,7 +90,7 @@ fn build_app_options_maps_every_setting() {
 
 #[tokio::test]
 async fn run_app_fails_when_the_app_cannot_start() {
-    let test = empty_layout();
+    let test = TempLayout::empty("launch");
     let options = build_app_options(&test.layout, custom_settings());
 
     let outcome = run_app(options, std::future::pending()).await;
@@ -98,12 +98,7 @@ async fn run_app_fails_when_the_app_cannot_start() {
     assert_eq!(RunOutcome::Failed, outcome);
 }
 
-struct TestLayout {
-    layout: Layout,
-    _root: test_dirs::TempDir,
-}
-
-async fn up_to_date_layout() -> TestLayout {
+async fn up_to_date_layout() -> TempLayout {
     let test = activated_layout().await;
     disk::agent_version::write(&test.layout.agent_version(), version::VERSION)
         .await
@@ -111,20 +106,12 @@ async fn up_to_date_layout() -> TestLayout {
     test
 }
 
-async fn activated_layout() -> TestLayout {
-    let test = empty_layout();
+async fn activated_layout() -> TempLayout {
+    let test = TempLayout::empty("launch");
     let auth = test.layout.auth();
     test_files::seed(&auth.private_key(), "private").await;
     test_files::seed(&auth.public_key(), "public").await;
     test
-}
-
-fn empty_layout() -> TestLayout {
-    let root = test_dirs::temp("launch").unwrap();
-    TestLayout {
-        layout: Layout::new(root.to_dir()),
-        _root: root,
-    }
 }
 
 async fn write_settings(layout: &Layout, settings: &Settings) {
