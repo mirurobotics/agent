@@ -20,11 +20,7 @@ use backend_api::models as backend_client;
 use tracing::{debug, error, info, warn};
 
 pub async fn run(layout: &disk::Layout, args: cli::ProvisionArgs) -> i32 {
-    let result = provision_in_session(layout, args).await;
-    if let Err(err) = &result {
-        error!("Provisioning failed: {:?}", err);
-    }
-    session::report("provision", result)
+    session::report("provision", provision_in_session(layout, args).await)
 }
 
 async fn provision_in_session(

@@ -13,12 +13,6 @@ use miru_daemon::provisioning::{check::EXIT_PROVISIONED, reprovision};
 use axum::{routing::post, Json, Router};
 use tokio::net::TcpListener;
 
-fn replace_log_dir_with_file(log_root: &Path) {
-    let log_dir = fs::read_dir(log_root).unwrap().next().unwrap().unwrap();
-    fs::remove_dir_all(log_dir.path()).unwrap();
-    fs::write(log_dir.path(), "not a dir").unwrap();
-}
-
 #[tokio::test]
 async fn run_succeeds_when_its_logs_cannot_be_deleted() {
     let root = tempfile::tempdir().unwrap();
@@ -50,4 +44,10 @@ async fn run_succeeds_when_its_logs_cannot_be_deleted() {
     assert_eq!(EXIT_PROVISIONED, code);
     let device: models::Device = files::read_json(&layout.device()).await.unwrap();
     assert_eq!("leg", device.name);
+}
+
+fn replace_log_dir_with_file(log_root: &Path) {
+    let log_dir = fs::read_dir(log_root).unwrap().next().unwrap().unwrap();
+    fs::remove_dir_all(log_dir.path()).unwrap();
+    fs::write(log_dir.path(), "not a dir").unwrap();
 }

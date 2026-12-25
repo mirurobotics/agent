@@ -18,11 +18,7 @@ use backend_api::models as backend_client;
 use tracing::{debug, error, info, warn};
 
 pub async fn run(layout: &disk::Layout, args: cli::ReprovisionArgs) -> i32 {
-    let result = reprovision_in_session(layout, args).await;
-    if let Err(err) = &result {
-        error!("Reprovisioning failed: {:?}", err);
-    }
-    session::report("reprovision", result)
+    session::report("reprovision", reprovision_in_session(layout, args).await)
 }
 
 async fn reprovision_in_session(

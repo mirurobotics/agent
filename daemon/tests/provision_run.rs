@@ -16,31 +16,6 @@ use miru_daemon::provisioning::{
 use axum::{routing::post, Json, Router};
 use tokio::net::TcpListener;
 
-fn set_system_temp_dir(dir: &Path) {
-    env::set_var("TMPDIR", dir);
-    env::set_var("TMP", dir);
-}
-
-async fn new_layout(root: &Path) -> Layout {
-    let layout = Layout::new(Dir::new(root.to_path_buf()));
-    dirs::create_if_absent(&layout.temp_dir()).await.unwrap();
-    layout
-}
-
-async fn serve_provision(device: Device) -> ProvisionArgs {
-    let router = Router::new().route(
-        "/agent/v1/devices/provision",
-        post(move || async move { Json(device) }),
-    );
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let backend_host = listener.local_addr().unwrap().to_string();
-    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
-    ProvisionArgs {
-        backend_host: Some(backend_host),
-        ..Default::default()
-    }
-}
-
 #[tokio::test]
 async fn run_provisions_and_deletes_its_logs() {
     let root = tempfile::tempdir().unwrap();
@@ -69,4 +44,29 @@ async fn run_provisions_and_deletes_its_logs() {
     let code = provision::run(&layout, ProvisionArgs::default()).await;
     assert_eq!(EXIT_ERROR, code, "logging is already initialized");
     assert!(!layout.device().exists());
+}
+
+async fn new_layout(root: &Path) -> Layout {
+    let layout = Layout::new(Dir::new(root.to_path_buf()));
+    dirs::create_if_absent(&layout.temp_dir()).await.unwrap();
+    layout
+}
+
+async fn serve_provision(device: Device) -> ProvisionArgs {
+    let router = Router::new().route(
+        "/agent/v1/devices/provision",
+        post(move || async move { Json(device) }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let backend_host = listener.local_addr().unwrap().to_string();
+    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    ProvisionArgs {
+        backend_host: Some(backend_host),
+        ..Default::default()
+    }
+}
+
+fn set_system_temp_dir(dir: &Path) {
+    env::set_var("TMPDIR", dir);
+    env::set_var("TMP", dir);
 }
