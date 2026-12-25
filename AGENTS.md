@@ -49,7 +49,7 @@ The test command is `cargo test`, with no feature flags or `RUST_LOG` needed. AI
 
 ### Coverage gates
 
-CI gates each directory under `daemon/src` on the coverage of its own files. The minimum is its `.covgate` value, or 80% without one; a `.covgate` more than 1pp below coverage also fails, so raise it to the coverage CI prints.
+CI gates each directory under `daemon/src` on the coverage of its own files. The minimum is its `.covgate` value, or 88% without one; a `.covgate` more than 1pp below coverage also fails, so raise it to the coverage CI prints. No `.covgate` may be under 88 and no directory can be exempt: write tests instead. Lowering one needs a person's review.
 
 ## Linting
 

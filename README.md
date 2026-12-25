@@ -65,7 +65,7 @@ for fixture rules and `#[serial]` conventions.
 ./scripts/covgate.sh
 ```
 
-The script runs rusttools' `lint-imports covgate`, which runs the tests with `cargo-llvm-cov`. Each directory under `daemon/src` with measured files is a module, gated on its own files only. It fails a module below its `.covgate` minimum (80% without one) or more than 1pp above it. `./scripts/covgate.sh --update` raises `.covgate` files to current coverage.
+The script runs rusttools' `lint-imports covgate`, which runs the tests with `cargo-llvm-cov`. Each directory under `daemon/src` with measured files is a module, gated on its own files only. It fails a module below its `.covgate` minimum (88% without one) or more than 1pp above it, and any `.covgate` under 88, the floor that `min_coverage` in `rusttools.toml` sets. Generated files don't count. `./scripts/covgate.sh --update` raises `.covgate` files to current coverage.
 
 ## Linting
 
