@@ -9,16 +9,13 @@ use crate::shutdown::RunOutcome;
 mod foreground;
 #[cfg(windows)]
 mod service;
+#[cfg(windows)]
+pub use self::service::run_as_service;
 
 const EXIT_SUCCESS: i32 = 0;
 const EXIT_FAILURE: i32 = 1;
 
-pub fn run_agent(console: bool, layout: &Layout, log_options: logs::Options) -> i32 {
-    #[cfg(windows)]
-    if !console {
-        return service::run();
-    }
-    let _ = console;
+pub fn run_in_foreground(layout: &Layout, log_options: logs::Options) -> i32 {
     run_to_exit_code(foreground::run(layout, log_options))
 }
 

@@ -41,6 +41,11 @@ fn main() {
         std::process::exit(exit_code);
     }
 
+    #[cfg(windows)]
+    if !cli_args.console {
+        std::process::exit(startup::run_as_service());
+    }
+
     let log_options = logs::Options::default();
-    std::process::exit(startup::run_agent(cli_args.console, &layout, log_options));
+    std::process::exit(startup::run_in_foreground(&layout, log_options));
 }

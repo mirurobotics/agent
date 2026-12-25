@@ -22,9 +22,9 @@ async fn sigterm_stops_the_agent_cleanly() {
         log_dir: root.path().join("logs"),
         ..Default::default()
     };
-    let _survives_early_sigterm = signal(SignalKind::terminate()).unwrap();
+    let _keeps_test_alive = signal(SignalKind::terminate()).unwrap();
 
-    let agent = move || startup::run_agent(true, &layout, log_options);
+    let agent = move || startup::run_in_foreground(&layout, log_options);
     let agent = tokio::task::spawn_blocking(agent);
     let send_until_stopped = async {
         while !agent.is_finished() {
