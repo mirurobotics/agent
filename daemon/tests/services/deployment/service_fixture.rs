@@ -7,7 +7,7 @@ use miru_daemon::models::{Deployment, DplActivity, DplErrStatus, DplTarget};
 use chrono::{DateTime, Utc};
 
 pub struct Fixture {
-    pub dir: test_dirs::TempDir,
+    pub _dir: test_dirs::TempDir,
     pub dpl_stor: Deployments,
 }
 
@@ -17,7 +17,10 @@ pub async fn setup(name: &str) -> Fixture {
         .await
         .unwrap()
         .handle;
-    Fixture { dir, dpl_stor }
+    Fixture {
+        _dir: dir,
+        dpl_stor,
+    }
 }
 
 pub fn make_deployment(id: &str, activity: DplActivity) -> Deployment {
