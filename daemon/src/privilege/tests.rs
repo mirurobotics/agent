@@ -6,21 +6,32 @@ use std::path::PathBuf;
 use crate::privilege::*;
 
 #[test]
-fn lookup_user_returns_root_for_root() {
-    let user = lookup_user("root").expect("root should always be present");
+fn found_user_returns_the_entry() {
+    let user = found_user("root", User::from_name("root")).expect("root should always be present");
     assert_eq!(user.uid.as_raw(), 0);
     assert_eq!(user.gid.as_raw(), 0);
     assert_eq!(user.name, "root");
 }
 
 #[test]
-fn lookup_user_is_user_not_found_for_missing_name() {
-    let err = lookup_user("__miru_nonexistent_user_for_tests__")
-        .expect_err("synthetic name must not resolve");
-    let PrivilegeErr::UserNotFound { name, .. } = err else {
-        panic!("expected UserNotFound, got {err:?}");
+fn found_user_is_user_not_found_without_an_entry() {
+    for lookup in [Ok(None), Err(Errno::ENOENT), Err(Errno::ESRCH)] {
+        let err = found_user("miru", lookup).expect_err("no entry must not resolve");
+        let PrivilegeErr::UserNotFound { name, .. } = err else {
+            panic!("expected UserNotFound, got {err:?}");
+        };
+        assert_eq!(name, "miru");
+    }
+}
+
+#[test]
+fn found_user_reports_a_failed_lookup() {
+    let err = found_user("miru", Err(Errno::EIO)).expect_err("a failed lookup must not resolve");
+    let PrivilegeErr::Syscall { call, errno, .. } = err else {
+        panic!("expected Syscall, got {err:?}");
     };
-    assert_eq!(name, "__miru_nonexistent_user_for_tests__");
+    assert_eq!(call, "getpwnam_r");
+    assert_eq!(errno, Errno::EIO);
 }
 
 #[test]

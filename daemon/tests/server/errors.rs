@@ -1,8 +1,6 @@
 // internal crates
 use crate::errors::harnesses::{assert_error, Expected};
-use crate::mocks::http_client::app_err;
-use miru_daemon::authn::errors::MockError as AuthnMockError;
-use miru_daemon::authn::AuthnErr;
+use crate::mocks::{http_client::app_err, token_manager::authn_err};
 use miru_daemon::cache::errors::CacheElementNotFound;
 use miru_daemon::cache::CacheErr;
 use miru_daemon::calibrations::{CalibrationTooLargeErr, CalibrationsErr};
@@ -23,13 +21,6 @@ use miru_daemon::sync::SyncErr;
 
 // external crates
 use serde_json::json;
-
-fn authn_err() -> AuthnErr {
-    AuthnErr::MockError(AuthnMockError {
-        is_network_conn_err: false,
-        trace: miru_daemon::trace!(),
-    })
-}
 
 fn calibrations_err() -> CalibrationsErr {
     CalibrationsErr::TooLargeErr(CalibrationTooLargeErr {
@@ -94,7 +85,7 @@ mod from_conversions {
 
     #[test]
     fn authn_err_maps_to_server_authn_err() {
-        let err: ServerErr = authn_err().into();
+        let err: ServerErr = authn_err(false).into();
         assert!(matches!(err, ServerErr::AuthnErr(_)));
     }
 
