@@ -56,7 +56,7 @@ Ordinary Cargo tests require no custom features or logging environment.
 
 The main suite in `daemon/tests/mod.rs` is an external integration target that
 exercises the ordinary library's public APIs; cases needing private access live
-in inline `#[cfg(test)]` modules under `daemon/src/`. See `AGENTS.md` § Testing
+in `*_tests.rs` files beside the source under `daemon/src/`. See `AGENTS.md` § Testing
 for fixture rules and `#[serial]` conventions.
 
 ### Coverage gates
