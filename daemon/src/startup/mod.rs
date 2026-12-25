@@ -13,8 +13,6 @@ use crate::version;
 mod foreground;
 #[cfg(windows)]
 mod service;
-#[cfg(windows)]
-pub use self::service::run_as_service;
 
 const EXIT_SUCCESS: i32 = 0;
 const EXIT_FAILURE: i32 = 1;
@@ -45,13 +43,9 @@ pub fn run(args: cli::Args, user: &str, layout: &Layout, log_options: logs::Opti
 
     #[cfg(windows)]
     if !args.console {
-        return run_as_service();
+        return service::run();
     }
 
-    run_in_foreground(layout, log_options)
-}
-
-pub fn run_in_foreground(layout: &Layout, log_options: logs::Options) -> i32 {
     run_to_exit_code(foreground::run(layout, log_options))
 }
 
