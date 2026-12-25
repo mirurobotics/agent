@@ -26,6 +26,7 @@ async fn run_provisions_and_deletes_its_logs() {
     let outcome = provision::run(&env.layout, new_args(&env)).await;
     assert_eq!(RunOutcome::Failed, outcome, "logging is already set up");
     assert_eq!(None, env.device_name().await);
+    assert_eq!(0, env.log_entries());
 }
 
 fn new_args(env: &CommandEnv) -> ProvisionArgs {

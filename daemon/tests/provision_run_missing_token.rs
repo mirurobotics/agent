@@ -8,7 +8,7 @@ use miru_daemon::shutdown::RunOutcome;
 mod command_env;
 
 #[tokio::test]
-async fn run_without_a_token_fails_and_keeps_its_logs() {
+async fn run_without_a_token_fails_and_deletes_its_logs() {
     let env = CommandEnv::new("provision").await;
     std::env::remove_var("MIRU_PROVISIONING_TOKEN");
     let args = ProvisionArgs {
@@ -18,5 +18,5 @@ async fn run_without_a_token_fails_and_keeps_its_logs() {
 
     assert_eq!(RunOutcome::Failed, provision::run(&env.layout, args).await);
     assert_eq!(None, env.device_name().await);
-    assert_eq!(1, env.log_entries());
+    assert_eq!(0, env.log_entries());
 }

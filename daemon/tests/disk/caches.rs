@@ -76,8 +76,8 @@ pub mod init {
 
     #[tokio::test]
     async fn init_fails_when_device_path_is_a_directory() {
-        let dir = dirs::create_temp("testing").await.unwrap();
-        let layout = Layout::new(dir);
+        let dir = test_dirs::temp("testing").unwrap();
+        let layout = Layout::new(dir.to_dir());
 
         dirs::create(&layout.root().subdir("device.json"))
             .await
@@ -89,8 +89,8 @@ pub mod init {
 
     #[tokio::test]
     async fn init_fails_when_cfg_inst_content_path_is_a_file() {
-        let dir = dirs::create_temp("testing").await.unwrap();
-        let layout = Layout::new(dir);
+        let dir = test_dirs::temp("testing").unwrap();
+        let layout = Layout::new(dir.to_dir());
 
         let contents_file = layout
             .resources()
@@ -106,8 +106,8 @@ pub mod init {
 
     #[tokio::test]
     async fn init_fails_when_deployments_path_is_a_directory() {
-        let dir = dirs::create_temp("testing").await.unwrap();
-        let layout = Layout::new(dir);
+        let dir = test_dirs::temp("testing").unwrap();
+        let layout = Layout::new(dir.to_dir());
 
         dirs::create(&layout.resources().subdir("deployments.json"))
             .await
