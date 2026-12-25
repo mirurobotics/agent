@@ -1,7 +1,7 @@
 //! Process-wide shutdown types and helpers.
 //!
 //! [`Latch`] is the process-wide stop latch: one `trigger()` completes every
-//! current and future `wait()` that `run_agent` awaits (activation, upgrade
+//! current and future `wait()` that `app::launch` awaits (activation, upgrade
 //! reconcile, and the long-running agent). [`RunOutcome`] is how that body
 //! or a provisioning command finished; `main` and the Windows SCM map it to an exit code.
 

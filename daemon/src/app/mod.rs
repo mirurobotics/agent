@@ -4,6 +4,7 @@ pub mod errors;
 mod init_servers;
 mod init_workers;
 mod join_handles;
+pub mod launch;
 pub mod options;
 pub mod run;
 mod shutdown_manager;
