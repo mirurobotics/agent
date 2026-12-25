@@ -22,6 +22,7 @@ pub mod reports {
 
         assert!(matches!(report, Report::NotProvisioned));
         assert_eq!(EXIT_NOT_PROVISIONED, report.exit_code());
+        assert_eq!(EXIT_NOT_PROVISIONED, check::run(&layout));
         assert_eq!(Some("not provisioned"), report.stdout_line());
         assert!(report.stderr_line().is_none());
     }
@@ -37,6 +38,7 @@ pub mod reports {
 
         assert!(matches!(report, Report::Provisioned));
         assert_eq!(EXIT_PROVISIONED, report.exit_code());
+        assert_eq!(EXIT_PROVISIONED, check::run(&layout));
         assert_eq!(Some("provisioned"), report.stdout_line());
         assert!(report.stderr_line().is_none());
     }
@@ -69,13 +71,15 @@ pub mod reports {
 
     #[test]
     fn invalid_auth_path_is_undeterminable() {
-        let report = check::check(&Layout::new(Dir::new("invalid\0path")));
+        let layout = Layout::new(Dir::new("invalid\0path"));
+        let report = check::check(&layout);
 
         assert!(
             matches!(report, Report::Undeterminable(_)),
             "expected Undeterminable, got {report:?}"
         );
         assert_eq!(EXIT_ERROR, report.exit_code());
+        assert_eq!(EXIT_ERROR, check::run(&layout));
         assert!(
             report.stdout_line().is_none(),
             "stdout must stay clean in the error case"

@@ -14,6 +14,17 @@ pub enum Report {
     Undeterminable(DiskErr),
 }
 
+pub fn run(layout: &disk::Layout) -> i32 {
+    let report = check(layout);
+    if let Some(line) = report.stdout_line() {
+        println!("{line}");
+    }
+    if let Some(line) = report.stderr_line() {
+        eprintln!("{line}");
+    }
+    report.exit_code()
+}
+
 pub fn check(layout: &disk::Layout) -> Report {
     match disk::activation_state(layout) {
         Ok(Activation::Activated) => Report::Provisioned,
