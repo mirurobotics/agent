@@ -1,4 +1,5 @@
 // internal crates
+use crate::test_utils::current_user::current_user_name;
 use miru_daemon::errors::Trace;
 use miru_daemon::privilege;
 use miru_daemon::privilege::PrivilegeErr;
@@ -28,11 +29,7 @@ fn verify_effective_user_rejects_others_when_not_root() {
 
 #[test]
 fn verify_effective_user_is_noop_for_target_user() {
-    let euid = nix::unistd::geteuid();
-    let user = nix::unistd::User::from_uid(euid)
-        .expect("look up the effective user")
-        .expect("the effective user has a passwd entry");
-    privilege::verify_effective_user(&user.name)
+    privilege::verify_effective_user(&current_user_name())
         .expect("verify_effective_user on current effective user is a no-op");
 }
 

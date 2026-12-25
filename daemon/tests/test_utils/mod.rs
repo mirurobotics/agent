@@ -1,4 +1,5 @@
 pub mod calibrations;
+pub mod current_user;
 pub mod filesys;
 pub mod key_files;
 pub mod layout;

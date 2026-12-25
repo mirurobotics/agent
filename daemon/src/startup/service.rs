@@ -12,7 +12,7 @@ use crate::windows::scm;
 // external crates
 use windows_service::define_windows_service;
 
-pub fn run_as_service() -> i32 {
+pub(super) fn run() -> i32 {
     if let Err(err) = scm::dispatch(ffi_service_main) {
         eprintln!("miru-agent: {err}");
         return EXIT_FAILURE;
