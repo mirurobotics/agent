@@ -19,8 +19,8 @@ async fn run_succeeds_when_its_logs_cannot_be_deleted() {
     };
 
     let running = reprovision::run(&env.layout, args);
-    let replace_logs_while_running = async { replace_log_dir_with_file(env.log_root.path()) };
-    let outcome = tokio::join!(running, replace_logs_while_running).0;
+    let replace_logs = async { replace_log_dir_with_file(env.log_root.path()) };
+    let outcome = tokio::join!(running, replace_logs).0;
 
     assert_eq!(RunOutcome::Completed, outcome);
     assert_eq!(Some("existing".to_string()), env.device_name().await);
