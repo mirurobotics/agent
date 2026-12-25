@@ -1,10 +1,10 @@
 // internal crates
 pub use self::os::Denied;
-use miru_daemon::filesys::{Dir, File, PathExt};
+use miru_daemon::filesys::{Dir, PathExt};
 
 /// Only reads are sure to fail, until the guard drops; bind it to a named variable, not `_`.
-pub fn make_unreadable(file: &File) -> Denied {
-    Denied::new(file.path(), Access::Read)
+pub fn make_unreadable(target: &impl PathExt) -> Denied {
+    Denied::new(target.path(), Access::Read)
 }
 
 /// Holds until the guard drops, so bind it to a named variable: `let _ =` drops it at once.

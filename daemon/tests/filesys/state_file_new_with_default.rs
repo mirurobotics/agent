@@ -1,6 +1,5 @@
 // internal crates
 use super::*;
-#[cfg(unix)]
 use crate::test_utils::filesys::access::make_read_only;
 
 #[tokio::test]
@@ -83,7 +82,6 @@ async fn transient_read_error_is_retried() {
     assert_eq!(state_file.read().as_ref(), &token);
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn unparseable_file_in_a_read_only_dir_is_kept() {
     let dir = test_dirs::temp("testing").unwrap();

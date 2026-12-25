@@ -12,6 +12,18 @@ async fn doesnt_exist() {
     ));
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn parent_is_a_file() {
+    let dir = test_dirs::temp("testing").unwrap();
+    let parent = dir.subdir("test-file");
+    test_dirs::block_with_file(&parent).await;
+
+    let result = files::metadata(&parent.file("child")).await;
+
+    assert!(matches!(result, Err(FileSysErr::FileMetadataErr(_))));
+}
+
 #[tokio::test]
 async fn success() {
     let dir = test_dirs::temp("testing").unwrap();

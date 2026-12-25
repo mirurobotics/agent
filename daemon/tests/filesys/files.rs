@@ -246,7 +246,7 @@ pub mod glob {
             fs::create_dir(tmp.path().join(subdir)).unwrap();
             fs::write(tmp.path().join(subdir).join("data.txt"), b"x").unwrap();
         }
-        let _denied = make_unreadable(&tmp.file("unreadable"));
+        let _denied = make_unreadable(&tmp.subdir("unreadable"));
 
         let pattern = tmp.path().join("*").join("*.txt");
         let matches = files::glob(pattern.to_str().unwrap()).unwrap();
