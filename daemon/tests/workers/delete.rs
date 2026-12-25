@@ -66,6 +66,19 @@ pub mod run {
     }
 
     #[tokio::test]
+    async fn survives_a_failed_first_sweep() {
+        let deleter = MockDeleter::new();
+        deleter.set_sweep(|| Err(sweep_err()));
+        let worker = spawn_worker(&delete::Options::default(), &deleter);
+
+        worker.sleep.await_sleep().await;
+        worker.sleep.release().await;
+        worker.sleep.await_sleep().await;
+
+        assert_eq!(deleter.num_sweep_calls(), 2);
+    }
+
+    #[tokio::test]
     async fn shuts_down_cleanly() {
         let options = delete::Options::default();
         let deleter = MockDeleter::new();

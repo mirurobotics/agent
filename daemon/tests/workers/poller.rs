@@ -27,6 +27,10 @@ pub mod run {
 
     impl Poller {
         async fn spawn(options: &poller::Options) -> Self {
+            Self::spawn_with(options, Arc::new(MockSyncer::default())).await
+        }
+
+        async fn spawn_with(options: &poller::Options, syncer: Arc<MockSyncer>) -> Self {
             let dir = test_dirs::temp("testing").unwrap();
             let layout = Layout::new(dir.to_dir());
 
@@ -36,7 +40,6 @@ pub mod run {
                     .unwrap()
                     .handle;
             let device_file = Arc::new(device_file);
-            let syncer = Arc::new(MockSyncer::default());
 
             let options_for_spawn = options.clone();
             let syncer_for_spawn = syncer.clone();
@@ -98,6 +101,25 @@ pub mod run {
         for i in 0..10 {
             poller.assert_next_sleep(expected_sleep_secs, i + 21).await;
             poller.harness.sleep.release().await;
+        }
+    }
+
+    #[tokio::test]
+    async fn keeps_polling_without_syncer_events() {
+        let unsubscribable = MockSyncer::default();
+        unsubscribable.set_subscribe_fail(true);
+        let ended = MockSyncer::default();
+        ended.drop_transmitter();
+
+        for (name, syncer) in [("unsubscribable", unsubscribable), ("ended", ended)] {
+            let options = poller::Options::default();
+            let poller = Poller::spawn_with(&options, Arc::new(syncer)).await;
+
+            for i in 0..3 {
+                poller.harness.sleep.await_sleep().await;
+                assert_eq!(poller.syncer.num_sync_calls(), i + 1, "{name}");
+                poller.harness.sleep.release().await;
+            }
         }
     }
 

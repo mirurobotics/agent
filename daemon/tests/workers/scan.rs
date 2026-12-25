@@ -67,6 +67,19 @@ pub mod run {
     }
 
     #[tokio::test]
+    async fn survives_a_failed_first_scan() {
+        let scanner = Arc::new(MockScanner::default());
+        scanner.set_scan(|| Err(scan_err()));
+        let worker = spawn_worker(&scan::Options::default(), &scanner);
+
+        worker.sleep.await_sleep().await;
+        worker.sleep.release().await;
+        worker.sleep.await_sleep().await;
+
+        assert_eq!(scanner.num_scan_calls(), 2);
+    }
+
+    #[tokio::test]
     async fn shuts_down_cleanly() {
         let options = scan::Options::default();
         let scanner = Arc::new(MockScanner::default());

@@ -80,6 +80,19 @@ pub mod handle_syncer_event {
     }
 
     #[tokio::test]
+    async fn a_failed_publish_is_not_retried() {
+        let mqtt_client = MockClient {
+            publish_fn: Box::new(publish_err),
+            ..MockClient::default()
+        };
+        handle_syncer_event(&SyncEvent::SyncSuccess, "device_id", &mqtt_client).await;
+        assert_eq!(
+            mqtt_client.num_publish_calls_to(&topics::device_sync("device_id")),
+            1
+        );
+    }
+
+    #[tokio::test]
     async fn ignored_syncer_events() {
         for event in [
             SyncEvent::SyncFailed(SyncFailure {
@@ -96,6 +109,13 @@ pub mod handle_syncer_event {
             );
         }
     }
+}
+
+fn publish_err() -> Result<(), Box<MQTTError>> {
+    Err(Box::new(MQTTError::MockErr(MockErr {
+        is_authentication_error: false,
+        is_network_conn_err: false,
+    })))
 }
 
 pub mod handle_connection_events {
@@ -265,19 +285,32 @@ pub mod handle_ping_events {
     }
 
     #[tokio::test]
+    async fn a_failed_pong_is_not_retried() {
+        let mut fixture = Fixture::new(Device::default()).await;
+        fixture.mqtt_client.publish_fn = Box::new(publish_err);
+
+        fixture.handle(&ping()).await;
+
+        let pong_topic = topics::device_pong("device_id");
+        assert_eq!(fixture.mqtt_client.num_publish_calls_to(&pong_topic), 1);
+    }
+
+    #[tokio::test]
     async fn pong_success() {
         let fixture = Fixture::new(Device::default()).await;
+
+        fixture.handle(&ping()).await;
+
+        let pong_topic = topics::device_pong("device_id");
+        assert_eq!(fixture.mqtt_client.num_publish_calls_to(&pong_topic), 1);
+    }
+
+    fn ping() -> Event {
         let payload = Ping {
             message_id: "123e4567-e89b-12d3-a456-426614174000".to_string(),
             timestamp: Utc::now().to_rfc3339(),
         };
         let payload = serde_json::to_vec(&payload).unwrap();
-
-        fixture
-            .handle(&publish(topics::device_ping("device_id"), payload))
-            .await;
-
-        let pong_topic = topics::device_pong("device_id");
-        assert_eq!(fixture.mqtt_client.num_publish_calls_to(&pong_topic), 1);
+        publish(topics::device_ping("device_id"), payload)
     }
 }
