@@ -64,12 +64,6 @@ fn main() {
     launch_agent(cli_args.console);
 }
 
-fn exit_if_failed(outcome: RunOutcome) {
-    if outcome == RunOutcome::Failed {
-        std::process::exit(1);
-    }
-}
-
 fn launch_agent(console: bool) {
     #[cfg(windows)]
     if !console {
@@ -78,6 +72,12 @@ fn launch_agent(console: bool) {
     }
     let _ = console;
     exit_if_failed(runtime().block_on(run_agent_in_foreground()));
+}
+
+fn exit_if_failed(outcome: RunOutcome) {
+    if outcome == RunOutcome::Failed {
+        std::process::exit(1);
+    }
 }
 
 async fn run_agent_in_foreground() -> RunOutcome {

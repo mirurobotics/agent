@@ -3,7 +3,7 @@
 //! [`Latch`] is the process-wide stop latch: one `trigger()` completes every
 //! current and future `wait()` that `run_agent` awaits (activation, upgrade
 //! reconcile, and the long-running agent). [`RunOutcome`] is how that body
-//! finished; the Windows SCM maps it to a service exit code.
+//! or a provisioning command finished; `main` and the Windows SCM map it to an exit code.
 
 // standard crates
 use std::future::Future;
@@ -15,9 +15,9 @@ use tracing::error;
 /// How the agent body or a provisioning command finished.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunOutcome {
-    /// The body returned normally (including a requested shutdown).
+    /// It returned normally (including a requested shutdown).
     Completed,
-    /// The body bailed out early or returned an error.
+    /// It bailed out early or returned an error.
     Failed,
 }
 

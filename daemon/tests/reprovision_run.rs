@@ -1,5 +1,5 @@
 // internal crates
-use command_env::CommandEnv;
+use crate::command_env::CommandEnv;
 use miru_daemon::cli::ReprovisionArgs;
 use miru_daemon::provisioning::reprovision;
 use miru_daemon::shutdown::RunOutcome;

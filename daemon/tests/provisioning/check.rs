@@ -11,24 +11,6 @@ use miru_daemon::provisioning::check::{
     self, Report, EXIT_ERROR, EXIT_NOT_PROVISIONED, EXIT_PROVISIONED,
 };
 
-pub mod run {
-    use super::*;
-
-    #[tokio::test]
-    async fn returns_the_reports_exit_code() {
-        let empty = TempLayout::empty("testing");
-        let provisioned = TempLayout::with_auth_dir("testing").await;
-        let auth = provisioned.layout.auth();
-        test_files::seed(&auth.private_key(), "private").await;
-        test_files::seed(&auth.public_key(), "public").await;
-        let invalid = Layout::new(Dir::new("invalid\0path"));
-
-        assert_eq!(EXIT_NOT_PROVISIONED, check::run(&empty.layout));
-        assert_eq!(EXIT_PROVISIONED, check::run(&provisioned.layout));
-        assert_eq!(EXIT_ERROR, check::run(&invalid));
-    }
-}
-
 pub mod reports {
     use super::*;
 
@@ -40,6 +22,7 @@ pub mod reports {
 
         assert!(matches!(report, Report::NotProvisioned));
         assert_eq!(EXIT_NOT_PROVISIONED, report.exit_code());
+        assert_eq!(EXIT_NOT_PROVISIONED, check::run(&layout));
         assert_eq!(Some("not provisioned"), report.stdout_line());
         assert!(report.stderr_line().is_none());
     }
@@ -55,6 +38,7 @@ pub mod reports {
 
         assert!(matches!(report, Report::Provisioned));
         assert_eq!(EXIT_PROVISIONED, report.exit_code());
+        assert_eq!(EXIT_PROVISIONED, check::run(&layout));
         assert_eq!(Some("provisioned"), report.stdout_line());
         assert!(report.stderr_line().is_none());
     }
@@ -87,13 +71,15 @@ pub mod reports {
 
     #[test]
     fn invalid_auth_path_is_undeterminable() {
-        let report = check::check(&Layout::new(Dir::new("invalid\0path")));
+        let layout = Layout::new(Dir::new("invalid\0path"));
+        let report = check::check(&layout);
 
         assert!(
             matches!(report, Report::Undeterminable(_)),
             "expected Undeterminable, got {report:?}"
         );
         assert_eq!(EXIT_ERROR, report.exit_code());
+        assert_eq!(EXIT_ERROR, check::run(&layout));
         assert!(
             report.stdout_line().is_none(),
             "stdout must stay clean in the error case"

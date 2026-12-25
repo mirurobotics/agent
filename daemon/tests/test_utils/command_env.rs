@@ -59,13 +59,11 @@ pub fn set_system_temp_dir(dir: &Path) {
     env::set_var("TMP", dir);
 }
 
-async fn respond_with_device(
-    headers: HeaderMap,
-    Json(request): Json<Value>,
-) -> Result<Json<Device>, StatusCode> {
+async fn respond_with_device(headers: HeaderMap, body: String) -> Result<Json<Device>, StatusCode> {
     if headers.get(AUTHORIZATION).unwrap() != "Bearer test-token" {
         return Err(StatusCode::UNAUTHORIZED);
     }
+    let request: Value = serde_json::from_str(&body).unwrap();
     Ok(Json(Device {
         name: request["name"].as_str().unwrap_or("existing").to_string(),
         ..Default::default()
