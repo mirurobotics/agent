@@ -5,7 +5,11 @@ use crate::disk::{self, settings};
 use crate::filesys::{self, files, Overwrite};
 use crate::http;
 use crate::models;
-use crate::provisioning::{errors::*, shared};
+use crate::provisioning::{
+    errors::*,
+    session::{self, Session},
+    shared,
+};
 use crate::telemetry;
 use crate::trace;
 use crate::version;
@@ -14,6 +18,31 @@ use backend_api::models as backend_client;
 // external crates
 #[allow(unused_imports)]
 use tracing::{debug, error, info, warn};
+
+pub async fn run(layout: &disk::Layout, args: cli::ProvisionArgs) -> i32 {
+    let result = provision_in_session(layout, args).await;
+    if let Err(err) = &result {
+        error!("Provisioning failed: {:?}", err);
+    }
+    session::report("provision", result)
+}
+
+async fn provision_in_session(
+    layout: &disk::Layout,
+    args: cli::ProvisionArgs,
+) -> Result<backend_client::Device, ProvisionErr> {
+    let session = Session::start("provision", || determine_settings(&args)).await?;
+    let result = provision(
+        &session.http_client,
+        layout,
+        &session.settings,
+        &session.token,
+        args.device_name,
+    )
+    .await;
+    session.finish().await;
+    result
+}
 
 pub async fn provision<HTTPClientT: http::ClientI>(
     http_client: &HTTPClientT,

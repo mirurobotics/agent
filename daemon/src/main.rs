@@ -4,19 +4,18 @@ use std::env;
 use std::ffi::OsString;
 
 // internal crates
-use backend_api::models as backend_client;
 use miru_daemon::app::await_activation::{await_activation, Outcome};
 use miru_daemon::app::run::run;
 use miru_daemon::app::{options::AppOptions, upgrade};
 use miru_daemon::cli;
 use miru_daemon::disk;
-use miru_daemon::filesys::{dirs, files, path::PathExt};
+use miru_daemon::filesys::files;
 use miru_daemon::http;
 use miru_daemon::logs;
 use miru_daemon::mqtt::options::{ConnectAddress, Protocol};
 use miru_daemon::network::BackendHost;
 use miru_daemon::privilege;
-use miru_daemon::provisioning::{self, check, display, errors::*, provision, reprovision};
+use miru_daemon::provisioning::{check, display, provision, reprovision};
 use miru_daemon::server;
 use miru_daemon::shutdown::{Latch, RunOutcome};
 use miru_daemon::version;
@@ -46,118 +45,28 @@ fn main() {
         std::process::exit(1);
     }
 
+    let layout = disk::Layout::default();
+
     if let Some(provision_args) = cli_args.provision_args {
         if provision_args.check {
-            run_check();
+            std::process::exit(check::run(&layout));
         }
 
-        handle_provision_result(runtime().block_on(run_provision(provision_args)));
+        exit_if_failed(runtime().block_on(provision::run(&layout, provision_args)));
         return;
     }
 
     if let Some(reprovision_args) = cli_args.reprovision_args {
-        handle_reprovision_result(runtime().block_on(run_reprovision(reprovision_args)));
+        exit_if_failed(runtime().block_on(reprovision::run(&layout, reprovision_args)));
         return;
     }
 
     launch_agent(cli_args.console);
 }
 
-fn run_check() -> ! {
-    let report = check::check(&disk::Layout::default());
-    if let Some(line) = report.stdout_line() {
-        println!("{line}");
-    }
-    if let Some(line) = report.stderr_line() {
-        eprintln!("{line}");
-    }
-    std::process::exit(report.exit_code());
-}
-
-async fn run_provision(args: cli::ProvisionArgs) -> Result<backend_client::Device, ProvisionErr> {
-    let tmp_dir = dirs::create_temp("miru-agent-provision-logs").await?;
-    let options = logs::Options {
-        // lint:allow(funccomment) — stdout carries the provision output
-        stdout: false,
-        log_dir: tmp_dir.path().to_path_buf(),
-        ..Default::default()
-    };
-    let _guard = logs::init(options)?;
-
-    let settings = provision::determine_settings(&args);
-    let http_client = http::Client::new(&settings.backend.host.as_url())?;
-    let layout = disk::Layout::default();
-    let token = provisioning::read_token_from_env()?;
-
-    let result =
-        provision::provision(&http_client, &layout, &settings, &token, args.device_name).await;
-
-    drop(_guard);
-    if let Err(err) = dirs::delete(&tmp_dir).await {
-        eprintln!("failed to clean up provision log dir: {err}");
-    }
-
-    result
-}
-
-fn handle_provision_result(result: Result<backend_client::Device, ProvisionErr>) {
-    match result {
-        Ok(device) => {
-            let msg = format!(
-                "Successfully provisioned this device as {}!",
-                display::color(&device.name, display::Colors::Green)
-            );
-            println!("{}", display::format_info(msg.as_str()));
-        }
-        Err(err) => {
-            error!("Provisioning failed: {:?}", err);
-            println!("An error occurred during provisioning.\n\nError: {err}\n");
-            std::process::exit(1);
-        }
-    }
-}
-
-async fn run_reprovision(
-    args: cli::ReprovisionArgs,
-) -> Result<backend_client::Device, ProvisionErr> {
-    let tmp_dir = dirs::create_temp("miru-agent-reprovision-logs").await?;
-    let options = logs::Options {
-        // lint:allow(funccomment) — stdout carries the reprovision output
-        stdout: false,
-        log_dir: tmp_dir.path().to_path_buf(),
-        ..Default::default()
-    };
-    let _guard = logs::init(options)?;
-
-    let settings = reprovision::determine_settings(&args);
-    let http_client = http::Client::new(&settings.backend.host.as_url())?;
-    let layout = disk::Layout::default();
-    let token = provisioning::read_token_from_env()?;
-
-    let result = reprovision::reprovision(&http_client, &layout, &settings, &token).await;
-
-    drop(_guard);
-    if let Err(err) = dirs::delete(&tmp_dir).await {
-        eprintln!("failed to clean up reprovision log dir: {err}");
-    }
-
-    result
-}
-
-fn handle_reprovision_result(result: Result<backend_client::Device, ProvisionErr>) {
-    match result {
-        Ok(device) => {
-            let msg = format!(
-                "Successfully reprovisioned this device as {}!",
-                display::color(&device.name, display::Colors::Green)
-            );
-            println!("{}", display::format_info(msg.as_str()));
-        }
-        Err(err) => {
-            error!("Reprovisioning failed: {:?}", err);
-            println!("An error occurred during reprovisioning.\n\nError: {err}\n");
-            std::process::exit(1);
-        }
+fn exit_if_failed(exit_code: i32) {
+    if exit_code != 0 {
+        std::process::exit(exit_code);
     }
 }
 

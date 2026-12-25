@@ -11,6 +11,24 @@ use miru_daemon::provisioning::check::{
     self, Report, EXIT_ERROR, EXIT_NOT_PROVISIONED, EXIT_PROVISIONED,
 };
 
+pub mod run {
+    use super::*;
+
+    #[tokio::test]
+    async fn returns_the_reports_exit_code() {
+        let empty = TempLayout::empty("testing");
+        let provisioned = TempLayout::with_auth_dir("testing").await;
+        let auth = provisioned.layout.auth();
+        test_files::seed(&auth.private_key(), "private").await;
+        test_files::seed(&auth.public_key(), "public").await;
+        let invalid = Layout::new(Dir::new("invalid\0path"));
+
+        assert_eq!(EXIT_NOT_PROVISIONED, check::run(&empty.layout));
+        assert_eq!(EXIT_PROVISIONED, check::run(&provisioned.layout));
+        assert_eq!(EXIT_ERROR, check::run(&invalid));
+    }
+}
+
 pub mod reports {
     use super::*;
 

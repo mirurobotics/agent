@@ -13,7 +13,7 @@ use tracing::{debug, error, info, warn};
 
 const TOKEN_ENV_VAR: &str = "MIRU_PROVISIONING_TOKEN";
 
-pub fn read_token_from_env() -> Result<String, ProvisionErr> {
+pub(super) fn read_token_from_env() -> Result<String, ProvisionErr> {
     if let Ok(token) = env::var(TOKEN_ENV_VAR) {
         if !token.is_empty() {
             return Ok(token);

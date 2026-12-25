@@ -5,13 +5,41 @@ use crate::disk::{self, settings};
 use crate::filesys::{self, dirs, files, Overwrite};
 use crate::http;
 use crate::models;
-use crate::provisioning::{errors::*, shared};
+use crate::provisioning::{
+    errors::*,
+    session::{self, Session},
+    shared,
+};
 use crate::version;
 use backend_api::models as backend_client;
 
 // external crates
 #[allow(unused_imports)]
 use tracing::{debug, error, info, warn};
+
+pub async fn run(layout: &disk::Layout, args: cli::ReprovisionArgs) -> i32 {
+    let result = reprovision_in_session(layout, args).await;
+    if let Err(err) = &result {
+        error!("Reprovisioning failed: {:?}", err);
+    }
+    session::report("reprovision", result)
+}
+
+async fn reprovision_in_session(
+    layout: &disk::Layout,
+    args: cli::ReprovisionArgs,
+) -> Result<backend_client::Device, ProvisionErr> {
+    let session = Session::start("reprovision", || determine_settings(&args)).await?;
+    let result = reprovision(
+        &session.http_client,
+        layout,
+        &session.settings,
+        &session.token,
+    )
+    .await;
+    session.finish().await;
+    result
+}
 
 pub async fn reprovision<HTTPClientT: http::ClientI>(
     http_client: &HTTPClientT,
