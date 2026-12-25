@@ -1,6 +1,8 @@
 // internal crates
 use crate::command_env::{set_system_temp_dir, CommandEnv};
 use miru_daemon::cli::ProvisionArgs;
+use miru_daemon::disk::Settings;
+use miru_daemon::filesys::files;
 use miru_daemon::provisioning::provision;
 use miru_daemon::shutdown::RunOutcome;
 
@@ -20,6 +22,8 @@ async fn run_provisions_and_deletes_its_logs() {
     let outcome = provision::run(&env.layout, new_args(&env)).await;
     assert_eq!(RunOutcome::Completed, outcome);
     assert_eq!(Some("leg".to_string()), env.device_name().await);
+    let settings: Settings = files::read_json(&env.layout.settings()).await.unwrap();
+    assert_eq!("localhost", settings.mqtt_broker.host.as_str());
     assert_eq!(0, env.log_entries());
 
     let env = CommandEnv::new("provision").await;
@@ -32,6 +36,7 @@ async fn run_provisions_and_deletes_its_logs() {
 fn new_args(env: &CommandEnv) -> ProvisionArgs {
     ProvisionArgs {
         backend_host: Some(env.backend_host.clone()),
+        mqtt_broker_host: Some("localhost".to_string()),
         device_name: Some("leg".to_string()),
         ..Default::default()
     }

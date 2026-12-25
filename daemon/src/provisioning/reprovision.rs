@@ -26,7 +26,12 @@ async fn reprovision_in_session(
     layout: &disk::Layout,
     args: cli::ReprovisionArgs,
 ) -> Result<backend_client::Device, ProvisionErr> {
-    let session = Session::start("reprovision", || determine_settings(&args)).await?;
+    let session = Session::start(
+        "reprovision",
+        args.backend_host.as_deref(),
+        args.mqtt_broker_host.as_deref(),
+    )
+    .await?;
     let result = reprovision(
         &session.http_client,
         layout,
@@ -98,14 +103,3 @@ async fn reprovision_with_backend<HTTPClientT: http::ClientI>(
     };
     Ok(http::devices::reprovision(http_client, params).await?)
 }
-
-pub fn determine_settings(args: &cli::ReprovisionArgs) -> settings::Settings {
-    shared::determine_settings(
-        args.backend_host.as_deref(),
-        args.mqtt_broker_host.as_deref(),
-    )
-}
-
-#[cfg(test)]
-#[path = "reprovision_tests.rs"]
-mod tests;

@@ -43,3 +43,41 @@ mod read_token_from_env {
         );
     }
 }
+
+mod determine_settings {
+    use super::*;
+
+    const DEFAULT_BACKEND: &str = "api.mirurobotics.com";
+    const DEFAULT_BROKER: &str = "mqtt.mirurobotics.com";
+    const BACKEND: &str = "custom.mirurobotics.com";
+    const BROKER: &str = "mqtt.custom.mirurobotics.com";
+    const INVALID: &str = "evil.example.com";
+
+    #[test]
+    fn each_valid_host_overrides_its_own_default() {
+        let cases = [
+            (None, None, DEFAULT_BACKEND, DEFAULT_BROKER),
+            (Some(BACKEND), None, BACKEND, DEFAULT_BROKER),
+            (None, Some(BROKER), DEFAULT_BACKEND, BROKER),
+            (Some(BACKEND), Some(BROKER), BACKEND, BROKER),
+            (Some(INVALID), Some(BROKER), DEFAULT_BACKEND, BROKER),
+            (Some(BACKEND), Some(INVALID), BACKEND, DEFAULT_BROKER),
+        ];
+        for (backend_host, mqtt_broker_host, backend, broker) in cases {
+            let expected = settings::Settings {
+                backend: settings::Backend {
+                    host: BackendHost::new(backend).unwrap(),
+                },
+                mqtt_broker: settings::MQTTBroker {
+                    host: MqttHost::new(broker).unwrap(),
+                },
+                ..Default::default()
+            };
+            assert_eq!(
+                expected,
+                determine_settings(backend_host, mqtt_broker_host),
+                "{backend_host:?}, {mqtt_broker_host:?}"
+            );
+        }
+    }
+}
