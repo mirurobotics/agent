@@ -15,6 +15,7 @@ use crate::filesys::{
 use crate::trace;
 
 // external crates
+use tempfile::TempDir;
 #[allow(unused_imports)]
 use tracing::{debug, error, info, warn};
 
@@ -34,8 +35,8 @@ pub fn current() -> Result<Dir, FileSysErr> {
     Ok(Dir::new(current_dir))
 }
 
-pub async fn create_temp(prefix: &str) -> Result<Dir, FileSysErr> {
-    let temp_dir = tempfile::Builder::new()
+pub async fn create_temp(prefix: &str) -> Result<TempDir, FileSysErr> {
+    tempfile::Builder::new()
         .prefix(prefix)
         .tempdir()
         .map_err(|err| {
@@ -43,8 +44,7 @@ pub async fn create_temp(prefix: &str) -> Result<Dir, FileSysErr> {
                 source: Box::new(err),
                 trace: trace!(),
             })
-        })?;
-    Ok(Dir::new(temp_dir.keep()))
+        })
 }
 
 /// Deletes files whose names `kept` doesn't hold, logging failures; a missing `dir` is not created.
