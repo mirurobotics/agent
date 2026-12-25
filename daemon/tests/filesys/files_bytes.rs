@@ -106,6 +106,24 @@ pub mod write_bytes {
         assert_eq!(perms.mode() & 0o777, 0o600);
     }
 
+    #[tokio::test]
+    async fn a_directory_cannot_be_opened_for_writing() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = filesys::File::new(dir.path().clone());
+
+        let result = write_bytes_non_atomic(&file, b"arglebargle", Overwrite::Allow).await;
+
+        assert!(matches!(result, Err(FileSysErr::OpenFileErr(_))));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_full_disk_fails_the_write() {
+        let result = write_bytes_non_atomic(&full_disk(), b"arglebargle", Overwrite::Allow).await;
+
+        assert!(matches!(result, Err(FileSysErr::WriteFileErr(_))));
+    }
+
     fn write_bytes_atomic(
         file: &filesys::File,
         buf: &[u8],
@@ -218,6 +236,32 @@ pub mod append_bytes {
     }
 
     #[tokio::test]
+    async fn a_directory_cannot_be_opened_for_appending() {
+        let dir = test_dirs::temp("testing").unwrap();
+        let file = filesys::File::new(dir.path().clone());
+
+        let result = files::append_bytes(&file, b"hello", filesys::AppendOptions::default()).await;
+
+        assert!(matches!(result, Err(FileSysErr::OpenFileErr(_))));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_full_disk_fails_the_append() {
+        for opts in [
+            filesys::AppendOptions::default(),
+            filesys::AppendOptions::SYNC,
+        ] {
+            let result = files::append_bytes(&full_disk(), b"hello", opts).await;
+
+            assert!(
+                matches!(result, Err(FileSysErr::WriteFileErr(_))),
+                "{opts:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn empty_buffer_creates_file() {
         let dir = test_dirs::temp("testing").unwrap();
         let file = dir.file("test-file");
@@ -240,4 +284,9 @@ pub mod append_bytes {
             .unwrap();
         assert_eq!(files::read_string(&file).await.unwrap(), "existing");
     }
+}
+
+#[cfg(target_os = "linux")]
+fn full_disk() -> filesys::File {
+    filesys::File::new("/dev/full")
 }
