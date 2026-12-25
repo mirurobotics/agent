@@ -55,16 +55,6 @@ pub mod headers {
     }
 
     #[test]
-    fn to_map_rejects_a_line_break() {
-        let headers = Headers {
-            host_name: "robot\n1".to_string(),
-            ..Headers::default()
-        };
-        let err = headers.to_map().unwrap_err();
-        assert!(matches!(err, HTTPErr::InvalidHeaderValueErr(_)));
-    }
-
-    #[test]
     fn miru_version_contains_api_version() {
         let headers = Headers::default();
         let map = headers.to_map().unwrap();

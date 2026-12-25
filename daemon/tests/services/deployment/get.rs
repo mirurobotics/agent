@@ -202,7 +202,10 @@ pub mod get_deployment_fallback {
 
     #[tokio::test]
     async fn cache_write_failure_still_returns_value() {
-        let Fixture { _dir, dpl_stor } = setup("fb_dpl_cache_write_failure").await;
+        let Fixture {
+            _dir: dir,
+            dpl_stor,
+        } = setup("fb_dpl_cache_write_failure").await;
         let dpl_stor = Arc::new(dpl_stor);
         let backend_dpl = backend_client::Deployment {
             id: "dpl_1".to_string(),
@@ -210,7 +213,7 @@ pub mod get_deployment_fallback {
             ..Default::default()
         };
         let stub = StubBackend::new()
-            .with_deployment(Ok(backend_dpl))
+            .with_deployment(Ok(backend_dpl.clone()))
             .before_fetch({
                 let dpl_stor = dpl_stor.clone();
                 move || {
@@ -220,7 +223,17 @@ pub mod get_deployment_fallback {
             });
 
         let result = dpl_svc::get(&dpl_stor, &stub, "dpl_1".to_string()).await;
-        assert_eq!(result.unwrap().id, "dpl_1");
+        assert_eq!(
+            result.unwrap(),
+            Deployment::from_backend(backend_dpl, Vec::new())
+        );
+
+        let reopened = Deployments::spawn(16, dir.file("deployments.json"), 1000)
+            .await
+            .unwrap()
+            .handle;
+        let cached = reopened.read_optional("dpl_1".to_string()).await.unwrap();
+        assert!(cached.is_none());
     }
 
     #[tokio::test]

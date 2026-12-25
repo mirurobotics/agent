@@ -9,6 +9,7 @@ use crate::mocks::{
 use crate::services::release::service_fixture::setup;
 use backend_api::models as backend_client;
 use miru_daemon::authn::errors::{AuthnErr, MockError as AuthnMockError};
+use miru_daemon::disk::Releases;
 use miru_daemon::filesys::Overwrite;
 use miru_daemon::http::errors::{HTTPErr, RequestFailed};
 use miru_daemon::http::request::Params as HttpParams;
@@ -142,7 +143,7 @@ pub mod get_release_fallback {
             ..Default::default()
         };
         let stub = StubBackend::new()
-            .with_release(Ok(backend_rls))
+            .with_release(Ok(backend_rls.clone()))
             .before_fetch({
                 let rls_stor = rls_stor.clone();
                 move || {
@@ -152,7 +153,17 @@ pub mod get_release_fallback {
             });
 
         let result = rls_svc::get(&rls_stor, &stores.rules, &stub, "rls_1".to_string()).await;
-        assert_eq!(result.unwrap().id, "rls_1");
+        assert_eq!(
+            result.unwrap(),
+            Release::from_backend(backend_rls, Vec::new())
+        );
+
+        let reopened = Releases::spawn(16, stores._dir.file("releases.json"), 1000)
+            .await
+            .unwrap()
+            .handle;
+        let cached = reopened.read_optional("rls_1".to_string()).await.unwrap();
+        assert!(cached.is_none());
     }
 
     #[tokio::test]
