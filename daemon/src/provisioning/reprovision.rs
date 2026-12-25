@@ -34,7 +34,7 @@ async fn reprovision_in_session(
         &session.token,
     )
     .await;
-    session.finish().await;
+    session.finish();
     result
 }
 

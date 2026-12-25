@@ -1,19 +1,22 @@
 // internal crates
 use crate::disk::settings;
-use crate::filesys::{self, dirs, path::PathExt};
+use crate::filesys::dirs;
 use crate::http;
 use crate::logs;
 use crate::provisioning::{display, errors::*, shared};
 use crate::shutdown::RunOutcome;
 use backend_api::models as backend_client;
 
+// external crates
+use tempfile::TempDir;
+
 pub(super) struct Session {
     pub settings: settings::Settings,
     pub http_client: http::Client,
     pub token: String,
     command: &'static str,
-    log_dir: filesys::Dir,
     log_guard: logs::LoggingGuard,
+    log_dir: TempDir,
 }
 
 impl Session {
@@ -21,7 +24,7 @@ impl Session {
         command: &'static str,
         determine_settings: impl FnOnce() -> settings::Settings,
     ) -> Result<Self, ProvisionErr> {
-        let log_dir = dirs::create_temp(&format!("miru-agent-{command}-logs")).await?;
+        let log_dir = dirs::create_temp(&format!("miru-agent-{command}-logs"))?;
         let options = logs::Options {
             // lint:allow(funccomment) — stdout carries the command's output
             stdout: false,
@@ -39,14 +42,14 @@ impl Session {
             http_client,
             token,
             command,
-            log_dir,
             log_guard,
+            log_dir,
         })
     }
 
-    pub async fn finish(self) {
+    pub fn finish(self) {
         drop(self.log_guard);
-        if let Err(err) = dirs::delete(&self.log_dir).await {
+        if let Err(err) = self.log_dir.close() {
             eprintln!("failed to clean up {} log dir: {err}", self.command);
         }
     }
