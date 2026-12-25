@@ -1,21 +1,19 @@
-#![cfg(unix)]
-
 // internal crates
 use crate::command_env::CommandEnv;
+use crate::current_user::current_user_name;
 use miru_daemon::cli::{Args, ReprovisionArgs};
 use miru_daemon::logs;
 use miru_daemon::startup;
 
-// external crates
-use nix::unistd::{geteuid, User};
-
 #[path = "test_utils/command_env.rs"]
 mod command_env;
+#[path = "test_utils/current_user.rs"]
+mod current_user;
 
 #[tokio::test]
 async fn reprovisions_the_device() {
     let env = CommandEnv::new("reprovision").await;
-    let user = User::from_uid(geteuid()).unwrap().unwrap().name;
+    let user = current_user_name();
     let command_args = ReprovisionArgs {
         backend_host: Some(env.backend_host.clone()),
         ..Default::default()

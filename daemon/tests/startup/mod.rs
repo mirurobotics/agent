@@ -6,38 +6,37 @@ use std::sync::{
 use std::time::Duration;
 
 // internal crates
-#[cfg(unix)]
-use crate::test_utils::layout::TempLayout;
+use crate::test_utils::{current_user::current_user_name, layout::TempLayout};
 use miru_daemon::shutdown::RunOutcome;
-use miru_daemon::startup::run_to_exit_code;
-#[cfg(unix)]
-use miru_daemon::{cli, logs, provisioning::check, startup};
+use miru_daemon::startup::{self, run_to_exit_code};
+use miru_daemon::{cli, logs, provisioning::check};
 
 // external crates
 use tokio::sync::oneshot;
 
 #[cfg(unix)]
 #[test]
-fn run_checks_the_user_before_the_command() {
-    let user = nix::unistd::User::from_uid(nix::unistd::geteuid());
-    let user = user.unwrap().unwrap().name;
-    let cases = [
-        ("no-such-user", check::EXIT_ERROR),
-        (user.as_str(), check::EXIT_NOT_PROVISIONED),
-    ];
-    for (user, exit_code) in cases {
-        let test = TempLayout::empty("startup");
-        let provision_args = cli::ProvisionArgs {
-            check: true,
-            ..Default::default()
-        };
-        let args = cli::Args {
-            provision_args: Some(provision_args),
-            ..Default::default()
-        };
-        let actual = startup::run(args, user, &test.layout, logs::Options::default());
-        assert_eq!(exit_code, actual, "{user}");
-    }
+fn run_fails_for_an_unknown_user() {
+    assert_eq!(1, run_check_as("no-such-user"));
+}
+
+#[test]
+fn run_dispatches_the_check() {
+    let exit_code = run_check_as(&current_user_name());
+    assert_eq!(check::EXIT_NOT_PROVISIONED, exit_code);
+}
+
+fn run_check_as(user: &str) -> i32 {
+    let test = TempLayout::empty("startup");
+    let provision_args = cli::ProvisionArgs {
+        check: true,
+        ..Default::default()
+    };
+    let args = cli::Args {
+        provision_args: Some(provision_args),
+        ..Default::default()
+    };
+    startup::run(args, user, &test.layout, logs::Options::default())
 }
 
 #[test]

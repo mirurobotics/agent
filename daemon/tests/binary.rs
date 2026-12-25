@@ -26,5 +26,6 @@ fn check_exits_1_unless_run_as_the_miru_user() {
 
     assert_eq!(Some(1), output.status.code());
     assert!(output.stdout.is_empty());
-    assert!(!output.stderr.is_empty());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("'miru'"), "{stderr}");
 }

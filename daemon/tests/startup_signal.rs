@@ -4,6 +4,7 @@
 use std::{process::Command, thread, time::Duration};
 
 // internal crates
+use crate::current_user::current_user_name;
 use crate::log_files::read_logs;
 use miru_daemon::cli::Args;
 use miru_daemon::disk::Layout;
@@ -12,9 +13,10 @@ use miru_daemon::logs;
 use miru_daemon::startup;
 
 // external crates
-use nix::unistd::{geteuid, User};
 use tokio::signal::unix::{signal, SignalKind};
 
+#[path = "test_utils/current_user.rs"]
+mod current_user;
 #[path = "test_utils/log_files.rs"]
 mod log_files;
 
@@ -23,7 +25,7 @@ const HANG_GUARD: Duration = Duration::from_secs(60);
 #[tokio::test]
 async fn agent_runs_until_sigterm() {
     std::env::remove_var("RUST_LOG");
-    let user = User::from_uid(geteuid()).unwrap().unwrap().name;
+    let user = current_user_name();
     let root = tempfile::tempdir().unwrap();
     let layout = Layout::new(Dir::new(root.path().join("state")));
     let log_dir = root.path().join("logs");
