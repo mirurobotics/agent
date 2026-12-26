@@ -216,6 +216,9 @@ mod append {
     }
 }
 
+#[path = "store_id_overflow.rs"]
+mod id_overflow;
+
 // ========================= REPLAY ========================= //
 mod replay {
     use super::*;

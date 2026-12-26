@@ -1,0 +1,12 @@
+// standard crates
+use std::pin::pin;
+
+// internal crates
+use crate::startup::foreground::*;
+
+#[tokio::test]
+async fn a_signal_that_cannot_be_registered_never_arrives() {
+    let sigkill = SignalKind::from_raw(9);
+    let mut arrival = pin!(await_signal(sigkill));
+    assert!(futures::poll!(arrival.as_mut()).is_pending());
+}

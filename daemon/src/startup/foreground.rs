@@ -53,3 +53,7 @@ async fn await_signal(kind: SignalKind) {
         }
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "foreground_tests.rs"]
+mod tests;

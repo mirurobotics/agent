@@ -214,6 +214,27 @@ pub mod handle_connection_events {
     }
 }
 
+pub mod handle_unknown_topics {
+    use super::*;
+
+    #[tokio::test]
+    async fn neither_syncs_nor_publishes() {
+        let fixture = Fixture::new(Device::default()).await;
+        let ping = Ping {
+            message_id: "message-1".to_string(),
+            timestamp: Utc::now().to_rfc3339(),
+        };
+        let payload = serde_json::to_vec(&ping).unwrap();
+
+        fixture
+            .handle(&publish(topics::device_ping("other_device"), payload))
+            .await;
+
+        assert_eq!(fixture.syncer.num_sync_calls(), 0);
+        assert!(fixture.mqtt_client.get_calls().is_empty());
+    }
+}
+
 pub mod handle_sync_events {
     use super::*;
 
