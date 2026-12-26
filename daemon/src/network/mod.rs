@@ -15,7 +15,12 @@ pub struct BackendHost {
 
 impl Default for BackendHost {
     fn default() -> Self {
-        Self::new("api.mirurobotics.com").expect("default backend host must be valid")
+        let host = "api.mirurobotics.com";
+        Self {
+            host: host.to_string(),
+            port: None,
+            formatted: host.to_string(),
+        }
     }
 }
 
@@ -124,7 +129,7 @@ pub struct MqttHost(String);
 
 impl Default for MqttHost {
     fn default() -> Self {
-        Self::new("mqtt.mirurobotics.com").expect("default MQTT host must be valid")
+        Self("mqtt.mirurobotics.com".to_string())
     }
 }
 

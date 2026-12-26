@@ -34,14 +34,14 @@ pub fn validate(token: &str) -> Result<String, CryptErr> {
 /// Decode a Miru JWT payload without verification
 pub fn decode(token: &str) -> Result<Claims, CryptErr> {
     let parts: Vec<&str> = token.split('.').collect();
-    if parts.len() != 3 {
+    let [_, payload, _] = parts.as_slice() else {
         return Err(CryptErr::InvalidJWTErr(InvalidJWTErr {
             msg: "Invalid JWT format".to_string(),
             trace: trace!(),
         }));
-    }
+    };
 
-    let payload = base64::decode_string_url_safe_no_pad(parts[1])?;
+    let payload = base64::decode_string_url_safe_no_pad(payload)?;
     let claims: Claims = serde_json::from_str(&payload).map_err(|err| {
         CryptErr::InvalidJWTPayloadErr(InvalidJWTPayloadFormatErr {
             msg: err.to_string(),

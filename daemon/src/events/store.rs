@@ -1,6 +1,6 @@
 // internal crates
 use crate::events::{
-    errors::{CursorExpiredErr, EventsErr},
+    errors::{CursorExpiredErr, EventIdOverflowErr, EventsErr},
     model::{Event, EventArgs},
 };
 use crate::filesys::{self, files, AppendOptions, Overwrite, PathExt, WriteOptions};
@@ -16,6 +16,22 @@ struct LoadedLog {
     next_event_id: i64,
 }
 
+impl LoadedLog {
+    fn empty() -> Self {
+        Self {
+            events: Vec::new(),
+            next_event_id: 1,
+        }
+    }
+
+    fn push_line(&mut self, line: &str) -> Result<(), EventsErr> {
+        let event: Event = serde_json::from_str(line)?;
+        self.next_event_id = self.next_event_id.max(id_after(event.id)?);
+        self.events.push(event);
+        Ok(())
+    }
+}
+
 pub struct EventStore {
     log_file: filesys::File,
     events: Vec<Event>,
@@ -29,10 +45,7 @@ impl EventStore {
         let log = if log_file.exists() {
             Self::load_log(&log_file).await?
         } else {
-            LoadedLog {
-                events: Vec::new(),
-                next_event_id: 1,
-            }
+            LoadedLog::empty()
         };
 
         Ok(Self {
@@ -45,10 +58,7 @@ impl EventStore {
 
     pub async fn append(&mut self, event_args: EventArgs) -> Result<Event, EventsErr> {
         let event = Event::new(self.next_event_id, event_args);
-        self.next_event_id = self
-            .next_event_id
-            .checked_add(1)
-            .expect("event ID overflow: exhausted i64 space");
+        self.next_event_id = id_after(event.id)?;
 
         let json = serde_json::to_string(&event)?;
         files::append_bytes(
@@ -79,7 +89,7 @@ impl EventStore {
             }
         }
         let start = self.events.partition_point(|event| event.id <= cursor);
-        Ok(self.events[start..].to_vec())
+        Ok(self.events.iter().skip(start).cloned().collect())
     }
 
     pub fn earliest_id(&self) -> Option<i64> {
@@ -118,7 +128,7 @@ impl EventStore {
 
     fn get_compacted_content(&self, drain_count: usize) -> Result<String, EventsErr> {
         let mut buf = String::new();
-        for event in &self.events[drain_count..] {
+        for event in self.events.iter().skip(drain_count) {
             let json = serde_json::to_string(event)?;
             buf.push_str(&json);
             buf.push('\n');
@@ -135,8 +145,7 @@ impl EventStore {
     }
 
     async fn load_log(log_file: &filesys::File) -> Result<LoadedLog, EventsErr> {
-        let mut events = Vec::new();
-        let mut next_event_id: i64 = 1;
+        let mut log = LoadedLog::empty();
 
         let content = files::read_string(log_file).await?;
         for (line_num, line) in content.lines().enumerate() {
@@ -144,24 +153,19 @@ impl EventStore {
             if line.is_empty() {
                 continue;
             }
-            let event = match serde_json::from_str::<Event>(line) {
-                Ok(event) => event,
-                Err(err) => {
-                    warn!("skipping malformed event at line {}: {err}", line_num + 1);
-                    continue;
-                }
-            };
-            if event.id >= next_event_id {
-                next_event_id = event
-                    .id
-                    .checked_add(1)
-                    .expect("event ID overflow: exhausted i64 space");
+            if let Err(err) = log.push_line(line) {
+                warn!("skipping malformed event at line {}: {err}", line_num + 1);
             }
-            events.push(event);
         }
-        Ok(LoadedLog {
-            events,
-            next_event_id,
-        })
+        Ok(log)
     }
+}
+
+fn id_after(event_id: i64) -> Result<i64, EventsErr> {
+    event_id.checked_add(1).ok_or_else(|| {
+        EventsErr::EventIdOverflowErr(EventIdOverflowErr {
+            event_id,
+            trace: trace!(),
+        })
+    })
 }

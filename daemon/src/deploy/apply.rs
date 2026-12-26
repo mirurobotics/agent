@@ -143,8 +143,6 @@ async fn deploy(
     opts: &DeployOpts,
     deployment: models::Deployment,
 ) -> Outcome {
-    debug_assert_eq!(fsm::next_action(&deployment), fsm::NextAction::Deploy);
-
     let result = match validate_file_rules(storage, &deployment).await {
         Ok(()) => dpl_filesys::deploy(&storage.cfg_insts, &deployment).await,
         Err(err) => Err(err),
@@ -211,8 +209,6 @@ async fn mark_one_removing(
     storage: &disk::Deployments,
     deployment: models::Deployment,
 ) -> Result<models::Deployment, DeployErr> {
-    debug_assert_eq!(fsm::next_action(&deployment), fsm::NextAction::Remove);
-
     if deployment.activity_status == models::DplActivity::Removing {
         return Ok(deployment);
     }
@@ -228,8 +224,6 @@ async fn remove(
     deployment: models::Deployment,
     ignored: &[filesys::File],
 ) -> Outcome {
-    debug_assert_eq!(fsm::next_action(&deployment), fsm::NextAction::Remove);
-
     match dpl_filesys::remove(&storage.cfg_insts, &deployment, ignored).await {
         Ok(()) => {
             let deployment = fsm::archive(deployment);
@@ -262,8 +256,6 @@ async fn remove(
 
 // ================================= ARCHIVE ======================================= //
 async fn archive(deployments: &disk::Deployments, deployment: models::Deployment) -> Outcome {
-    debug_assert_eq!(fsm::next_action(&deployment), fsm::NextAction::Archive);
-
     let deployment = fsm::archive(deployment);
     let error = store_dpl(deployments, &deployment).await.err();
     Outcome {

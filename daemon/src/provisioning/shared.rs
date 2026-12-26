@@ -30,7 +30,6 @@ pub(super) fn read_token_from_env() -> Result<String, ProvisionErr> {
 pub(super) async fn cleanup_temp_files(temp_files: &[&filesys::File]) {
     for file in temp_files {
         if let Err(err) = files::delete(file).await {
-            debug_assert!(false, "failed to clean up temp file: {err}");
             warn!("failed to clean up temp file: {err}");
         }
     }

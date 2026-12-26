@@ -52,6 +52,15 @@ impl crate::errors::Error for MalformedCursorErr {
 }
 
 #[derive(Debug, thiserror::Error)]
+#[error("event ID overflow: no ID can follow {event_id}")]
+pub struct EventIdOverflowErr {
+    pub event_id: i64,
+    pub trace: Box<Trace>,
+}
+
+impl crate::errors::Error for EventIdOverflowErr {}
+
+#[derive(Debug, thiserror::Error)]
 pub enum EventsErr {
     #[error(transparent)]
     IoErr(IoErr),
@@ -65,6 +74,8 @@ pub enum EventsErr {
     CursorExpiredErr(CursorExpiredErr),
     #[error(transparent)]
     MalformedCursorErr(MalformedCursorErr),
+    #[error(transparent)]
+    EventIdOverflowErr(EventIdOverflowErr),
     #[error(transparent)]
     SendActorMessageErr(SendActorMessageErr),
     #[error(transparent)]
@@ -90,6 +101,7 @@ crate::impl_error!(EventsErr {
     UnknownEventTypeErr,
     CursorExpiredErr,
     MalformedCursorErr,
+    EventIdOverflowErr,
     SendActorMessageErr,
     ReceiveActorMessageErr,
 });

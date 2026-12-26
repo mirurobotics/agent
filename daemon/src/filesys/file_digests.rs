@@ -53,9 +53,10 @@ async fn read_chunks(file: &File, mut on_chunk: impl FnMut(&[u8])) -> Result<(),
         .await
         .map_err(|err| map_io_err_for_open(err, file))?;
 
-    let mut buf = [0u8; 8 * 1024];
+    let mut buf = Vec::with_capacity(8 * 1024);
     loop {
-        let bytes_read = tokio_file.read(&mut buf).await.map_err(|err| {
+        buf.clear();
+        let bytes_read = tokio_file.read_buf(&mut buf).await.map_err(|err| {
             FileSysErr::ReadFileErr(ReadFileErr {
                 source: Box::new(err),
                 file: file.clone(),
@@ -65,7 +66,7 @@ async fn read_chunks(file: &File, mut on_chunk: impl FnMut(&[u8])) -> Result<(),
         if bytes_read == 0 {
             break;
         }
-        on_chunk(&buf[..bytes_read]);
+        on_chunk(&buf);
     }
     Ok(())
 }
