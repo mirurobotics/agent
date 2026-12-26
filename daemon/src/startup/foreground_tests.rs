@@ -6,6 +6,9 @@ use std::time::Duration;
 // internal crates
 use crate::startup::foreground::*;
 
+// external crates
+use serial_test::serial;
+
 #[tokio::test]
 async fn a_signal_that_cannot_be_registered_never_arrives() {
     let sigkill = SignalKind::from_raw(9);
@@ -14,6 +17,7 @@ async fn a_signal_that_cannot_be_registered_never_arrives() {
 }
 
 #[tokio::test]
+#[serial]
 async fn sigint_shuts_the_agent_down() {
     let mut shutdown = pin!(await_shutdown_signal());
     assert!(futures::poll!(shutdown.as_mut()).is_pending());
