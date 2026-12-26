@@ -30,25 +30,21 @@ async fn await_shutdown_signal() {
 #[cfg(unix)]
 async fn await_shutdown_signal() {
     tokio::select! {
-        _ = await_signal(SignalKind::terminate()) => {
-            info!("SIGTERM received, shutting down...");
-        }
-        _ = await_signal(SignalKind::interrupt()) => {
-            info!("SIGINT received, shutting down...");
-        }
+        _ = await_signal("SIGTERM", SignalKind::terminate()) => {}
+        _ = await_signal("SIGINT", SignalKind::interrupt()) => {}
     }
 }
 
 #[cfg(unix)]
-async fn await_signal(kind: SignalKind) {
+async fn await_signal(name: &str, kind: SignalKind) {
     match signal(kind) {
         Ok(mut listener) => {
             listener.recv().await;
+            info!("{name} received, shutting down...");
         }
         Err(err) => {
-            let signal_number = kind.as_raw_value();
-            eprintln!("miru-agent: failed to listen for signal {signal_number}: {err}");
-            error!("failed to listen for signal {signal_number}: {err}");
+            eprintln!("miru-agent: failed to listen for {name}: {err}");
+            error!("failed to listen for {name}: {err}");
             std::future::pending().await
         }
     }

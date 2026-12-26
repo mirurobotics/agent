@@ -158,22 +158,7 @@ async fn deploy(
                 transitioned: true,
             }
         }
-        Err(err) => {
-            let deployment = fsm::error(deployment, &opts.retry_policy, &err, true);
-            if let Err(write_e) = store_dpl(storage.deployments, &deployment).await {
-                error!(
-                    "failed to update deployment {} after error: {write_e}",
-                    deployment.id
-                );
-            }
-            let wait = remaining_cooldown(&deployment);
-            Outcome {
-                deployment,
-                wait,
-                error: Some(err),
-                transitioned: true,
-            }
-        }
+        Err(err) => record_failure(storage, opts, deployment, err).await,
     }
 }
 
@@ -235,22 +220,7 @@ async fn remove(
                 transitioned: true,
             }
         }
-        Err(err) => {
-            let deployment = fsm::error(deployment, &opts.retry_policy, &err, true);
-            if let Err(write_e) = store_dpl(storage.deployments, &deployment).await {
-                error!(
-                    "failed to update deployment {} after error: {write_e}",
-                    deployment.id
-                );
-            }
-            let wait = remaining_cooldown(&deployment);
-            Outcome {
-                deployment,
-                wait,
-                error: Some(err),
-                transitioned: true,
-            }
-        }
+        Err(err) => record_failure(storage, opts, deployment, err).await,
     }
 }
 
@@ -267,6 +237,28 @@ async fn archive(deployments: &disk::Deployments, deployment: models::Deployment
 }
 
 // ================================= HELPERS ======================================= //
+async fn record_failure(
+    storage: &Storage<'_>,
+    opts: &DeployOpts,
+    deployment: models::Deployment,
+    err: DeployErr,
+) -> Outcome {
+    let deployment = fsm::error(deployment, &opts.retry_policy, &err, true);
+    if let Err(write_e) = store_dpl(storage.deployments, &deployment).await {
+        error!(
+            "failed to update deployment {} after error: {write_e}",
+            deployment.id
+        );
+    }
+    let wait = remaining_cooldown(&deployment);
+    Outcome {
+        deployment,
+        wait,
+        error: Some(err),
+        transitioned: true,
+    }
+}
+
 async fn store_dpl(
     storage: &disk::Deployments,
     deployment: &models::Deployment,
