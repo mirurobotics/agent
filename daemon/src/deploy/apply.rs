@@ -143,8 +143,6 @@ async fn deploy(
     opts: &DeployOpts,
     deployment: models::Deployment,
 ) -> Outcome {
-    debug_assert_eq!(fsm::next_action(&deployment), fsm::NextAction::Deploy);
-
     let result = match validate_file_rules(storage, &deployment).await {
         Ok(()) => dpl_filesys::deploy(&storage.cfg_insts, &deployment).await,
         Err(err) => Err(err),
@@ -160,22 +158,7 @@ async fn deploy(
                 transitioned: true,
             }
         }
-        Err(err) => {
-            let deployment = fsm::error(deployment, &opts.retry_policy, &err, true);
-            if let Err(write_e) = store_dpl(storage.deployments, &deployment).await {
-                error!(
-                    "failed to update deployment {} after error: {write_e}",
-                    deployment.id
-                );
-            }
-            let wait = remaining_cooldown(&deployment);
-            Outcome {
-                deployment,
-                wait,
-                error: Some(err),
-                transitioned: true,
-            }
-        }
+        Err(err) => record_failure(storage, opts, deployment, err).await,
     }
 }
 
@@ -211,8 +194,6 @@ async fn mark_one_removing(
     storage: &disk::Deployments,
     deployment: models::Deployment,
 ) -> Result<models::Deployment, DeployErr> {
-    debug_assert_eq!(fsm::next_action(&deployment), fsm::NextAction::Remove);
-
     if deployment.activity_status == models::DplActivity::Removing {
         return Ok(deployment);
     }
@@ -228,8 +209,6 @@ async fn remove(
     deployment: models::Deployment,
     ignored: &[filesys::File],
 ) -> Outcome {
-    debug_assert_eq!(fsm::next_action(&deployment), fsm::NextAction::Remove);
-
     match dpl_filesys::remove(&storage.cfg_insts, &deployment, ignored).await {
         Ok(()) => {
             let deployment = fsm::archive(deployment);
@@ -241,29 +220,12 @@ async fn remove(
                 transitioned: true,
             }
         }
-        Err(err) => {
-            let deployment = fsm::error(deployment, &opts.retry_policy, &err, true);
-            if let Err(write_e) = store_dpl(storage.deployments, &deployment).await {
-                error!(
-                    "failed to update deployment {} after error: {write_e}",
-                    deployment.id
-                );
-            }
-            let wait = remaining_cooldown(&deployment);
-            Outcome {
-                deployment,
-                wait,
-                error: Some(err),
-                transitioned: true,
-            }
-        }
+        Err(err) => record_failure(storage, opts, deployment, err).await,
     }
 }
 
 // ================================= ARCHIVE ======================================= //
 async fn archive(deployments: &disk::Deployments, deployment: models::Deployment) -> Outcome {
-    debug_assert_eq!(fsm::next_action(&deployment), fsm::NextAction::Archive);
-
     let deployment = fsm::archive(deployment);
     let error = store_dpl(deployments, &deployment).await.err();
     Outcome {
@@ -275,6 +237,28 @@ async fn archive(deployments: &disk::Deployments, deployment: models::Deployment
 }
 
 // ================================= HELPERS ======================================= //
+async fn record_failure(
+    storage: &Storage<'_>,
+    opts: &DeployOpts,
+    deployment: models::Deployment,
+    err: DeployErr,
+) -> Outcome {
+    let deployment = fsm::error(deployment, &opts.retry_policy, &err, true);
+    if let Err(write_e) = store_dpl(storage.deployments, &deployment).await {
+        error!(
+            "failed to update deployment {} after error: {write_e}",
+            deployment.id
+        );
+    }
+    let wait = remaining_cooldown(&deployment);
+    Outcome {
+        deployment,
+        wait,
+        error: Some(err),
+        transitioned: true,
+    }
+}
+
 async fn store_dpl(
     storage: &disk::Deployments,
     deployment: &models::Deployment,

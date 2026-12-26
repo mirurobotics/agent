@@ -6,7 +6,9 @@ use crate::shutdown::{Latch, RunOutcome};
 
 // external crates
 #[cfg(unix)]
-use tokio::signal::unix::signal;
+use tokio::signal::unix::{signal, SignalKind};
+#[cfg(unix)]
+use tracing::error;
 use tracing::info;
 
 pub(super) async fn run(layout: &Layout, log_options: logs::Options) -> RunOutcome {
@@ -27,18 +29,27 @@ async fn await_shutdown_signal() {
 
 #[cfg(unix)]
 async fn await_shutdown_signal() {
-    let mut sigterm = signal(tokio::signal::unix::SignalKind::terminate()).unwrap();
-    let mut sigint = signal(tokio::signal::unix::SignalKind::interrupt()).unwrap();
-
     tokio::select! {
-        _ = sigterm.recv() => {
-            info!("SIGTERM received, shutting down...");
+        _ = await_signal("SIGTERM", SignalKind::terminate()) => {}
+        _ = await_signal("SIGINT", SignalKind::interrupt()) => {}
+    }
+}
+
+#[cfg(unix)]
+async fn await_signal(name: &str, kind: SignalKind) {
+    match signal(kind) {
+        Ok(mut listener) => {
+            listener.recv().await;
+            info!("{name} received, shutting down...");
         }
-        _ = sigint.recv() => {
-            info!("SIGINT received, shutting down...");
-        }
-        _ = tokio::signal::ctrl_c() => {
-            info!("received ctrl-c, shutting down...");
+        Err(err) => {
+            eprintln!("miru-agent: failed to listen for {name}: {err}");
+            error!("failed to listen for {name}: {err}");
+            std::future::pending().await
         }
     }
 }
+
+#[cfg(all(test, unix))]
+#[path = "foreground_tests.rs"]
+mod tests;

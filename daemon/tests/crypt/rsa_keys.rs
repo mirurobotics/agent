@@ -86,6 +86,24 @@ pub mod gen_key_pair {
         .unwrap_err();
     }
 
+    #[test]
+    fn failure_runtime_shut_down() {
+        let keys = KeyFiles::missing("crypt_rsa_test");
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let handle = runtime.handle().clone();
+        drop(runtime);
+
+        let _entered = handle.enter();
+        let result = futures::executor::block_on(rsa::gen_key_pair(
+            rsa::KeySize::Rsa2048,
+            &keys.private_key,
+            &keys.public_key,
+            Overwrite::Allow,
+        ));
+
+        assert!(matches!(result, Err(CryptErr::JoinHandleErr(_))));
+    }
+
     #[cfg(unix)]
     #[tokio::test]
     async fn file_permissions() {

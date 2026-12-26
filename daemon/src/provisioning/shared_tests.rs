@@ -1,5 +1,7 @@
 // internal crates
+use crate::filesys::{PathExt, WriteOptions};
 use crate::provisioning::shared::*;
+use crate::test_utils::filesys::dirs as test_dirs;
 
 // external crates
 use serial_test::serial;
@@ -41,6 +43,24 @@ mod read_token_from_env {
             matches!(err, ProvisionErr::MissingEnvVarErr(ref e) if e.name == "MIRU_PROVISIONING_TOKEN"),
             "expected MissingEnvVarErr, got: {err:?}"
         );
+    }
+}
+
+mod cleanup_temp_files {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_failed_delete_does_not_stop_the_rest() {
+        let dir = test_dirs::temp("cleanup_temp_files").unwrap();
+        let undeletable = filesys::File::new(dir.path().clone());
+        let deletable = dir.file("settings.json");
+        files::write_string(&deletable, "{}", WriteOptions::default())
+            .await
+            .unwrap();
+
+        cleanup_temp_files(&[&undeletable, &deletable]).await;
+
+        assert!(!deletable.exists());
     }
 }
 

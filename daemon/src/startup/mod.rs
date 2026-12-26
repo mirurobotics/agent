@@ -64,5 +64,8 @@ fn new_runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .expect("failed to build tokio runtime")
+        .unwrap_or_else(|err| {
+            eprintln!("miru-agent: failed to build tokio runtime: {err}");
+            std::process::exit(EXIT_FAILURE)
+        })
 }

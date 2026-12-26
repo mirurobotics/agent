@@ -31,15 +31,7 @@ pub async fn gen_key_pair(
     public_key_file: &filesys::File,
     overwrite: Overwrite,
 ) -> Result<(), CryptErr> {
-    let key_pair = tokio::task::spawn_blocking(move || RsaKeyPair::generate(size))
-        .await
-        .expect("rsa keygen task panicked");
-    let key_pair = key_pair.map_err(|err| {
-        CryptErr::GenerateRSAKeyPairErr(GenerateRSAKeyPairErr {
-            source: err,
-            trace: trace!(),
-        })
-    })?;
+    let key_pair = generate_key_pair(size).await?;
 
     let private_key_pem = private_key_to_pem(&key_pair)?;
     files::write_bytes(
@@ -66,6 +58,23 @@ pub async fn gen_key_pair(
     .await?;
 
     Ok(())
+}
+
+async fn generate_key_pair(size: KeySize) -> Result<RsaKeyPair, CryptErr> {
+    let generated = tokio::task::spawn_blocking(move || RsaKeyPair::generate(size))
+        .await
+        .map_err(|err| {
+            CryptErr::JoinHandleErr(JoinHandleErr {
+                source: err,
+                trace: trace!(),
+            })
+        })?;
+    generated.map_err(|err| {
+        CryptErr::GenerateRSAKeyPairErr(GenerateRSAKeyPairErr {
+            source: err,
+            trace: trace!(),
+        })
+    })
 }
 
 fn private_key_to_pem(key_pair: &RsaKeyPair) -> Result<String, CryptErr> {
@@ -260,19 +269,11 @@ struct DecodedPem<'a> {
 
 // `pem_rfc7468` rejects any bytes after the END line, where PEM files often have newlines.
 fn decode_pem(pem: &[u8]) -> Result<DecodedPem<'_>, CryptErr> {
-    let (label, der) = pem_rfc7468::decode_vec(trim_trailing_whitespace(pem)).map_err(|err| {
+    let (label, der) = pem_rfc7468::decode_vec(pem.trim_ascii_end()).map_err(|err| {
         CryptErr::DecodePEMErr(DecodePEMErr {
             source: err,
             trace: trace!(),
         })
     })?;
     Ok(DecodedPem { label, der })
-}
-
-fn trim_trailing_whitespace(bytes: &[u8]) -> &[u8] {
-    let end = bytes
-        .iter()
-        .rposition(|b| !b.is_ascii_whitespace())
-        .map_or(0, |i| i + 1);
-    &bytes[..end]
 }

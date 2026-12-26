@@ -84,6 +84,15 @@ pub struct GenerateRSAKeyPairErr {
 impl crate::errors::Error for GenerateRSAKeyPairErr {}
 
 #[derive(Debug, thiserror::Error)]
+#[error("join handle error: {source}")]
+pub struct JoinHandleErr {
+    pub source: tokio::task::JoinError,
+    pub trace: Box<Trace>,
+}
+
+impl crate::errors::Error for JoinHandleErr {}
+
+#[derive(Debug, thiserror::Error)]
 #[error("decode PEM error: {source}")]
 pub struct DecodePEMErr {
     pub source: pem_rfc7468::Error,
@@ -151,6 +160,8 @@ pub enum CryptErr {
     #[error(transparent)]
     GenerateRSAKeyPairErr(GenerateRSAKeyPairErr),
     #[error(transparent)]
+    JoinHandleErr(JoinHandleErr),
+    #[error(transparent)]
     DecodePEMErr(DecodePEMErr),
     #[error(transparent)]
     UnsupportedPEMLabelErr(UnsupportedPEMLabelErr),
@@ -179,6 +190,7 @@ crate::impl_error!(CryptErr {
     ConvertPublicKeyToPEMErr,
     ConvertPublicKeyToDERErr,
     GenerateRSAKeyPairErr,
+    JoinHandleErr,
     DecodePEMErr,
     UnsupportedPEMLabelErr,
     ParsePrivateKeyErr,
