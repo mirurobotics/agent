@@ -9,7 +9,6 @@ use tracing::warn;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BackendHost {
     host: String,
-    port: Option<u16>,
     formatted: String,
 }
 
@@ -18,7 +17,6 @@ impl Default for BackendHost {
         let host = "api.mirurobotics.com";
         Self {
             host: host.to_string(),
-            port: None,
             formatted: host.to_string(),
         }
     }
@@ -72,7 +70,6 @@ impl BackendHost {
 
         Ok(Self {
             host: host.to_string(),
-            port,
             formatted,
         })
     }
@@ -115,11 +112,7 @@ impl BackendHost {
         } else {
             "https"
         };
-        let authority = match self.port {
-            Some(port) => format!("{}:{port}", self.host),
-            None => self.host.clone(),
-        };
-        format!("{scheme}://{authority}/agent/v1")
+        format!("{scheme}://{}/agent/v1", self.formatted)
     }
 }
 

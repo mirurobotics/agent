@@ -33,7 +33,7 @@ fn check_release_tag() -> Result<(), Box<dyn Error>> {
     let tag = parse_stdout("git", exact_tag)?;
     let tag_version = tag.trim().strip_prefix('v').unwrap_or(tag.trim());
     let cargo_version = std::env::var("CARGO_PKG_VERSION")
-        .map_err(|err| format!("Failed to read CARGO_PKG_VERSION: {err}"))?;
+        .map_err(|err| format!("failed to read CARGO_PKG_VERSION: {err}"))?;
     if tag_version != cargo_version {
         return Err(format!(
             "git tag 'v{tag_version}' does not match Cargo.toml version '{cargo_version}' — \
@@ -48,10 +48,10 @@ fn execute(program: &str, args: &[&str]) -> Result<Output, Box<dyn Error>> {
     Command::new(program)
         .args(args)
         .output()
-        .map_err(|err| format!("Failed to execute {program} {}: {err}", args.join(" ")).into())
+        .map_err(|err| format!("failed to execute {program} {}: {err}", args.join(" ")).into())
 }
 
 fn parse_stdout(program: &str, output: Output) -> Result<String, Box<dyn Error>> {
     String::from_utf8(output.stdout)
-        .map_err(|err| format!("Invalid UTF-8 in {program} output: {err}").into())
+        .map_err(|err| format!("invalid UTF-8 in {program} output: {err}").into())
 }
