@@ -210,7 +210,16 @@ async fn remove(
     ignored: &[filesys::File],
 ) -> Outcome {
     match dpl_filesys::remove(&storage.cfg_insts, &deployment, ignored).await {
-        Ok(()) => archive(storage.deployments, deployment).await,
+        Ok(()) => {
+            let deployment = fsm::archive(deployment);
+            let error = store_dpl(storage.deployments, &deployment).await.err();
+            Outcome {
+                deployment,
+                wait: None,
+                error,
+                transitioned: true,
+            }
+        }
         Err(err) => record_failure(storage, opts, deployment, err).await,
     }
 }
