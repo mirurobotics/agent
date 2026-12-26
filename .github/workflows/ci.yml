@@ -29,7 +29,7 @@ jobs:
     uses: mirurobotics/workflows/.github/workflows/rust-lint.yml@da0bdd0e7e58c8303c86b3b080ec7d55541cb23c
     with:
       runs-on: ubuntu-latest # standard GitHub-hosted runners are free in public repos
-      rusttools-rev: 90cd85246dd52fa420bddadd254fc414788f3a97
+      rusttools-rev: 5c2d643cfa35ba30f35f573cd9799b4e91eb9dc5
 
   windows-check:
     runs-on: blacksmith-4vcpu-windows-2025

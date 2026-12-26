@@ -12,6 +12,7 @@ name = "miru-agent"
 path = "src/main.rs"
 
 [lints.clippy]
+disallowed_macros = "allow"
 new_without_default = "allow"
 many_single_char_names = "warn"
 
