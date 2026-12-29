@@ -10,6 +10,7 @@ use backend_api::models::{
 use miru_daemon::authn::Token;
 use miru_daemon::data_uploads::upload::{Job, UploadCheckpoint};
 use miru_daemon::filesys::File;
+use miru_daemon::s3::Metadata;
 
 // external crates
 use chrono::Utc;
@@ -89,7 +90,7 @@ pub fn upload_checkpoint() -> UploadCheckpoint {
     }
 }
 
-pub fn response_metadata() -> HashMap<String, String> {
+pub fn response_metadata() -> Metadata {
     HashMap::from([("device_id".to_string(), "dvc_1".to_string())])
 }
 

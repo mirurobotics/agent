@@ -4,7 +4,7 @@ use crate::s3::{
     errors::NoSuchUploadErr,
     sdk,
     store::{WriteOutcome, PART_SIZE},
-    Object, S3Err, Source, Store,
+    Metadata, Object, S3Err, Source, Store,
 };
 
 // external crates
@@ -12,6 +12,7 @@ use aws_sdk_s3::operation::list_parts::ListPartsOutput;
 use aws_sdk_s3::types::{CompletedMultipartUpload, CompletedPart};
 
 type UploadID = String;
+type PartNumber = i32;
 
 // S3-defined part sized limits. These are hard limits which we cannot bypass.
 const MIN_PART_SIZE: u64 = 5 * 1024 * 1024; // 5 MiB
@@ -23,7 +24,7 @@ impl Store {
         &self,
         src: Source,
         dst: &Object,
-        metadata: &std::collections::HashMap<String, String>,
+        metadata: &Metadata,
     ) -> Result<(), S3Err> {
         let upload_id = self.create_multipart_upload(dst, metadata).await?;
 
@@ -62,8 +63,8 @@ impl Store {
         &self,
         obj: &Object,
         upload_id: &str,
-    ) -> Result<std::collections::HashMap<i32, CompletedPart>, S3Err> {
-        let mut parts: std::collections::HashMap<i32, CompletedPart> =
+    ) -> Result<std::collections::HashMap<PartNumber, CompletedPart>, S3Err> {
+        let mut parts: std::collections::HashMap<PartNumber, CompletedPart> =
             std::collections::HashMap::new();
         let mut marker: Option<String> = None;
 
@@ -126,7 +127,7 @@ impl Store {
     pub async fn create_multipart_upload(
         &self,
         dst: &Object,
-        metadata: &std::collections::HashMap<String, String>,
+        metadata: &Metadata,
     ) -> Result<UploadID, S3Err> {
         let created = self
             .client
@@ -163,7 +164,7 @@ impl Store {
         src: &Source,
         dst: &Object,
         upload_id: &str,
-        landed: &std::collections::HashMap<i32, CompletedPart>,
+        landed: &std::collections::HashMap<PartNumber, CompletedPart>,
     ) -> Result<Vec<CompletedPart>, S3Err> {
         let mut parts: Vec<CompletedPart> = Vec::new();
         for (part_number, offset, len) in Self::part_plan(src.size) {
@@ -179,11 +180,11 @@ impl Store {
         Ok(parts)
     }
 
-    fn part_plan(size: u64) -> Vec<(i32, u64, u64)> {
+    fn part_plan(size: u64) -> Vec<(PartNumber, u64, u64)> {
         let part_size = Self::part_size_for(size);
         let mut plan = Vec::new();
         let mut offset: u64 = 0;
-        let mut part_number: i32 = 1;
+        let mut part_number: PartNumber = 1;
 
         while offset < size {
             let len = part_size.min(size - offset);
@@ -208,7 +209,7 @@ impl Store {
         src: &Source,
         dst: &Object,
         upload_id: &str,
-        part_number: i32,
+        part_number: PartNumber,
         offset: u64,
         len: u64,
     ) -> Result<CompletedPart, S3Err> {

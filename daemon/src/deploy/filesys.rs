@@ -12,6 +12,8 @@ use crate::trace;
 // external crates
 use tracing::{error, info, warn};
 
+type NormalizedFilepath = String;
+
 pub const BACKUP_FILE_PREFIX: &str = "miru.backup";
 
 /// Writes the deployment's config instances to their destinations, rolling back on partial failure.
@@ -241,7 +243,7 @@ async fn read_cfg_insts(
 }
 
 fn validate_cfg_insts(cfg_insts: &[models::ConfigInstance]) -> Result<(), DeployErr> {
-    let mut seen: HashMap<String, String> = HashMap::new();
+    let mut seen: HashMap<NormalizedFilepath, models::CfgInstID> = HashMap::new();
 
     for cfg_inst in cfg_insts {
         let file = filesys::File::new(&cfg_inst.filepath);

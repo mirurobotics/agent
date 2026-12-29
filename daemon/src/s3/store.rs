@@ -26,6 +26,9 @@ pub(super) struct UploadBody {
     pub(super) content_md5: Option<String>,
 }
 
+pub type MetadataKey = String;
+pub type Metadata = HashMap<MetadataKey, String>;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Object {
     pub bucket: String,
@@ -61,12 +64,7 @@ impl Store {
     }
 
     /// Never overwrites: an existing object counts as written.
-    pub async fn put(
-        &self,
-        src: File,
-        dst: &Object,
-        metadata: &HashMap<String, String>,
-    ) -> Result<(), S3Err> {
+    pub async fn put(&self, src: File, dst: &Object, metadata: &Metadata) -> Result<(), S3Err> {
         let src = Source::open(src, dst).await?;
         if src.size > PART_SIZE {
             self.put_multipart(src, dst, metadata).await
@@ -80,7 +78,7 @@ impl Store {
         &self,
         src: Source,
         dst: &Object,
-        metadata: &HashMap<String, String>,
+        metadata: &Metadata,
     ) -> Result<(), S3Err> {
         let body = self.body(&src, "put_object", dst, 0, src.size).await?;
         let result = self

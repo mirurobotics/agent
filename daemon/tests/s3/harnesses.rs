@@ -11,7 +11,7 @@ use std::collections::HashMap;
 // internal crates
 use crate::test_utils::filesys::files as test_files;
 use miru_daemon::filesys::{files, WriteOptions};
-use miru_daemon::s3::{Object, Options, S3Err, Source, Store};
+use miru_daemon::s3::{Metadata, Object, Options, S3Err, Source, Store};
 
 // external crates
 use aws_sdk_s3::primitives::ByteStream;
@@ -24,7 +24,7 @@ pub const SMALL: usize = 64 * 1024;
 const LARGE: usize = PART + 1024;
 
 pub struct StoredObject {
-    pub metadata: HashMap<String, String>,
+    pub metadata: Metadata,
     pub bytes: Vec<u8>,
 }
 
@@ -190,7 +190,7 @@ pub async fn put_keeps_existing_object<B: RealBucket>() {
     }
 }
 
-fn metadata() -> HashMap<String, String> {
+fn metadata() -> Metadata {
     HashMap::from([("miru-ci".to_string(), "upload-test".to_string())])
 }
 

@@ -17,6 +17,8 @@ use miru_daemon::mqtt::{ClientI, MQTTError};
 use rumqttc::QoS;
 use rumqttd::{Broker, Config, ConnectionSettings, RouterConfig, ServerSettings};
 
+type Username = String;
+
 #[derive(Clone, Debug)]
 pub enum MockCall {
     Publish {
@@ -156,7 +158,7 @@ pub async fn run_rejecting_broker(port: u16, return_code: u8) -> tokio::task::Jo
     })
 }
 
-pub fn run_broker(port: u16, auth: Option<HashMap<String, String>>) -> BrokerGuard {
+pub fn run_broker(port: u16, auth: Option<HashMap<Username, String>>) -> BrokerGuard {
     let mut listeners = HashMap::new();
     listeners.insert(
         "1".to_string(),

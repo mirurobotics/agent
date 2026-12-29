@@ -6,13 +6,13 @@ use crate::test_utils::filesys::dirs as test_dirs;
 use miru_daemon::cache::CacheEntry;
 use miru_daemon::disk::{Capacities, Layout, Storage};
 use miru_daemon::filesys::{files, WriteOptions};
-use miru_daemon::models::Deployment;
+use miru_daemon::models::{Deployment, DeploymentID};
 
 // external crates
 use chrono::{DateTime, TimeDelta, Utc};
 
 // ─── retry state reset on init ──────────────────────────────────────────────
-fn make_entry(dpl: Deployment, is_dirty: bool) -> CacheEntry<String, Deployment> {
+fn make_entry(dpl: Deployment, is_dirty: bool) -> CacheEntry<DeploymentID, Deployment> {
     CacheEntry {
         key: dpl.id.clone(),
         value: dpl,
@@ -22,9 +22,9 @@ fn make_entry(dpl: Deployment, is_dirty: bool) -> CacheEntry<String, Deployment>
     }
 }
 
-async fn seed_deployments(layout: &Layout, entries: Vec<CacheEntry<String, Deployment>>) {
+async fn seed_deployments(layout: &Layout, entries: Vec<CacheEntry<DeploymentID, Deployment>>) {
     let file = layout.deployments();
-    let mut map: HashMap<String, CacheEntry<String, Deployment>> = HashMap::new();
+    let mut map: HashMap<DeploymentID, CacheEntry<DeploymentID, Deployment>> = HashMap::new();
     for entry in entries {
         map.insert(entry.key.clone(), entry);
     }
