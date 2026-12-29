@@ -26,7 +26,7 @@ pub(super) struct UploadBody {
     pub(super) content_md5: Option<String>,
 }
 
-pub type MetadataKey = String;
+type MetadataKey = String;
 pub type Metadata = HashMap<MetadataKey, String>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
