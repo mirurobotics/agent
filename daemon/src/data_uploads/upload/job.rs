@@ -1,6 +1,3 @@
-// standard crates
-use std::collections::HashMap;
-
 // internal crates
 use crate::filesys::File;
 use crate::models::FileRuleRetention;
@@ -32,7 +29,7 @@ pub struct UploadCheckpoint {
     pub miru_upload_id: String,
     pub bucket_name: String,
     pub object_key: String,
-    pub metadata: HashMap<String, String>,
+    pub metadata: s3::Metadata,
     pub multipart: Option<MultipartCheckpoint>,
 }
 

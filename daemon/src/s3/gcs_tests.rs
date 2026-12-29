@@ -8,7 +8,7 @@ use crate::s3::{
         tests::{recorded_payload, resp, resp_xml, temp_file_with},
         PART_SIZE,
     },
-    Object, Options, Store,
+    Metadata, Object, Options, Store,
 };
 
 // external crates
@@ -25,7 +25,7 @@ fn md5_of(bytes: &[u8]) -> String {
 const BUCKET: &str = "gcs-bucket";
 const UPLOAD_ID: &str = "gcs-upload-1";
 
-fn metadata() -> HashMap<String, String> {
+fn metadata() -> Metadata {
     HashMap::from([("device_id".to_string(), "dvc_1".to_string())])
 }
 
@@ -37,7 +37,7 @@ fn error_xml(status: u16, code: &str) -> http::Response<SdkBody> {
     resp_xml(status, &xml)
 }
 
-async fn put_small_and_big(metadata: &HashMap<String, String>) -> StaticReplayClient {
+async fn put_small_and_big(metadata: &Metadata) -> StaticReplayClient {
     let mut events = put_ok();
     events.extend(multipart_ok());
     let replay = StaticReplayClient::new(events);
